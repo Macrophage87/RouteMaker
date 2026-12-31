@@ -13,7 +13,7 @@ have not reached, and those say so.**
 
 - They learned from our AI raters' levels, not from riders, and nobody checked the levels on the ground. They repeat the
   raters' mistakes.
-- In places kept hidden from them, 98.2% of streets came within half a level of our raters' ratings, but 74 of 7,514
+- In places kept hidden from them, 98.2% of streets came within half a level of our raters' ratings, but 43 of 7,104
   stressful streets were called calm. Junctions are less even, from state to state.
 - They learned from parts of the eastern United States only. Rate a sample yourself before using them anywhere else.
 - Don't use them alone to tell anyone a road is safe.

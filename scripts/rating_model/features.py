@@ -2,13 +2,15 @@
 
 `street` takes one street group (a line of a rating run's units.jsonl) and `junction` one junction
 (a line of its items.jsonl). A fact nobody recorded is NaN, which the model handles itself. Names
-are never read. The order of the numbers is the model's: change it only with a new training run.
+are read only to find the other stretches of a road. The order of the numbers is the model's: change
+it only with a new training run.
 """
 
 from __future__ import annotations
 
 import json
 import math
+from collections import defaultdict
 
 NAN = float("nan")
 
@@ -136,7 +138,67 @@ def _band(density: float | None) -> str | None:
     return next((b for top, b in BANDS if density < top), "8k+")
 
 
+# How far, in degrees north plus east (some 8 miles), a road's other stretches are looked for: the
+# raters' own reach in round 1, our default.
+NEXT = 0.12
+
+
+def add_other_stretches(units: list[dict]) -> None:
+    """Gives each named road `other_stretches`: what its other groups near it say.
+
+    A short stretch often has no count or speed of its own. Give this every group of the area,
+    those the model can't read or that no rater rated included.
+    """
+    roads = defaultdict(list)
+    for unit in units:
+        if unit["id"][0] == "D" and unit.get("name") and unit.get("near"):
+            lat, lon = map(float, unit["near"].split(","))
+            roads[unit["name"], unit.get("state")].append((lat, lon, unit))
+    for stretches in roads.values():
+        for lat, lon, unit in stretches:
+            others = [
+                other
+                for y, x, other in stretches
+                if other is not unit and abs(y - lat) + abs(x - lon) < NEXT
+            ]
+            if others:
+                speeds = sorted(o["speed_mph"] for o in others if o.get("speed_mph"))
+                lanes = [
+                    o["through_lanes_each_way"] for o in others if o.get("through_lanes_each_way")
+                ]
+                unit["other_stretches"] = {
+                    "aadt": _middle_count(others),
+                    "speed_mph": speeds[len(speeds) // 2] if speeds else None,
+                    "lanes": max(lanes, default=None),
+                    "groups": len(others),
+                }
+
+
+def _middle_count(units: list[dict]) -> int | None:
+    """The count half the counted miles are at or below."""
+    counts = sorted((u["aadt"], u["miles"]) for u in units if u.get("aadt"))
+    half, miles = sum(m for _, m in counts) / 2, 0.0
+    for count, length in counts:
+        miles += length
+        if miles >= half:
+            return count
+    return None
+
+
+def _others(unit: dict) -> list[float]:
+    others = unit.get("other_stretches") or {}
+    own, count = unit.get("aadt"), others.get("aadt")
+    return [
+        _log(count),
+        _log(own) - _log(count) if own else NAN,
+        _number(others.get("speed_mph")),
+        _number(others.get("lanes")),
+        _number(others.get("groups")),
+    ]
+
+
 def street(unit: dict) -> list[float]:
+    others = _others(unit)
     unit = with_local_records(unit)
     tags = unit.get("osm_tags") or {}
     tag_text = str(tags)
@@ -209,6 +271,7 @@ def street(unit: dict) -> list[float]:
         max(other_speeds) if other_speeds else NAN,
         "name" in unit,
         _number(tags.get("width")),
+        *others,
     ]
 
 
