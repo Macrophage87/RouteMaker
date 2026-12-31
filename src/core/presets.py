@@ -269,6 +269,12 @@ AVOID_ENTRY_PENALTY_S = 1800
 # graph, so the list needs no rebuild (`core.avoid_junctions`; restated as
 # `routemaker.avoid_junctions.AVOID_JUNCTION_PENALTY_S`, held equal by its tests).
 AVOID_JUNCTION_PENALTY_S = AVOID_ENTRY_PENALTY_S
+# LTS 4.5's entry charge: half of Avoid's (the owner, 2026-12-31, "Half steps cost halfway"),
+# each time a route enters a stretch of it that it rides. A mile of it stays priced as LTS 4.
+# A request carries one `alley_penalty`, so the router cannot charge it: it is added at plan
+# time on whole routes (`refine.Analysis.lts45_stretches`), as an Avoid-rated junction's is.
+# Not on Novice and Nervous, which pays the whole charge there (`Exposure.lts4_as_avoid`).
+LTS45_ENTRY_PENALTY_S = AVOID_ENTRY_PENALTY_S / 2
 
 # Valhalla's own default, and well below the 1.0 at which the surface exclusion
 # arms, so surface is a cost multiplier rather than a gate on all three.

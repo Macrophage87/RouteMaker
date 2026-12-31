@@ -6504,6 +6504,23 @@ def _calm_pieces(leg_runs: list, pieces: list[Piece], classes: list) -> list[cal
     return out
 
 
+def _lts45_entries(leg_runs: list, pieces: list[Piece], classes: list) -> tuple[float, ...]:
+    """Metres along the route where it enters each LTS 4.5 stretch the ranking charges it for
+    (`refine.lts45_stretches`), measured as `_calm_pieces` lays the pieces out."""
+    from . import refine
+
+    starts: dict[int, float] = {}
+    at = 0.0
+    for run in leg_runs:
+        if isinstance(run, tuple):
+            for i in range(run[0], run[1]):
+                starts[i] = at
+                at += pieces[i].metres
+        else:
+            at += run
+    return tuple(starts[a] for a, _b in refine.lts45_stretches(pieces, classes) if a in starts)
+
+
 def _round_or_none(value: float | None, places: int = 1) -> float | None:
     return None if value is None else round(value, places)
 
@@ -13114,6 +13131,10 @@ def _plan(
                 no_trail=variant == Variant.NO_TRAIL.value,
                 quiet_cost_s=refine_context.quiet_cost,
                 junction_weight=refine.intersection_weight(stress_dial),
+                # Not on Novice and Nervous, which pays the whole charge for them instead.
+                lts45_entries=()
+                if exposure.lts4_as_avoid
+                else _lts45_entries(leg_runs, pieces, classes),
             ),
             events,
             None if mass_ride else _calm_pieces(leg_runs, pieces, classes),

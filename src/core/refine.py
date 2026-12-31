@@ -104,6 +104,7 @@ import bisect
 import copy
 import dataclasses
 import functools
+import itertools
 import logging
 import math
 import threading
@@ -531,6 +532,9 @@ class Context:
     # counts the same way: a way round a red crossing is not "busier" for the LTS 3 it
     # rides in place of it.
     first_red_m: float = 0.0
+    # The router's first route's LTS 4.5 entry charge (`lts45_entry_m`, set by `refine` and
+    # `refine_ice`), which the guard counts the same way.
+    first_lts45_m: float = 0.0
     # The router's first route's snow as the Traffic-wins guards read it (`snow_exposure_m`,
     # set by `refine` and `refine_ice`): what a way round the ice may be busier by
     # (`snow_buys_busier`), whichever route the rounds have since moved to.
@@ -889,6 +893,8 @@ class Analysis:
             # Each stretch of real LTS 4 ridden, entered at Avoid's entry charge, on a ride that
             # prices it as Avoid (Novice and Nervous; `presets.EXPOSURE_NOVICE`).
             + (presets.AVOID_ENTRY_PENALTY_S * self.lts4_entries if lts4_as_avoid(ctx) else 0.0)
+            # Each stretch of LTS 4.5 ridden, entered at half of it, on every other ride.
+            + lts45_entry_s(self, ctx)
         )
 
     @property
@@ -982,6 +988,78 @@ class Analysis:
         if run:
             close()
         return count
+
+    @functools.cached_property
+    def lts45_stretches(self) -> list[tuple[int, int]]:
+        """The stretches of LTS 4.5 that pay its entry charge (`lts45_stretches`)."""
+        return lts45_stretches(self.pieces, self.rated_classes)
+
+
+def _is_lts45(cls) -> bool:
+    return cls[0] == "4" and bool(getattr(cls, "half", False))
+
+
+def lts45_stretches(pieces: Sequence, classes: Sequence) -> list[tuple[int, int]]:
+    """The stretches of real LTS 4.5 the route enters and rides, each (first piece, past the
+    last piece): each pays `presets.LTS45_ENTRY_PENALTY_S` once. Ridden, not crossed, as
+    `Analysis.lts4_entries` reads it. A break shorter than a crossing (`novice_walks.MIN_M`)
+    does not end a stretch, so a road that drops a level at a junction is entered once. Not
+    counted: a stretch joined to Avoid, which pays the router's own whole charge, and one at the
+    route's start, which is not entered."""
+    found: list[tuple[int, int]] = []
+    # The stretch being read: its first piece, past its last, its LTS 4.5 metres and those of
+    # them along the road's own carriageway, whether Avoid is part of it, and the break since.
+    first = last = -1
+    metres = along = gap = 0.0
+    avoid = False
+
+    def close() -> None:
+        ridden = metres >= novice_walks.MIN_M or (
+            along >= novice_walks.ALONG_MIN_M and along * 2 >= metres
+        )
+        if first > 0 and ridden and not avoid:
+            found.append((first, last))
+
+    for i, (p, c) in enumerate(zip(pieces, classes, strict=False)):
+        own = _is_lts45(c)
+        if not own and c[0] != "5":
+            gap += float(p.metres)
+            continue
+        if first < 0 or gap >= novice_walks.MIN_M:
+            if first >= 0:
+                close()
+            first, metres, along, avoid = i, 0.0, 0.0, False
+        last, gap = i + 1, 0.0
+        if own:
+            metres += float(p.metres)
+            if getattr(p, "use", "") in novice_walks.ALONG_USES and getattr(p, "names", ()):
+                along += float(p.metres)
+        else:
+            avoid = True
+    if first >= 0:
+        close()
+    return found
+
+
+def lts45_entry_s(read: Analysis, ctx: Context) -> float:
+    """What the route's entries onto LTS 4.5 cost, cost seconds; nothing on Novice and Nervous,
+    which pays Avoid's whole charge for them (`Analysis.lts4_entries`)."""
+    if lts4_as_avoid(ctx):
+        return 0.0
+    return presets.LTS45_ENTRY_PENALTY_S * len(read.lts45_stretches)
+
+
+def lts45_entry_m(read: Analysis, ctx: Context) -> float:
+    """`lts45_entry_s` as metres of quiet riding."""
+    return lts45_entry_s(read, ctx) / ctx.quiet_cost if ctx.quiet_cost > 0 else 0.0
+
+
+def lts45_entry_saved_m(shorter: Analysis, longer: Analysis, ctx: Context) -> float:
+    """What the worth rule counts for the LTS 4.5 entries `longer` saves over `shorter`, metres
+    of LTS 3 (below nothing where it adds some): their charge as quiet riding over the slider's
+    `worth_ratio`, so an entry saved buys up to its price in riding, as a red junction's price
+    does (`red_price_saved_m`)."""
+    return (lts45_entry_m(shorter, ctx) - lts45_entry_m(longer, ctx)) / worth_ratio(ctx)
 
 
 # The real levels a ride that prices LTS 4 and up as Avoid (`presets.Exposure.lts4_as_avoid`,
@@ -1783,8 +1861,13 @@ def worth_it(
         charge += min(blended - at_par, 0.0) / worth_ratio(ctx)
     if charge <= 0.0:
         return True
-    # Each red junction taken off counts for its price at least (`red_price_saved_m`).
-    saved = stress_saved_m(shorter, longer, ctx) + red_price_saved_m(shorter, longer, ctx)
+    # Each red junction taken off counts for its price at least (`red_price_saved_m`), and each
+    # entry onto LTS 4.5 for its charge.
+    saved = (
+        stress_saved_m(shorter, longer, ctx)
+        + red_price_saved_m(shorter, longer, ctx)
+        + lts45_entry_saved_m(shorter, longer, ctx)
+    )
     return saved >= charge
 
 
@@ -2820,8 +2903,9 @@ def snow_buys_busier(read: Analysis, best: Analysis, first_exposure: float, ctx:
     r8 panel of 2026-12-11 (Road Bike, new 2): Kensington to Chevy Chase Circle at
     "expected" left 2,341 m of Rock Creek Trail for streets, and the way round the 10% and
     8% descents on those streets was then "busier" than the trail route by any metre."""
-    over = (read.rated_exposure_m + read.avoid_junction_m + read.red_m) - (
-        _allowance(first_exposure) + ctx.first_avoid_m + ctx.first_red_m
+    junctions_m = read.avoid_junction_m + read.red_m + lts45_entry_m(read, ctx)
+    over = (read.rated_exposure_m + junctions_m) - (
+        _allowance(first_exposure) + ctx.first_avoid_m + ctx.first_red_m + ctx.first_lts45_m
     )
     left = max(snow_exposure_m(best, ctx), ctx.first_snow_m if ctx.snow and ctx.ice else 0.0)
     return over <= max(left - snow_exposure_m(read, ctx), 0.0)
@@ -3411,6 +3495,7 @@ def refine_ice(trip: dict, ctx: Context) -> tuple[dict, dict]:
     first_exposure = best.rated_exposure_m
     ctx.first_avoid_m = best.avoid_junction_m
     ctx.first_red_m = best.red_m
+    ctx.first_lts45_m = lts45_entry_m(best, ctx)
     ctx.first_snow_m = snow_exposure_m(best, ctx)
     ctx.first_lts4 = top_by_leg(best)
     try:
@@ -3526,6 +3611,7 @@ def refine(trip: dict, ctx: Context) -> tuple[dict, dict]:
     first_exposure = best.rated_exposure_m
     ctx.first_avoid_m = best.avoid_junction_m
     ctx.first_red_m = best.red_m
+    ctx.first_lts45_m = lts45_entry_m(best, ctx)
     ctx.first_snow_m = snow_exposure_m(best, ctx)
     original = best
     info["original_m"] = round(best.length_m, 1)
@@ -3556,6 +3642,7 @@ def refine(trip: dict, ctx: Context) -> tuple[dict, dict]:
     best, best_trip = _other_turns(
         best_trip, best, original, quick, first_exposure, stop_at, ctx, info
     )
+    best, best_trip = _off_lts45(best_trip, best, quick, first_exposure, stop_at, ctx, info)
     # Nor may a round give a much faster way back for nothing: it ranks without the waits.
     if ctx.faster_way and quick_trip is not trip and much_faster(quick, best):
         best, best_trip = quick, quick_trip
@@ -4034,10 +4121,14 @@ def crossing_round_refused(read: Analysis, first: Analysis, ctx: Context) -> boo
         and rated_lts4_m(read) > rated_lts4_m(first) + CROSSING_ROUND_LTS4_SLACK_M
     ):
         return True
-    if not ctx.time_first:
-        return False
+    return ctx.time_first and door_s(read) > crossing_round_limit_s(first)
+
+
+def crossing_round_limit_s(first: Analysis) -> float:
+    """The most door-to-door time a crossing-only round's route may take on Fast, against
+    `first`, the route the rounds began from."""
     before = door_s(first)
-    return door_s(read) > before + max(CROSSING_ROUND_ADDS_S, CROSSING_ROUND_ADDS_SHARE * before)
+    return before + max(CROSSING_ROUND_ADDS_S, CROSSING_ROUND_ADDS_SHARE * before)
 
 
 def route_spans(
@@ -4660,10 +4751,15 @@ def _busier(read: Analysis, first_exposure: float, ctx: Context) -> bool:
     the plain guard. The guard's tolerance (`_allowance`) is on the exposure alone: the
     first route's junctions are added at their cost, not scaled up with it. The
     exposure is the rated metres' (`Analysis.rated_exposure_m`, 409): hill avoidance never
-    makes a route busier (61), so leaving out a busy climb does not excuse more busy road."""
+    makes a route busier (61), so leaving out a busy climb does not excuse more busy road.
+
+    Each entry onto LTS 4.5 counts on both sides too, at its charge's quiet metres
+    (`lts45_entry_m`): a way round it may ride some LTS 3 in its place, as one round an
+    Avoid-rated junction may. The router weighs an Avoid road's charge before this guard sees
+    a route; LTS 4.5's is only known here."""
     return (
-        read.rated_exposure_m + read.avoid_junction_m + read.red_m
-        > _allowance(first_exposure) + ctx.first_avoid_m + ctx.first_red_m
+        read.rated_exposure_m + read.avoid_junction_m + read.red_m + lts45_entry_m(read, ctx)
+        > _allowance(first_exposure) + ctx.first_avoid_m + ctx.first_red_m + ctx.first_lts45_m
     )
 
 
@@ -4846,6 +4942,98 @@ def _other_turns(trip, best, first, began, first_exposure, stop_at, ctx: Context
             best, trip = current, candidate
             ctx.kept_excludes = points
             found["taken"] = True
+    return best, trip
+
+
+# The most times a plan asks the router for a way round the LTS 4.5 it rides (`_off_lts45`).
+# Our default, unmeasured.
+LTS45_ASKS = 3
+
+
+def _lts45_points(read: Analysis, stretches: Sequence[tuple[int, int]]) -> list:
+    """Points along these stretches of the route to exclude, one to an edge, as `calm_targets`
+    picks them: clear of the route's ends, and thinned to CALM_POINTS_PER_ROUND."""
+    ends = [0.0, *itertools.accumulate(float(p.metres) for p in read.pieces)]
+    spans = [(ends[a], ends[b]) for a, b in stretches]
+    kept: list[tuple[float, float]] = []
+    for at, lon, lat, metres in _marks(read):
+        if metres < CALM_MIN_EDGE_M or not any(lo <= at <= hi for lo, hi in spans):
+            continue
+        if not _is_lts45(read.rated_classes[min(bisect.bisect_left(ends, at), len(ends) - 1) - 1]):
+            continue
+        if kept and haversine(Point(*kept[-1]), Point(lon, lat)) < CALM_SAMPLE_M:
+            continue
+        if _clear_of_ends(at, read.length_m, read.via_m):
+            kept.append((lon, lat))
+    if len(kept) > CALM_POINTS_PER_ROUND:
+        step = len(kept) / CALM_POINTS_PER_ROUND
+        kept = [kept[int(i * step)] for i in range(CALM_POINTS_PER_ROUND)]
+    return kept
+
+
+def _off_lts45(trip, best, began, first_exposure, stop_at, ctx: Context, info: dict):
+    """`best` and its trip, or a way round the LTS 4.5 it rides, where that ranks better with
+    each entry charged (`lts45_entry_s`). The router prices LTS 4.5 as LTS 4 and does not know
+    the charge, so its own routes seldom leave the road for it: it is asked, LTS45_ASKS times
+    at most, with the charged stretches excluded. All of them first; then, where that way round
+    rides other LTS 4.5, that too; then, of several, each alone. Guarded as a round's route is.
+    Not above a calm rate of 0, whose rounds ask round every LTS 4 and 4.5 already (`_search`),
+    and nothing is asked for a route that pays no charge."""
+    if ctx.rate > 0 or not lts45_entry_s(best, ctx):
+        return best, trip
+    found = info["off_lts45"] = {"entries": len(best.lts45_stretches), "asked": 0, "taken": False}
+
+    def sets_of(read: Analysis, base: Sequence) -> list[list]:
+        stretches = read.lts45_stretches
+        groups = [stretches] + ([[s] for s in stretches] if len(stretches) > 1 else [])
+        points = [_lts45_points(read, group) for group in groups]
+        return [[*base, *(p for p in new if p not in base)] for new in points if new]
+
+    waiting = sets_of(best, ctx.kept_excludes)
+    sent: set[frozenset] = set()
+    while waiting and found["asked"] < LTS45_ASKS:
+        points = waiting.pop(0)[:MAX_EXCLUDES]
+        if frozenset(points) in sent:
+            continue
+        if stop_at - routing.clock() < REFINE_ROUND_MIN_S:
+            break
+        sent.add(frozenset(points))
+        request = {k: v for k, v in ctx.request.items() if k != "alternates"}
+        request["exclude_locations"] = [
+            *(request.get("exclude_locations") or []),
+            *(_exclusion(lon, lat, ctx) for lon, lat in points),
+        ]
+        found["asked"] += 1
+        try:
+            answer = routing._call(ctx.variant, "route", request, _round_deadline(stop_at, ctx))
+            candidate = answer.get("trip") or {}
+            if not candidate.get("legs") or past_ceiling(_trip_m(candidate), ctx):
+                continue
+            # Too slow for Fast by its riding time alone (`crossing_round_refused`): not read.
+            ride_s = float((candidate.get("summary") or {}).get("time") or 0.0)
+            if ctx.time_first and ride_s > crossing_round_limit_s(began):
+                continue
+            read = analyse(candidate, ctx, routing.Deadline(stop_at, ctx.deadline.per_call_s))
+        except routing.RouterRefused:
+            continue
+        except (routing.DeadlineExceeded, routing.RouterUnavailable):
+            break
+        if read is None or read.events is None:
+            continue
+        if (
+            _busier(read, first_exposure, ctx)
+            or more_lts4(read, ctx.first_lts4, ctx)
+            or crossing_round_refused(read, began, ctx)
+            or loop_refused(read, ctx)
+            or too_long(read.length_m, ctx, read)
+            or not better(read, best, ctx)
+        ):
+            waiting[:0] = sets_of(read, points)[:1]
+            continue
+        best, trip = read, candidate
+        ctx.kept_excludes = points
+        found["taken"] = True
+        waiting = sets_of(read, points)
     return best, trip
 
 

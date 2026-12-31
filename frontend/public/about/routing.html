@@ -583,7 +583,8 @@ about 13 to 16.</p>
 more, up to the top of the range <span class="cite">(<a href="#ref-3" aria-label="Source 3">3</a>)</span>. A half step (LTS 2.5, 3.5) costs halfway between its two levels.</li>
 <li><strong>LTS 1 and 2</strong> cost 1 calm mile a mile, with a tiny tiebreak toward the calmer one on every ride
 type; Trailmaxxing and Calm lean further toward LTS 1.</li>
-<li><strong>Avoid.</strong> Each entry onto an Avoid road costs about 2.5 calm miles [4 km] on top of its miles.</li>
+<li><strong>Avoid.</strong> Each entry onto an Avoid road costs about 2.5 calm miles [4 km] on top of its miles.
+Each entry onto an LTS 4.5 road costs half that.</li>
 <li><strong>The slider's two halves.</strong> From 0 to 80 the slider sets Valhalla's <code>use_roads</code> <span class="cite">(<a href="#ref-1" aria-label="Source 1">1</a>)</span>,
 from 1 at 0 down to 0.10 at 70 and 0 at 80. Past 80, RouteMaker's calm search accepts real extra distance for each
 mile of LTS 3 it avoids: 0.6 mi at 85, 1.8 at 90, 4.4 at 95 and 10 at 100 (our defaults, unmeasured).</li>
@@ -710,7 +711,7 @@ ranked by the least LTS 4 and Avoid first, then the least LTS 3, then distance.<
 
 </div></details>
 <h2 id="penalties">Everything a route pays for</h2>
-<p>A route pays for every stretch by its stress level, every junction it crosses, each entry onto an Avoid road, cobblestones and rails, repeated roads, hills, surface and turns. All of it is counted in calm miles.</p>
+<p>A route pays for every stretch by its stress level, every junction it crosses, each entry onto an Avoid or LTS 4.5 road, cobblestones and rails, repeated roads, hills, surface and turns. All of it is counted in calm miles.</p>
 <details class="more"><summary>More: Everything a route pays for</summary>
 <div class="more-body">
 
@@ -719,7 +720,8 @@ ranked by the least LTS 4 and Avoid first, then the least LTS 3, then distance.<
 roads of the same level cost more. A half step costs halfway between its two levels.</li>
 <li><strong>Each junction</strong>, by what you cross or turn across and what controls it: see
 <a href="#junctions">Junctions</a>.</li>
-<li><strong>Each entry onto an Avoid road</strong>: about 2.5 calm miles [4 km] more.</li>
+<li><strong>Each entry onto an Avoid road</strong>: about 2.5 calm miles [4 km] more. Onto an LTS 4.5 road:
+half that, about 1.3 [2 km] (not on Mass Ride). Only crossing one costs neither.</li>
 <li><strong>Cobblestones and rails in the road</strong>, such as Georgetown's
 O and P Streets NW or the streetcar tracks on H Street NE: priced as heavily as a very busy road, so a route uses one only when the
 way round is as bad. Not on Mass Ride, and not on paths. See

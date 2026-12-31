@@ -2547,12 +2547,12 @@ class ProfileCalmStepOut(Schema):
 
 
 class ProfileCalmPointOut(Schema):
-    """Calm metres counted at one place: a flagged junction, or an entry into Avoid. Every
-    other junction counts in `ratio` and the total but is not listed."""
+    """Calm metres counted at one place: a flagged junction, or an entry into Avoid or LTS 4.5.
+    Every other junction counts in `ratio` and the total but is not listed."""
 
     m: int
     calm_m: int = Field(description="The calm (quiet-street) metres it counts for.")
-    kind: Literal["junction", "avoid_entry"]
+    kind: Literal["junction", "avoid_entry", "lts45_entry"]
     severity: Literal["orange", "red"] | None = Field(
         default=None, description="A flagged junction's marker; null for the others."
     )

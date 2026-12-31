@@ -379,6 +379,10 @@ not at the top of the slider.
 | Mass Ride capacity | "Not used by a mass ride" where no width is known (`src/core/segment_info.py:679`). Drawn as "AVOID" in its own style ([drawing.md](drawing.md)) |
 | Calm search | Excluded in the first round, with LTS 4 |
 
+LTS 4.5 pays half of that charge, 900 s, each time a route enters a stretch of it that it
+rides. The router does not know it: RouteMaker's own ranking adds it at plan time
+([stress-number.md](stress-number.md), section 3).
+
 The 1,800 s entry charge is cost, not time. Since Valhalla's edge factor is never
 below 1, it is worth at most 30 minutes of riding. Against a quiet street, which
 costs about 2.2x its time (`QUIET_COST_FACTOR`), it is worth about 2.5 mi [4.1 km] of

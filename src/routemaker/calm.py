@@ -30,7 +30,7 @@ costs, at the rider's preset and slider position:
   it lies in, so a folded sliver is neither a rated island nor an unseen Avoid entry. Where
   the live tier and the graph disagree about grading (a stress edit since the last
   rebuild), the answer says `estimate`. Avoid pays its entry charge where the route enters
-  it.
+  it, and LTS 4.5 half of it (`Pricing.lts45_entries`).
 - **The tier's figure** (`multiplier`), where the trace gave no attributes (an older answer,
   a test double): `1 + added / 2.2` at LTS 3 and up, where `added` is the middle of the five
   modelled road types' range for the slider's `use_roads` (docs/DEVELOPMENT.md "Graded
@@ -98,6 +98,8 @@ WORTH_WEIGHTS = {3: 1.0, 4: 2.0, 5: 3.0}
 
 # Avoid's entry charge (presets.AVOID_ENTRY_PENALTY_S), cost seconds.
 AVOID_ENTRY_S = 1800.0
+# LTS 4.5's, half of it (presets.LTS45_ENTRY_PENALTY_S).
+LTS45_ENTRY_S = AVOID_ENTRY_S / 2
 
 
 @dataclass(frozen=True)
@@ -120,6 +122,9 @@ class Pricing:
     # How much of a junction's cost the ranking counts at this position
     # (refine.intersection_weight).
     junction_weight: float = 1.0
+    # Where the route enters an LTS 4.5 stretch the ranking charges it for, metres along it
+    # (refine.lts45_stretches), so the chart shows the same entries.
+    lts45_entries: tuple[float, ...] = ()
 
 
 def added_cost(use_roads: float) -> tuple[float, float]:
@@ -586,11 +591,11 @@ class Step:
 
 @dataclass(frozen=True)
 class Point:
-    """Calm metres counted at one place: a junction's cost, or Avoid's entry charge."""
+    """Calm metres counted at one place: a junction's cost, or Avoid's or LTS 4.5's entry charge."""
 
     m: float
     calm_m: float
-    kind: str  # "junction" or "avoid_entry"
+    kind: str  # "junction", "avoid_entry" or "lts45_entry"
     severity: str | None = None
     # The raters' level where a rating priced a flagged junction (the chart draws its dot).
     rated_level: float | None = None
@@ -673,8 +678,8 @@ def with_section_tiers(pieces: Sequence[Costed], sections: Sequence[Step]) -> li
 
 def points_of(steps: Sequence[Step], events: Sequence | None, pricing: Pricing) -> list[Point]:
     """The calm metres counted at a place, in route order: every junction the model
-    charges for (flagged or not), and each entry into Avoid, in quiet metres one for one
-    (461d)."""
+    charges for (flagged or not), and each entry into Avoid, or into LTS 4.5 at half of it, in
+    quiet metres one for one (461d)."""
     out: list[Point] = []
     starts = [s.from_m for s in steps]
     for event in events or ():
@@ -693,6 +698,9 @@ def points_of(steps: Sequence[Step], events: Sequence | None, pricing: Pricing) 
         if step.tier == 5 and not joined and entry > 0:
             out.append(Point(step.from_m, entry, "avoid_entry"))
         previous = step
+    if entry > 0:
+        half = entry * LTS45_ENTRY_S / AVOID_ENTRY_S
+        out.extend(Point(m, half, "lts45_entry") for m in pricing.lts45_entries)
     return sorted(out, key=lambda p: p.m)
 
 
@@ -854,7 +862,7 @@ def score(
             }
             for s in steps
         ],
-        # Only what the chart marks: the flagged junctions and the Avoid entries. Every
+        # Only what the chart marks: the flagged junctions and the Avoid and 4.5 entries. Every
         # junction is in `ratio` and the total (operations review: the answer's size).
         "points": [
             {

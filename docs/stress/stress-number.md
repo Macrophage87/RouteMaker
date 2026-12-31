@@ -135,15 +135,32 @@ drawing uses the **lower** level (460.1), and **4.5 is never Avoid** (441k).
 | Trailmaxxing (100), no target / past target | 1 | 3.5 / 2.25 | 8.5 / 4.75 | 13.5 / 7.25 |
 
 In the router, Avoid costs the same per meter as LTS 4, so 4.5 per meter is LTS 4's
-there. Under the worth rule it is the midpoint of 11 and 16. 4.5 is never Avoid
-(441k), so it does not get Avoid's Valhalla entry charge. A request carries one
-`alley_penalty` value, charged each time a route enters a tier-5 way (only those carry
-the alley mark), so a half-way price cannot be sent for 4.5 alone. The midpoint
-rule would give RouteMaker's own ranking half the charge (900 s). **Default taken
-(2026-10-10, owner to confirm):** no entry charge for 4.5 in Valhalla. RouteMaker's own
-ranking has no entry charge of its own to halve (the tier-5 charge is Valhalla's, inside
-`summary.cost`), so 4.5 pays none there either; its per-meter worth weight is the
-midpoint, `lts45_m` in `refine.Analysis` (section "Rule effects").
+there. Under the worth rule it is the midpoint of 11 and 16 (`lts45_m` in
+`refine.Analysis`, section "Rule effects").
+
+**4.5's entry charge is half of Avoid's: 900 s** (`presets.LTS45_ENTRY_PENALTY_S`; the owner,
+2026-12-31, "Half steps cost halfway"), about 1.3 mi [2.0 km] of quiet street at 11.2 mph
+[18 km/h]. **Built**, at plan time, with no map rebuild:
+
+- **Why not in Valhalla.** 4.5 is never Avoid (441k). A request carries one
+  `alley_penalty`, charged each time a route enters a tier-5 way (only those carry the
+  alley mark), so a half-way price cannot be sent for 4.5 alone. The graph prices 4.5 as
+  LTS 4 with no entry charge, and RouteMaker's own ranking adds it.
+- **What is an entry** (`refine.lts45_stretches`). Each stretch of real 4.5 the route enters
+  and rides: 260 ft [80 m] or more, or 80 ft [25 m] along the road's own carriageway. A
+  crossing is not one, nor is a stretch at the route's start. A break under 260 ft [80 m] does
+  not enter it again. A stretch joined to Avoid pays only the router's own whole charge.
+- **Where it counts.** The score; the worth rule, where an entry saved buys up to its price
+  in riding; and the Traffic-wins guard, on both sides, so a way round may ride some LTS 3
+  in place of 4.5.
+- **The router is asked for a way round** (`refine._off_lts45`), as it does not know the
+  charge: only where the route pays it, at a calm rate of 0 (80 and below), and 3 asks at most.
+  Above 80 the calm rounds already ask round every LTS 4 and 4.5.
+- **At 100** the strict stress order still comes first. The charge only weighs whether a
+  calmer route is worth its extra miles.
+- **Novice and Nervous** pays Avoid's whole charge for LTS 4 and 4.5 already, and not this one.
+- **No charge where nothing is ranked:** Mass Ride, and a ride past the search's span
+  (`refine.REFINE_MAX_SPAN_M`, 37 mi [60 km]) that is not searched leg by leg.
 
 What Valhalla carries is decided at a rebuild, and only approximately (phase 3,
 **built**: the rebuild writes `rm:stress_half=yes` beside `rm:stress_tier`, and
@@ -158,7 +175,7 @@ painted lane, at `use_roads` 0.05 to 0.9:
 | 1.5 | none (LTS 1 and 2 cost the same in the graph; the planner's ranking adds a small tiebreak, half LTS 2's `LTS2_TIEBREAK`) | exact |
 | 2.5 | `lanes:forward` / `lanes:backward` 10, no `use_sidepath` | 0.1-0.55 of the midpoint at `use_roads` 0.6 and below (stress 40 and up): short of the midpoint, and below LTS 3 at every position but `use_roads` 1.0 (below) |
 | 3.5 | `use_sidepath` (LTS 3's penalty), `maxspeed:practical` the road's own speed but at least 90 km/h (56 mph), lanes 11 each way | 0.8-1.2 of the midpoint between LTS 3 and LTS 4 at every slider position |
-| 4.5 | LTS 4's own marks (140, 15 lanes); no alley mark | priced as LTS 4 |
+| 4.5 | LTS 4's own marks (140, 15 lanes); no alley mark | priced as LTS 4; the entry charge is the ranking's (above) |
 
 2.5 cannot reach the midpoint without a costing fork: `use_sidepath` is all of LTS 3's
 extra, and a lane or speed lift large enough for the midpoint at the low-stress end
@@ -387,7 +404,9 @@ length `w` centered on the point at distance `x`:
   junctions could not be read, none are counted, and the summary says so
   (`junctions_counted`).
 - Avoid's **entry charge** (1,800 s) counts as quiet meters at the ride's speed
-  (`avoid_entry_m`), at the point the route enters an Avoid stretch.
+  (`avoid_entry_m`), at the point the route enters an Avoid stretch. LTS 4.5's (900 s) counts
+  the same way where the ranking charges it (`Pricing.lts45_entries`). On Novice and Nervous
+  the chart does not show the whole charge LTS 4 and 4.5 pay there.
 - The scale matches the multiplier. **1.0 is the local quiet street** (the reference
   road above), and higher is more
   stress. Quiet meters per meter, or calm miles per mile.
@@ -552,5 +571,5 @@ quiet street is 1, answered it). The differences:
 - **Mass Ride** has its own three charts instead (above). Half steps are read at their
   midpoints (above).
 
-Still **planned**: 4.5's entry charge (section 3, an owner question). The junction revision (467, 468,
+4.5's entry charge is **built** (section 3). The junction revision (467, 468,
 468a with 469c-e's time bands) is **built** ([intersections.md](intersections.md)).
