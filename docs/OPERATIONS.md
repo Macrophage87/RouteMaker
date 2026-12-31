@@ -7392,7 +7392,7 @@ for where the files live, and "For anything we don't hava license on, just link 
 Acknowledgements page links to the repository's data releases ("Download our data").
 
 What is in it, and what stays out of its columns and is linked instead (Maryland's state
-layers, PennDOT's, DelDOT's and WVDOH's road records, Arlington's Bike Comfort Index, Capital Bikeshare's trips,
+layers, every road agency's records without an open license, the raters' local files, Arlington's Bike Comfort Index, Capital Bikeshare's trips,
 live closures; the owner: agency data is cited "In our why's"), is `routemaker.open_data`'s docstring; the README written with the files says the same to whoever downloads them.
 Nothing from rides, riders, accounts or logs is read (`core.open_data_export`).
 The `junctions` layer (the raters' per-movement junction ratings; the owner, 2026-11-20: "Add
@@ -7411,8 +7411,9 @@ export reads; where no ratings are loaded there it is left out, and the export s
    ```
 
    It reads the live table and writes, for the day's date, `routemaker-data-<date>/` (README.md,
-   LICENSE.md and a folder for each metro area: its GeoPackage, `csv/` and `geojson/`), three zips an
-   area (`-<area>-gpkg`, `-<area>-csv`, `-<area>-geojson`) and `-SHA256SUMS`. It changes no table: the
+   LICENSE.md, sources.csv and a folder for each metro area: its GeoPackage, `csv/` and `geojson/`), three zips an
+   area (`-<area>-gpkg`, `-<area>-csv`, `-<area>-geojson`), `-sources.csv` (every source with its link; the linked ones are in
+   `src/routemaker/linked_sources.csv`) and `-SHA256SUMS`. It changes no table: the
    areas are worked out in temporary ones. The areas (the owner, 2026-12-29: "Let's have the later data
    releases split by metro area") are the planned build's pieces, whole counties
    (`scripts/build_metro_areas.py`; run it again when docs/chunked-build/pieces.json changes). An area
@@ -7432,7 +7433,7 @@ export reads; where no ratings are loaded there it is left out, and the export s
    <https://github.com/Macrophage87/RouteMaker/releases/new> (target `main`, "Set as the latest
    release" on, as for data-2026-11-11: GitHub's releases hold only the data downloads, so no app
    release is displaced; app versions are tags), paste README.md's first two sections as its
-   notes, and attach every zip and the SHA256SUMS file. (The beta also zips and attaches
+   notes, and attach every zip, sources.csv and the SHA256SUMS file. (The beta also zips and attaches
    `scripts/rating_model`; by hand, do the same or leave it out.) Each zip must stay under GitHub's
    2 GiB limit per file.
 
