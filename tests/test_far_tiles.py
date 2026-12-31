@@ -87,8 +87,8 @@ def test_the_copy_holds_the_country_roads(segment_schemas) -> None:
         cursor.execute(f"ALTER TABLE {live}.segment ADD COLUMN IF NOT EXISTS calm_run_m int")
         cursor.execute(
             f"INSERT INTO {live}.segment (osm_way_id, ordinal, geometry, stress_tier, stress_rule, "
-            "is_unpaved, road_urban, setting_people, setting_jobs, setting_sq_mi, calm_run_m) VALUES "
-            "(9, 0, ST_MakeLine(ST_MakePoint(%s, %s), ST_MakePoint(%s, %s)), 1, 'x', "
+            "is_unpaved, road_urban, setting_people, setting_jobs, setting_sq_mi, calm_run_m) "
+            "VALUES (9, 0, ST_MakeLine(ST_MakePoint(%s, %s), ST_MakePoint(%s, %s)), 1, 'x', "
             "true, false, 8, 2, 1, 3300)",
             [lon, lat, lon + 0.002, lat],
         )
