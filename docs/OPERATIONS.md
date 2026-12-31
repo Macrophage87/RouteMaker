@@ -7938,6 +7938,13 @@ is more useful", then "Should we expand further than just those 3 agencies? ther
   the worker has the bot's token as `CLOSURE_FEED_BOT_TOKEN` (docs/BETA-RUNBOOK.md); the bot needs View
   Channel and Send Messages there. The worker also reads `DJANGO_CSRF_TRUSTED_ORIGINS` for the map
   link. A failed post (5 s timeout) is logged by its kind only and changes nothing.
+- **"Not on the map" posts** (v0.56.0, `tell_unplaced`; the owner, 2026-12-31, yes to "a Discord
+  alert whenever it finds a closure it can't place"): each closure Claude lists from a page or a
+  forwarded notice that the map search cannot place is posted once to the same channel, all of a
+  run's together at its end, with its days and notice. Enter it by hand (the road panel's Mark
+  closed). One reworded with the same way, days and a place in common is not posted again;
+  one Discord did not take is tried at the next run. The first run after the deploy posts every one waiting. A closure whose page gives no
+  two places on the way is left out by Claude, so it is not posted.
 - **Notices forwarded to Discord** (v0.56.0, `core/closure_discord.py`; the owner, 2026-12-31:
   "make it so the closure check will also check the closure notifications on Discord and add those
   forwarded into the map"): the agent reads the same channel each hour as one more page (`discord`

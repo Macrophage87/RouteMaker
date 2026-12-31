@@ -229,6 +229,84 @@ def test_each_closure_the_agent_opens_or_ends_is_posted_once(live, monkeypatch) 
     assert posts[1] == ("Test Trail closed: tree down (Test Parks)", False, False)
 
 
+@db
+def test_a_closure_that_cannot_be_placed_is_posted_once(live, monkeypatch) -> None:
+    """The owner, 2026-12-31, yes to a Discord alert for each closure the agent can't place."""
+    posts, up = [], [False]
+
+    def post(rows):
+        posts.extend(rows if up[0] else [])
+        return len(rows) if up[0] else 0
+
+    monkeypatch.setattr(agent.closure_feed, "post_unplaced", post)
+    monkeypatch.setattr(agent, "place", lambda source, found, get_json: None)
+    past = dict(TREE, way="Old Trail", last_day=today(-1))
+    claude = Claude([TREE, past])
+    first = page("Test Trail closed")
+    agent.run(get=first, client=claude)  # Discord is down: told at the next run
+    up[0] = True
+    agent.run(get=first, client=claude)
+    agent.run(get=first, client=claude)
+    text = "Test Trail closed, First Street to Second Street: tree down (Test Parks)"
+    assert posts == [(text, "", "", PAGE)]
+    # The same closure in other words is not posted again; another trail's is.
+    claude.closures = [dict(TREE, to_place="2nd St"), dict(TREE, way="Creek Trail")]
+    agent.run(get=page("Test Trail and Creek Trail closed"), client=claude)
+    assert [row[0].split(" closed")[0] for row in posts] == ["Test Trail", "Creek Trail"]
+    # One the page drops and lists again later is a new closure.
+    claude.closures = []
+    agent.run(get=page("All open"), client=claude)
+    claude.closures = [TREE]
+    agent.run(get=page("Test Trail closed again"), client=claude)
+    assert len(posts) == 3 and posts[2][0] == text
+
+
+def test_an_unplaced_closure_is_told_by_its_way_days_and_places(monkeypatch) -> None:
+    posts, day = [], timezone.now().date()
+    monkeypatch.setattr(
+        agent.closure_feed, "post_unplaced", lambda rows: posts.extend(rows) or len(rows)
+    )
+
+    def tell(told, *found, source=SOURCE):
+        keys = [agent.alert_key(source, item) for item in found]
+        pages = {source.key: {"found": found, "unplaced_since": dict.fromkeys(keys, "")}}
+        posts.clear()
+        return agent.tell_unplaced([source], pages, told, day)
+
+    told = tell({}, TREE)
+    # The next stretch of the same trail is another closure, though the first one went.
+    tell(told, dict(TREE, from_place="Oak Street", to_place="Elm Street"))
+    assert len(posts) == 1
+    tell(told, dict(TREE, to_place="Elm Street", first_day=today(5)))
+    assert len(posts) == 1
+    # A page left out of one run (no key, paused) is not told again.
+    assert agent.tell_unplaced([], {}, told, day) == told
+    bridge = dict(TREE, way="Polly Pond Bridge", to_place="", structure="bridge")
+    tell({}, bridge)
+    assert posts[0][0].startswith("Polly Pond Bridge closed, First Street:")
+    # A forwarded notice links its own page; an undated one past its two weeks is over.
+    note = dict(TREE, link="https://parks.example/n", posted=today(0))
+    tell({}, note, dict(note, way="Old Trail", posted=today(-25)), source=agent.DISCORD)
+    assert [row[3] for row in posts] == ["https://parks.example/n"]
+
+
+@db
+def test_a_closure_still_drawn_from_before_is_not_posted_as_off_the_map(live, monkeypatch) -> None:
+    posts = []
+    monkeypatch.setattr(agent.closure_feed, "post_unplaced", lambda rows: posts.extend(rows) or 0)
+    claude = Claude([TREE])
+    agent.run(get=page("Test Trail closed"), client=claude)
+    monkeypatch.setattr(agent, "place", lambda source, found, get_json: None)
+    agent.run(get=page("Test Trail closed, tree down"), client=claude)
+    assert not posts and ReviewedClosure.objects.get().ended_at is None
+
+
+def test_the_mount_vernon_trail_rebuilds_own_page_is_read() -> None:
+    source = agent.BY_KEY["mvtrehab"]
+    assert source.map_area is None and not source.alerts_only
+    assert source.page.endswith("/mount-vernon-trail-rehabilitation.htm")
+
+
 def test_each_page_has_its_own_short_key_and_montgomery_parks_park_pages_are_read() -> None:
     # BY_KEY is built from the real pages (the fixture stands one in for SOURCES); a key used
     # twice would leave it fewer keys than pages.
