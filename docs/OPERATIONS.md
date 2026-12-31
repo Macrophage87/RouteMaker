@@ -2019,6 +2019,21 @@ smaller, took 1.6 s), with the same `indisvalid` check before and after as above
 
 Mountain Bike's trails need none: they are read through `segment_ride_geom_idx`.
 
+**The crossing search's indexes.** "14th and U" finds each street's ways by the start of its name and
+then by place, through `offline_way_corner_idx` and `offline_barred_corner_idx`
+(`pipeline.schema.CORNER_INDEXES`); the rebuild makes them in staging with the rest. **On a live map
+from before them** the search reads every road for miles, runs out of its 600 ms on a large map and
+leaves the answer to the name search. To add them in place (the release agent does so after each
+deploy; run it by hand on the first release that has it, whose deploy the agent before it runs, and
+after a map built by older code is swapped in):
+
+    scripts/beta/beta-compose.sh run --rm --no-deps migrate ./manage.py ensure_live_indexes
+
+It builds `CONCURRENTLY`, so plans and searches read on; a map swap, a vacuum or another index build
+of the same table waits for it, so do not start it just before a swap. On a synthetic 3,698,102 ways
+it took 7.4 s and 69 MB, and 0.3 s and 3 MB for the barred roads; not timed on beta. A build that
+failed is dropped and made again by the next run, and it says "is there" when there is nothing to do.
+
 **The covered area.** `GET /api/coverage` answers the area routes may be
 planned in as a GeoJSON polygon feature - `settings.COVERAGE_BBOX` with the joined areas'
 outlines, and each later area's box: what the route endpoint's validator enforces - with an hour's `Cache-Control`, limited
