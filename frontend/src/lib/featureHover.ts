@@ -14,7 +14,6 @@ import { fetchSegmentInfo } from "./roadInfo.ts";
 import { TrailProfileChart, fetchTrailProfile, type TrailProfile } from "./trailProfile.ts";
 import { MTB_LEVEL_OPTIONS } from "./mtbMode.ts";
 import { MTB_LEVELS } from "../stressStyle.js";
-import { tEs } from "./i18n.ts";
 
 export interface HoverWords {
   /** Distinguishes one card from another, so the card is built only when it changes. */

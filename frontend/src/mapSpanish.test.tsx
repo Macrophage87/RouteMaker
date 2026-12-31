@@ -70,7 +70,8 @@ test("a stop on federal land, a hazard on the route and a trail's card", async (
 });
 
 test("the suggestion forms: the slider, their own checks and the server's answers", async () => {
-  const { quickValueText, quickProblem, serverSaid } = await import("./lib/suggestions.ts");
+  const { quickValueText, quickProblem } = await import("./lib/suggestions.ts");
+  const { serverSaid } = await import("./lib/serverSaid.ts");
   assert.equal(quickValueText(2.5), "Entre 2 y 3: Bien para la mayoría de los adultos seguros");
   assert.equal(quickValueText(5), "Avoid");
   assert.equal(quickProblem(3, 2, [], "")?.message, "Elija al menos un motivo.");

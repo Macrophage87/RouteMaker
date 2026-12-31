@@ -30,7 +30,7 @@ function sources(dir: string): string[] {
   });
 }
 
-/** What the server says of a suggestion or a report (lib/suggestions.ts serverSaid): its sentences, joined where the code splits them. */
+/** What the server says of a suggestion or a report (lib/serverSaid.ts): its sentences, joined where the code splits them. */
 const served = ["suggestions", "signed_out_suggestions", "junction_suggestions", "mass_hazards", "api"]
   .map((name) => readFileSync(join(SERVER, `${name}.py`), "utf8").replace(/"\s*\n\s*f?"/g, ""))
   .join("\n");
