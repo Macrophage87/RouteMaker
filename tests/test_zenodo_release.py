@@ -181,6 +181,7 @@ def test_a_release_is_copied_whole_published_under_odbl_and_its_doi_linked(box) 
     (deposit,) = box.web.deposits.values()
     assert deposit["submitted"] and deposit["files"] == box.web.files
     about = deposit["metadata"]
+    assert about["creators"] == [{"name": "Cieply, Stephen"}]
     assert about["license"] == "odbl-1.0" and about["upload_type"] == "dataset"
     assert about["title"] == "RouteMaker data, map of 2026-12-18" and about["version"] == BUILD
     assert "Ratings for every road &amp; trail." in about["description"]

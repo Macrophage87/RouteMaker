@@ -48,8 +48,8 @@ AGENT = "RouteMaker-data-release/1.0 (+https://github.com/Macrophage87/RouteMake
 # Zenodo's limits for one record (support.zenodo.org, read 2026-12-31).
 MAX_FILES = 100
 MAX_BYTES = 50 * 10**9
-# As in LICENSE.
-CREATORS = [{"name": "RouteMaker contributors"}]
+# The owner, 2026-12-31: "cite my own name". Family name first, as Zenodo asks.
+CREATORS = [{"name": "Cieply, Stephen"}]
 KEYWORDS = ["bicycling", "level of traffic stress", "bike network", "OpenStreetMap", "GIS"]
 
 
