@@ -116,6 +116,20 @@ def test_an_embeds_words_are_read_and_a_message_without_words_fails_the_read(dis
         read()
 
 
+def test_a_wordless_forward_is_passed_over_and_an_empty_channel_fails_the_read(discord) -> None:
+    with pytest.raises(ValueError, match="Read Message History"):
+        read()
+    discord.add(message_snapshots=[{"message": {"content": "", "components": [{"type": 17}]}}])
+    discord.add(components=[{"type": 17}])
+    assert read()[0] == ""
+
+
+def test_a_reply_carries_the_notice_it_answers(discord) -> None:
+    first = discord.add("Trail J closed", days_ago=2)
+    discord.add("Open again", type=19, referenced_message=first)
+    assert f"Open again\n[in answer to: [posted {today(-2)}]\nTrail J closed]" in read()[0]
+
+
 def test_a_notice_is_kept_past_the_first_page_until_its_message_is_deleted(discord) -> None:
     notice = discord.add("Trail G closed", days_ago=3)
     _, state = read()
@@ -181,7 +195,7 @@ def test_a_forwarded_notice_closes_the_way_until_it_is_deleted(live, midday, dis
     discord.messages.remove(message)
     line = agent.run(client=claude)
     assert "ended 1" in line and len(claude.asks) == 1, line
-    assert "Per this channel" in discord.posted[1]["content"]
+    assert "Notice removed" in discord.posted[1]["content"]
 
 
 @db
@@ -235,6 +249,62 @@ def test_an_agencys_own_page_goes_before_a_forwarded_copy(
     agent.run(get=page("All open"), client=claude)
     agent.run(get=page("All open"), client=claude)
     assert ReviewedClosure.objects.filter(ended_at__isnull=True).count() == 0
+
+
+@db
+def test_a_forwarded_copy_drawn_first_gives_way_to_the_agencys_page(
+    live, midday, discord, monkeypatch
+) -> None:
+    discord.add(forwarded=WORDS)
+    claude = Claude([dict(FOUND, posted=today(0), last_day=today(9))])
+    agent.run(client=claude)
+    agency = dict(agent.drawn(SOURCE, [TREE], None)[0][0])
+    # The page lists the stretch, so our copy ends unposted; then the page drops it.
+    agent.apply(SOURCE, [agency], timezone.localdate())
+    posts = len(discord.posted)
+    agent.run(client=claude)
+    open_rows = ReviewedClosure.objects.filter(ended_at__isnull=True)
+    assert open_rows.get().agent_key.startswith("a:testpark:") and len(discord.posted) == posts
+    agent.apply(SOURCE, [], timezone.localdate())
+    agent.run(client=claude)
+    assert not open_rows.exists()
+
+
+@db
+def test_a_notice_forwarded_after_the_agencys_last_day_counts(live, midday, discord) -> None:
+    agency = dict(agent.drawn(SOURCE, [dict(TREE, last_day=today(0))], None)[0][0])
+    agent.apply(SOURCE, [agency], timezone.localdate())
+    now = timezone.now()
+    ReviewedClosure.objects.update(start=now - timedelta(days=5), end=now - timedelta(hours=13))
+    discord.add(forwarded=WORDS)
+    line = agent.run(client=Claude([dict(FOUND, posted=today(0), last_day=today(9))]))
+    assert "entered 1" in line, line
+
+
+@db
+def test_a_new_notice_is_read_by_opus_unscreened(live, midday, discord) -> None:
+    discord.add("Morning all")
+    claude = Claude([], changed=False)
+    agent.run(client=claude)
+    discord.add(forwarded=WORDS)
+    claude.closures = [dict(FOUND, posted="")]
+    assert "entered 1" in agent.run(client=claude) and not claude.screens
+    kept = agent._state()["pages"]["discord"]["closures"]
+    assert kept[0]["posted"] == today(0)  # Claude gave no day: the newest notice's
+
+
+@db
+def test_a_notice_crowded_out_ends_nothing(live, midday, discord, monkeypatch) -> None:
+    monkeypatch.setattr(notices, "KEEP_MAX", 2)
+    discord.add(forwarded=WORDS, days_ago=1)
+    claude = Claude([dict(FOUND, posted=today(-1), last_day=today(5))])
+    agent.run(client=claude)
+    claude.closures = []
+    for words in ("Trail K muddy", "Trail L muddy"):
+        discord.add(words)
+    line = agent.run(client=claude)
+    assert "ended 0" in line and len(claude.asks) == 2, line
+    assert ReviewedClosure.objects.get().ended_at is None
 
 
 def test_the_token_is_never_in_what_is_kept(discord) -> None:

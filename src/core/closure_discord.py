@@ -85,8 +85,9 @@ def _words(body: dict) -> str:
     return plain("\n".join(str(p) for p in parts if p))
 
 
-def notice(message: dict) -> str:
-    """One message as Claude reads it, or "" where it holds no words (a picture alone). No name."""
+def notice(message: dict, answered: str = "") -> str:
+    """One message as Claude reads it, or "" where it holds no words (a picture alone). No name.
+    `answered`: the notice it replies to."""
     head = f"[posted {_day(message['timestamp'])}]"
     bodies = [message]
     for shot in message.get("message_snapshots") or []:
@@ -94,13 +95,12 @@ def notice(message: dict) -> str:
         bodies.append(inner)
         if inner.get("timestamp"):
             head += f" [forwarded; first posted {_day(inner['timestamp'])}]"
-    if not any(
-        body.get(k)
-        for body in bodies
-        for k in ("content", "embeds", "attachments", "sticker_items", "poll")
-    ):
+    kinds = ("content", "embeds", "attachments", "sticker_items", "poll", "components")
+    if len(bodies) == 1 and not any(message.get(k) for k in kinds):
         raise ValueError("a message without its words: is the bot's Message Content intent on?")
     words = "\n".join(filter(None, map(_words, bodies)))
+    if words and answered:
+        words += f"\n[in answer to: {answered}]"
     return f"{head}\n{words}" if words else ""
 
 
@@ -113,8 +113,9 @@ def trusted(message: dict, owner: str) -> bool:
 
 
 def read(state: dict, now: datetime) -> tuple[str, dict]:
-    """The channel's notices as one text, newest first, and what to remember for the next read
-    (`ids` of the notices, `last` message seen). Any failed read raises, so no closure is ended."""
+    """The channel's notices as one text, newest first, and what to remember for the next read:
+    `ids` of the notices, `last` message seen, and `full` where older ones may be left out. Any
+    failed read raises, so no closure is ended."""
     where = f"/channels/{closure_feed.channel_id()}"
     guild = _get(where)["guild_id"]
     owner = str(_get(f"/guilds/{guild}")["owner_id"])
@@ -123,6 +124,9 @@ def read(state: dict, now: datetime) -> tuple[str, dict]:
     before = ""
     for _ in range(PAGES_MAX):
         page = _get(f"{where}/messages?limit={PAGE}{before}")
+        if not page and not seen:
+            # What Discord answers a bot without Read Message History; the bot posts here daily.
+            raise ValueError("no messages: has the bot Read Message History there?")
         seen.update((int(m["id"]), m) for m in page)
         if len(page) < PAGE or min(seen) <= since:
             break
@@ -140,12 +144,21 @@ def read(state: dict, now: datetime) -> tuple[str, dict]:
     texts = {}
     for i in sorted(seen, reverse=True):
         if (i > since or i in known) and trusted(seen[i], owner) and len(texts) < KEEP_MAX:
-            texts[i] = notice(seen[i])
+            first = seen[i].get("referenced_message") or {}
+            answered = notice(first) if first and trusted(first, owner) else ""
+            texts[i] = notice(seen[i], answered)
+    full = len(texts) >= KEEP_MAX
     texts = {i: text for i, text in texts.items() if text}
     return "\n\n".join(texts.values()), {
         "ids": [str(i) for i in texts],
         "last": str(max([since, *seen])),
+        "full": full,
     }
+
+
+def newest(text: str) -> str:
+    """The newest notice's day, for a closure whose own Claude did not give."""
+    return max(re.findall(r"(?m)^\[posted (\d{4}-\d\d-\d\d)\]", text), default="")
 
 
 def notice_link(link, text: str) -> str:

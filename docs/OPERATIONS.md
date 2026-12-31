@@ -7948,8 +7948,10 @@ is more useful", then "Should we expand further than just those 3 agencies? ther
   one says it is open, or its last day passes; with no last day, `UNDATED_DAYS` (14, our default) after it
   was posted. One an agency's page closes, or closed since, along the same line is left to that
   page. It links the notice's own web address where it has one. A picture without words is not
-  read. "never read: discord" in the run line: the bot lacks Read Message History there, or the
-  Message Content intent.
+  read. At most the newest `KEEP_MAX` (50) notices of the last `KEEP_DAYS` (180) are read, our
+  defaults; past 50, a missing notice ends nothing and its closure runs out by itself. "failed discord
+  (ValueError)" in the run line: the bot lacks Read Message History there, or the Message Content
+  intent.
 - **Brake and alert** (the owner, 2026-12-02: a daily cap with an alert, no tap): at most
   `NEW_PER_PAGE` (5) new closures from one page at a read and `NEW_PER_DAY` (12) a day; the
   rest wait for a later run. Every run fails after saving ("held N new closures") for

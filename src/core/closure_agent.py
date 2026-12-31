@@ -1387,6 +1387,7 @@ def ask(source: Source, text: str, today: date, client=None) -> list[dict]:
     if ours:
         for item in found:  # only a link the notice itself holds
             item["link"] = closure_discord.notice_link(item.get("link"), text)
+            item["posted"] = _day(item.get("posted")) or closure_discord.newest(text)
     return found
 
 
@@ -1532,10 +1533,12 @@ def _agency_has(source: Source, key: str, item: dict) -> bool:
     rows = ReviewedClosure.objects.filter(agent_key__startswith="a:", created_by__isnull=True)
     for row in rows.exclude(agent_key__startswith=f"a:{source.key}:"):
         if row.lines and closure_key(source, _ends(row)) == key:
-            over = row.ended_at or row.end
-            if over is None or over.astimezone(rc._zone_info()).date().isoformat() >= (
-                item.get("posted") or ""
-            ):
+            if row.ended_at is None and (row.end is None or row.end > timezone.now()):
+                return True
+            # Reopened on or after the day the notice was forwarded; or run out after it (a notice
+            # forwarded on or past the page's last day says the closure goes on).
+            over = row.ended_at or row.end - timedelta(days=1, seconds=1)
+            if over.astimezone(rc._zone_info()).date().isoformat() >= (item.get("posted") or ""):
                 return True
     return False
 
@@ -1586,8 +1589,13 @@ def apply(
             if key in keep:
                 continue  # two closures drawn as one stretch: one closure
             keep.add(key)
-            if ours and (_undated_over(item, today) or _agency_has(source, key, item)):
-                continue  # not moved on: it lapses by itself, with no "Reopened" post
+            if ours and _agency_has(source, key, item):
+                if key in live:  # the page's word from here on, so no "Reopened" post
+                    rc.end_now(rc.WORKER, live[key].pk)
+                    counts["ended"] += 1
+                continue
+            if ours and _undated_over(item, today):
+                continue  # not moved on: it lapses by itself
             if key in dismissed and key not in live:
                 continue
             try:
@@ -1745,7 +1753,9 @@ def run(
             read_on = kept.get("read_on") or ""
             fresh = bool(read_on) and (today - date.fromisoformat(read_on)).days < RECHECK_DAYS
             quiet = False
-            if fresh and kept.get("text") and text.strip():
+            # A forwarded notice is rare and wanted: Opus reads each, unscreened.
+            screens = source.key != DISCORD.key
+            if screens and fresh and kept.get("text") and text.strip():
                 try:
                     quiet = not screen(source, changed_lines(kept["text"], text), client)
                 except Exception as error:  # noqa: BLE001 - Opus reads it instead
@@ -1812,6 +1822,8 @@ def run(
                 today.isoformat() in (kept.get(f"{name}_since") or {}).values()
                 for name in ("unplaced", "unread")
             )
+            if source.key == DISCORD.key and (state["discord"]["full"] or source.key in cut):
+                whole = False  # the oldest notices were left out: not over for that
             counts = apply(source, kept.get("closures") or [], today, allow, whole)
             for name, count in counts.items():
                 totals[name] += count
