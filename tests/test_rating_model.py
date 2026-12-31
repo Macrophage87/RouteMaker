@@ -115,10 +115,27 @@ def test_a_stretch_with_no_count_is_judged_by_the_rest_of_its_road(tmp_path) -> 
     assert rated([bare, *busy]) > rated([bare, *far])
 
 
+def test_the_states_traffic_figure_is_read_unless_it_is_an_areas_average() -> None:
+    def last_facts(**estimate) -> list[float]:
+        return features.street(street(traffic_estimate={"aadt": 9000, **estimate}))[-2:]
+
+    own = last_facts(source="hpms")
+    assert own == [features._log(9000), 1]
+    for mark in ("average", "area_average", "maybe_one_figure_for_many_roads"):
+        assert (
+            features._traffic(street(traffic_estimate={"aadt": 9000, "source": "hpms", mark: True}))
+            is None
+        )
+    assert (
+        features._traffic(street(aadt=500, traffic_estimate={"aadt": 9000, "source": "hpms"}))
+        == 500
+    )
+
+
 def test_a_missing_fact_is_nan_not_zero() -> None:
     row = features.street(street())
     assert np.isnan(row[3]) and row[4] == 25  # no recorded speed, a legal default
-    assert len(features.junction(junction())) == 86 and len(row) == 50
+    assert len(features.junction(junction())) == 86 and len(row) == 52
 
 
 def write(path: Path, rows: list[dict]) -> str:
