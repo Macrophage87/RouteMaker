@@ -59,7 +59,6 @@ PA,State College Borough,"Street list (speeds, widths)","speeds, widths",none st
 PA,York County Planning Commission,Traffic Counts,counts,none stated,https://arcweb1.ycpc.org/server/rest/services/OPEN_DATA/Traffic_Counts/MapServer/0
 RI,City of Providence,DPW Roads (View Layer),street widths,none stated,https://services6.arcgis.com/wv9mHoqblhTsnqdG/arcgis/rest/services/DPW_Roads_(View_Layer)_2025_27_8/FeatureServer/0
 VA,City of Charlottesville,OpenData 1,speeds,none stated,https://gisweb.charlottesville.org/arcgis/rest/services/OpenData_1/MapServer/29
-VA,City of Chesapeake,RadiusPlus,speeds,Only for Rapid Plus NextGen 9-11 use.,https://services1.arcgis.com/OAphVRUvJVpBRovs/arcgis/rest/services/RadiusPlus/FeatureServer/1
 VA,City of Harrisonburg,Basemap,speeds,disclaimer only; see the layer's page,https://gis.harrisonburgva.gov/arcgis/rest/services/CityServices/Basemap/FeatureServer/161
 VA,City of Newport News,Road Speed Limit,speeds,none stated,https://maps.nnva.gov/gis/rest/services/Operational/Road_Speed_Limit/FeatureServer/0
 VA,City of Richmond,Centerlines,speeds,none stated,https://services1.arcgis.com/k3vhq11XkBNeeOfM/arcgis/rest/services/Centerlines/FeatureServer/32
