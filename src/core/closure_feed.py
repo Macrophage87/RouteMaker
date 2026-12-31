@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -97,10 +98,18 @@ def _day(moment, zone) -> str:
     return f"{local:%a %b} {local.day}"
 
 
+def _what(reason: str) -> str:
+    """The agent's "L Street NW closed: ceremony (MPD)" without its "closed", which the post's
+    first word says; any other reason as it is."""
+    return re.sub(r" closed(?=: | \()", "", reason, count=1)
+
+
 def entry(closure, opened: bool, zone, site: str = "", undated: bool = False) -> str:
     """One closure's lines: what, when, the agency's notice and the spot on the map. `undated`:
     the agency gave no last day."""
-    lines = [("🚧 **Closed**: " if opened else "✅ **Reopened**: ") + closure.reason]
+    # Not 🚧, which reads (and copies) as "Construction": a closure may be an event, a slide or
+    # winter (the owner, 2026-12-31, of a swearing-in: "This is not construction, it's an event").
+    lines = [("⛔ **Closed**: " if opened else "✅ **Reopened**: ") + _what(closure.reason)]
     first = _day(closure.start, zone) if closure.start else ""
     # From a notice forwarded to the channel (core.closure_discord), not an agency's page.
     ours = str(getattr(closure, "agent_key", "") or "").startswith("a:discord:")
@@ -115,9 +124,13 @@ def entry(closure, opened: bool, zone, site: str = "", undated: bool = False) ->
         # kept nearer than the agency's day (`open_ended`) reads "at least through" it.
         last = _day(closure.end - timedelta(seconds=1), zone)
         through = "through at least" if closure.open_ended else "through"
-        lines.append(
-            f"{first} {through} {last}" if first and first != last else f"{through} {last}"
-        )
+        if first == last and not closure.open_ended:
+            # One day, perhaps weeks off: "through" it read as closed from now on.
+            lines.append(f"{last} only")
+        else:
+            lines.append(
+                f"{first} {through} {last}" if first and first != last else f"{through} {last}"
+            )
     elif not opened:
         lines.append(
             "Notice removed, or says it is open" if ours else "No longer listed by the agency"
@@ -139,7 +152,7 @@ def unplaced_entry(text: str, first: str, last: str, url: str) -> str:
     if first and last and first != last:
         lines.append(f"{days[0]} through {days[1]}")
     elif last:
-        lines.append(days[0] if first else f"Through {days[0]}")
+        lines.append(f"{days[0]} only" if first else f"Through {days[0]}")
     elif first:
         lines.append(f"From {days[0]}, no last day given")
     if url:

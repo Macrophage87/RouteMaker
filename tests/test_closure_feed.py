@@ -30,12 +30,27 @@ def closure(**changes):
 def test_a_closure_posts_what_when_the_notice_and_the_spot() -> None:
     text = feed.entry(closure(), True, ZONE, "https://beta.example.org")
     assert text.splitlines() == [
-        "🚧 **Closed**: Pimmit View Park bridge closed: flood damage"
-        " (Fairfax County Park Authority)",
+        "⛔ **Closed**: Pimmit View Park bridge: flood damage (Fairfax County Park Authority)",
         "Thu Dec 3 through Thu Dec 10",
         "Notice: <https://www.fairfaxcounty.gov/parks/park-alerts>",
         "Map: <https://beta.example.org/#at=-77.20030,38.91470>",
     ]
+
+
+def test_a_one_day_event_is_not_construction_and_says_its_one_day() -> None:
+    """The owner, 2026-12-31: "This is not construction, it's an event and it's only for one
+    day", of a post that read "Closed: L Street NW closed: ..." and "Through Sat Jan 2"."""
+    event = closure(
+        reason="L Street NW closed: DC Government Swearing-In Ceremony (MPD)",
+        start=datetime(2027, 1, 2, tzinfo=ZONE),
+        end=datetime(2027, 1, 3, tzinfo=ZONE),
+    )
+    assert feed.entry(event, True, ZONE).splitlines()[:2] == [
+        "⛔ **Closed**: L Street NW: DC Government Swearing-In Ceremony (MPD)",
+        "Sat Jan 2 only",
+    ]
+    bare = feed.entry(closure(reason="Trail M closed (NPS)"), True, ZONE)
+    assert bare.startswith("⛔ **Closed**: Trail M (NPS)\n")
 
 
 def test_undated_far_dated_and_reopened_closures_say_so() -> None:
@@ -129,7 +144,7 @@ def test_a_closure_not_on_the_map_says_what_when_and_its_notice() -> None:
     ]
     days = {
         ("2026-12-22", "2026-12-24"): "Tue Dec 22 through Thu Dec 24",
-        ("2026-12-22", "2026-12-22"): "Tue Dec 22",
+        ("2026-12-22", "2026-12-22"): "Tue Dec 22 only",
         ("", "2026-12-24"): "Through Thu Dec 24",
     }
     for (first, last), said in days.items():
