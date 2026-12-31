@@ -314,7 +314,8 @@ def test_every_linked_agency_has_its_link():
 def test_the_sources_file_links_the_included_and_the_maps_states_linked_ones():
     rows = list(csv.DictReader(io.StringIO(files.sources_csv(["PA", "NJ"]))))
     assert tuple(rows[0]) == open_data.SOURCE_COLUMNS
-    assert {r["state"] for r in rows} == {"", "NJ", "PA"}
+    assert {"NJ", "PA"} <= {r["state"] for r in rows}
+    assert not [r for r in rows if not r["license"] or not r["publisher"]]
     assert all(r["link"].startswith("https://") for r in rows)
     assert len({r["link"] for r in rows}) == len(rows)
     yes = [r["publisher"] for r in rows if r["included"] == "yes"]

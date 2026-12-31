@@ -370,7 +370,7 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   no line). Its terms are VDOT's disclaimer, which also says the files "are for use in performing
   the official business of the Commonwealth of Virginia".
 - Publisher: Virginia Department of Transportation.
-- Licence: open data, no restrictions stated (PLAN.md, "Licensing").
+- Licence: an open portal with the disclaimer above (PLAN.md, "Licensing").
 - Records: docs/PLAYBOOK.md, "The three reference inputs"; docs/DEVELOPMENT.md,
   "Reference data".
 - Dataset: **HMMS Traffic Signals (2023 Snapshot)** (v0.10.0), ArcGIS item
@@ -621,7 +621,8 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   VTrans, NHDOT and MaineDOT (none stated) are refused without `--accept-terms`. The raw records stay private, as VDOT's do.
 - **For the raters only** (the owner, 2026-12-25: "Use state road data without a license as research
   for rating not distribution"): those four states' records, and city, county and regional files, are
-  set beside the roads to rate by `rating_records` (docs/OPERATIONS.md). They never reach the map, its popups or the data release.
+  set beside the roads to rate by `rating_records` (docs/OPERATIONS.md). They never reach a column of the data
+  release, which links them; a Why note may cite one.
 
 ## NOAA tide predictions (the beach path)
 

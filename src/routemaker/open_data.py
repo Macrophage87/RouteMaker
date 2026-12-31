@@ -654,6 +654,19 @@ LINKED_NOT_INCLUDED: tuple[tuple[str, str, str], ...] = (
     ),
 )
 
+# The same sources in the same order, for `sources.csv`: (state, publisher, use, license).
+LINKED_TERMS: tuple[tuple[str, str, str, str], ...] = (
+    ("MD", "MDOT SHA", "counts", "Maryland iMAP terms"),
+    ("MD", "MDOT SHA", "comparison with our ratings", "Maryland iMAP terms"),
+    ("MD", "MDOT SHA", "scenic roads", "Maryland iMAP terms"),
+    ("PA", "PennDOT", "speeds, lanes, counts", "none stated"),
+    ("DE", "DelDOT", "speeds, lanes, counts", "none stated"),
+    ("WV", "WVDOH", "speeds, lanes, counts", "disclaimer only"),
+    ("VA", "Arlington County", "comparison with our ratings", "not confirmed"),
+    ("", "Capital Bikeshare", "popular corridors", "forbids handing the data on as a dataset"),
+    ("", "Several agencies", "live closures in the app", "each agency's own"),
+)
+
 ODBL_URL = "https://opendatacommons.org/licenses/odbl/1-0/"
 # Every source whose data is in the files: (publisher, what of it, license, link).
 INCLUDED: tuple[tuple[str, str, str, str], ...] = (
@@ -677,14 +690,14 @@ INCLUDED: tuple[tuple[str, str, str, str], ...] = (
     ),
     (
         "Montgomery County Planning Department",
-        "Bicycle Level of Traffic Stress",
+        "Bicycle Level of Traffic Stress, Rustic Roads",
         "open, with attribution",
         "https://www.arcgis.com/home/item.html?id=fb903d1ffbc84b219bdb47629bd02b82",
     ),
     (
         "VDOT",
         "traffic volume, posted speed limits and lanes",
-        "open portal, no restrictions stated",
+        "open portal; its disclaimer says the files are for the official business of Virginia",
         "https://www.virginiaroads.org/",
     ),
     (
@@ -730,6 +743,12 @@ INCLUDED: tuple[tuple[str, str, str, str], ...] = (
         "https://www.arcgis.com/home/item.html?id=b7f8cb2a84ee42c4bab76549a5d6ec86",
     ),
     (
+        "Wilderness Connect, University of Montana",
+        "federal wilderness, where bikes are not allowed",
+        "free for any use, credit requested",
+        "https://wilderness.net/",
+    ),
+    (
         "U.S. Census Bureau",
         "urban areas and homes",
         "U.S. public domain",
@@ -769,7 +788,12 @@ SOURCE_COLUMNS = ("included", "state", "publisher", "name", "use", "license", "l
 def source_rows(states: Iterable[str]) -> list[tuple[str, ...]]:
     """Every source as `SOURCE_COLUMNS`: those in the files, then those only linked."""
     rows = [("yes", "", who, what, "", terms, url) for who, what, terms, url in INCLUDED]
-    rows += [("no", "", "", name, why, "", url) for name, url, why in LINKED_NOT_INCLUDED]
+    rows += [
+        ("no", state, publisher, name, use, terms, url)
+        for (name, url, _), (state, publisher, use, terms) in zip(
+            LINKED_NOT_INCLUDED, LINKED_TERMS, strict=True
+        )
+    ]
     rows += [("no", *(row[key] for key in SOURCE_COLUMNS[1:])) for row in linked_sources(states)]
     return rows
 

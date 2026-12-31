@@ -21,7 +21,7 @@ The areas are whole counties (geodata/metro-areas.geojson, scripts/build_metro_a
 road is in the one area it starts in, each junction and rack in the one it stands in; a rating
 row or trail that crosses into another area is in both, each with its own part.
 
-The zips are what goes on the GitHub data release (the owner, 2026-11-05: "GitHub
+The zips and sources.csv are what goes on the GitHub data release (the owner, 2026-11-05: "GitHub
 Releases"); uploading is the owner's step, after seeing the files.
 """
 
