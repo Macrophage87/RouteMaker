@@ -253,10 +253,10 @@ WHICH_RATING = f"""  <section>
       with the reasons in the road panel's Why line. This includes the
       <a href="#review">2026 review of every road</a>, roads rated again when their facts change or riders
       answer a survey spot on them, and corrections made by hand.</li>
-      <li><strong>An estimate from the LTS tables.</strong> Where no rater has rated a road yet, its level is
+      <li><strong>An estimate.</strong> Where no rater has rated a road yet, its level is
       estimated from OpenStreetMap {c("osm")} and
       street facts with the published tables the raters start from, described below, the same way on both
-      sides of every county and state line.{next_map("0.56.0", " From the next map update, most streets take our trained model's estimate instead, and the road panel says so.", " Most streets take our trained model's estimate instead, and the road panel says so.")}</li>
+      sides of every county and state line.{next_map("0.56.0", " From the next map update, most streets take our trained model's estimate instead.", " Most streets take our trained model's estimate instead, and the road panel says so.")}</li>
     </ol>
     <p>Montgomery County Planning's Bicycle Level of Traffic
     Stress {c("moco_lts")}, DDOT's Bicycle Level of Traffic Stress in the

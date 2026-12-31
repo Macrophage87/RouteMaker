@@ -30,9 +30,9 @@ def way(way_id: int, tags: dict):
     return SimpleNamespace(osm_id=way_id, tags=tags, coordinates=line)
 
 
-def estimate(rated: dict, tags: dict, urban=(1,)) -> int:
+def estimate(rated: dict, tags: dict, urban=(1,), pinned=()) -> int:
     ways = [way(i, tags) for i in rated]
-    return street_estimates.apply(ways, rated, {}, set(urban), {})
+    return street_estimates.apply(ways, rated, {}, set(urban), {}, set(pinned))
 
 
 def test_the_reader_gives_lightgbms_own_answers() -> None:
@@ -96,6 +96,27 @@ def test_a_rated_street_a_path_and_a_rule_of_its_own_are_left_alone() -> None:
         got = {1: rated}
         assert estimate(got, tags) == 0
         assert got[1] is rated
+    # A floor of ours that the formula already met leaves no mark on the result.
+    assert estimate({1: plain}, QUIET, pinned=(1,)) == 0
+    curated = replace(plain, rule="bike lane, narrow; curated lane at 3 lanes: LTS 4")
+    assert estimate({1: curated}, QUIET) == 0
+
+
+def test_a_way_whose_nodes_have_no_place_is_passed_over() -> None:
+    got = {1: classify(QUIET, urban=True)}
+    nowhere = SimpleNamespace(osm_id=1, tags=QUIET, coordinates=[])
+    assert street_estimates.apply([nowhere], got, {}, {1}, {}) == 0
+
+
+def test_a_traffic_estimate_changes_how_sure_the_model_is_and_never_the_level() -> None:
+    got = {1: classify(BUSY, urban=True)}
+    estimate(got, BUSY)
+    before = got[1]
+    traffic = {1: {"aadt": 24000, "low": 18000, "high": 30000}, 2: {"aadt": 5}}
+    street_estimates.with_traffic([way(1, BUSY), way(2, BUSY)], got, {}, {1}, {}, traffic)
+    assert (got[1].tier, got[1].half) == (before.tier, before.half)
+    assert got[1].estimate_miss != before.estimate_miss
+    assert 2 not in got
 
 
 def test_the_rural_floor_stands_over_the_models_level(monkeypatch) -> None:

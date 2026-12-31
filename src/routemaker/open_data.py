@@ -503,9 +503,9 @@ FIELD_NOTES = {
     "ordinal": "The segment's place along its way, from 0 (ways are cut at junctions).",
     "lts": "Level of traffic stress: 1 (calmest) to 4.5 in half steps, 5 = Avoid.",
     "lts_text": "The level in words: 'LTS 2.5' or 'Avoid'.",
-    "rated_by": "How the level was set (formula and its rules; owner or community, a "
-    "reviewed rating row; reviewed, a level the review kept), then whether each agency that "
-    "rates the road agrees or differs.",
+    "rated_by": "How the level was set (formula and its rules; our trained model's estimate; owner "
+    "or community, a reviewed rating row; reviewed, a level the review kept), then whether each "
+    "agency that rates the road agrees or differs.",
     "why": "The reviewed note the map shows for the road, where there is one; agency figures "
     "in it are cited.",
     "rule": "The formula's rule for the level, in words (blank where the review kept a level "

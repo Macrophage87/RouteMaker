@@ -889,7 +889,14 @@ def test_many_changes_go_in_a_thread_under_the_summary(changed, settings, monkey
 
     checked()
     drafts = [agreed(changed, key=f"k{i}", level="5", why="x" * 190) for i in range(20)]
-    run = night(changes=drafts, rated=30, disputed=4, later=900, usd=1.5, month_usd=12.0)
+    run = night(
+        changes=drafts,
+        rated=30,
+        disputed=4,
+        left={"over the nightly limits": 900, "x": 0},
+        usd=1.5,
+        month_usd=12.0,
+    )
     discord, naps = Discord(monkeypatch, settings), []
     assert rating_feed.post(run, changed, NOW, sleep=naps.append)
     paths = [path for path, _ in discord.posts]
@@ -897,6 +904,7 @@ def test_many_changes_go_in_a_thread_under_the_summary(changed, settings, monkey
     assert set(paths[2:]) == {"/channels/77/messages"} and 1 < len(paths[2:]) < 5
     assert discord.posts[0][1]["content"].endswith(
         "30 roads rated, 20 changed level, 4 disputed, 900 left for later nights.\n"
+        "Left: 900 over the nightly limits.\n"
         "$1.50 tonight, $12.00 this month."
     )
     assert sum(b["content"].count("→ Avoid") for _, b in discord.posts[2:]) == 20
@@ -1463,7 +1471,9 @@ def test_a_new_street_is_rated_without_the_models_level_and_applied(segment_sche
     draft = RerateDraft.objects.get()
     assert (draft.source, draft.old_step) == ("estimated", 2.0)
     assert draft.status == RerateDraft.Status.APPLIED
-    assert live_row(schema, WAY)["stress_tier"] == 3
+    row = live_row(schema, WAY)
+    assert row["stress_tier"] == 3
+    assert row["stress_computed_tier"] is None, "the model's level is not the formula's"
     assert "no rater had read it" in agent.export([draft], "2027-01-01")["groups"][0]["reason"]
     # On the map as the rater's now, so it is not listed again.
     assert agent.estimated_streets(schema, set()) == []
@@ -1486,6 +1496,34 @@ def test_changed_roads_go_in_the_models_order(segment_schemas) -> None:
             reason="Facts changed since rated: count 100 -> 200 a day",
         )
     assert [r.way for r in agent.changed_roads(schema)] == [2, 1]
+
+
+@db
+def test_the_nightly_order_reads_a_speed_from_openstreetmap(segment_schemas) -> None:
+    """Two uncounted streets alike but for the posted speed, its source unsaid."""
+    from core import rerate_triage
+
+    schema, _ = segment_schemas
+    for way, speed in ((1, 25), (2, 50)):
+        make_segment(schema, way, 2, road_speed_mph=speed, road_lanes=1, road_urban=True)
+    miss = rerate_triage.likely_misses(schema, {1: ("secondary", 2.0), 2: ("secondary", 2.0)})
+    assert miss[2] > miss[1]
+
+
+@db
+def test_a_survey_on_an_unread_street_does_not_tell_the_rater_the_models_level(
+    segment_schemas, monkeypatch, tmp_path
+) -> None:
+    schema, _ = segment_schemas
+    unread(schema, WAY, 2, 0.1)
+    spots = tmp_path / "spots.json"
+    spots.write_text(json.dumps({"spots": [{"id": "s1", "point_way": WAY, "road": "Oak"}]}))
+    monkeypatch.setattr(survey_spots, "SPOTS_FILE", spots)
+    SurveyAnswer.objects.create(spot_id="s1", day=NOW.date(), answers={"feel": "ok"})
+    claude = Claude(RATED, AGREE)
+    agent.run(client=claude, get_json=osm(), now=NOW)
+    asked = claude.asked[0]["messages"][0]["content"]
+    assert agent.UNREAD in asked and "Level now" not in asked and "estimated by" not in asked
 
 
 def test_the_table_still_orders_what_the_model_cannot_read() -> None:

@@ -33,10 +33,11 @@ logger = logging.getLogger(__name__)
 
 # The formula's own rules for a road with cars.
 PLAIN = ("mixed traffic", "bike lane", "paved shoulder")
+CURATED_LANE = "curated lane at"
 METRES_PER_MILE = 1609.344
 
 
-def _group(way, tags: Mapping[str, str], rated: StressResult, urban: bool, census) -> dict:
+def _group(way, tags: Mapping[str, str], rated: StressResult, urban: bool, census, traffic) -> dict:
     """The street as `core.rating_export` lists one for the model."""
     place = setting.panel_columns(census)
     speed_from = dict(rated.attr_sources).get("maxspeed")
@@ -68,6 +69,8 @@ def _group(way, tags: Mapping[str, str], rated: StressResult, urban: bool, censu
     }
     if rated.volume_aadt is not None:
         group["count_per_day"] = {"median": rated.volume_aadt}
+    elif traffic:
+        group["count_estimate"] = traffic
     if place["setting_sq_mi"]:
         group["homes_per_sq_mi"] = place["setting_homes"] / place["setting_sq_mi"]
         group["jobs_per_sq_mi"] = place["setting_jobs"] / place["setting_sq_mi"]
@@ -80,19 +83,25 @@ def apply(
     tags_of: Mapping[int, Mapping[str, str]],
     urban_ways: Collection[int],
     setting_by_way: Mapping[int, list],
+    pinned: Collection[int] = (),
 ) -> int:
-    """Put the model's level on each street only the formula has rated; returns how many."""
+    """Put the model's level on each street only the formula has rated; returns how many.
+    `pinned`: the ways with a row of ours, a floor the formula already met among them."""
     model = street_model.model()
     found = 0
     for way in ways:
         rated = stress_by_way.get(way.osm_id)
         if rated is None or rated.adjustment is not None or not rated.rule.startswith(PLAIN):
             continue
+        # The owner's lane level (`bike_lanes`); and a way whose nodes have no place.
+        if way.osm_id in pinned or CURATED_LANE in rated.rule or len(way.coordinates) < 2:
+            continue
         tags = tags_of.get(way.osm_id, way.tags)
         if not model.reads(tags.get("highway")):
             continue
         urban = way.osm_id in urban_ways
-        chances = model.chances(_group(way, tags, rated, urban, setting_by_way.get(way.osm_id)))
+        census = setting_by_way.get(way.osm_id)
+        chances = model.chances(_group(way, tags, rated, urban, census, None))
         level = street_model.best_level(chances)
         # The formula's reasons ("a main road, so rated at least this") are not the model's.
         read_as = ", ".join(rated.rule.split(", ")[:2])
@@ -108,3 +117,26 @@ def apply(
         found += 1
     logger.info("streets no rater has read, given the trained model's level: %d", found)
     return found
+
+
+def with_traffic(
+    ways: Iterable,
+    stress_by_way: dict[int, StressResult],
+    tags_of: Mapping[int, Mapping[str, str]],
+    urban_ways: Collection[int],
+    setting_by_way: Mapping[int, list],
+    traffic: Mapping[int, dict],
+) -> None:
+    """How far off each estimate may be, again, now that the uncounted roads have their traffic
+    estimates (made after every level is set, so none sets one). The level stays."""
+    model = street_model.model()
+    for way in ways:
+        rated = stress_by_way.get(way.osm_id)
+        if way.osm_id not in traffic or getattr(rated, "estimate_miss", None) is None:
+            continue
+        tags = tags_of.get(way.osm_id, way.tags)
+        census, urban = setting_by_way.get(way.osm_id), way.osm_id in urban_ways
+        group = _group(way, tags, rated, urban, census, traffic[way.osm_id])
+        level = int(rated.tier) + (0.5 if rated.half else 0.0)
+        miss = street_model.expected_miss(model.chances(group), level)
+        stress_by_way[way.osm_id] = replace(rated, estimate_miss=round(miss, 3))

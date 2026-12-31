@@ -76,6 +76,8 @@ from pathlib import Path
 from django.db import connection, transaction
 from django.utils import timezone
 
+from routemaker.stress import ESTIMATED_RULE
+
 from . import (
     closure_agent,
     rated_facts_live,
@@ -252,14 +254,16 @@ class Road:
     places: str | None = None
     # What asking about it is worth (`rerate_triage.worth`): the most first.
     worth: float = 0.0
+    # Its level on the map is the trained model's: the rater is not told it.
+    unread: bool = False
 
     def text(self) -> str:
         lines = [f"Road: {self.name or 'unnamed'} (OpenStreetMap way {self.way}"]
         if len(self.ways) > 1:
             lines[0] += f" and {len(self.ways) - 1} more ways of the same stretch"
         lines[0] += ")."
-        if self.source == RerateDraft.Source.ESTIMATED:
-            lines.append(UNREAD)  # and not the model's level: the rater's is to be its own
+        if self.unread:
+            lines.append(UNREAD)
         elif self.old_step is not None:
             lines.append(f"Level now: {self.old_step:g}.")
         if self.old_why:
@@ -443,7 +447,7 @@ def note_problem(level: str, why: str) -> str | None:
 
 
 # A street only the model has rated is read where the model expects a rater to differ by this much
-# or more: about the least certain fifth of streets (our default).
+# or more: about the least certain tenth of streets (our default).
 ESTIMATE_MISS_MIN = 0.3
 
 # --- Finding the roads ---------------------------------------------------------------------
@@ -525,8 +529,6 @@ def changed_roads(schema: str) -> list[Road]:
 def estimated_streets(schema: str, done: set) -> list[Road]:
     """The streets no rater has read, with the trained model's level (`pipeline.street_estimates`),
     that it is least sure of and no draft has answered; the most worth asking about first."""
-    from routemaker.stress import ESTIMATED_RULE
-
     from . import segment_info
 
     if "estimate_miss" not in segment_info.live_columns(schema):
@@ -555,6 +557,7 @@ def estimated_streets(schema: str, done: set) -> list[Road]:
             changed="",
             facts=[],
             worth=rerate_triage.worth("", step, metres, miss),
+            unread=True,
         )
         for way, name, step, miss, metres in rows
     ]
@@ -629,6 +632,7 @@ def survey_roads(schema: str, today, done: set) -> list[Road]:
                     ways=group,
                     name=str(spot.get("road") or ""),
                     old_step=live[0]["step"] if live else None,
+                    unread=bool(live) and ESTIMATED_RULE in str(live[0]["rule"] or ""),
                     old_why=_old_why(_pinned(way))
                     or (str(spot.get("why") or "") if n == 0 else ""),
                     changed="riders answered the survey at this spot"
@@ -878,8 +882,11 @@ def _run(client, get_json, now: datetime, clock, sleep, tally: Tally) -> str:
             capped += 1
             continue
         if road.source != RerateDraft.Source.SURVEY:
-            if str(road.way) in until or osm_reads >= OSM_READS_PER_NIGHT:
+            if str(road.way) in until:
                 waiting += 1
+                continue
+            if osm_reads >= OSM_READS_PER_NIGHT:
+                capped += 1
                 continue
             if osm_reads:
                 sleep(OSM_GAP_S)
@@ -895,7 +902,7 @@ def _run(client, get_json, now: datetime, clock, sleep, tally: Tally) -> str:
             road.name = road.name or osm_name
             road.old_why = _old_why(_pinned(road.way))
         road.facts = stress_review._facts_of(schema, road.way)
-        if road.source == RerateDraft.Source.ESTIMATED:
+        if road.unread:
             road.facts = [f for f in road.facts if f.get("label") not in ("Level", "Why")]
         if misses < PLACES_TRIES:  # a server that is down would use up the run's time
             try:
@@ -910,7 +917,11 @@ def _run(client, get_json, now: datetime, clock, sleep, tally: Tally) -> str:
         job = {"roads": picked}
         finish()
     save()
-    tally.later = waiting + capped + len(job["roads"])
+    tally.left = {
+        f"waiting out the {SETTLE_DAYS} days after a map edit": waiting,
+        "over the nightly limits": capped,
+        "still being asked about": len(job["roads"]),
+    }
     apply_agreed(schema, now, tally, late)
     week = f" | {week_line(now)}" if now.weekday() == 0 else ""
     often = sum(map(failing, roads))
@@ -1262,7 +1273,9 @@ class Tally:
         self.again = 0
         # For the run's Discord post (core.rating_feed).
         self.changes: list[RerateDraft] = []
-        self.rated = self.disputed = self.failed = self.later = 0
+        self.rated = self.disputed = self.failed = 0
+        # The roads left for later nights, by why.
+        self.left: dict[str, int] = {}
         self.usd = self.month_usd = 0.0
         self.off = False
         self.held: Counter = Counter()

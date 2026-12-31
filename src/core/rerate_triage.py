@@ -9,7 +9,7 @@ hardly move (a new count on a road already at LTS 4) waits behind the others.
 
 The trained rating model says how far a street's level is from what raters would give its facts
 of the day (`likely_misses`; the owner, 2026-12-31). On 4,133 roads re-rated on 2026-12-24 in
-places it never learned from, the first tenth in its order held 65% of the moves of a level or
+places it never learned from, the first tenth in its order held 70% of the moves of a level or
 more, and in the order by what changed (`MOVES`) 51%. `MOVES` still orders what the model cannot
 read: a path, a service road, or a road whose class is not known here.
 """
@@ -80,13 +80,12 @@ def likely_misses(schema: str, streets: Mapping[int, tuple[str, float]]) -> dict
     rater is shown (the highest level, then the first)."""
     from routemaker import street_model
 
-    from . import rating_export, segment_info, stress_review
+    from . import rating_export, segment_info
 
     model = street_model.model()
     ways = [way for way, (highway, _) in streets.items() if model.reads(highway)]
     have = segment_info.live_columns(schema)
     columns = ", ".join(c if c in have else f"NULL AS {c}" for c in rating_export.FACT_COLUMNS)
-    step = stress_review._step_sql(stress_review._columns(schema))
     out = {}
     with connection.cursor() as cursor:
         for start in range(0, len(ways), CHUNK):
@@ -94,14 +93,19 @@ def likely_misses(schema: str, streets: Mapping[int, tuple[str, float]]) -> dict
                 f"SELECT DISTINCT ON (osm_way_id) osm_way_id, {columns}, "
                 "ST_X(ST_StartPoint(geometry)) AS lon, ST_Y(ST_StartPoint(geometry)) AS lat, "
                 f"ST_Length(geometry::geography) AS length_m FROM {schema}.segment "
-                f"WHERE osm_way_id = ANY(%s) ORDER BY osm_way_id, {step} DESC NULLS LAST, ordinal",
+                "WHERE osm_way_id = ANY(%s) "
+                "ORDER BY osm_way_id, stress_tier DESC, stress_half DESC, ordinal",
                 [ways[start : start + CHUNK]],
             )
             names = [column[0] for column in cursor.description]
             for values in cursor.fetchall():
                 row = dict(zip(names, values, strict=True))
                 highway, level = streets[row["osm_way_id"]]
-                chances = model.chances(rating_export.one_street(row, {"highway": highway}))
+                tags = {"highway": highway}
+                if row["road_speed_mph"] is not None:
+                    # The table holds a speed only where one is known: posted, not assumed.
+                    tags["maxspeed"] = f"{row['road_speed_mph']} mph"
+                chances = model.chances(rating_export.one_street(row, tags))
                 out[row["osm_way_id"]] = street_model.expected_miss(chances, level)
     return out
 

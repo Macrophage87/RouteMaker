@@ -35,8 +35,8 @@ Before raters have read a new area, the model is a better first guess than the f
 | Crossing a junction | 84 to 96% | 36 to 54% |
 | Turning left | 92 to 98% | 63 to 76% |
 
-`rate streets --items units.jsonl.gz --out first.jsonl` (or `rate junctions`) writes its levels. They are for us, not the
-map. A suggested way to use them, not yet tried or decided:
+`rate streets --items units.jsonl.gz --out first.jsonl` (or `rate junctions`) writes its levels for us (the
+map build puts its own estimates on streets, below). A suggested way to use them, not yet tried or decided:
 
 1. Raters read the 20% of streets with the highest `_too_calm` figure, those most likely called too calm. In the pilot
    that caught 92% of those misses, but only 6% of the streets rated too harsh.
@@ -55,7 +55,7 @@ automatically, and then added to the queue?" From v0.56.0:
    panel says "estimated by our trained model", and `segment.estimate_miss` holds how far from a rater's level the model
    expects its own to be. The raters', agencies', corridor and special-case levels and the rural floor stand.
 2. **Each night** the re-rate agent (docs/OPERATIONS.md) takes the changed roads, and the new streets with an expected
-   miss of 0.3 or more (about the least certain fifth; our default), in one order: expected miss times length, up to a
+   miss of 0.3 or more (about the least certain tenth; our default), in one order: expected miss times length, up to a
    mile. A changed road keeps its level until a rater has read it again. The rater isn't told the model's level.
 
 Measured on 4,133 roads re-rated on 2026-12-24 in the hidden squares. Share of the moves of a level or more found in the
@@ -64,7 +64,7 @@ first part of the queue:
 | Order | First 10% | First 20% |
 | --- | --- | --- |
 | By what changed (before) | 51% | 60% |
-| By the model, without names, as the nightly job runs it | 65% | 77% |
+| By the model, without names, as the nightly job runs it | 70% | 82% |
 
 The model learned streets only, so a path, sidewalk, service road or bike lane drawn apart from its road is not
 estimated. Both images carry the model and read it in plain Python (`routemaker.street_model`), about 1.5 ms a street, so

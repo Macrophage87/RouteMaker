@@ -4,14 +4,14 @@ GLANCE_STRESS = """<figure id="fig-glance-stress" class="has-narrow">
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 760 240" role="img" aria-labelledby="fig-glance-stress-t fig-glance-stress-d" focusable="false" style="min-width:547px">
 <title id="fig-glance-stress-t">Stress ratings at a glance</title>
-<desc id="fig-glance-stress-d">A road&#x27;s level is our raters&#x27; call from all its data, rider input included; roads not yet rated are estimated from the LTS tables. Montgomery County&#x27;s, DDOT&#x27;s and Maryland SHA&#x27;s ratings are shown beside ours, never used as the level; Maryland SHA&#x27;s 5 means bikes are banned, and closes the road. Each road gets one level: LTS 1, 2, 3, 4, 4.5 or Avoid. The level colors the map and sets what the road costs when a route is chosen.</desc>
+<desc id="fig-glance-stress-d">A road&#x27;s level is our raters&#x27; call from all its data, rider input included; roads not yet rated are estimated. Montgomery County&#x27;s, DDOT&#x27;s and Maryland SHA&#x27;s ratings are shown beside ours, never used as the level; Maryland SHA&#x27;s 5 means bikes are banned, and closes the road. Each road gets one level: LTS 1, 2, 3, 4, 4.5 or Avoid. The level colors the map and sets what the road costs when a route is chosen.</desc>
 <defs><marker id="ah-glance-stress" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <text class="tb" x="10" y="20" text-anchor="start">Who rates the road</text>
 <rect class="bxa" x="10" y="32" width="230" height="42" rx="6"/>
 <text class="tb" x="125.0" y="49.5" text-anchor="middle">1. Raters&#x27; call</text>
 <text class="ts" x="125.0" y="65.5" text-anchor="middle">All the data, rider input</text>
 <rect class="bx" x="10" y="82" width="230" height="42" rx="6"/>
-<text class="tb" x="125.0" y="99.5" text-anchor="middle">2. LTS tables estimate</text>
+<text class="tb" x="125.0" y="99.5" text-anchor="middle">2. An estimate</text>
 <text class="ts" x="125.0" y="115.5" text-anchor="middle">For roads not yet rated</text>
 <rect class="bx" x="10" y="132" width="230" height="42" rx="6"/>
 <text class="tb" x="125.0" y="149.5" text-anchor="middle">Agency ratings</text>
@@ -41,14 +41,14 @@ GLANCE_STRESS = """<figure id="fig-glance-stress" class="has-narrow">
 <div class="fig-narrow">
 <svg viewBox="0 0 320 616" role="img" aria-labelledby="fig-glance-stress-n-t fig-glance-stress-n-d" focusable="false">
 <title id="fig-glance-stress-n-t">Stress ratings at a glance</title>
-<desc id="fig-glance-stress-n-d">A road&#x27;s level is our raters&#x27; call from all its data, rider input included; roads not yet rated are estimated from the LTS tables. Montgomery County&#x27;s, DDOT&#x27;s and Maryland SHA&#x27;s ratings are shown beside ours, never used as the level; Maryland SHA&#x27;s 5 means bikes are banned, and closes the road. Each road gets one level: LTS 1, 2, 3, 4, 4.5 or Avoid. The level colors the map and sets what the road costs when a route is chosen.</desc>
+<desc id="fig-glance-stress-n-d">A road&#x27;s level is our raters&#x27; call from all its data, rider input included; roads not yet rated are estimated. Montgomery County&#x27;s, DDOT&#x27;s and Maryland SHA&#x27;s ratings are shown beside ours, never used as the level; Maryland SHA&#x27;s 5 means bikes are banned, and closes the road. Each road gets one level: LTS 1, 2, 3, 4, 4.5 or Avoid. The level colors the map and sets what the road costs when a route is chosen.</desc>
 <defs><marker id="ah-glance-stress-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <text class="tb" x="10" y="22" text-anchor="start">Who rates the road</text>
 <rect class="bxa" x="10" y="54" width="300" height="54" rx="6"/>
 <text class="tb" x="160.0" y="76.5" text-anchor="middle">1. Raters&#x27; call</text>
 <text class="ts" x="160.0" y="96.5" text-anchor="middle">All the data, rider input</text>
 <rect class="bx" x="10" y="114" width="300" height="54" rx="6"/>
-<text class="tb" x="160.0" y="136.5" text-anchor="middle">2. LTS tables estimate</text>
+<text class="tb" x="160.0" y="136.5" text-anchor="middle">2. An estimate</text>
 <text class="ts" x="160.0" y="156.5" text-anchor="middle">For roads not yet rated</text>
 <rect class="bx" x="10" y="174" width="300" height="54" rx="6"/>
 <text class="tb" x="160.0" y="196.5" text-anchor="middle">Agency ratings</text>
@@ -81,14 +81,14 @@ PRIORITY = """<figure id="fig-priority" class="has-narrow">
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 770 150" role="img" aria-labelledby="fig-priority-t fig-priority-d" focusable="false" style="min-width:554px">
 <title id="fig-priority-t">Which rating wins</title>
-<desc id="fig-priority-d">Two sources of a road&#x27;s rating, in order: our raters&#x27; call from all its data, rider input included; roads not yet rated are estimated from the LTS tables.</desc>
+<desc id="fig-priority-d">Two sources of a road&#x27;s rating, in order: our raters&#x27; call from all its data, rider input included; roads not yet rated are estimated.</desc>
 <defs><marker id="ah-priority" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <rect class="bxa" x="20" y="14" width="500" height="52" rx="6"/>
 <text class="tb" x="270.0" y="36.5" text-anchor="middle">1. The raters&#x27; call</text>
 <text class="ts" x="270.0" y="52.5" text-anchor="middle">All the data, rider input</text>
 <path class="ar" d="M270,66 L270,82" marker-end="url(#ah-priority)"/>
 <rect class="bx" x="56" y="84" width="500" height="52" rx="6"/>
-<text class="tb" x="306.0" y="106.5" text-anchor="middle">2. LTS tables estimate</text>
+<text class="tb" x="306.0" y="106.5" text-anchor="middle">2. An estimate</text>
 <text class="ts" x="306.0" y="122.5" text-anchor="middle">For roads not yet rated</text>
 <text class="tb" x="660" y="40" text-anchor="start">Wins</text>
 <path class="ar" d="M672,50 L672,75" marker-end="url(#ah-priority)"/>
@@ -100,7 +100,7 @@ PRIORITY = """<figure id="fig-priority" class="has-narrow">
 <div class="fig-narrow">
 <svg viewBox="0 0 320 286" role="img" aria-labelledby="fig-priority-n-t fig-priority-n-d" focusable="false">
 <title id="fig-priority-n-t">Which rating wins</title>
-<desc id="fig-priority-n-d">Two sources of a road&#x27;s rating, in order: our raters&#x27; call from all its data, rider input included; roads not yet rated are estimated from the LTS tables.</desc>
+<desc id="fig-priority-n-d">Two sources of a road&#x27;s rating, in order: our raters&#x27; call from all its data, rider input included; roads not yet rated are estimated.</desc>
 <defs><marker id="ah-priority-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <text class="tb" x="10" y="22" text-anchor="start">Wins</text>
 <rect class="bxa" x="44" y="34" width="266" height="80" rx="6"/>
@@ -109,7 +109,7 @@ PRIORITY = """<figure id="fig-priority" class="has-narrow">
 <text class="ts" x="177.0" y="99" text-anchor="middle">rider input</text>
 <path class="ar" d="M177,116 L177,139" marker-end="url(#ah-priority-n)"/>
 <rect class="bx" x="44" y="142" width="266" height="80" rx="6"/>
-<text class="tb" x="177.0" y="167" text-anchor="middle">2. LTS tables estimate</text>
+<text class="tb" x="177.0" y="167" text-anchor="middle">2. An estimate</text>
 <text class="ts" x="177.0" y="187" text-anchor="middle">For roads</text>
 <text class="ts" x="177.0" y="207" text-anchor="middle">not yet rated</text>
 <path class="ar" d="M22,32 L22,218" marker-end="url(#ah-priority-n)"/>

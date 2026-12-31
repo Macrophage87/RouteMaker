@@ -8041,7 +8041,8 @@ Claude credentials (Workload Identity Federation, above), and is off where the w
   A level set or Accepted in home's Review stores the live facts on the road's override row,
   which reaches the beta with the map update, so the road is not listed again until they move.
   From v0.56.0, the streets only the trained model has rated and is least sure of too
-  (`estimated_streets`; from the first map built with it).
+  (`estimated_streets`; from the first map built with it). A disputed one is not in Review: it keeps
+  the model's level, and `manage.py rerate_drafts` lists it.
   Triage (`core.rerate_triage`): the roads whose level is likeliest to change go first, by how far the
   trained model expects the level to be from a rater's, times the length (docs/stress/rating-model.md,
   "New and changed streets"); by what changed where the model can't read the road. Roads listed for
@@ -8155,7 +8156,7 @@ Claude credentials (Workload Identity Federation, above), and is off where the w
   `manage.py rerate_drafts --applied` lists each (way, old -> new, edit).
 - **Posted to Discord** (`core/rating_feed.py`; the owner, 2026-12-22 and 23): one post a run, by
   the closure feed's bot (`CLOSURE_FEED_BOT_TOKEN`), to `RATING_CHANGES_CHANNEL` (default
-  `rating-changes`, or its id): the roads rated and changed, the spend, and a warning where the run
+  `rating-changes`, or its id): the roads rated and changed, those left and why, the spend, and a warning where the run
   or the facts check before it did not finish. Up to `FEW` (5, our default, unmeasured) changes are
   in the post where they fit; more go in a thread under it, or in the channel where the bot may not
   make one. Each gives the road's name or route number, what changed, and the old and new evidence.
