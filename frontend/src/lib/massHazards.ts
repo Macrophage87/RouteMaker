@@ -18,14 +18,15 @@ import { createElement as h, Fragment, type ReactElement } from "react";
 import { MASS_HAZARDS, HAZARD_CASING_EXTRA_PX } from "../massStyle.js";
 import type { MassHazardSpan, RouteResponse } from "./api.ts";
 import { formatMileRange } from "./format.ts";
-import { call, type ReviewAction } from "./suggestions.ts";
+import { tEs } from "./i18n.ts";
+import { call, serverSaid, type ReviewAction } from "./suggestions.ts";
 
 export type HazardLevel = "caution" | "warning";
 
 /** What the legend, the panel and the description say of each level (core/mass_hazards.py LEVEL_WORDS). */
 export const HAZARD_WORDS: Readonly<Record<HazardLevel, string>> = {
-  caution: "Caution: riders had problems here",
-  warning: "Warning: riders had serious problems here",
+  caution: tEs("Caution: riders had problems here"),
+  warning: tEs("Warning: riders had serious problems here"),
 };
 
 /** One approved hazard, as the layer's feature carries it. */
@@ -84,26 +85,35 @@ export function hazardOnPiece(
 export function hazardLegendText(level: HazardLevel): string {
   const style = MASS_HAZARDS.find((s: { level: string }) => s.level === level);
   const pattern = style?.pattern ?? "";
-  return `${HAZARD_WORDS[level]}. ${pattern.charAt(0).toUpperCase()}${pattern.slice(1)} black rails.`;
+  return `${HAZARD_WORDS[level]}. ${tEs(`${pattern.charAt(0).toUpperCase()}${pattern.slice(1)} black rails.`)}`;
 }
 
-export const HAZARD_LEGEND_TITLE = "Rider-marked hazards";
+export const HAZARD_LEGEND_TITLE = tEs("Rider-marked hazards");
 export const HAZARD_LEGEND_NOTE =
-  "Marked by riders, checked by admins. A road marked Avoid shows only Avoid.";
+  tEs("Marked by riders, checked by admins. A road marked Avoid shows only Avoid.");
 
 /** The road panel's line: "Warning: riders had serious problems here. Riders' reason: ...". */
 export function hazardPanelText(hazard: HazardProps): string {
-  return `${HAZARD_WORDS[hazard.level]}. Riders' reason: ${hazard.reason}`;
+  return tEs("{hazard}. Riders' reason: {reason}", { hazard: HAZARD_WORDS[hazard.level], reason: hazard.reason });
 }
 
 /** The road panel's status sentence adds this, so a screen reader hears it with the road. */
 export function hazardSaid(hazard: HazardProps | null): string {
-  return hazard ? `Rider-marked hazard: ${hazard.level_name}.` : "";
+  return hazard ? tEs("Rider-marked hazard: {level}.", { level: tEs(hazard.level_name) }) : "";
 }
+
+/** A road's name as it is; the server's words for one with none in the language in force. */
+const roadSaid = (road: string): string => (road === "an unnamed road" ? tEs("an unnamed road") : road);
 
 /** A hazard on the route, in the directions: "Warning on Oak Street, 0.6 to 0.8 mi (1.0 to 1.3 km): ...". */
 export function hazardLine(span: MassHazardSpan): string {
-  return `${span.level_name} on ${span.road}, ${formatMileRange(span.from_m, span.to_m)}: ${HAZARD_WORDS[span.level].split(": ")[1]}. Riders' reason: ${span.reason}`;
+  return tEs("{level} on {road}, {range}: {what}. Riders' reason: {reason}", {
+    level: tEs(span.level_name),
+    road: roadSaid(span.road),
+    range: formatMileRange(span.from_m, span.to_m),
+    what: HAZARD_WORDS[span.level].split(": ")[1],
+    reason: span.reason,
+  });
 }
 
 /** The directions' block: a heading line and one line a hazard in riding order; empty where none. */
@@ -111,7 +121,7 @@ export function hazardLines(route: Partial<Pick<RouteResponse, "mass_hazards">>)
   const found = route.mass_hazards ?? [];
   if (found.length === 0) return [];
   const n = found.length;
-  return [`${n} rider-marked ${n === 1 ? "hazard" : "hazards"} on this route, in riding order:`, ...found.map(hazardLine)];
+  return [n === 1 ? tEs("1 rider-marked hazard on this route, in riding order:") : tEs("{count} rider-marked hazards on this route, in riding order:", { count: n }), ...found.map(hazardLine)];
 }
 
 /** Said with the route (a polite announcement): "This route passes 2 rider-marked hazards: Warning on Oak Street, ...". */
@@ -119,8 +129,10 @@ export function hazardsSaid(route: Partial<Pick<RouteResponse, "mass_hazards">>)
   const found = route.mass_hazards ?? [];
   if (found.length === 0) return null;
   const n = found.length;
-  const names = found.map((s) => `${s.level_name} on ${s.road}`).join(", ");
-  return `This route passes ${n} rider-marked ${n === 1 ? "hazard" : "hazards"}: ${names}. The directions list ${n === 1 ? "it" : "them"}.`;
+  const names = found.map((s) => tEs("{level} on {road}", { level: tEs(s.level_name), road: roadSaid(s.road) })).join(", ");
+  return n === 1
+    ? tEs("This route passes 1 rider-marked hazard: {names}. The directions list it.", { names })
+    : tEs("This route passes {count} rider-marked hazards: {names}. The directions list them.", { count: n, names });
 }
 
 // ---- The legend's swatches (createElement, so a test renders them) ----
@@ -162,18 +174,18 @@ export function HazardLegend(): ReactElement {
 
 // ---- The road panel's report form (HazardReport.tsx) ----
 
-export const HAZARD_REPORT_TEXT = "Mark a hazard";
-export const HAZARD_REPORT_HEADING = "Mark a hazard for Mass Rides";
-export const HAZARD_LEVEL_LEGEND = "How serious is it?";
-export const HAZARD_REASON_LABEL = "What happened here (required)";
+export const HAZARD_REPORT_TEXT = tEs("Mark a hazard");
+export const HAZARD_REPORT_HEADING = tEs("Mark a hazard for Mass Rides");
+export const HAZARD_LEVEL_LEGEND = tEs("How serious is it?");
+export const HAZARD_REASON_LABEL = tEs("What happened here (required)");
 export const HAZARD_REASON_MAX = 500;
 export const HAZARD_PRIVACY: readonly string[] = [
-  "Nothing changes until an admin reviews it.",
-  "A public poll may share the road and your reason.",
-  "It never shares your name or the spot you clicked.",
-  "Only the Mass Ride map shows hazards.",
+  tEs("Nothing changes until an admin reviews it."),
+  tEs("A public poll may share the road and your reason."),
+  tEs("It never shares your name or the spot you clicked."),
+  tEs("Only the Mass Ride map shows hazards."),
 ];
-export const HAZARD_SEND = "Send hazard report";
+export const HAZARD_SEND = tEs("Send hazard report");
 
 export interface HazardRequest {
   osm_way_id: number;
@@ -187,17 +199,17 @@ export type HazardOutcome = { kind: "sent"; message: string } | { kind: "refused
 
 /** The form's own check before sending: the field and its sentence, or null. */
 export function hazardProblem(level: HazardLevel | null, reason: string): { field: "level" | "reason"; message: string } | null {
-  if (level === null) return { field: "level", message: "Choose Caution or Warning." };
+  if (level === null) return { field: "level", message: tEs("Choose Caution or Warning.") };
   const text = reason.trim();
-  if (!text) return { field: "reason", message: "Say what happened here, in a sentence or two." };
-  if (text.length > HAZARD_REASON_MAX) return { field: "reason", message: `The reason is at most ${HAZARD_REASON_MAX} characters.` };
+  if (!text) return { field: "reason", message: tEs("Say what happened here, in a sentence or two.") };
+  if (text.length > HAZARD_REASON_MAX) return { field: "reason", message: tEs("The reason is at most {max} characters.", { max: HAZARD_REASON_MAX }) };
   return null;
 }
 
 /** POST /api/mass-hazards. */
 export async function sendHazard(origin: string, request: HazardRequest, csrf: string | null, run: Fetch = fetch): Promise<HazardOutcome> {
   const r = await call<{ message: string }>(`${origin}/api/mass-hazards`, { method: "POST", body: JSON.stringify(request) }, csrf, run);
-  return r.ok ? { kind: "sent", message: r.body.message } : { kind: "refused", status: r.status, message: r.message, field: r.field };
+  return r.ok ? { kind: "sent", message: serverSaid(r.body.message) } : { kind: "refused", status: r.status, message: r.message, field: r.field };
 }
 
 // ---- The admin's review (SuggestionReview.tsx with HAZARD_REVIEW) ----
@@ -238,5 +250,5 @@ export async function reviewHazard<T = { message: string; status: string }>(
 /** A report in one line for its heading: "Oak Street: mark as Warning (riders have had serious problems here)". */
 export function hazardReportLine(item: Pick<HazardReportItem, "road" | "level">): string {
   const [name, words] = HAZARD_WORDS[item.level].split(": ");
-  return `${item.road}: mark as ${name} (${words})`;
+  return tEs("{road}: mark as {level} ({what})", { road: item.road, level: name, what: words });
 }
