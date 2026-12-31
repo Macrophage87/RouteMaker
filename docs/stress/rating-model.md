@@ -163,18 +163,21 @@ and neither 18. So expect most second looks to confirm the rating.
   called easy), turning left 98.1% of 9,240 (13 of 3,315). None of these squares is in New York City.
 - **The fourth versions** (2026-12-31) also learned from what our raters read in New York City: 3,617 street groups and
   1,363 junctions. The street model now also reads, from a rating run's local records, a street's width between the curbs, how many
-  sides have parking, and the bike lane the city lists. The map's own records don't carry these. The third version was too harsh
+  sides have parking, and the bike lane the city lists. The third version was too harsh
   on avenues with a protected lane, and too calm at the city's riskier junctions. Each half of the city was tested
   by a model that had learned from the other half:
 
   | Within half a level, New York City | Third version | Fourth version |
   | --- | --- | --- |
-  | Random streets (700) | 98.3% | 99.0% |
+  | Random other streets (700) | 98.3% | 99.0% |
   | Risky streets (2,118) | 80.1% | 95.4% |
   | Their stressful streets called calm | 26 of 260 | 13 of 260 |
   | Crossing (mostly risky junctions) | 85.5% | 97.9% |
   | Turning left | 89.9% | 97.2% |
   | Hard left turns called easy | 24 of 358 | 2 of 358 |
+
+  The street figures need a rating run's local records. Without those three facts, as in a map build, risky streets reach
+  only 83.6% (even trained on them), nearly as harsh as before, though 10 of 260 stressful ones are called calm.
 
   In the older areas' hidden squares nothing changes: 0.3 standard errors for streets, -0.4 for crossing and -0.1 for
   turning left. So our usual rule is not met, and we kept these versions for New York City.
@@ -265,7 +268,7 @@ and neither 18. So expect most second looks to confirm the rating.
 - **Junctions with no road named** are skipped: the model called 1,152 hard crossings easy for want of the crossed road.
 - **Who the raters are.** All the ratings, and the judges in the tests, are Claude models, so agreement with them is not
   proof. The owner calibrated the raters' instructions on roads they know well, in DC and parts of Florida. Nobody
-  checked New York, New Jersey or Pennsylvania on the ground.
+  checked the levels on the ground.
 - **If raters read only the riskiest streets** of an area, those ratings alone are not a fair test or lesson: rate the
   random sample too, and train on both.
 
