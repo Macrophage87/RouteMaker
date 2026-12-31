@@ -2304,9 +2304,9 @@ def undo(actor, ruling_id: int, *, now: datetime | None = None) -> tuple[ReviewR
     return ruling, generation
 
 
-def _facts_of(schema: str, way: int) -> list[dict]:
-    """The road panel's own rows for a way as `schema` holds it: level and rule, speed, lanes
-    and count with their sources, facility."""
+def _facts_of(schema: str, way: int, level: bool = True) -> list[dict]:
+    """The road panel's own rows for a way as `schema` holds it: level and rule (unless `level`
+    is False), speed, lanes and count with their sources, facility."""
     if not _table_exists(schema):
         return []
     columns = _columns(schema)
@@ -2323,7 +2323,7 @@ def _facts_of(schema: str, way: int) -> list[dict]:
         return []
     row = dict(zip(names, found, strict=True))
     return (
-        segment_info.stress_rows(row)
+        (segment_info.stress_rows(row) if level else [])
         + segment_info.traffic_rows(row)
         + segment_info.riding_rows(row)
     )

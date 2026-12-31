@@ -8046,7 +8046,9 @@ night at 07:41 UTC; `core.rerate_agent`) runs on the beta's worker with the clos
 Claude credentials (Workload Identity Federation, above), and is off where the worker has none.
 
 - **What it re-rates.** Every road in Review's "Facts changed since rated" queue that nobody has
-  ruled on, and every survey spot with a new answer. Review's lists and rulings live on the
+  ruled on, every survey spot with a new answer, and (v0.56.0) every bike lane or side path beside
+  a busy road that no rater has rated, such as one new in OpenStreetMap: up to 50 of those lanes a
+  night go ahead of the changed roads (our default, unmeasured). Review's lists and rulings live on the
   home host only (never shipped); the beta's queue is filled each night by the check below
   (on there since 2026-12-22; before, `RATED_FACTS_CHECK_OFF` left the agent nothing to rate).
   A level set or Accepted in home's Review stores the live facts on the road's override row,
@@ -8134,7 +8136,8 @@ Claude credentials (Workload Identity Federation, above), and is off where the w
   request; the checks print the count and an estimate from one timed request.
 - **Rating.** Claude Opus 5.5 gets the lean brief (docs/stress/briefs/RATER-BRIEF-LEAN.md, which
   the api image carries for this) and the road: its level and the reason it was given, what
-  changed, the road panel's facts from the live table, and riders' answers. A second ask, the
+  changed, the road panel's facts from the live table, and riders' answers. For a new
+  bike lane it is told the road beside it instead of a level. A second ask, the
   skeptic, checks the answer. Both are blind to agency ratings.
 - **Batches (v0.53.0).** The owner, 2026-12-27: "Also do a batch submission". A night's roads are
   asked as two batches (Message Batches API, half price; `core.rerate_batch`), one for the raters
