@@ -522,6 +522,27 @@ def active(zone: Zone, at: datetime) -> bool:
     return now_min >= first or now_min < last
 
 
+def soon(zone: Zone, now: datetime) -> str | None:
+    """ "today" or "tomorrow" where a closure not in force now next starts later that day, in the
+    region's time (the owner, 2026-12-31: "a different icon and color for a closure that would be
+    either later that day or the next one"); None for any other. A daily one's hours count, so
+    tonight's of a week of nights is "today"."""
+    if active(zone, now):
+        return None
+    today = _local(now).date()
+    for word, day in (("today", today), ("tomorrow", today + timedelta(days=1))):
+        opens = zone.start
+        if zone.daily is not None:
+            opens = datetime.combine(day, time(*zone.daily[:2]), _local(now).tzinfo)
+            if zone.start is not None:
+                opens = max(opens, zone.start)
+        if opens is None:
+            return None
+        if opens > now and _local(opens).date() == day and active(zone, opens):
+            return word
+    return None
+
+
 # --- Geometry on a local plane -------------------------------------------------
 
 

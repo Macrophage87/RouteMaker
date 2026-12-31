@@ -699,6 +699,57 @@ class TestAreaClosures:
         zone = next(z for z in plan.excluded if z.winter)
         assert wz.Zone.from_json(zone.to_json()).winter
 
+    def test_closures_later_today_or_tomorrow_are_marked_and_only_when_asked(
+        self, monkeypatch
+    ) -> None:
+        """The owner, 2026-12-31: "put a different icon and color for a closure that would be
+        either later that day or the next one"."""
+        from datetime import datetime
+
+        from core import api
+        from routemaker import ridetime
+
+        def at(day: int, hour: int = 0) -> datetime:
+            return datetime(2026, 10, day, hour, tzinfo=ridetime.ZONE)
+
+        def zone(zone_id: str, start, end, kind=wz.CLOSED, source="reviewer", daily=None):
+            line = ((LON, LAT), (LON + 0.002, LAT))
+            return wz.Zone(
+                zone_id, source, kind, 60.0, line, "Oak St", None, start, end, daily=daily
+            )
+
+        zones = (
+            zone("on", at(22), at(24)),
+            zone("tonight", at(23, 21), at(24, 5), source="mpd"),
+            zone("nights", at(20, 21), at(30, 5), source="md", daily=(21, 0, 5, 0)),
+            zone("event", at(24), at(25)),
+            zone("lane", at(24), at(25), kind=wz.LANE),
+            zone("later", at(25), at(26)),
+            zone("over", at(20), at(21)),
+            zone("works", at(24), at(25), kind=wz.PENALTY, source="md"),
+            zone("permit", at(24), at(25), source="dc"),
+        )
+        monkeypatch.setattr(workzones, "snapshot", lambda: workzones.Snapshot(zones, {}))
+        box = (LON - 0.01, LAT - 0.01, LON + 0.01, LAT + 0.01)
+        assert [r["id"] for r in workzones.area_rows(box, now=at(23, 12))] == ["on"]
+        rows = workzones.area_rows(box, now=at(23, 12), soon=True, permits=True)
+        assert {r["id"]: r.get("soon") for r in rows} == {
+            "on": None,
+            "tonight": "today",
+            "nights": "today",
+            "event": "tomorrow",
+            "lane": "tomorrow",
+        }
+        assert rows[0]["id"] == "on"  # those in force first
+        event = next(r for r in rows if r["id"] == "event")
+        assert (event["when_text"], event["effect_text"]) == ("Closed tomorrow", "Open until then.")
+        assert api.ClosureOut(**event).soon == "tomorrow"
+        # A week of nights: in force at night; on its last morning no more of it is to come.
+        nights = zones[2]
+        assert wz.soon(nights, at(23, 22)) is None
+        assert wz.soon(nights, at(30, 6)) is None
+        assert wz.soon(nights, at(19, 12)) == "tomorrow"
+
     def test_construction_is_orange_and_permits_only_when_asked(self, monkeypatch) -> None:
         from datetime import UTC, datetime
 

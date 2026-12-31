@@ -3484,6 +3484,9 @@ class ClosureOut(Schema):
         )
     )
     winter: bool = Field(default=False, description="Closed only because it is winter.")
+    soon: Literal["today", "tomorrow"] | None = Field(
+        default=None, description="Open now, and closes later today or tomorrow (`soon` asked)."
+    )
     title: str = Field(
         description='What is closed: "Constitution Avenue NW closed, 14th St to 18th St".'
     )
@@ -12485,6 +12488,10 @@ class AreaClosuresIn(Schema):
             " closures switch); off by default."
         ),
     )
+    soon: bool = Field(
+        default=False,
+        description="Also closures that start later today or tomorrow, each marked `soon`.",
+    )
 
 
 class AreaClosuresOut(Schema):
@@ -12508,7 +12515,9 @@ def closures_map(request, params: Query[AreaClosuresIn], response: HttpResponse)
         box = work_zones.parse_area(params.bbox)
     except ValueError as error:
         return Status(400, {"error": str(error)})
-    return Status(200, {"closures": work_zones.area_rows(box, permits=params.permits)})
+    return Status(
+        200, {"closures": work_zones.area_rows(box, permits=params.permits, soon=params.soon)}
+    )
 
 
 class RatedJunctionsIn(Schema):

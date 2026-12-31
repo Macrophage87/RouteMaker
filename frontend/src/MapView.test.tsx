@@ -439,6 +439,17 @@ test("a winter closure has its own sign, there only zoomed in, and zooming out l
   assert.match(document.activeElement?.getAttribute("aria-label") ?? "", /^Bike lane blocked: Lane St/);
 });
 
+test("a closure starting tomorrow has a violet clock sign, not the red barrier (Stephen, 2026-12-31)", async () => {
+  const event = { id: "reviewer-57-0", source: "reviewer", source_name: "mpdc.dc.gov", url: null, kind: "closed", severity: "red", soon: "tomorrow", title: "L Street NW: closed", road: null, when_text: "Closed tomorrow", start: null, end: null,
+    effect: "none", delay_s: null, effect_text: "Open until then.", can_bypass: false, bypassed: false, from_m: null, to_m: null, point: [-77.023, 38.904], line: [] };
+  const screen = await render(<MapView {...propsWith({ route: { ...ROUTE, bikeshare: null, transit: null, work_zones: { closures: [event] } } })} />);
+  assert.equal(screen.container.querySelector("button.closure-red"), null);
+  const sign = screen.container.querySelector<HTMLButtonElement>("button.closure-soon")!;
+  assert.match(sign.innerHTML, /#6d28d9/);
+  await click(sign);
+  assert.match([...document.querySelectorAll(".closure-card")].at(-1)!.textContent!, /^Road closes tomorrowL Street NWOpen until then\.Source/);
+});
+
 test("a closed stretch's line has a white casing, and a winter one's line and casing come at the same zoom as its sign", async () => {
   await render(<MapView {...propsWith({})} />);
   const map = maps[maps.length - 1];

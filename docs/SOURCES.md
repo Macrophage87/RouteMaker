@@ -1493,7 +1493,8 @@ advisories, is read by hand (below). They feed the same closure model as the wor
 zones: on the route's map (a red closed stretch, amber for a blocked bike lane, a park marker),
 in the route's words, and in the closure check (`POST /api/closures/check`). From v0.12.0 the map
 also shows the closures in force now in its view with no route (`GET /api/closures/map`: red
-closed, orange for a blocked bike lane or a rideable work zone, gone once past their end), and
+closed, orange for a blocked bike lane or a rideable work zone, gone once past their end; from v0.56.0
+also violet with a clock for one that starts later today or tomorrow, `soon=true`), and
 DDOT's permits and planned work there only with Plan's Potential closures switch on. None of the four fed
 hosts was reachable from the cloud container this was built in; the readers were built on saved
 sample pages (`tests/data/closures`), and docs/OPERATIONS.md, "DC closures", has the first check.

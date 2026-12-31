@@ -185,6 +185,7 @@ import { openMapCard, stopCards } from "./app/mapOverlay.ts";
 import { avoidMarkerSvg } from "./lib/avoidIcon.ts";
 import {
   CLOSED_RED,
+  SOON_VIOLET,
   WINTER_SLATE,
   CLOSURE_CARD_CLOSE,
   LANE_AMBER,
@@ -1722,7 +1723,7 @@ export function MapView(props: Props) {
         source: CLOSURE_SOURCE,
         filter: ["all", CLOSURE_SHOWN, ["==", ["get", "maybe"], 0]],
         layout: { "line-join": "round", "line-cap": "round" },
-        paint: { "line-color": ["match", ["get", "severity"], "amber", LANE_AMBER, CLOSED_RED], "line-width": closeIn(5) },
+        paint: { "line-color": ["match", ["get", "severity"], "amber", LANE_AMBER, "soon", SOON_VIOLET, CLOSED_RED], "line-width": closeIn(5) },
       });
       map.addLayer({
         id: "closure-line-maybe",
@@ -1730,7 +1731,7 @@ export function MapView(props: Props) {
         source: CLOSURE_SOURCE,
         filter: ["==", ["get", "maybe"], 1],
         layout: { "line-join": "round", "line-cap": "butt" },
-        paint: { "line-color": ["match", ["get", "severity"], "amber", LANE_AMBER, CLOSED_RED], "line-width": closeIn(5), "line-dasharray": [2, 1.2] },
+        paint: { "line-color": ["match", ["get", "severity"], "amber", LANE_AMBER, "soon", SOON_VIOLET, CLOSED_RED], "line-width": closeIn(5), "line-dasharray": [2, 1.2] },
       });
       closuresUnder(map, labelHomes.current.size > 0);
       // Under the route (before its casing), so the circle's tint never covers the line.
@@ -3065,9 +3066,9 @@ export function MapView(props: Props) {
         const item = group[0];
         const possible = item.effect === "possible";
         const element = button(
-          `closure-marker closure-${item.bypassed ? "bypassed" : item.severity}${possible ? " closure-possible" : item.winter ? " closure-winter" : ""}`,
+          `closure-marker closure-${item.bypassed ? "bypassed" : item.soon ? "soon" : item.severity}${possible ? " closure-possible" : item.winter ? " closure-winter" : ""}`,
           closuresMarkerName(group),
-          item.bypassed ? bypassedMarkSvg() : possible ? possibleBarrierSvg(item.severity) : item.winter ? winterClosedSvg() : barrierSvg(item.severity),
+          item.bypassed ? bypassedMarkSvg() : item.soon ? soonClosedSvg() : possible ? possibleBarrierSvg(item.severity) : item.winter ? winterClosedSvg() : barrierSvg(item.severity),
           group.length,
         );
         element.addEventListener("click", (event) => {
@@ -3949,6 +3950,19 @@ function barrierSvg(severity: "red" | "amber"): string {
     `<rect x="5" y="9" width="18" height="7" rx="1" fill="${colour}"/>` +
     '<path d="M8 9l-3 7M13 9l-3 7M18 9l-3 7M23 9l-3 7" stroke="#ffffff" stroke-width="2"/>' +
     `<path d="M8 16v6M20 16v6" stroke="${colour}" stroke-width="2"/>` +
+    "</svg>"
+  );
+}
+
+/** Closes later today or tomorrow: a clock over the barrier's board, in violet, told apart by shape as well as color. */
+function soonClosedSvg(): string {
+  return (
+    '<svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true" focusable="false">' +
+    `<circle cx="14" cy="14" r="13" fill="#ffffff" stroke="${SOON_VIOLET}" stroke-width="2"/>` +
+    `<circle cx="14" cy="10.8" r="6" fill="none" stroke="${SOON_VIOLET}" stroke-width="1.8"/>` +
+    `<path d="M14 7.3v3.7l2.4 1.5" stroke="${SOON_VIOLET}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>` +
+    `<rect x="7" y="19.4" width="14" height="4" rx="1" fill="${SOON_VIOLET}"/>` +
+    '<path d="M11 19.4l-2 4M15 19.4l-2 4M19 19.4l-2 4" stroke="#ffffff" stroke-width="1.4"/>' +
     "</svg>"
   );
 }
