@@ -85,7 +85,7 @@ CATALOG: dict[str, str] = {
     "At {where}: walk your bike here, for {ft} ft ({m} m).": "Sa {where}: maglakad at akayin ang bike dito, nang {ft} ft ({m} m).",
     "the busy road": "matrapik na kalsada",
     "At {where}: walk your bike on the sidewalk along {road} for {distance}, about {minutes} min. The road is too busy to ride.": "Sa {where}: maglakad at akayin ang bike sa sidewalk sa tabi ng {road} nang {distance}, mga {minutes} min. Masyadong matrapik ang kalsada para mag-bike.",
-    "Cobblestones": "Batong kalsada (cobblestone)",
+    "Cobblestones": "Batong kalsada",
     "Rails in the road": "Riles sa kalsada",
     "Shared with ATVs and dirt bikes": "Kasabay ang mga ATV at dirt bike",
     "Ferry": "Ferry",

@@ -2156,7 +2156,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Closure": "بند راستہ",
   "On {street}": "{street} پر",
   "{n} more, same start and end": "{n} اور، وہی آغاز اور اختتام",
-  "{n} more, same start and end as {name}": "{n} اور، {name} والا آغاز اور اختتام",
+  "{n} more, same start and end as {name}": "{name}: {n} اور، وہی آغاز اور اختتام",
   "Hide": "چھپائیں",
   "Hide routes with the same start and end as {name}": "{name} والے آغاز اور اختتام کے روٹ چھپائیں",
   "Add GPX": "GPX شامل کریں",

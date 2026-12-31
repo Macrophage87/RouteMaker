@@ -252,7 +252,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "your location": "તમારી જગ્યા",
   "Spot a wrong word? Tell us on {discord}.": "કોઈ શબ્દ ખોટો લાગ્યો? અમને {discord} પર જણાવો.",
   "the start": "શરૂઆતની જગ્યા",
-  "mile {mile} ({km} km)": "માઇલ {mile} ({km} કિમી)",
+  "mile {mile} ({km} km)": "માઇલ {mile} ({km} km)",
 
   // ---- Go and Ride: the screens, sheets and messages around the turns (the owner, 2026-10-28: Go and Ride) ----
   "small": "નાનું",
@@ -2156,7 +2156,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Closure": "બંધ રસ્તો",
   "On {street}": "{street} પર",
   "{n} more, same start and end": "બીજા {n}, એ જ શરૂઆત અને અંત",
-  "{n} more, same start and end as {name}": "બીજા {n}, {name} જેવી જ શરૂઆત અને અંત",
+  "{n} more, same start and end as {name}": "{name}: બીજા {n}, એ જ શરૂઆત અને અંત",
   "Hide": "છુપાવો",
   "Hide routes with the same start and end as {name}": "{name} જેવી જ શરૂઆત અને અંતવાળા રૂટ છુપાવો",
   "Add GPX": "GPX ઉમેરો",
@@ -2979,8 +2979,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Topo lines need a connection.": "ઊંચાઈની રેખાઓ માટે કનેક્શન જોઈએ.",
   "You are responsible for riding safely": "સલામત રીતે ચલાવવાની જવાબદારી તમારી છે",
   "Only while the app is open": "ફક્ત ઍપ ખુલ્લી હોય ત્યાં સુધી",
-  "Only within 0.25 mi (400 m) of the route": "ફક્ત રૂટથી 0.25 માઇલ (400 મીટર) ની અંદર",
-  "Only within 400 m (0.25 mi) of the route": "ફક્ત રૂટથી 400 મીટર (0.25 માઇલ) ની અંદર",
+  "Only within 0.25 mi (400 m) of the route": "ફક્ત રૂટથી 0.25 mi (400 m) ની અંદર",
+  "Only within 400 m (0.25 mi) of the route": "ફક્ત રૂટથી 400 m (0.25 mi) ની અંદર",
   "No name": "નામ નથી",
   "Position encrypted, gone after 2 minutes": "તમારી જગ્યા એન્ક્રિપ્ટેડ છે, 2 મિનિટ પછી ભૂંસાઈ જાય છે",
   "On or off the route": "રૂટ પર હો કે બહાર",
