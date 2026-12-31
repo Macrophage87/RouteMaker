@@ -20,7 +20,6 @@ import { MAX_POINTS, type LonLat } from "./geo.ts";
 import { formatRadius, unitsFirstDeep } from "./format.ts";
 import { mapToolsWays } from "./accessMode.ts";
 import { applyPlace, choicesFor, type PlaceChoice } from "./geocode.ts";
-import { LOOP_START_NAME } from "./loop.ts";
 import { wayWords } from "./navigate.ts";
 import { language, t, tEs } from "./i18n.ts";
 
@@ -492,8 +491,8 @@ export function placeAtSpot(
   const next = applyPlace(points, point, choice, loop);
   const index = next.indexOf(point);
   const last = !loop && index === next.length - 1 && next.length > 1;
-  const name = index === 0 ? (loop ? LOOP_START_NAME : "Start") : last ? "End" : "Stop {number}";
-  return { next, said: tEs(`${name} set here.`, { number: index }) };
+  if (index === 0) return { next, said: loop ? tEs("Start and finish set here.") : tEs("Start set here.") };
+  return { next, said: last ? tEs("End set here.") : tEs("Stop {number} set here.", { number: index }) };
 }
 
 /** The cards' language in their requests: asked for in Spanish only, the one language the server words them in. */

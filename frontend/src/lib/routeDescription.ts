@@ -149,7 +149,7 @@ export function stepCount(entries: readonly DescriptionEntry[]): string {
  */
 export function toggleLabel(entries: readonly DescriptionEntry[], view: DescriptionView = "full", choice = false): string {
   if (!choice) return stepCount(entries);
-  return `${stepCount(entries)}, ${view === "full" ? "full detail" : "overview"}`;
+  return `${stepCount(entries)}, ${view === "full" ? tEs("full detail") : tEs("overview")}`;
 }
 
 /**

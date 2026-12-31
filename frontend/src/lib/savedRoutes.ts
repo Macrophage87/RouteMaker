@@ -376,9 +376,16 @@ function dateText(iso: string): string {
   return Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString(locale(), { month: "short", day: "numeric", year: "numeric" });
 }
 
+/** What changed ("Stop added, settings changed"): the server's phrases (core/accounts.py change_phrase), one by one. */
+function changeShown(change: string): string {
+  const said = (part: string) => (tEs(part) !== part ? tEs(part) : tEs(part.charAt(0).toLowerCase() + part.slice(1)));
+  const shown = change.split(", ").map(said).join(", ");
+  return shown.charAt(0).toUpperCase() + shown.slice(1);
+}
+
 /** A version's line: "Oct 15, 2026 · 4.7 mi (7.6 km) · Stop added" (US units first). */
 export function versionDetails(v: Pick<SavedVersion, "saved_at" | "distance_m" | "change">): string {
-  return [dateText(v.saved_at), formatDistance(v.distance_m), v.change].filter(Boolean).join(" · ");
+  return [dateText(v.saved_at), formatDistance(v.distance_m), changeShown(v.change)].filter(Boolean).join(" · ");
 }
 
 export const RESTORED_SAID = (name: string, v: Pick<SavedVersion, "saved_at">) =>

@@ -267,7 +267,7 @@ export function formatDistanceOneUnit(metres: number): string {
  * "490 ft (150 m)".
  */
 export function formatStationDistance(metres: number): string {
-  if (!usable(metres)) return "distance unknown";
+  if (!usable(metres)) return tEs("distance unknown");
   if (metres < FEET_BELOW_M) {
     const feet = metres >= 30 ? Math.round((metres * FEET_PER_METRE) / 10) * 10 : Math.round(metres * FEET_PER_METRE);
     return both(`${feet} ft`, `${roundShort(metres)} m`);
