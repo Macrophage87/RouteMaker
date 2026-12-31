@@ -3264,7 +3264,9 @@ export function App() {
     setNotice(null);
     if (endsLoop) announce(LOOP_ENDED_BY_SEARCH);
     const map = mapRef.current;
-    map?.flyTo({ center: point, zoom: Math.max(map.getZoom(), 14) });
+    // A boundary stone's sign shows from zoom 16 (app/BoundaryStonesOverlay.ts).
+    const close = found.osm_value === "boundary_stone" ? 16 : 14;
+    map?.flyTo({ center: point, zoom: Math.max(map.getZoom(), close) });
   };
   // Go (the owner's commute view): the place picked is the destination and the start is the rider's
   // location, in one edit (Undo puts the plan back). Without a location the destination stands alone and

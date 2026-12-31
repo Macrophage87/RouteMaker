@@ -1130,6 +1130,7 @@ no live segment table yet is 404 with `no-store`, which the front end reads as
 | Zoom | What is drawn | Measured on a copy of a promoted build |
 | --- | --- | --- |
 | 7-11 | only the long traffic-free paths and trails: the long trails below, roadside trails and roads closed to cars at set times among them (`pipeline.schema.trails_predicate`, then `long_trails_predicate`); one feature per class, simplified | miles of path drawn region-wide (in the Columbia and Patapsco box): every trail 5,461 (311), z11 1,037 (17), z10 894 (15); a read-only measurement on a full-size copy of the 2026-10-03 build, with the rebuild's own code filling the columns |
+| 10-11 | and the country roads (`core.stress_tiles.rural_roads`, FORMAT_VERSION 21): below | a made-up 600,000-way table, 30% of it drawn (2026-12-31): the copy 43 MB in 1 s, a tile 0.1 s; not measured on a real one |
 | 12-13 | every segment FULL draws (the owner, 2026-10-17: "Both from 12"): the busy roads at LTS 3 and above (faint until z14 in the front end), the quiet streets, footways and mountain-bike trails, but one feature per class, simplified (`core.stress_tiles.STREETS`); no alleys. Until FORMAT_VERSION 10 this was the ride layer (391, 402a, below) | a synthetic downtown grid of 48,050 segments (the density of the 1.2 MB z12 tile over downtown DC on the first promoted build): z12 482 KB merged against 1.33 MB one feature a segment, z13 148 KB against 345 KB; the same grid's z14 is 90 KB (2026-10-17, `tile_sql` on a local PostGIS) |
 | 14-16 | every segment, one feature each, the alleys too (`FULL`, from `SEGMENTS_MIN_ZOOM`) | z14: 8,190 tiles, 49 MB, at most 125 KB (2026-09-28) |
 
@@ -1161,6 +1162,18 @@ for any format change, so the weekly rebuild's pre-draw draws the same format. T
 `-v10"` (and the mass tags), and a z12 tile over downtown answers 200 with one. The rail
 stations draw from z10 (z8 until 2026-12-24) over everything, so zoomed out the map is the paths
 and the Metro and MARC stations; the app has station points, not rail lines.
+
+**The country roads (z10-11).** Stephen, 2026-12-31: "Often trails are shown at a further zoom than the
+connecting fire roads" and "In rural areas with sparse roads, the roads aren't shown until zoomed further
+in." Outside the Census urban areas, where under 500 people and jobs live and work a square mile within
+half a mile (`setting.RURAL_BELOW`; a way with no count passes), z11 keeps every road,
+fire roads and dead ends included, but no ramp and nothing the bike network marked as its own dead end or loose bit, and z10 the calm ones (LTS 1-2) in a run of 2 miles or
+more (every one was a tangle there). No map build is needed. The next one
+also lets `bike_network.mark_strays` count these roads as joining up a trail, and leave out their own
+pieces under a mile. Deploying it is a format change (the pre-draw below, which the beta's CD agent
+runs). The copy the z7-11 tiles are drawn from (`core/far_tiles.py`) then holds these roads too, so it is
+several times larger: check the box's free disk first, and the pre-draw's "zoomed-out ways read" log line after.
+
 **The long trails (z7-11; z10-11 until 2026-10-21).** The owner, 2026-10-04: "Also zoomed out, can we
 stick to mostly the longer trails, it's getting messy." (OWNER-DECISIONS 375),
 then "Car free roads stay. The point at this zoom is to see what would be a
@@ -1791,7 +1804,7 @@ refills itself.
 request over a city: each one drawn from the live table reads the whole table twice (2.7 GB for a
 1.4 GB table, on a made-up table of 1.4 million segments, 2026-12-24), and the beta's database has
 1 GiB. So the table is read once, 32 MB at a time, into a temporary table of the ways these tiles
-draw (41 MB there), and every tile is drawn from that. The pre-draw does this first, and the
+draw (41 MB there, before the country roads were added), and every tile is drawn from that. The pre-draw does this first, and the
 worker's `redraw_far_tiles` does it at 53 minutes past every hour (not 06:53 UTC, before the
 backup) for tiles that are missing or older than a road edit, reading nothing when none is. An edit
 meanwhile starts it again after a minute without one, three tries in all; then the next hour does it.
@@ -7397,8 +7410,9 @@ export reads; where no ratings are loaded there it is left out, and the export s
 2. Copy `agency-comparison.json` into the docs generator's folder, beside its `agency_compare.py`
    (the copy the Methodology and architecture docs thread builds from), so the stress page's comparison charts carry the new numbers.
 3. The beta does steps 1 and 4 itself after each map (the owner, 2026-12-22: "map releases also
-   should trigger data releases", "on github"; docs/BETA-RUNBOOK.md, "Map releases"). Step 2,
-   and a release by hand, still follow these steps.
+   should trigger data releases", "on github"; docs/BETA-RUNBOOK.md, "Map releases"), and gives
+   the release a DOI on Zenodo (one made by hand gets none). Step 2, and a release by hand, still
+   follow these steps.
 4. By hand, make a release named and tagged `data-<date>` on
    <https://github.com/Macrophage87/RouteMaker/releases/new> (target `main`, "Set as the latest
    release" on, as for data-2026-11-11: GitHub's releases hold only the data downloads, so no app
@@ -7938,6 +7952,27 @@ is more useful", then "Should we expand further than just those 3 agencies? ther
   the worker has the bot's token as `CLOSURE_FEED_BOT_TOKEN` (docs/BETA-RUNBOOK.md); the bot needs View
   Channel and Send Messages there. The worker also reads `DJANGO_CSRF_TRUSTED_ORIGINS` for the map
   link. A failed post (5 s timeout) is logged by its kind only and changes nothing.
+- **"Not on the map" posts** (v0.56.0, `tell_unplaced`; the owner, 2026-12-31, yes to "a Discord
+  alert whenever it finds a closure it can't place"): each closure Claude lists from a page or a
+  forwarded notice that the map search cannot place is posted once to the same channel, all of a
+  run's together at its end, with its days and notice. Enter it by hand (the road panel's Mark
+  closed). One reworded with the same way, days and a place in common is not posted again;
+  one Discord did not take is tried at the next run. The first run after the deploy posts every one waiting. A closure whose page gives no
+  two places on the way is left out by Claude, so it is not posted.
+- **Notices forwarded to Discord** (v0.56.0, `core/closure_discord.py`; the owner, 2026-12-31:
+  "make it so the closure check will also check the closure notifications on Discord and add those
+  forwarded into the map"): the agent reads the same channel each hour as one more page (`discord`
+  in the run line). It takes only the server owner's messages, forwarded or written there, and posts
+  of an announcement channel it follows: anyone can join the server, and a closure moves routes. A
+  notice needs one named way and two places on it (or one bridge or tunnel), as on any page; Claude
+  also names its county, which the search needs. A closure ends when its message is deleted, a newer
+  one says it is open, or its last day passes; with no last day, `UNDATED_DAYS` (14, our default) after it
+  was posted. One an agency's page closes, or closed since, along the same line is left to that
+  page. It links the notice's own web address where it has one. A picture without words is not
+  read. At most the newest `KEEP_MAX` (50) notices of the last `KEEP_DAYS` (180) are read, our
+  defaults; at 50, deleting a notice or saying the way is open ends nothing: its closure
+  runs out by itself. "failed discord (ValueError)" in the run line: the bot lacks Read Message History there, or the Message Content
+  intent.
 - **Brake and alert** (the owner, 2026-12-02: a daily cap with an alert, no tap): at most
   `NEW_PER_PAGE` (5) new closures from one page at a read and `NEW_PER_DAY` (12) a day; the
   rest wait for a later run. Every run fails after saving ("held N new closures") for

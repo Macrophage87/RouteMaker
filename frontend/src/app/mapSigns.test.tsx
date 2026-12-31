@@ -174,19 +174,19 @@ test("a press on a sign with a restroom's just beside it opens the sign's card a
   }
 });
 
-test("the ghost bikes are asked for at zoom 14, once, and drawn just over the route's line", async () => {
+test("the ghost bikes are asked for at a ride's zoom, once, and drawn just over the route's line", async () => {
   let asked = 0;
   globalThis.fetch = (async () => ((asked += 1), new Response(JSON.stringify({ points: [{ id: "g", x: HOME[0], y: HOME[1], n: "Test Person" }, { id: "h", x: HOME[0] + 0.01, y: HOME[1] }] })))) as typeof fetch;
-  const stand = standInMap(13.9);
+  const stand = standInMap(15.9);
   await render(<GhostBikes getMap={() => stand.map} riding={false} />);
-  await stand.arrive(13.9);
+  await stand.arrive(15.9);
   assert.equal(asked, 0);
   assert.equal(ghostBikesLayer().minzoom, GHOST_BIKES_MIN_ZOOM);
   await stand.arrive(GHOST_BIKES_MIN_ZOOM);
   assert.equal(asked, 1);
   const order = stand.order();
   assert.equal(order[order.indexOf(ROUTE_LINE_LAYER) + 1], GHOST_BIKES_LAYER);
-  await stand.arrive(16);
+  await stand.arrive(17);
   assert.equal(asked, 1);
   await stand.press(200, 300);
   assert.match(stand.card() ?? "", /^Test PersonGhost bike memorial/);

@@ -1607,6 +1607,8 @@ sample pages (`tests/data/closures`), and docs/OPERATIONS.md, "DC closures", has
 - The owner, 2026-12-18: "...add them." Pages with no feed, read hourly by the closure agent
   where the map serves the area; each checked with the agent's request that day:
   - DC to Baltimore:
+    - NPS, Mount Vernon Trail Rehabilitation (added 2026-12-31),
+      <https://www.nps.gov/gwmp/learn/management/mount-vernon-trail-rehabilitation.htm> (`mvtrehab`)
     - Frederick County Highway Operations, Roads Closed, <https://www.frederickcountymd.gov/5052/Roads-Closed> (`fredco`)
     - Harford County Public Works, Road Closures, <https://www.harfordcountymd.gov/1164/Road-Closures> (`harford`)
     - Washington County (Maryland) Highway Department, traffic news, <https://www.washco-md.net/news_category/traffic/> (`washco`)

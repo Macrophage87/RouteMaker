@@ -117,3 +117,38 @@ def test_the_channel_is_found_by_name_among_the_bots_servers(settings, monkeypat
     )
     assert feed._post({"content": "x"}) == 200
     assert posted[-1] == ("POST", "/channels/9/messages")
+
+
+def test_a_closure_not_on_the_map_says_what_when_and_its_notice() -> None:
+    text = "Mount Vernon Trail closed, Four Mile Run to 3rd Street: rebuild (NPS)"
+    url = "https://www.nps.gov/gwmp/"
+    assert feed.unplaced_entry(text, "2026-12-22", "", url).splitlines() == [
+        f"⚠️ **Not on the map**: {text}",
+        "From Tue Dec 22, no last day given",
+        f"Notice: <{url}>",
+    ]
+    days = {
+        ("2026-12-22", "2026-12-24"): "Tue Dec 22 through Thu Dec 24",
+        ("2026-12-22", "2026-12-22"): "Tue Dec 22",
+        ("", "2026-12-24"): "Through Thu Dec 24",
+    }
+    for (first, last), said in days.items():
+        assert feed.unplaced_entry(text, first, last, "").splitlines()[1:] == [said]
+    assert feed.unplaced_entry(text, "", "", "").count("\n") == 0
+
+
+def test_unplaced_closures_discord_did_not_take_are_counted_out(settings, monkeypatch) -> None:
+    settings.CLOSURE_FEED_BOT_TOKEN = TOKEN
+    sent = []
+
+    def second_refused(body):
+        sent.append(body["content"])
+        return 429 if len(sent) == 2 else 200
+
+    monkeypatch.setattr(feed, "_post", second_refused)
+    rows = [("x" * 900, "", "", "")] * 5
+    assert feed.post_unplaced(rows) == 2 and len(sent) == 2  # two fit one message
+    sent.clear()
+    monkeypatch.setattr(feed, "_post", lambda body: sent.append(body) or 200)
+    assert feed.post_unplaced(rows) == 5 and len(sent) == 3
+    assert feed.post_unplaced([]) == 0
