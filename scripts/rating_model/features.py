@@ -210,6 +210,25 @@ def _others(unit: dict) -> list[float]:
     ]
 
 
+def _curb_to_curb(unit: dict) -> tuple[float, float, float]:
+    """The raters' local records on feet between curbs, sides with parking and the bike lane."""
+    wide = parking = listed = NAN
+    for record in unit.get("agency_records") or []:
+        width = record.get("middle_width_ft") or record.get("width_ft")
+        if width:
+            wide = sum(width) / len(width) if isinstance(width, list) else _number(width)
+        sides = record.get("sides_with_parking")
+        if isinstance(sides, dict):
+            sides = max(sides, key=sides.get)
+        if sides is not None:
+            parking = _number(sides)
+        if "bike_lane" in record:
+            kinds = record["bike_lane"]
+            words = max(kinds, key=kinds.get) if isinstance(kinds, dict) else kinds
+            listed = 3 if "protected" in words else 2 if words.startswith("painted") else 1
+    return wide, parking, listed
+
+
 def street(unit: dict) -> list[float]:
     others = _others(unit)
     unit = with_local_records(unit)
@@ -228,6 +247,7 @@ def street(unit: dict) -> list[float]:
         if isinstance(s, dict) and _is_number(s.get("speed_mph"))
     ]
     shoulder = NAN
+    wide, parking, listed = _curb_to_curb(unit)
     for record in unit.get("agency_records") or []:
         if "shoulder_ft" in record:
             width = record["shoulder_ft"]
@@ -287,6 +307,9 @@ def street(unit: dict) -> list[float]:
         *others,
         _log(_traffic(unit) or count),
         {"roads": 0, "census": 0, "hpms": 1}.get(estimate.get("source"), NAN),
+        wide,
+        parking,
+        listed,
     ]
 
 
