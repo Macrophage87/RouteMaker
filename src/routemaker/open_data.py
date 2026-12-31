@@ -47,6 +47,7 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 
 from . import agency_lts
+from .stress import ESTIMATED_RULE
 
 # A level as a number a GIS can colour by: 1 to 4.5 in half steps, and 5 for Avoid.
 AVOID_LEVEL = 5.0
@@ -82,6 +83,7 @@ RATED_BY_WORDS = {
     agency_lts.OWNER: "owner (reviewed)",
     agency_lts.COMMUNITY: "community (reviewed)",
     agency_lts.FORMULA_USED: "formula",
+    agency_lts.MODEL_USED: "trained model's estimate",
     "rural floor": "formula, rural floor",
     "service road": "formula, service-road step",
     agency_lts.PAINTED_LANE_USED: "formula, painted-lane rule",
@@ -143,7 +145,14 @@ def formula_level(row: Mapping) -> float | None:
         return level_of(ratings["formula"], ratings.get("formula_half"))
     if row.get("stress_adjustment_id"):
         return level_of(row.get("stress_computed_tier"), False)
+    if _estimated(row):
+        return None
     return level_of(row.get("stress_tier"), row.get("stress_half"))
+
+
+def _estimated(row: Mapping) -> bool:
+    """Whether the level is our trained model's (`pipeline.street_estimates`)."""
+    return ESTIMATED_RULE in str(row.get("stress_rule") or "")
 
 
 def _source(row: Mapping) -> str | None:
@@ -151,6 +160,8 @@ def _source(row: Mapping) -> str | None:
     ratings = row.get("stress_ratings") or {}
     used = ratings.get("used") if isinstance(ratings, Mapping) else None
     adjustment = row.get("stress_adjustment_id")
+    if not adjustment and _estimated(row):
+        return agency_lts.MODEL_USED
     return agency_lts.adjustment_source(adjustment) if adjustment else used
 
 
@@ -520,9 +531,9 @@ FIELD_NOTES = {
     "ordinal": "The segment's place along its way, from 0 (ways are cut at junctions).",
     "lts": "Level of traffic stress: 1 (calmest) to 4.5 in half steps, 5 = Avoid.",
     "lts_text": "The level in words: 'LTS 2.5' or 'Avoid'.",
-    "rated_by": "How the level was set (formula and its rules; owner or community, a "
-    "reviewed rating row; reviewed, a level the review kept), then whether each agency that "
-    "rates the road agrees or differs.",
+    "rated_by": "How the level was set (formula and its rules; our trained model's estimate; owner "
+    "or community, a reviewed rating row; reviewed, a level the review kept), then whether each "
+    "agency that rates the road agrees or differs.",
     "why": "The reviewed note the map shows for the road, where there is one; agency figures "
     "in it are cited.",
     "rule": "The formula's rule for the level, in words (blank where the review kept a level "

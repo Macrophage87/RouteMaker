@@ -3241,8 +3241,8 @@ class SurveyAnswerCode(models.Model):
 
 class RerateDraft(models.Model):
     """A road the re-rate agent rated again (core.rerate_agent; the owner, 2026-12-03, brainstorm
-    item 11): its facts changed since it was rated, riders answered a survey on it, or it is a new
-    bike lane no rater had rated.
+    item 11): its facts changed since it was rated, riders answered a survey on it, or no rater had
+    rated it (a new bike lane, or a street with the trained model's level).
 
     An agreed draft is applied to the live map by the worker, as a logged stress edit
     (`rerate_agent.apply_agreed`; the owner, 2026-12-22), and `manage.py rerate_drafts --export`
@@ -3254,6 +3254,7 @@ class RerateDraft(models.Model):
         FACTS_CHANGED = "facts_changed", "Facts changed since rated"
         SURVEY = "survey", "Riders' survey answers"
         NEW_LANE = "new_lane", "New bike lane"
+        ESTIMATED = "estimated", "Only the trained model has rated it"
 
     class Status(models.TextChoices):
         AGREED = "agreed", "Rater and skeptic agree"
@@ -3264,8 +3265,8 @@ class RerateDraft(models.Model):
         # A person's or a rebuild's later level on the road won (`rerate_agent.apply_agreed`).
         REPLACED = "replaced", "A later decision replaced it"
 
-    # What was answered: `f:<way>:<the Review item's inputs>`, `s:<spot>:<newest day>:<answers>`
-    # or `n:<a new lane's first way>:<its ways>`.
+    # What was answered: `f:<way>:<the Review item's inputs>`, `s:<spot>:<newest day>:<answers>`,
+    # `n:<a new lane's first way>:<its ways>` or `e:<way>:<the model's level>`.
     key = models.CharField(max_length=120, unique=True)
     source = models.CharField(max_length=16, choices=Source.choices)
     osm_way_id = models.BigIntegerField(db_index=True)
