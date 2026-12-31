@@ -149,7 +149,7 @@ test("the Mass Ride charts: riders, corkers and elevation in Spanish, whole, wit
   assert.match(leads.riders.lead, /^Lo más estrecho en plano: unos 90 ciclistas por minuto \(justo\), en la milla 0\.0\.|^Lo más estrecho: /);
   assert.match(
     chart.massReadings(route, profile, load, 300, 500).riders,
-    /^Milla 0\.2: pendiente de 3%, unos 50 ciclistas por minuto \(cuello de botella, más lento por la subida, por debajo de los 100 propuestos para 500 ciclistas\)\. Siguiente: una calle sin nombre en la milla 0\.3, hacen falta 2 cortadores\.$/,
+    /^Milla 0\.2: pendiente de 3%, unos 50 ciclistas por minuto \(cuello de botella, más lentos por la subida, por debajo de los 100 propuestos para 500 ciclistas\)\. Siguiente: una calle sin nombre en la milla 0\.3, hacen falta 2 cortadores\.$/,
   );
   for (const over of [{}, { crossings_complete: false }, { crossings: null }, { crossings: [] }, { flow: null }] as Partial<RouteProfile>[]) {
     const shown = massRoute(over);

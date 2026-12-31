@@ -91,10 +91,10 @@ test("a route's junctions, listed and on their card", async () => {
   const lines = [...body.children].map((el) => el.textContent);
   assert.deepEqual(lines, [
     "Estrés muy alto", "Cruce de una calle de 4 carriles y 35 mph (56 km/h)", "Señal de alto de su lado", "A 1.2 mi (1.9 km)",
-    "Cuesta 0.74 mi tranquilas (1.19 km tranquilos)", "Más en hora pico", "Arrastre la ruta para evitarlo.",
+    "Cuesta 0.74 mi tranquilas (1.19 km tranquilos)", "Más en hora pico", "Arrastre la ruta lejos de la intersección para evitarla.",
   ]);
   const { container } = await render(<IntersectionList route={route} onSelect={() => {}} />);
-  assert.equal(container.querySelector("figcaption")?.textContent, "Cruces que requieren atención: 1 de estrés muy alto");
+  assert.equal(container.querySelector("figcaption")?.textContent, "Intersecciones a vigilar: 1 de estrés muy alto");
   assert.doesNotMatch(container.textContent ?? "", ENGLISH);
 });
 
