@@ -83,6 +83,7 @@ from pydantic import (
     StrictInt,
     ValidationInfo,
     field_validator,
+    model_serializer,
     model_validator,
 )
 
@@ -299,6 +300,10 @@ def _check_trail_level(body: RouteIn | LoopShapesIn) -> None:
         raise ValueError("mtb_level applies to Mountain Bike, or with easy_mtb")
     if body.mtb_level == 0:
         raise ValueError("mtb_level 0 applies to the Mountain Bike ride type only")
+
+
+def _known_language(value: str) -> str:
+    return value if value in lang.LANGUAGES and (value == "en" or lang.catalog(value)) else "en"
 
 
 class RouteIn(Schema):
@@ -960,7 +965,7 @@ class RouteIn(Schema):
     @classmethod
     def _known_language(cls, value: str) -> str:
         """A language this server does not word is English, so the cache keeps one answer."""
-        return value if value in lang.LANGUAGES and (value == "en" or lang.catalog(value)) else "en"
+        return _known_language(value)
 
     @model_validator(mode="after")
     def dials_fit_the_preset(self):
@@ -9752,7 +9757,38 @@ def geocode_reverse(request, params: Query[PlaceNameIn], response: HttpResponse)
 SEGMENT_INFO_MAX_AGE_S = 300
 
 
-class SegmentInfoIn(Schema):
+class CardIn(Schema):
+    """What the road and junction cards both take: the reader's language."""
+
+    lang: str = Field(
+        default="en",
+        max_length=16,
+        description="The language of the card's words: 'es', or English for any other.",
+    )
+
+    @field_validator("lang")
+    @classmethod
+    def _language(cls, value: str) -> str:
+        return _known_language(value)
+
+
+# On the card's texts, only in an answer asked for in Spanish.
+_CARD_LANG = Field(default=None, description="'en' on a value left in English in a Spanish card.")
+
+
+class CardOut(Schema):
+    """Leaves `lang` and `narrative_lang` out of an English answer, which stays as it was."""
+
+    @model_serializer(mode="wrap")
+    def _spanish_only(self, handler):
+        said = handler(self)
+        for key in ("lang", "narrative_lang"):
+            if said.get(key, "") is None:
+                del said[key]
+        return said
+
+
+class SegmentInfoIn(CardIn):
     lat: Coordinate
     lon: Coordinate
     trail: bool = Field(
@@ -9769,9 +9805,10 @@ class SegmentInfoIn(Schema):
         return self
 
 
-class InfoRowOut(Schema):
+class InfoRowOut(CardOut):
     label: str
     value: str
+    lang: str | None = _CARD_LANG
     source: str | None = Field(default=None, description="Where the value came from, in words.")
 
 
@@ -9781,16 +9818,18 @@ class InfoSectionOut(Schema):
     rows: list[InfoRowOut]
 
 
-class InfoSummaryOut(Schema):
+class InfoSummaryOut(CardOut):
     id: str = Field(description="What the line is: stress, why, speed, lanes, traffic, ...")
     label: str
     value: str
+    lang: str | None = _CARD_LANG
 
 
-class RoadFactOut(Schema):
+class RoadFactOut(CardOut):
     id: str = Field(description="What the fact is: speed, traffic, lanes, facility, shoulder, ...")
     label: str
     value: str
+    lang: str | None = _CARD_LANG
     kind: Literal["record", "estimated"] = Field(
         description="A record (posted, counted, mapped, surveyed) or the classifier's estimate."
     )
@@ -9818,7 +9857,7 @@ class MoreLinkOut(Schema):
     )
 
 
-class SegmentInfoOut(Schema):
+class SegmentInfoOut(CardOut):
     found: bool = Field(description="Whether a road or path is within reach of the spot.")
     title: str = Field(
         description="The way's name, 'Unnamed Trail', 'Unnamed Path' or 'Unnamed Road', or"
@@ -9901,6 +9940,11 @@ class SegmentInfoOut(Schema):
     narrative: str | None = Field(
         default=None, description="Why the road has its level, in one or two plain sentences."
     )
+    lang: str | None = Field(default=None, description="'es' on a card worded in Spanish.")
+    narrative_lang: str | None = Field(
+        default=None,
+        description="On a Spanish card, `narrative`'s own language: 'en' for a rater's note.",
+    )
     attribution: list[str]
 
 
@@ -9927,7 +9971,8 @@ SEGMENT_INFO_ATTRIBUTION = ("© OpenStreetMap contributors (ODbL)",)
     errors_as_json,
 )
 def road_info(request, params: Query[SegmentInfoIn], response: HttpResponse):
-    found = segment_info.segment_info(params.lat, params.lon, params.trail)
+    with lang.speaking(params.lang):
+        found = segment_info.segment_info(params.lat, params.lon, params.trail)
     response["Cache-Control"] = f"private, max-age={SEGMENT_INFO_MAX_AGE_S}"
     return Status(200, {**found, "attribution": list(SEGMENT_INFO_ATTRIBUTION)})
 
@@ -12582,7 +12627,7 @@ def junctions_rated(request, params: Query[RatedJunctionsIn], response: HttpResp
     return Status(200, junction_raters.in_box(box, every=params.every))
 
 
-class JunctionFactsIn(Schema):
+class JunctionFactsIn(CardIn):
     lon: Coordinate
     lat: Coordinate
 
@@ -12617,7 +12662,7 @@ class JunctionRoadOut(Schema):
     )
 
 
-class JunctionFactsOut(Schema):
+class JunctionFactsOut(CardOut):
     found: bool = Field(description="Whether a rated junction is within reach of the spot.")
     control: RoadFactOut | None = Field(
         default=None, description="The signal or sign mapped there, or 'None mapped' (estimated)."
@@ -12634,6 +12679,7 @@ class JunctionFactsOut(Schema):
     rated: str | None = Field(
         default=None, description="When the ratings were loaded: 'November 2026'."
     )
+    lang: str | None = Field(default=None, description="'es' on a card worded in Spanish.")
 
 
 # GET /api/junctions/facts?lon=&lat= (the owner, 2026-12-09: "The junction dots should have the
@@ -12657,7 +12703,9 @@ def junction_facts(request, params: Query[JunctionFactsIn], response: HttpRespon
     from . import junction_facts as facts
 
     response["Cache-Control"] = f"private, max-age={SEGMENT_INFO_MAX_AGE_S}"
-    return Status(200, facts.junction_facts(params.lon, params.lat))
+    with lang.speaking(params.lang):
+        found = facts.junction_facts(params.lon, params.lat)
+    return Status(200, found)
 
 
 class ClosuresStampOut(Schema):

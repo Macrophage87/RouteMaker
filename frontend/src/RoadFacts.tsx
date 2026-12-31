@@ -35,9 +35,9 @@ export function inkOn(hex: string): string {
  * The big level at the top of the road panel (the owner, 2026-11-13: "Add the big LTS with a color and narrative
  * justification of the rating"): the level in the map's own colour for it, its words beside it, and why under it, always
  * in the box over the facts (the owner, 2026-12-27: "the nice big color box that explains everything and why"). In the
- * raters' or the server's own words: English (core/segment_info.py), marked so a voice reads it so. The colour is never the only cue: the level is written in it.
+ * raters' or the server's own words: English, but the server's in a Spanish card (`lang`; core/cards_es.py), marked so a voice reads it so. The colour is never the only cue: the level is written in it.
  */
-export function LevelBox({ tier, half, badge, words, narrative }: { tier: number; half: boolean; badge: string; words: string | null; narrative: string | null }) {
+export function LevelBox({ tier, half, badge, words, narrative, lang = "en" }: { tier: number; half: boolean; badge: string; words: string | null; narrative: string | null; lang?: string }) {
   const look = spanClass({ tier, facility: null, half });
   return (
     <div className="road-level">
@@ -54,7 +54,7 @@ export function LevelBox({ tier, half, badge, words, narrative }: { tier: number
         )}
       </p>
       {narrative && (
-        <p className="road-level-why" lang="en">
+        <p className="road-level-why" lang={lang}>
           {narrative}
         </p>
       )}
@@ -63,7 +63,7 @@ export function LevelBox({ tier, half, badge, words, narrative }: { tier: number
 }
 
 /** How much of the level rests on records: "Strong evidence: 4 of 5 from records". */
-export function EvidenceLine({ evidence }: { evidence: RoadEvidence }) {
+export function EvidenceLine({ evidence, lang = "en" }: { evidence: RoadEvidence; lang?: string }) {
   return (
     <p className={`road-facts-evidence road-facts-evidence-${evidence.strength}`}>
       <span className="road-facts-marks" aria-hidden="true">
@@ -71,12 +71,13 @@ export function EvidenceLine({ evidence }: { evidence: RoadEvidence }) {
           <span key={n} className={on ? "road-facts-mark road-facts-mark-on" : "road-facts-mark"} />
         ))}
       </span>
-      <span lang="en">{evidence.words}</span>
+      <span lang={lang}>{evidence.words}</span>
     </p>
   );
 }
 
-export function RoadFacts({ facts, marks, label, uid }: { facts: RoadFact[]; marks: boolean; label: string; uid: string }) {
+/** `lang`: the facts' own language, the answer's. */
+export function RoadFacts({ facts, marks, label, uid, lang = "en" }: { facts: RoadFact[]; marks: boolean; label: string; uid: string; lang?: string }) {
   const [open, setOpen] = useState<string | null>(null);
   if (facts.length === 0) return null;
   return (
@@ -88,12 +89,12 @@ export function RoadFacts({ facts, marks, label, uid }: { facts: RoadFact[]; mar
         return (
           <li key={fact.id} className={`road-facts-row road-facts-row-${fact.kind}`}>
             {marks && <span className={fact.kind === "record" ? "road-facts-mark road-facts-mark-on" : "road-facts-mark"} aria-hidden="true" />}
-            <span className="road-info-label" lang="en">
+            <span className="road-info-label" lang={lang}>
               {fact.label}
               <span className="visually-hidden">: </span>
             </span>
             <span className="road-facts-text">
-              <span className="road-facts-value" lang="en">
+              <span className="road-facts-value" lang={fact.lang ?? lang}>
                 {fact.value}
               </span>
               {fact.kind === "estimated" ? (
@@ -120,7 +121,7 @@ export function RoadFacts({ facts, marks, label, uid }: { facts: RoadFact[]; mar
               </button>
             )}
             {shown && (
-              <span className="road-facts-detail" id={noteId} lang="en">
+              <span className="road-facts-detail" id={noteId} lang={lang}>
                 {note}
               </span>
             )}
