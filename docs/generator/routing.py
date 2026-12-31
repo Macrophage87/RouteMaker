@@ -1188,8 +1188,8 @@ that page again each hour, so a fix to the map shows within the hour; a closure 
 unclear;</li>
 <li>reads MPD's traffic advisories hourly too: a street open to local traffic, or only posted no parking, is not
 closed; a road closed to motor vehicles is, unless the page lets bikes through;</li>
-<li>also reads the closure notices RouteMaker's owner forwards to our Discord; one with no last day lasts up to two
-weeks.</li>
+<li>also reads the notices RouteMaker's owner forwards to our Discord, and the pages they link to. With no last day, a
+downed tree, ice or high water lasts a day or two, anything else up to two weeks.</li>
 </ul></li>
 <li><strong>Reviewed closures</strong>, entered or confirmed by a RouteMaker reviewer, are routed
 around and credited to the site their source link names, or to the reviewer without one. Routes saved to your account get an alert in My routes when one affects them.</li>

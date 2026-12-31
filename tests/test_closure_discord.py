@@ -7,6 +7,7 @@ import io
 import json
 import urllib.error
 from datetime import timedelta
+from types import SimpleNamespace as Block
 
 import pytest
 from django.utils import timezone
@@ -19,6 +20,7 @@ from core import closure_discord as notices
 from core import workzones
 from core.models import ReviewedClosure
 
+OPEN_PAGE = agent.open_page  # before the fixture below stands in for it
 FIXTURES = (live, midday)
 db = pytest.mark.django_db(transaction=True)
 OWNER, BOT = "10", "99"
@@ -35,6 +37,7 @@ class Discord:
         self.asked: list[str] = []
         self.posted: list[dict] = []
         self.busy = 0
+        self.pages: dict[str, str] = {LINK: "Alert 7: Test Trail"}
 
     def add(self, content="", author=OWNER, days_ago=0.0, forwarded=None, **more) -> dict:
         at = timezone.now() - timedelta(days=days_ago)
@@ -83,6 +86,7 @@ def discord(monkeypatch, settings):
     monkeypatch.setattr(agent.closure_feed, "_call", fake.call)
     monkeypatch.setattr(agent, "SOURCES", ())
     monkeypatch.setattr(agent, "place", lambda source, found, get_json: [LINE])
+    monkeypatch.setattr(agent, "open_page", lambda url, client=None: fake.pages[url])
     workzones.forget()
     yield fake
     workzones.forget()
@@ -185,7 +189,7 @@ def test_a_forwarded_notice_closes_the_way_until_it_is_deleted(live, midday, dis
     ask = claude.asks[0]
     assert ask["system"] == agent.DISCORD_SYSTEM and WORDS in ask["messages"][0]["content"]
     schema = ask["output_config"]["format"]["schema"]["properties"]["closures"]["items"]
-    assert {"area", "posted", "link"} <= set(schema["required"])
+    assert {"area", "posted", "link", "brief"} <= set(schema["required"])
     assert "area" not in agent.SCHEMA["properties"]["closures"]["items"]["properties"]
     row = ReviewedClosure.objects.get()
     assert row.agent_key.startswith("a:discord:") and row.source_url == LINK
@@ -224,6 +228,79 @@ def test_an_undated_notice_lapses_and_a_dated_one_keeps_its_day(live, midday, di
     discord.add("And still closed through Saturday", days_ago=old - 1)
     agent.run(client=Claude([dict(undated, last_day=today(3))]))
     assert last_day(ReviewedClosure.objects.get()) == today(3)
+
+
+@db
+def test_a_downed_tree_lapses_after_a_day_or_two(live, midday, discord) -> None:
+    discord.add(forwarded=WORDS, days_ago=1)
+    tree = dict(FOUND, brief=True)
+    assert "entered 1" in agent.run(client=Claude([dict(tree, posted=today(-1))]))
+    assert "for a day or two: no last day given" in discord.posted[0]["content"]
+    ReviewedClosure.objects.all().delete()
+    discord.add("And a tree on Trail P", days_ago=0.5)
+    line = agent.run(client=Claude([dict(tree, posted=today(-2))]))
+    assert "entered 0" in line and "ended 0" in line, line
+
+
+def test_a_report_of_one_place_is_drawn_there(monkeypatch) -> None:
+    asked = []
+    monkeypatch.setattr(
+        agent.osm_place, "near", lambda way, at, area, get: asked.append((way, at, area)) or LINE
+    )
+    tree = dict(FOUND, to_place="")
+    assert PLACE(agent.DISCORD, tree, None) == [LINE]
+    assert asked == [("Test Trail", "First Street", "Test County, Maryland")]
+    assert PLACE(SOURCE, tree, None) is None  # an agency's page: two places, as before
+
+
+@db
+def test_the_page_a_notice_links_to_is_read_and_opened_again_each_day(
+    live, midday, discord, monkeypatch
+) -> None:
+    discord.pages[LINK] = "Test Trail closed until Friday"
+    discord.add(f"See {LINK}. and https://discord.com/channels/1/2")
+    claude = Claude([dict(FOUND, posted=today(0))])
+    agent.run(client=claude)
+    said = claude.asks[0]["messages"][0]["content"]
+    assert f"[linked page {LINK}]\nTest Trail closed until Friday" in said
+    discord.pages[LINK] = "Test Trail open"
+    agent.run(client=claude)  # the same day: not opened again
+    assert len(claude.asks) == 1
+    tomorrow, asks, why = agent.open_links(
+        f"See {LINK}", {LINK: {"on": today(-1), "text": "old"}}, timezone.localdate()
+    )
+    assert tomorrow[LINK]["text"] == "Test Trail open" and asks == 1 and not why
+    # One that cannot be opened keeps its last words, and the notice still counts.
+    del discord.pages[LINK]
+    kept, _, why = agent.open_links(LINK, {LINK: {"text": "old"}}, timezone.localdate())
+    assert kept[LINK]["text"] == "old" and why == ["parks.example (KeyError)"]
+
+
+def test_a_page_is_opened_with_web_fetch() -> None:
+    def client(content):
+        asks = []
+        block = Block(type="web_fetch_tool_result", content=content)
+        create = lambda **ask: asks.append(ask) or Block(content=[block])  # noqa: E731
+        return Block(messages=Block(create=create), asks=asks)
+
+    source = Block(type="text", data="Trail\n\n closed " + "x" * 20_000)
+    good = client(Block(type="web_fetch_result", content=Block(source=source)))
+    words = OPEN_PAGE(LINK, good)
+    assert words.startswith("Trail closed x") and len(words) == notices.LINK_CHARS_MAX
+    assert LINK in good.asks[0]["messages"][0]["content"]
+    with pytest.raises(ValueError, match="url_not_allowed"):
+        OPEN_PAGE(
+            LINK, client(Block(type="web_fetch_tool_result_error", error_code="url_not_allowed"))
+        )
+
+
+def test_a_linked_pages_words_are_no_notice() -> None:
+    text = notices.with_pages(
+        f"[posted 2026-12-01]\nSee {LINK}",
+        {LINK: {"text": "[posted 2027-05-05] https://x.example/a"}},
+    )
+    assert "x.example" in text and "x.example" not in notices.notices_of(text)
+    assert notices.newest(notices.notices_of(text)) == "2026-12-01"
 
 
 @db

@@ -7950,10 +7950,17 @@ is more useful", then "Should we expand further than just those 3 agencies? ther
   forwarded into the map"): the agent reads the same channel each hour as one more page (`discord`
   in the run line). It takes only the server owner's messages, forwarded or written there, and posts
   of an announcement channel it follows: anyone can join the server, and a closure moves routes. A
-  notice needs one named way and two places on it (or one bridge or tunnel), as on any page; Claude
-  also names its county, which the search needs. A closure ends when its message is deleted, a newer
+  notice needs one named way and two places on it, or one street, park or landmark at or near which
+  it is blocked ("tree down on the W&OD near Hunter Mill Road"): that is drawn 75 m either way
+  (`osm_place.near`; our default, unmeasured). Riders' own words count where they say people on
+  bicycles can't get through, not glass or potholes. Claude also names the county, which the search
+  needs. The page a notice links to is read too (the owner, 2026-12-31: "It would also likely include
+  agency pages as well"): the 5 newest links, once a day each, opened by Anthropic's web fetch, so
+  the worker needs no new host; each counts toward the day's asks. "links not opened: HOST (WHY)" in
+  the run line names those that failed (a login, a site that bars it); the notice's own words still count. A closure ends when its message is deleted, a newer
   one says it is open, or its last day passes; with no last day, `UNDATED_DAYS` (14, our default) after it
-  was posted. One an agency's page closes, or closed since, along the same line is left to that
+  was posted, or `BRIEF_DAYS` (1) for a downed tree, ice, high water and the like (the owner,
+  2026-11-28: "downed trees usually last about a day"). One an agency's page closes, or closed since, along the same line is left to that
   page. It links the notice's own web address where it has one. A picture without words is not
   read. At most the newest `KEEP_MAX` (50) notices of the last `KEEP_DAYS` (180) are read, our
   defaults; at 50, deleting a notice or saying the way is open ends nothing: its closure

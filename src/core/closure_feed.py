@@ -97,17 +97,15 @@ def _day(moment, zone) -> str:
     return f"{local:%a %b} {local.day}"
 
 
-def entry(closure, opened: bool, zone, site: str = "", undated: bool = False) -> str:
+def entry(closure, opened: bool, zone, site: str = "", undated: bool | str = False) -> str:
     """One closure's lines: what, when, the agency's notice and the spot on the map. `undated`:
-    the agency gave no last day."""
+    the agency gave no last day, or how long a forwarded notice without one is kept."""
     lines = [("🚧 **Closed**: " if opened else "✅ **Reopened**: ") + closure.reason]
     first = _day(closure.start, zone) if closure.start else ""
     # From a notice forwarded to the channel (core.closure_discord), not an agency's page.
     ours = str(getattr(closure, "agent_key", "") or "").startswith("a:discord:")
-    if opened and undated and ours:
-        lines.append(
-            (f"From {first}, for" if first else "For") + " up to two weeks: no last day given"
-        )
+    if opened and isinstance(undated, str):
+        lines.append((f"From {first}, for" if first else "For") + f" {undated}: no last day given")
     elif opened and undated:
         lines.append((f"From {first} until" if first else "Until") + " the agency reopens it")
     elif opened and closure.end:

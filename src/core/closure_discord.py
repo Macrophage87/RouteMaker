@@ -9,9 +9,14 @@ alone, as the server is open to anyone and a closure here moves routes; so are t
 which are what the agent already closed.
 
 A notice counts until its message is deleted, a newer one says the way is open, its last day passes
-or, with no last day, `UNDATED_DAYS` after it was posted. The bot posts here daily, so the ids of
-the notices found are kept and one that has scrolled past the page read is asked for by itself. The
-bot needs Read Message History there, and the Message Content intent.
+or, with no last day, `UNDATED_DAYS` after it was posted (`BRIEF_DAYS` for a downed tree and the
+like). The bot posts here daily, so the ids of the notices found are kept and one that has scrolled
+past the page read is asked for by itself. The bot needs Read Message History there, and the
+Message Content intent.
+
+The page a notice links to is read too (`with_pages`; the owner, 2026-12-31: "It would also likely
+include agency pages as well"). Anthropic's web fetch opens it (`core.closure_agent.open_page`), not
+the worker, which reaches only the hosts it is allowed.
 """
 
 from __future__ import annotations
@@ -28,13 +33,19 @@ from . import reviewed_closures as rc
 # All our defaults, unmeasured. The first read goes back FIRST_DAYS; a notice is kept KEEP_DAYS at
 # most, the newest KEEP_MAX of them.
 UNDATED_DAYS = 14
+# A tree, ice, high water: the owner, 2026-11-28, "downed trees usually last about a day".
+BRIEF_DAYS = 1
 FIRST_DAYS = 30
 KEEP_DAYS = 180
 KEEP_MAX = 50
 PAGE = 100  # Discord's limit on one read
 PAGES_MAX = 10
+# The newest links opened, once a day each, and how much of each page is kept.
+LINKS_MAX = 5
+LINK_CHARS_MAX = 10_000
 TRIES = 3
 WAIT_MAX_S = 5.0
+LINKED = "[linked page"
 
 DISCORD_EPOCH_MS = 1_420_070_400_000
 IS_CROSSPOST = 1 << 1
@@ -156,6 +167,23 @@ def read(state: dict, now: datetime) -> tuple[str, dict]:
         "last": str(max([since, *seen])),
         "full": full,
     }
+
+
+def links(text: str) -> list[str]:
+    """The web addresses in the notices, newest first, leaving out Discord's own."""
+    found = (u.rstrip(".,;:!?)]}*_'\"") for u in re.findall(r"https?://[^\s<>]+", text))
+    return [u for u in dict.fromkeys(found) if notice_link(u, text)][:LINKS_MAX]
+
+
+def with_pages(text: str, opened: dict) -> str:
+    """The notices, then the words of each page they link to that was opened."""
+    pages = [(u, (opened.get(u) or {}).get("text")) for u in links(text)]
+    return text + "".join(f"\n\n{LINKED} {u}]\n{words}" for u, words in pages if words)
+
+
+def notices_of(text: str) -> str:
+    """The notices alone, as before `with_pages`."""
+    return text.split(f"\n\n{LINKED} ")[0]
 
 
 def newest(text: str) -> str:
