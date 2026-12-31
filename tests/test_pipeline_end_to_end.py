@@ -146,6 +146,20 @@ def _remove_scratch_dirs():
 
 
 @pytest.fixture
+def estimates():
+    """Asked for by a test that wants the trained model's level on streets no rater has read."""
+
+
+@pytest.fixture(autouse=True)
+def _formula_alone(request, monkeypatch):
+    """These tests check that a road's facts reach the formula, whose levels are exact; the
+    model's estimates, which stand over them on the map, have tests/test_street_estimates.py
+    and the one test here that asks for `estimates`."""
+    if "estimates" not in request.fixturenames:
+        monkeypatch.setattr("pipeline.run.street_estimates.apply", lambda *args: 0)
+
+
+@pytest.fixture
 def workspace(segment_schemas):
     """A deployment that already has this week's extract on disk.
 
@@ -397,6 +411,27 @@ def test_a_full_rebuild_populates_the_staging_schema(workspace, states) -> None:
     # 3 and 4 is the difference between routing a beginner onto this road and
     # not.
     assert tiers[100] == 4, "a 35 mph secondary with no facility is top-tier stress"
+
+
+def test_a_street_no_rater_has_read_has_the_models_level_on_the_map_and_the_routers(
+    workspace, states, estimates
+) -> None:
+    from pipeline.extract import read_ways
+    from routemaker.stress import ESTIMATED_RULE
+
+    source, root = workspace
+    context, _ = run_pipeline(source, root, skip=NOT_SWAPPED)
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT osm_way_id, stress_tier, stress_rule, estimate_miss "
+            f"FROM {settings.SEGMENT_SCHEMA_STAGING}.segment WHERE osm_way_id IN (100, 200)"
+        )
+        rows = {way: rest for way, *rest in cursor.fetchall()}
+    tier, rule, miss = rows[100]
+    assert ESTIMATED_RULE in rule and miss > 0
+    assert ESTIMATED_RULE not in rows[200][1] and rows[200][2] is None, "a trail is not a street"
+    tags = {w.osm_id: w.tags for w in read_ways(context.variant_pbf(Variant.STANDARD))}
+    assert tags[100]["rm:stress_tier"] == str(tier)
 
 
 def test_the_border_node_reaches_the_staged_crossings_table(workspace, states) -> None:

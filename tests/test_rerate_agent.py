@@ -1413,3 +1413,85 @@ def test_a_batch_out_over_the_end_of_a_month_counts_in_the_new_one(changed) -> N
     claude.looks = 0
     assert "3 agreed" in batch_night(claude, NOW + timedelta(days=30))
     assert saved()["month"] == "2027-01" and 0 < saved()["spent_usd"] < 4 * before
+
+
+# --- The trained model's part (v0.56.0; the owner, 2026-12-31) ----------------------------------
+
+ESTIMATED = "mixed traffic, 25 mph, estimated by our trained model"
+
+
+def unread(schema, way: int, tier: int, miss: float, **columns) -> None:
+    make_segment(schema, way, tier, rule=ESTIMATED, estimate_miss=miss, **columns)
+
+
+@db
+def test_the_least_sure_streets_no_rater_has_read_are_listed_the_most_worth_first(
+    segment_schemas,
+) -> None:
+    schema, _ = segment_schemas
+    unread(schema, 1, 2, 0.35)
+    unread(schema, 2, 3, 0.6)
+    unread(schema, 3, 2, 0.1)  # sure enough
+    unread(schema, 4, 2, 0.6, stress_adjustment_id="rerate-facts-2027-01-01-5")  # read since
+    make_segment(schema, 5, 2)  # a formula level
+    roads = agent.estimated_streets(schema, set())
+    assert [(r.way, r.key) for r in roads] == [(2, "e:2:3"), (1, "e:1:2")]
+    assert [r.way for r in agent.estimated_streets(schema, {"e:2:3"})] == [1]
+
+
+@db
+def test_a_map_built_before_the_models_part_lists_none(segment_schemas) -> None:
+    from django.db import connection
+
+    schema, _ = segment_schemas
+    with connection.cursor() as cursor:
+        cursor.execute(f"ALTER TABLE {schema}.segment DROP COLUMN estimate_miss")
+    assert agent.estimated_streets(schema, set()) == []
+
+
+@db
+def test_a_new_street_is_rated_without_the_models_level_and_applied(segment_schemas) -> None:
+    schema, _ = segment_schemas
+    unread(schema, WAY, 2, 0.6, road_speed_mph=35, road_lanes=1, volume_aadt=4200)
+    claude = Claude(RATED, AGREE)
+    line = agent.run(client=claude, get_json=osm(), now=NOW)
+    assert "asked 1 of 1 roads: 1 agreed" in line
+    asked = claude.asked[0]["messages"][0]["content"]
+    assert agent.UNREAD in asked
+    assert "Level now" not in asked and "- Level:" not in asked and "- Why:" not in asked
+    assert "estimated by" not in asked
+    draft = RerateDraft.objects.get()
+    assert (draft.source, draft.old_step) == ("estimated", 2.0)
+    assert draft.status == RerateDraft.Status.APPLIED
+    assert live_row(schema, WAY)["stress_tier"] == 3
+    assert "no rater had read it" in agent.export([draft], "2027-01-01")["groups"][0]["reason"]
+    # On the map as the rater's now, so it is not listed again.
+    assert agent.estimated_streets(schema, set()) == []
+
+
+@db
+def test_changed_roads_go_in_the_models_order(segment_schemas) -> None:
+    """The same count on two roads at LTS 2: the model reads the fast, busy one as far from it."""
+    schema, _ = segment_schemas
+    for way, speed, count in ((1, 25, 300), (2, 50, 18000)):
+        make_segment(schema, way, 2, road_speed_mph=speed, road_lanes=1, volume_aadt=count)
+        ReviewItem.objects.create(
+            queue=ReviewItem.Queue.FACTS_CHANGED,
+            build_id="b1",
+            osm_way_id=way,
+            kind="secondary" if way == 2 else "residential",
+            new_step=2.0,
+            inputs="abc",
+            length_m=200,
+            reason="Facts changed since rated: count 100 -> 200 a day",
+        )
+    assert [r.way for r in agent.changed_roads(schema)] == [2, 1]
+
+
+def test_the_table_still_orders_what_the_model_cannot_read() -> None:
+    from core import rerate_triage
+
+    count = "count 100 -> 9000 a day"
+    assert rerate_triage.worth(count, 2.0, 100) == rerate_triage.worth(count, 2.0, 100, None) > 0
+    assert rerate_triage.worth(count, 2.0, 100, 0.9) == pytest.approx(90)
+    assert rerate_triage.worth(count, 2.0, 1e6, 0.5) == 0.5 * rerate_triage.LENGTH_CAP_M

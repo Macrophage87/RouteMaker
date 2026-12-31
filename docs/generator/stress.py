@@ -61,7 +61,7 @@ INTRO = f"""  <p class="lead">RouteMaker gives every road and path a traffic-str
 <ul>
 <li>Six levels of traffic stress, on the Level of Traffic Stress (LTS) scale: LTS 1, which suits children, to LTS 4 for the most traffic-tolerant riders, then 4.5 and
 Avoid for the worst roads, with half steps between.</li>
-<li>A road's level is set by our raters from all its data, riders' input included. Roads not yet rated are estimated from the LTS tables. Agencies' ratings are shown for comparison only.</li>
+<li>A road's level is set by our raters from all its data, riders' input included. Roads not yet rated are estimated{next_map("0.56.0", " from the LTS tables", " by a trained model or the LTS tables")}. Agencies' ratings are shown for comparison only.</li>
 <li>Every road in the region has been rated again from all the data RouteMaker holds;
 where a new level differed from an agency's, a second reviewer checked it (<a href="#review">The 2026 review</a>).</li>
 <li>The level colors the map and sets what a road costs a route. Hills, pavement and scenery never
@@ -188,7 +188,7 @@ RATING = f"""  <section>
     <h2 id="rating">How a road gets its rating</h2>
 <p>AI raters set each road's level by following our written guideline, which starts from the
 published LTS tables {c("furth")}. They weigh speed, lanes, bike lanes, traffic and road type. The road panel's
-Why line gives their reasons. Roads not yet rated are estimated from the same tables. <a href="/about/rating-examples.html">Rating examples</a> shows why we use raters.</p>    <p>The raters use all the data held for a road: OpenStreetMap, traffic counts, speeds, lanes, bike
+Why line gives their reasons. Roads not yet rated are estimated{next_map("0.56.0", " from the same tables", " by our trained model or from the same tables")}. <a href="/about/rating-examples.html">Rating examples</a> shows why we use raters.</p>    <p>The raters use all the data held for a road: OpenStreetMap, traffic counts, speeds, lanes, bike
     facilities and riders' input. They may depart from the published criteria, saying why; big departures get a
     second, skeptical review. Montgomery County's, the District Department of Transportation's (DDOT) and the
     Maryland State Highway Administration's (SHA) ratings are shown beside ours on the road panel, never used as
@@ -256,7 +256,7 @@ WHICH_RATING = f"""  <section>
       <li><strong>An estimate from the LTS tables.</strong> Where no rater has rated a road yet, its level is
       estimated from OpenStreetMap {c("osm")} and
       street facts with the published tables the raters start from, described below, the same way on both
-      sides of every county and state line.</li>
+      sides of every county and state line.{next_map("0.56.0", " From the next map update, most streets take our trained model's estimate instead, and the road panel says so.", " Most streets take our trained model's estimate instead, and the road panel says so.")}</li>
     </ol>
     <p>Montgomery County Planning's Bicycle Level of Traffic
     Stress {c("moco_lts")}, DDOT's Bicycle Level of Traffic Stress in the

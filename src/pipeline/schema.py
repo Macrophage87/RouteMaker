@@ -906,6 +906,11 @@ CREATE TABLE {schema}.segment (
     -- road, a path, a service road and a ramp. No migration: the table is created whole on
     -- every rebuild, and every reader checks for the column.
     volume_estimate jsonb,
+    -- Where the level is the trained model's (`pipeline.street_estimates`), how far from a
+    -- rater's it is likely to be, in levels: the nightly agent reads the least sure first.
+    -- Null elsewhere. No migration: the table is created whole on every rebuild, and every
+    -- reader checks for the column.
+    estimate_miss   real,
     -- A trail's blaze color (TRAIL_BLAZE_COLUMN; BLAZE_COLORS), for its label and directions.
     -- Null elsewhere. No migration: the table is created whole on every rebuild, and the tiles
     -- carry it only where the live table has it.

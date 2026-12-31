@@ -125,6 +125,7 @@ from . import (
     spot_fixes,
     stage_timing,
     states,
+    street_estimates,
     tiles,
     traffic_estimates,
     trail_closures,
@@ -5045,6 +5046,15 @@ def build_handlers(
         try:
             access, access_missing, superseding = overrides.apply_access(context.ways, rows)
             stress, stress_missing = overrides.apply_stress(context.stress_by_way, rows)
+            # Before anything reads a street's level: the paths beside it, the graph, the map.
+            if context.reference is not None:
+                street_estimates.apply(
+                    context.ways,
+                    context.stress_by_way,
+                    context.class_tags_by_way,
+                    context.reference.urban_way_ids,
+                    context.reference.setting_by_way,
+                )
             jurisdiction, jurisdiction_missing = overrides.apply_jurisdiction(context.ways, rows)
             surfaces, surface_missing = overrides.apply_surface(context.ways_by_id, rows)
             # The circle parks' walkways, after the overrides so a reviewed bicycle

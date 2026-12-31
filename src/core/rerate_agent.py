@@ -11,10 +11,13 @@ read by hand.
   the same listing (`ReviewItem.inputs`), those whose level is likeliest to change first
   (`core.rerate_triage`), and every survey spot answered in the last
   `SURVEY_DAYS` whose newest answers have no draft (`SurveyAnswer`; answers are evidence for the
-  next re-rate, the owner's rule of 2026-11-25). A road whose OpenStreetMap way was edited less
-  than `SETTLE_DAYS` ago waits, so a mistaken or vandalised edit has time to be put right first
-  (our default, unmeasured), and is not read again until it would have settled; one whose edit
-  date cannot be read waits too. At most `OSM_READS_PER_NIGHT` reads a night, `OSM_GAP_S` apart.
+  next re-rate, the owner's rule of 2026-11-25). With the changed roads, in the same order, go
+  the streets only the trained model has rated and is least sure of (`estimated_streets`; the
+  owner, 2026-12-31); the rater is not told the model's level. A road whose OpenStreetMap way was
+  edited less than `SETTLE_DAYS` ago waits, so a mistaken or vandalised edit has time to be put
+  right first (our default, unmeasured), and is not read again until it would have settled; one
+  whose edit date cannot be read waits too. At most `OSM_READS_PER_NIGHT` reads a night,
+  `OSM_GAP_S` apart.
 - **Rating.** The rater gets the lean brief (docs/stress/briefs/RATER-BRIEF-LEAN.md, the brief
   every road was rated with) and the road: its level now and the reason it was given, what
   changed, the road panel's facts on the live map, the places OpenStreetMap has along it
@@ -160,7 +163,8 @@ DATA_ONLY = (
 )
 RATER_TASK = (
     "This road was rated before, and some of the facts behind that rating have changed since, or "
-    "riders have answered a survey on it. Rate it again from the facts as they are now. The "
+    "riders have answered a survey on it; or no rater has read it yet, and then the road says "
+    "so. Rate it from the facts as they are now. Where there is one, the "
     "earlier level and its reason are given so you can see what was known; keep it only if the "
     "facts now still support it. Write `why` as the road panel's short public note: the facts "
     "that decide the level, in at most 200 characters, with no agency rating in it. It describes "
@@ -213,6 +217,7 @@ def _system(task: str) -> list[dict]:
 # How a road's words to the rater begin these two lines; `basis` reads them back.
 OLD_WHY = "Why it was given that level: "
 CHANGED = "What changed since it was rated: "
+UNREAD = "No rater has read this road yet."
 
 
 def basis(asked: str) -> tuple[str, str]:
@@ -227,7 +232,8 @@ def basis(asked: str) -> tuple[str, str]:
 
 @dataclass
 class Road:
-    """One road to rate again: a listing in the facts_changed queue or a survey spot."""
+    """One road to rate: a listing in the facts_changed queue, a survey spot, or a street only
+    the trained model has rated (`estimated_streets`)."""
 
     key: str
     source: str
@@ -244,13 +250,17 @@ class Road:
     way_counts: dict[int, int | None] = field(default_factory=dict)
     # What is along it (`osm_places`): "" for nothing mapped, None where it was not read.
     places: str | None = None
+    # What asking about it is worth (`rerate_triage.worth`): the most first.
+    worth: float = 0.0
 
     def text(self) -> str:
         lines = [f"Road: {self.name or 'unnamed'} (OpenStreetMap way {self.way}"]
         if len(self.ways) > 1:
             lines[0] += f" and {len(self.ways) - 1} more ways of the same stretch"
         lines[0] += ")."
-        if self.old_step is not None:
+        if self.source == RerateDraft.Source.ESTIMATED:
+            lines.append(UNREAD)  # and not the model's level: the rater's is to be its own
+        elif self.old_step is not None:
             lines.append(f"Level now: {self.old_step:g}.")
         if self.old_why:
             lines.append(OLD_WHY + " ".join(self.old_why.split()))
@@ -432,6 +442,10 @@ def note_problem(level: str, why: str) -> str | None:
     return stress_value_problem(value_of(probe, "2000-01-01"))
 
 
+# A street only the model has rated is read where the model expects a rater to differ by this much
+# or more: about the least certain fifth of streets (our default).
+ESTIMATE_MISS_MIN = 0.3
+
 # --- Finding the roads ---------------------------------------------------------------------
 
 
@@ -469,10 +483,11 @@ def changed_roads(schema: str) -> list[Road]:
     queue = ReviewItem.Queue.FACTS_CHANGED
     done = ruled_on() | set(RerateDraft.objects.values_list("key", flat=True))
     out = []
-    worth: dict[str, float] = {}
+    streets: dict[int, tuple[str, float]] = {}
+    lengths: dict[int, float] = {}
     items = (
         ReviewItem.objects.filter(queue=queue)
-        .only("osm_way_id", "inputs", "name", "new_step", "reason", "length_m")
+        .only("osm_way_id", "inputs", "name", "kind", "new_step", "reason", "length_m")
         .order_by("osm_way_id")
     )
     for item in items.iterator(chunk_size=500):
@@ -480,7 +495,9 @@ def changed_roads(schema: str) -> list[Road]:
         if key in done:
             continue
         changed = item.reason.removeprefix("Facts changed since rated: ")
-        worth[key] = rerate_triage.worth(changed, item.new_step, item.length_m)
+        lengths[item.osm_way_id] = item.length_m
+        if item.new_step is not None:
+            streets[item.osm_way_id] = (item.kind, item.new_step)
         out.append(
             Road(
                 key=key,
@@ -494,7 +511,55 @@ def changed_roads(schema: str) -> list[Road]:
                 facts=[],
             )
         )
-    out.sort(key=lambda road: -worth[road.key])
+    misses = (
+        rerate_triage.likely_misses(schema, streets) if stress_review._table_exists(schema) else {}
+    )
+    for road in out:
+        road.worth = rerate_triage.worth(
+            road.changed, road.old_step, lengths[road.way], misses.get(road.way)
+        )
+    out.sort(key=lambda road: road.worth, reverse=True)
+    return out
+
+
+def estimated_streets(schema: str, done: set) -> list[Road]:
+    """The streets no rater has read, with the trained model's level (`pipeline.street_estimates`),
+    that it is least sure of and no draft has answered; the most worth asking about first."""
+    from routemaker.stress import ESTIMATED_RULE
+
+    from . import segment_info
+
+    if "estimate_miss" not in segment_info.live_columns(schema):
+        return []  # no live map, or one built before v0.56.0
+    with connection.cursor() as cursor:
+        cursor.execute(
+            f"""SELECT osm_way_id, max(trail_name),
+                       max(stress_tier + CASE WHEN stress_half THEN 0.5 ELSE 0 END)::float,
+                       max(estimate_miss), sum(ST_Length(geometry::geography))
+                FROM {schema}.segment
+                WHERE estimate_miss >= %s AND stress_adjustment_id IS NULL
+                  AND map_class = 'road' AND strpos(stress_rule, %s) > 0
+                GROUP BY osm_way_id ORDER BY osm_way_id""",
+            [ESTIMATE_MISS_MIN, ESTIMATED_RULE],
+        )
+        rows = cursor.fetchall()
+    out = [
+        Road(
+            key=f"e:{way}:{step:g}",
+            source=RerateDraft.Source.ESTIMATED,
+            way=way,
+            ways=[way],
+            name=name or "",
+            old_step=step,
+            old_why="",
+            changed="",
+            facts=[],
+            worth=rerate_triage.worth("", step, metres, miss),
+        )
+        for way, name, step, miss, metres in rows
+    ]
+    out = [road for road in out if road.key not in done]
+    out.sort(key=lambda road: road.worth, reverse=True)
     return out
 
 
@@ -731,7 +796,9 @@ def _run(client, get_json, now: datetime, clock, sleep, tally: Tally) -> str:
     asking = {road["key"] for road in job["roads"]}
     done = asking | set(RerateDraft.objects.values_list("key", flat=True))
     roads = survey_roads(schema, now.date(), done)
-    roads += [road for road in changed_roads(schema) if road.key not in asking]
+    found = [road for road in changed_roads(schema) if road.key not in asking]
+    found += estimated_streets(schema, done)
+    roads += sorted(found, key=lambda road: road.worth, reverse=True)
     listed = len(asking) + len(roads)
 
     def failing(road: Road) -> bool:
@@ -810,7 +877,7 @@ def _run(client, get_json, now: datetime, clock, sleep, tally: Tally) -> str:
         if not free or len(picked) >= room or asked_long_enough():
             capped += 1
             continue
-        if road.source == RerateDraft.Source.FACTS_CHANGED:
+        if road.source != RerateDraft.Source.SURVEY:
             if str(road.way) in until or osm_reads >= OSM_READS_PER_NIGHT:
                 waiting += 1
                 continue
@@ -828,6 +895,8 @@ def _run(client, get_json, now: datetime, clock, sleep, tally: Tally) -> str:
             road.name = road.name or osm_name
             road.old_why = _old_why(_pinned(road.way))
         road.facts = stress_review._facts_of(schema, road.way)
+        if road.source == RerateDraft.Source.ESTIMATED:
+            road.facts = [f for f in road.facts if f.get("label") not in ("Level", "Why")]
         if misses < PLACES_TRIES:  # a server that is down would use up the run's time
             try:
                 road.places, misses = osm_places(road.ways or [road.way], get_json), 0
@@ -1022,16 +1091,15 @@ def export(drafts, decided: str) -> dict:
         if not ways:
             continue
         seen.update(ways)
-        because = (
-            "riders answered the survey"
-            if draft.source == RerateDraft.Source.SURVEY
-            else "its facts changed"
-        )
+        because = {
+            RerateDraft.Source.SURVEY: "riders answered the survey",
+            RerateDraft.Source.ESTIMATED: "no rater had read it",
+        }.get(draft.source, "its facts changed")
         group = {
             "kind": "stress",
             "value": value,
             "reason": (
-                f"Re-rated {draft.created.date().isoformat()} by the re-rate agent "
+                f"Rated {draft.created.date().isoformat()} by the re-rate agent "
                 f"(core.rerate_agent) because {because}, "
                 "with the lean rater brief, blind to agency ratings; a skeptic agreed."
             ),
@@ -1071,9 +1139,9 @@ def export(drafts, decided: str) -> dict:
             "2026-12-22: \"Let's have it change when that's the case, but be logged\")"
         ),
         "annotations": (
-            "Roads whose facts changed since they were rated, or that riders answered a survey "
-            "on, rated again by the server's re-rate agent with the lean brief and checked by a "
-            "skeptic (the owner, 2026-12-03, brainstorm item 11)."
+            "Roads whose facts changed since they were rated, that riders answered a survey on, or "
+            "that no rater had read, rated by the server's re-rate agent with the lean brief "
+            "and checked by a skeptic (the owner, 2026-12-03, brainstorm item 11)."
         ),
         "retire": retire,
         "groups": groups,

@@ -64,6 +64,8 @@ def entry(draft, before: list[float], site: str = "", point: tuple | None = None
     changed, old = basis(draft.asked or "")
     if draft.source == draft.Source.SURVEY:
         changed = "riders' survey answers"
+    elif draft.source == draft.Source.ESTIMATED:
+        changed = "first read by a rater; the level before was our trained model's estimate"
     changed = changed.replace(NOTE_DISAGREES, "our old note did not match the map")
     if len(old) > OLD_MAX:
         old = old[: OLD_MAX - 1].rstrip() + "…"

@@ -7990,9 +7990,12 @@ Claude credentials (Workload Identity Federation, above), and is off where the w
   (on there since 2026-12-22; before, `RATED_FACTS_CHECK_OFF` left the agent nothing to rate).
   A level set or Accepted in home's Review stores the live facts on the road's override row,
   which reaches the beta with the map update, so the road is not listed again until they move.
-  Triage (v0.53.0, the owner, 2026-12-27; `core.rerate_triage`): the roads whose level is likeliest
-  to change go first, by what changed, the level now and the length, as measured on the 28,205
-  ways re-rated on 2026-12-24. Roads listed for their Why note alone go last.
+  From v0.56.0, the streets only the trained model has rated and is least sure of too
+  (`estimated_streets`; from the first map built with it).
+  Triage (`core.rerate_triage`): the roads whose level is likeliest to change go first, by how far the
+  trained model expects the level to be from a rater's, times the length (docs/stress/rating-model.md,
+  "New and changed streets"); by what changed where the model can't read the road. Roads listed for
+  their Why note alone go last.
   A road whose OpenStreetMap way was edited
   less than `SETTLE_DAYS` (14, our default, unmeasured) ago, or whose edit date cannot be read,
   waits, so a mistaken or vandalised edit has time to be put right first, and is not read again

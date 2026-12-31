@@ -1,8 +1,9 @@
 # The rating model: an alternative to the raters, and a check on them
 
-A small trained model that copies our AI raters is kept in `scripts/rating_model/`. **It rates no street on the map.** The
-raters stay the standard. The model lists the ratings worth a second, more skeptical look, can rate streets if raters
-can't be used, and can stand in for the formula at junctions no rater has reached. Each map's data release carries both models
+A small trained model that copies our AI raters is kept in `scripts/rating_model/`. The
+raters stay the standard: **a level of theirs is never replaced by the model's.** It stands in for the formula on streets and at
+junctions no rater has reached, tells the nightly raters which roads to read first, and lists the ratings worth a second, more
+skeptical look. Each map's data release carries both models
 (`scripts/beta/data-release.sh`), with `scripts/rating_model/README.md` as their description. The owner, 2026-12-28:
 "Keep the model and it's code in the repo as an
 alternative and potential check", and "In the future, we could also use the model and more skeptically rate those that
@@ -44,6 +45,30 @@ map. A suggested way to use them, not yet tried or decided:
 3. Raters rate junctions as usage allows; the model fills in the rest (below).
 
 Never train the model on its own levels.
+
+## New and changed streets
+
+The owner, 2026-12-31: "What about new data changes automatically get the latest machine learning model analysis
+automatically, and then added to the queue?" From v0.56.0:
+
+1. **Each map build** gives a street only the formula had rated the model's level (`pipeline.street_estimates`). The road
+   panel says "estimated by our trained model", and `segment.estimate_miss` holds how far from a rater's level the model
+   expects its own to be. The raters', agencies', corridor and special-case levels and the rural floor stand.
+2. **Each night** the re-rate agent (docs/OPERATIONS.md) takes the changed roads, and the new streets with an expected
+   miss of 0.3 or more (about the least certain fifth; our default), in one order: expected miss times length, up to a
+   mile. A changed road keeps its level until a rater has read it again. The rater isn't told the model's level.
+
+Measured on 4,133 roads re-rated on 2026-12-24 in the hidden squares. Share of the moves of a level or more found in the
+first part of the queue:
+
+| Order | First 10% | First 20% |
+| --- | --- | --- |
+| By what changed (before) | 51% | 60% |
+| By the model, without names, as the nightly job runs it | 65% | 77% |
+
+The model learned streets only, so a path, sidewalk, service road or bike lane drawn apart from its road is not
+estimated. Both images carry the model and read it in plain Python (`routemaker.street_model`), about 1.5 ms a street, so
+a build of an area with a million unrated streets would take about 25 minutes more.
 
 ## Improve it after each map build
 

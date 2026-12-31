@@ -3241,7 +3241,8 @@ class SurveyAnswerCode(models.Model):
 
 class RerateDraft(models.Model):
     """A road the re-rate agent rated again (core.rerate_agent; the owner, 2026-12-03, brainstorm
-    item 11): its facts changed since it was rated, or riders answered a survey on it.
+    item 11): its facts changed since it was rated, riders answered a survey on it, or only the
+    trained model had rated it.
 
     An agreed draft is applied to the live map by the worker, as a logged stress edit
     (`rerate_agent.apply_agreed`; the owner, 2026-12-22), and `manage.py rerate_drafts --export`
@@ -3252,6 +3253,7 @@ class RerateDraft(models.Model):
     class Source(models.TextChoices):
         FACTS_CHANGED = "facts_changed", "Facts changed since rated"
         SURVEY = "survey", "Riders' survey answers"
+        ESTIMATED = "estimated", "Only the trained model has rated it"
 
     class Status(models.TextChoices):
         AGREED = "agreed", "Rater and skeptic agree"
@@ -3262,7 +3264,8 @@ class RerateDraft(models.Model):
         # A person's or a rebuild's later level on the road won (`rerate_agent.apply_agreed`).
         REPLACED = "replaced", "A later decision replaced it"
 
-    # What was answered: `f:<way>:<the Review item's inputs>` or `s:<spot>:<newest day>:<answers>`.
+    # What was answered: `f:<way>:<the Review item's inputs>` or `s:<spot>:<newest day>:<answers>`,
+    # or `e:<way>:<the model's level>`.
     key = models.CharField(max_length=120, unique=True)
     source = models.CharField(max_length=16, choices=Source.choices)
     osm_way_id = models.BigIntegerField(db_index=True)
