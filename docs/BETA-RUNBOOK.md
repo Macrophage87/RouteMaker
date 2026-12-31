@@ -1923,6 +1923,27 @@ agent cannot make it; without it every data release fails, as on 2026-12-27):
 rm_absent "$RM_DATA/exports" && sudo install -d -m 755 -o "$(id -un)" -g "$(id -gn)" "$RM_DATA/exports"
 ```
 
+**A DOI for each data release (the owner, 2026-12-31).** Once a data release is on GitHub, the agent
+copies its files to Zenodo (`scripts/beta/zenodo_release.py`, log `$RM_STATE/zenodo/log`), publishes
+them there under ODbL, and adds the DOI to the GitHub release. Each release is a new version of one
+Zenodo record, so a map older than the newest one there is never sent. The map of 2026-12-27 and older
+ones are left alone. A missing token or a failure is reported once a day while a release waits for its DOI; a failure is tried again a
+day later. A published DOI cannot be taken back; its title, description and authors can be edited on
+Zenodo. Zenodo takes 100 files and 50 GB a release. A release that can never succeed
+holds back the later ones: add its build id as a line to `$RM_STATE/zenodo/skip`. By hand (`--draft` stops
+before publishing and prints the draft's address):
+`RM_STATE="$RM_STATE" "${RM_PY:-python3}" "$RM_SRC/scripts/beta/zenodo_release.py" publish BUILD RELEASE_URL --draft`.
+
+The Zenodo token, once: on <https://zenodo.org/account/settings/applications/tokens/new/>, tick
+`deposit:write` and `deposit:actions` and nothing else. On the server, paste it where the prompt
+waits (it is not echoed); the last line says PASSED or FAILED. It cannot see whether
+`deposit:actions` was ticked; without it the upload works and publishing fails:
+
+```sh
+. "$HOME/routemaker-beta-state/vars.sh"
+( umask 077; RM_STATE="$RM_STATE" bash -c 'export RM_STATE; mkdir -p "$RM_STATE/zenodo" && read -rs -p "Paste the token, then press Enter: " t && echo && [ -n "$t" ] && cd "$RM_STATE/zenodo" && printf "%s\n" "$t" >token.new && mv token.new token && "$1" "$2" check || echo " FAILED: see above"' _ "${RM_PY:-python3}" "$RM_SRC/scripts/beta/zenodo_release.py" )
+```
+
 Without `changelog-channel` the agent falls back to the old release webhook
 (`alert.sh release-notes`, `$RM_STATE/release-webhook`) while one is stored; with neither, nothing
 is posted there, and the alerts channel is unchanged. Once the bot posts, the old webhook can be
