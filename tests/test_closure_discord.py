@@ -128,6 +128,12 @@ def test_a_reply_carries_the_notice_it_answers(discord) -> None:
     first = discord.add("Trail J closed", days_ago=2)
     discord.add("Open again", type=19, referenced_message=first)
     assert f"Open again\n[in answer to: [posted {today(-2)}]\nTrail J closed]" in read()[0]
+    ours = discord.add("**Closed**: Trail M closed", author=BOT)
+    ours["author"]["bot"] = True
+    discord.add("This one is open", type=19, referenced_message=ours)
+    discord.add("Thanks", type=19, referenced_message=discord.add("Trail N closed", author="77"))
+    text = read()[0]
+    assert "Trail M closed]" in text and "Trail N" not in text
 
 
 def test_a_notice_is_kept_past_the_first_page_until_its_message_is_deleted(discord) -> None:

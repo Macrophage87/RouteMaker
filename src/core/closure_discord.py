@@ -145,10 +145,12 @@ def read(state: dict, now: datetime) -> tuple[str, dict]:
     for i in sorted(seen, reverse=True):
         if (i > since or i in known) and trusted(seen[i], owner) and len(texts) < KEEP_MAX:
             first = seen[i].get("referenced_message") or {}
-            answered = notice(first) if first and trusted(first, owner) else ""
-            texts[i] = notice(seen[i], answered)
+            # Or one of the bot's own "Closed" posts, as what is answered alone.
+            bot = (first.get("author") or {}).get("bot") and not first.get("webhook_id")
+            answered = notice(first) if first and (bot or trusted(first, owner)) else ""
+            if text := notice(seen[i], answered):
+                texts[i] = text
     full = len(texts) >= KEEP_MAX
-    texts = {i: text for i, text in texts.items() if text}
     return "\n\n".join(texts.values()), {
         "ids": [str(i) for i in texts],
         "last": str(max([since, *seen])),

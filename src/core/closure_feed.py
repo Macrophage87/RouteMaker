@@ -104,7 +104,9 @@ def entry(closure, opened: bool, zone, site: str = "", undated: bool = False) ->
     # From a notice forwarded to the channel (core.closure_discord), not an agency's page.
     ours = str(getattr(closure, "agent_key", "") or "").startswith("a:discord:")
     if opened and undated and ours:
-        lines.append("No last day given: closed for up to two weeks")
+        lines.append(
+            (f"From {first}, for" if first else "For") + " up to two weeks: no last day given"
+        )
     elif opened and undated:
         lines.append((f"From {first} until" if first else "Until") + " the agency reopens it")
     elif opened and closure.end:
