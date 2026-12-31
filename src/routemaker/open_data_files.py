@@ -536,8 +536,8 @@ def readme(
     if local := open_data.linked_sources(states):
         w(
             "\n### State and local files\n\nOur raters read these, and some of the map's counts "
-            "come from them. Their figures are in no column, but a Why note may cite one, and a traffic "
-            "estimate may average counts from them.\n\n"
+            "come from them. Their figures are in no column, but a Why note may cite one, and a "
+            "traffic estimate may average counts from them.\n\n"
             "| State | Publisher | File | Used for | License |\n|---|---|---|---|---|\n"
         )
         for row in local:
