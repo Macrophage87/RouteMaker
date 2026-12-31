@@ -1,7 +1,7 @@
 # RouteMaker's rating models
 
 Two trained models of how stressful a street or a junction is to ride, on RouteMaker's scale: 1 (calm) to 4, then 4.5 and
-Avoid, in half steps. **On the RouteMaker map they rate no street. They may estimate junctions our AI raters
+Avoid, in half steps. **On the RouteMaker map they only estimate streets and junctions our AI raters
 have not reached, and those say so.**
 
 - `models/streets.json.xz`: a street's level.
@@ -14,7 +14,7 @@ have not reached, and those say so.**
 
 - They learned from our AI raters' levels, not from riders, and nobody checked the levels on the ground. They repeat the
   raters' mistakes.
-- In places kept hidden from them, 98.2% of streets came within half a level of our raters' ratings, but 43 of 7,104
+- In places kept hidden from them, 98.2% of streets came within half a level of our raters' ratings, but 43 of 7,180
   stressful streets were called calm. Junctions are less even, from state to state.
 - They learned from parts of the eastern United States only. Rate a sample yourself before using them anywhere else.
 - Don't use them alone to tell anyone a road is safe.

@@ -1,0 +1,187 @@
+"""Streets no rater has read get the trained model's level (pipeline.street_estimates,
+routemaker.street_model; the owner, 2026-12-31), and what the map's surfaces say of them."""
+
+from __future__ import annotations
+
+import json
+import lzma
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+
+from core import segment_info
+from pipeline import street_estimates, writers
+from routemaker import agency_lts, open_data, street_model
+from routemaker.stress import (
+    ESTIMATED_RULE,
+    RURAL_FLOOR_RULE,
+    Stress,
+    StressAdjustment,
+    classify,
+)
+
+QUIET = {"highway": "residential", "maxspeed": "25 mph", "lanes": "2"}
+BUSY = {"highway": "secondary", "maxspeed": "45 mph", "lanes": "4"}
+
+
+def way(way_id: int, tags: dict):
+    line = [(-77.0, 39.0), (-77.0, 39.005)]
+    return SimpleNamespace(osm_id=way_id, tags=tags, coordinates=line)
+
+
+def estimate(rated: dict, tags: dict, urban=(1,), pinned=()) -> int:
+    ways = [way(i, tags) for i in rated]
+    return street_estimates.apply(ways, rated, {}, set(urban), {}, set(pinned))
+
+
+def test_the_reader_gives_lightgbms_own_answers() -> None:
+    lightgbm = pytest.importorskip("lightgbm")
+    model = street_model.model()
+    (text,) = json.loads(lzma.decompress(street_model.TREES.read_bytes()))
+    booster = lightgbm.Booster(model_str=text)
+    rng = np.random.default_rng(1)
+    for highway in ("residential", "secondary", "tertiary", "primary_link", "unclassified"):
+        for bare in (True, False):
+            group = {
+                "group": "1",
+                "lon": -77.0,
+                "lat": 39.0,
+                "ways": 1,
+                "miles": float(rng.uniform(0.05, 2)),
+                "facts": {} if bare else {"speed_mph": 35, "lanes": 2, "town": True},
+                "tags": {"highway": highway},
+            }
+            if not bare:
+                group["count_per_day"] = {"median": int(rng.integers(200, 30000))}
+            row = np.array([model.features.street(model.features.from_map(group))], dtype=float)
+            assert model.chances(group) == pytest.approx(booster.predict(row)[0], abs=1e-9)
+
+
+def test_a_street_the_formula_alone_rated_gets_the_models_level() -> None:
+    rated = {1: classify(QUIET, urban=True), 2: classify(BUSY, urban=True)}
+    assert estimate({1: rated[1]}, QUIET) == 1
+    quiet, busy = {1: rated[1]}, {1: rated[2]}
+    estimate(quiet, QUIET)
+    estimate(busy, BUSY)
+    for got in (quiet[1], busy[1]):
+        assert got.rule.endswith(ESTIMATED_RULE)
+        assert got.estimate_miss > 0
+    assert int(quiet[1].tier) <= 2 < int(busy[1].tier)
+
+
+def test_a_rated_street_a_path_and_a_rule_of_its_own_are_left_alone() -> None:
+    from dataclasses import replace
+
+    plain = classify(QUIET, urban=True)
+    pinned = replace(
+        plain,
+        adjustment=StressAdjustment(
+            computed_tier=Stress.LTS2,
+            tier=Stress.LTS3,
+            category="other",
+            visibility="public",
+            annotation_status="approved",
+            adjustment_id="a1",
+            public_note="Busy.",
+        ),
+    )
+    closed = replace(plain, rule="closed to cars")
+    for rated, tags in (
+        (pinned, QUIET),
+        (closed, QUIET),
+        (plain, {"highway": "cycleway"}),
+        (plain, {"highway": "service"}),
+    ):
+        got = {1: rated}
+        assert estimate(got, tags) == 0
+        assert got[1] is rated
+    # A floor of ours that the formula already met leaves no mark on the result.
+    assert estimate({1: plain}, QUIET, pinned=(1,)) == 0
+    curated = replace(plain, rule="bike lane, narrow; curated lane at 3 lanes: LTS 4")
+    assert estimate({1: curated}, QUIET) == 0
+
+
+def test_a_way_whose_nodes_have_no_place_is_passed_over() -> None:
+    got = {1: classify(QUIET, urban=True)}
+    nowhere = SimpleNamespace(osm_id=1, tags=QUIET, coordinates=[])
+    assert street_estimates.apply([nowhere], got, {}, {1}, {}) == 0
+
+
+def test_a_traffic_estimate_changes_how_sure_the_model_is_and_never_the_level() -> None:
+    got = {1: classify(BUSY, urban=True)}
+    estimate(got, BUSY)
+    before = got[1]
+    traffic = {1: {"aadt": 24000, "low": 18000, "high": 30000}, 2: {"aadt": 5}}
+    street_estimates.with_traffic([way(1, BUSY), way(2, BUSY)], got, {}, {1}, {}, traffic)
+    assert (got[1].tier, got[1].half) == (before.tier, before.half)
+    assert got[1].estimate_miss != before.estimate_miss
+    assert 2 not in got
+
+
+def test_a_piece_with_no_count_is_read_with_its_roads_other_stretches() -> None:
+    """A short new piece of a busy road says little itself. Another road's count is not its."""
+    from dataclasses import replace
+
+    piece = {"highway": "tertiary", "name": "Oak Road"}
+    miles = [(-77.0, 39.01), (-77.0, 39.03)]
+    levels = {}
+    for other in ("Oak Road", "Elm Road", "far away"):
+        name = "Oak Road" if other == "far away" else other
+        line = [(-77.0, 39.4), (-77.0, 39.42)] if other == "far away" else miles
+        tags = {1: piece, 2: {**BUSY, "highway": "tertiary", "name": name}}
+        ways = [way(1, piece), SimpleNamespace(osm_id=2, tags=tags[2], coordinates=line)]
+        got = {i: classify(t, urban=True) for i, t in tags.items()}
+        got[2] = replace(got[2], volume_aadt=24000)
+        street_estimates.apply(ways, got, tags, {1, 2}, {}, {2})
+        levels[other] = int(got[1].tier) + 0.5 * got[1].half
+    assert levels["Oak Road"] > levels["Elm Road"] == levels["far away"]
+
+
+def test_how_sure_it_is_with_a_traffic_estimate_reads_the_other_stretches_too() -> None:
+    from dataclasses import replace
+
+    misses = []
+    for other in ("Oak Road", "Elm Road"):
+        piece = {"highway": "tertiary", "name": "Oak Road"}
+        tags = {1: piece, 2: {**BUSY, "highway": "tertiary", "name": other}}
+        got = {i: classify(t, urban=True) for i, t in tags.items()}
+        got[2] = replace(got[2], volume_aadt=24000)
+        got[1] = replace(got[1], tier=Stress.LTS1, half=False, estimate_miss=0.1)
+        ways = [way(1, piece), way(2, tags[2])]
+        traffic = {1: {"aadt": 3000, "low": 1000, "high": 9000}}
+        street_estimates.with_traffic(ways, got, tags, {1, 2}, {}, traffic)
+        misses.append(got[1].estimate_miss)
+    assert misses[0] > misses[1]
+
+
+def test_the_rural_floor_stands_over_the_models_level(monkeypatch) -> None:
+    monkeypatch.setattr(street_model, "best_level", lambda chances: 1.0)
+    tags = {"highway": "secondary", "maxspeed": "50 mph", "lanes": "2"}
+    got = {1: classify(tags, urban=False)}
+    estimate(got, tags, urban=())
+    assert RURAL_FLOOR_RULE in got[1].rule and ESTIMATED_RULE in got[1].rule
+    assert int(got[1].tier) > 1
+
+
+def test_the_panel_and_the_open_data_say_who_rated_it() -> None:
+    row = {
+        "stress_tier": 2,
+        "stress_half": True,
+        "stress_rule": f"mixed traffic, 25 mph, {ESTIMATED_RULE}",
+        "stress_ratings": {"used": agency_lts.MODEL_USED},
+        "stress_adjustment_id": None,
+    }
+    level, why = segment_info.stress_rows(row)[:2]
+    assert level["source"] == why["source"] == segment_info.TRAINED_MODEL
+    assert open_data.formula_level(row) is None
+    assert open_data._source(row) == agency_lts.MODEL_USED
+    assert open_data.RATED_BY_WORDS[agency_lts.MODEL_USED] == "trained model's estimate"
+    # Once a rater reads it, it is the rater's.
+    assert open_data._source({**row, "stress_adjustment_id": "rerate-facts-2027-01-01-5"}) != (
+        agency_lts.MODEL_USED
+    )
+
+
+def test_the_writer_keeps_how_far_off_it_may_be() -> None:
+    assert writers.SEGMENT_COLUMNS.endswith("estimate_miss")

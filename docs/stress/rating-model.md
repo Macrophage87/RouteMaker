@@ -1,8 +1,9 @@
 # The rating model: an alternative to the raters, and a check on them
 
-A small trained model that copies our AI raters is kept in `scripts/rating_model/`. **It rates no street on the map.** The
-raters stay the standard. The model lists the ratings worth a second, more skeptical look, can rate streets if raters
-can't be used, and can stand in for the formula at junctions no rater has reached. Each map's data release carries both models
+A small trained model that copies our AI raters is kept in `scripts/rating_model/`. The
+raters stay the standard: **a level of theirs is never replaced by the model's.** It stands in for the formula on streets and at
+junctions no rater has reached, tells the nightly raters which roads to read first, and lists the ratings worth a second, more
+skeptical look. Each map's data release carries both models
 (`scripts/beta/data-release.sh`), with `scripts/rating_model/README.md` as their description. The owner, 2026-12-28:
 "Keep the model and it's code in the repo as an
 alternative and potential check", and "In the future, we could also use the model and more skeptically rate those that
@@ -34,8 +35,8 @@ Before raters have read a new area, the model is a better first guess than the f
 | Crossing a junction | 84 to 96% | 36 to 54% |
 | Turning left | 92 to 98% | 63 to 76% |
 
-`rate streets --items units.jsonl.gz --out first.jsonl` (or `rate junctions`) writes its levels. They are for us, not the
-map. A suggested way to use them, not yet tried or decided:
+`rate streets --items units.jsonl.gz --out first.jsonl` (or `rate junctions`) writes its levels for us (the
+map build puts its own estimates on streets, below). A suggested way to use them, not yet tried or decided:
 
 1. Raters read the 20% of streets with the highest `_too_calm` figure, those most likely called too calm. In the pilot
    that caught 92% of those misses, but only 6% of the streets rated too harsh.
@@ -44,6 +45,41 @@ map. A suggested way to use them, not yet tried or decided:
 3. Raters rate junctions as usage allows; the model fills in the rest (below).
 
 Never train the model on its own levels.
+
+## New and changed streets
+
+The owner, 2026-12-31: "What about new data changes automatically get the latest machine learning model analysis
+automatically, and then added to the queue?" From v0.56.0:
+
+1. **Each map build** gives a street only the formula had rated the model's level (`pipeline.street_estimates`). The road
+   panel says "estimated by our trained model", and `segment.estimate_miss` holds how far from a rater's level the model
+   expects its own to be. The raters', agencies', corridor and special-case levels and the rural floor stand.
+2. **Each night** the re-rate agent (docs/OPERATIONS.md) takes the changed roads, and the new streets with an expected
+   miss of 0.3 or more (about the least certain tenth; our default), in one order: expected miss times length, up to a
+   mile. A changed road keeps its level until a rater has read it again. The rater isn't told the model's level.
+
+Measured on 4,133 roads re-rated on 2026-12-24 in the hidden squares. Share of the moves of a level or more found in the
+first part of the queue:
+
+| Order | First 10% | First 20% |
+| --- | --- | --- |
+| By what changed (before) | 51% | 60% |
+| By the model, as the nightly job runs it | 90% | 95% |
+
+Both steps give the model what the road's other stretches nearby say (its count, speed and lanes), which matters most for
+a new piece with no count of its own. On 25,000 rated, named streets of the live map in the hidden squares, as the build
+gives them:
+
+| | Within half a level | A level or more too calm |
+| --- | --- | --- |
+| All, without the other stretches | 97.9% | 1.3% |
+| All, with them | 98.4% | 0.7% |
+| 7,063 with no count, without | 97.3% | 1.8% |
+| 7,063 with no count, with them | 98.2% | 0.8% |
+
+The model learned streets only, so a path, sidewalk, service road or bike lane drawn apart from its road is not
+estimated. Both images carry the model and read it in plain Python (`routemaker.street_model`), about 1.5 ms a street, so
+a build of an area with a million unrated streets would take about 25 minutes more.
 
 ## Improve it after each map build
 
@@ -115,16 +151,37 @@ and neither 18. So expect most second looks to confirm the rating.
   miss is chosen, and for a junction a level too calm counts twice (our default; on streets that brought more harsh
   misses and no gain overall). A junction model can also say that a move doesn't exist. The settings are our default and
   were never tuned.
-- **Facts.** 50 for a street and 86 for a junction, in `features.py`, from the same records the raters read. Notes are not
+- **Facts.** 52 for a street and 86 for a junction, in `features.py`, from the same records the raters read. Notes are not
   read, and names only to find a road's other stretches within about 8 miles: their middle count and speed, and most lanes. So give
   it every group of an area at once. A missing count or speed is filled from the local records the raters were shown.
-- **Trained on** ratings outside the hidden squares: 215,183 street groups (on file 2026-12-31) and 104,642 junctions (2026-12-28), in
-  DC, Maryland, Virginia, West Virginia, Delaware, Pennsylvania, South Jersey and Southwest Florida. Some outer parts of
+- **Trained on** ratings outside the hidden squares: 222,196 street groups and 111,653 junctions (on file 2026-12-31), in
+  DC, Maryland, Virginia, West Virginia, Delaware, Pennsylvania, New Jersey, New York City's suburbs and Southwest Florida. Some outer parts of
   Maryland and Virginia are not in it yet. The files in `models/` hold the trees, not the records. Some records came
   from agencies whose terms don't let us publish them, so the training rows stay out of the repository.
-- **The models kept here, in the hidden squares:** streets 98.2% within half a level of 20,042 groups, 0.7% a level or
-  more too calm, 43 of 7,104 stressful streets called calm. Crossing a junction 97.4% (8 of 1,042 hard ones called
-  easy), turning left 98.1% (11 of 3,285).
+- **The models kept here, in the hidden squares:** streets 98.2% within half a level of 20,387 groups, 0.7% a level or
+  more too calm, 43 of 7,180 stressful streets called calm. Crossing a junction 97.7% of 4,732 (4 of 1,046 hard ones
+  called easy), turning left 98.2% of 9,236 (13 of 3,314).
+- **The third versions** (2026-12-31) also learned from what our raters read in New York City's suburbs (Long Island,
+  northern New Jersey, the lower Hudson) and from more junctions in northern Pennsylvania. Outside the hidden squares
+  that is 7,013 street groups and 7,011 junctions. For a street with no count, the state's traffic figure now stands in,
+  also when judging the road's other stretches, unless it is marked as an area's average (Pennsylvania's and South
+  Jersey's in the training records carry no such mark). **We kept these versions for the gain in the new areas.** Each
+  half of an area was tested by a model that had learned from the other half:
+
+  | Within half a level | Second version | Third version |
+  | --- | --- | --- |
+  | Risky streets, New York City's suburbs | 95.0% | 97.6% |
+  | Their stressful streets called calm | 75 of 1,179 | 25 of 1,179 |
+  | Crossing, New York City's suburbs | 90.1% | 95.3% |
+  | Turning left, New York City's suburbs | 88.5% | 96.8% |
+  | Crossing, northern Pennsylvania | 82.5% | 98.6% |
+  | Turning left, northern Pennsylvania | 80.5% | 98.7% |
+
+  In the older areas' hidden squares the gain is 1.6 standard errors for streets, -1.6 for crossing and -0.6 for turning
+  left. Our rule asks for two: streets fail it, and junctions pass only with the new areas' hidden squares (2.4 and 9.1).
+  The suburbs' own 345 hidden streets show no gain (96.5% both).
+- **First pass on New York City's suburbs:** before it learned from any of them, the second street version was within half
+  a level of the raters on 99.4% of 700 random streets.
 - **The street model's second version** (2026-12-31) also learned from 2,539 street groups our raters read in northern Pennsylvania (the
   riskiest, and a random sample), and reads what a road's other stretches say. On the same 20,042 hidden groups, first version to second:
   97.7% to 98.2% within half a level, 79 to 43 stressful streets called calm. The gain is 6.4 standard errors; retraining alone

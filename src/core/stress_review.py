@@ -58,7 +58,7 @@ from django.utils import timezone
 
 from pipeline.schema import validate_schema_name
 from routemaker import agency_lts, bike_bans, sidewalks
-from routemaker.stress import NARROW_ROAD_RULE, NARROW_RURAL_ROAD_MPH
+from routemaker.stress import ESTIMATED_RULE, NARROW_ROAD_RULE, NARROW_RURAL_ROAD_MPH
 
 from . import audit, road_names, segment_info, stress_changes, stress_edits
 from .models import AuditLogEntry, Override, ReviewItem, ReviewRuling, StressSuggestion
@@ -1043,6 +1043,7 @@ def rating_sources(
     if (
         formula is None
         and not adjusted
+        and ESTIMATED_RULE not in str(row.get("rule") or "")
         and not str(row.get("rule") or "").startswith(agency_lts.AGENCY_RULE)
     ):
         formula = row.get("step")

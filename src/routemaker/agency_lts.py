@@ -76,6 +76,8 @@ COMPARISON_ONLY = frozenset({"ddot", "moco", "mdot-sha"})
 SUPERSEDED_WHERE_FACILITY = {"ddot": "DDOT's 2020 layer predates the bike facility mapped here"}
 # The road panel's `used` where every rating on the way was set aside.
 FORMULA_USED = "formula"
+# The trained model's level, on a street no rater has read (`pipeline.street_estimates`).
+MODEL_USED = "model"
 
 # A painted lane where the set-aside layer rated the road higher than LTS 2.5: the lane may be
 # newer than the rating, but paint on a road the agency found stressful may still be a higher

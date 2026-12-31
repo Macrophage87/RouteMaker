@@ -7392,7 +7392,7 @@ for where the files live, and "For anything we don't hava license on, just link 
 Acknowledgements page links to the repository's data releases ("Download our data").
 
 What is in it, and what stays out of its columns and is linked instead (Maryland's state
-layers, PennDOT's, DelDOT's and WVDOH's road records, Arlington's Bike Comfort Index, Capital Bikeshare's trips,
+layers, every road agency's records without an open license, the raters' local files, Arlington's Bike Comfort Index, Capital Bikeshare's trips,
 live closures; the owner: agency data is cited "In our why's"), is `routemaker.open_data`'s docstring; the README written with the files says the same to whoever downloads them.
 Nothing from rides, riders, accounts or logs is read (`core.open_data_export`).
 The `junctions` layer (the raters' per-movement junction ratings; the owner, 2026-11-20: "Add
@@ -7411,8 +7411,9 @@ export reads; where no ratings are loaded there it is left out, and the export s
    ```
 
    It reads the live table and writes, for the day's date, `routemaker-data-<date>/` (README.md,
-   LICENSE.md and a folder for each metro area: its GeoPackage, `csv/` and `geojson/`), three zips an
-   area (`-<area>-gpkg`, `-<area>-csv`, `-<area>-geojson`) and `-SHA256SUMS`. It changes no table: the
+   LICENSE.md, sources.csv and a folder for each metro area: its GeoPackage, `csv/` and `geojson/`), three zips an
+   area (`-<area>-gpkg`, `-<area>-csv`, `-<area>-geojson`), `-sources.csv` (every source with its link; the linked ones are in
+   `src/routemaker/linked_sources.csv`) and `-SHA256SUMS`. It changes no table: the
    areas are worked out in temporary ones. The areas (the owner, 2026-12-29: "Let's have the later data
    releases split by metro area") are the planned build's pieces, whole counties
    (`scripts/build_metro_areas.py`; run it again when docs/chunked-build/pieces.json changes). An area
@@ -7432,7 +7433,7 @@ export reads; where no ratings are loaded there it is left out, and the export s
    <https://github.com/Macrophage87/RouteMaker/releases/new> (target `main`, "Set as the latest
    release" on, as for data-2026-11-11: GitHub's releases hold only the data downloads, so no app
    release is displaced; app versions are tags), paste README.md's first two sections as its
-   notes, and attach every zip and the SHA256SUMS file. (The beta also zips and attaches
+   notes, and attach every zip, sources.csv and the SHA256SUMS file. (The beta also zips and attaches
    `scripts/rating_model`; by hand, do the same or leave it out.) Each zip must stay under GitHub's
    2 GiB limit per file.
 
@@ -8053,9 +8054,13 @@ Claude credentials (Workload Identity Federation, above), and is off where the w
   (on there since 2026-12-22; before, `RATED_FACTS_CHECK_OFF` left the agent nothing to rate).
   A level set or Accepted in home's Review stores the live facts on the road's override row,
   which reaches the beta with the map update, so the road is not listed again until they move.
-  Triage (v0.53.0, the owner, 2026-12-27; `core.rerate_triage`): the roads whose level is likeliest
-  to change go first, by what changed, the level now and the length, as measured on the 28,205
-  ways re-rated on 2026-12-24. Roads listed for their Why note alone go last.
+  From v0.56.0, the streets only the trained model has rated and is least sure of too
+  (`estimated_streets`; from the first map built with it). A disputed one is not in Review: it keeps
+  the model's level, and `manage.py rerate_drafts` lists it.
+  Triage (`core.rerate_triage`): the roads whose level is likeliest to change go first, by how far the
+  trained model expects the level to be from a rater's, times the length (docs/stress/rating-model.md,
+  "New and changed streets"); by what changed where the model can't read the road. Roads listed for
+  their Why note alone go last.
   A road whose OpenStreetMap way was edited
   less than `SETTLE_DAYS` (14, our default, unmeasured) ago, or whose edit date cannot be read,
   waits, so a mistaken or vandalised edit has time to be put right first, and is not read again
@@ -8166,7 +8171,7 @@ Claude credentials (Workload Identity Federation, above), and is off where the w
   `manage.py rerate_drafts --applied` lists each (way, old -> new, edit).
 - **Posted to Discord** (`core/rating_feed.py`; the owner, 2026-12-22 and 23): one post a run, by
   the closure feed's bot (`CLOSURE_FEED_BOT_TOKEN`), to `RATING_CHANGES_CHANNEL` (default
-  `rating-changes`, or its id): the roads rated and changed, the spend, and a warning where the run
+  `rating-changes`, or its id): the roads rated and changed, those left and why, the spend, and a warning where the run
   or the facts check before it did not finish. Up to `FEW` (5, our default, unmeasured) changes are
   in the post where they fit; more go in a thread under it, or in the channel where the bot may not
   make one. Each gives the road's name or route number, what changed, and the old and new evidence.

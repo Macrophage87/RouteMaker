@@ -1,7 +1,7 @@
 """How RouteMaker works: a short overview that links to the detail on the other pages.
 """
 
-from common import Refs, page
+from common import Refs, next_map, page
 from figures import how_it_works as fig
 
 REFS = Refs([
@@ -88,7 +88,7 @@ second, skeptical review. County and state ratings are shown beside ours but nev
 <div class="more-body">
 <ul>
 <li>The raters are Claude, an AI model made by Anthropic. The road panel's Why line gives each rater's reasons.
-A road not yet rated takes the level the LTS tables give it {c("mekuria", "furth")}.</li>
+A road not yet rated takes {next_map("0.56.0", "the LTS tables' level", "our trained model's estimate or, where the model can't read it, the LTS tables' level")} {c("mekuria", "furth")}.</li>
 <li>Montgomery County's, DDOT's and Maryland SHA's ratings (<a href="/about/acknowledgements.html#data">sources</a>)
 are shown beside ours on the road panel, but never used as the level, and the raters don't see them. One
 exception: a road Maryland SHA rates 5 (bicycles prohibited) stays closed to bikes.</li>

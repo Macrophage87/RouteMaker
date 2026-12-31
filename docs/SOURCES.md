@@ -370,7 +370,7 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   no line). Its terms are VDOT's disclaimer, which also says the files "are for use in performing
   the official business of the Commonwealth of Virginia".
 - Publisher: Virginia Department of Transportation.
-- Licence: open data, no restrictions stated (PLAN.md, "Licensing").
+- Licence: an open portal with the disclaimer above (PLAN.md, "Licensing").
 - Records: docs/PLAYBOOK.md, "The three reference inputs"; docs/DEVELOPMENT.md,
   "Reference data".
 - Dataset: **HMMS Traffic Signals (2023 Snapshot)** (v0.10.0), ArcGIS item
@@ -513,8 +513,8 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   shoulders) is matched to the ways on its own (`RoadFeature.layer`).
 - License: the services say only "PennDOT Open Data"; no terms text found. Used and cited, the raw
   record kept private; the public data
-  release only links it, its speeds, lanes and counts blank there (`routemaker.open_data`,
-  `LINKED_ROAD_AGENCIES`).
+  release only links it, its speeds, lanes and counts blank there (`routemaker.open_data`:
+  not in `OPEN_ROAD_AGENCIES`).
 
 ## DelDOT road inventory (Maryland and Delaware)
 
@@ -539,8 +539,8 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
 - License: none named; the Delaware Open Data Portal terms
   (<https://opendatacouncil.delaware.gov/open-data-portal-terms-of-service/>) are "as is", with no
   license or attribution rule. Used and cited, the raw record kept private; the public data
-  release only links it, its speeds, lanes and counts blank there (`routemaker.open_data`,
-  `LINKED_ROAD_AGENCIES`).
+  release only links it, its speeds, lanes and counts blank there (`routemaker.open_data`:
+  not in `OPEN_ROAD_AGENCIES`).
 
 ## WVDOH road inventory (West Virginia)
 
@@ -564,8 +564,8 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   over OSM's on the state road classes only; the surface fills what OSM leaves unsaid.
 - License: WVDOT's disclaimer only (<https://transportation.wv.gov/disclaimers>; general
   information, no warranty). Used and cited, the raw record kept private; the public data
-  release only links it, its speeds, lanes and counts blank there (`routemaker.open_data`,
-  `LINKED_ROAD_AGENCIES`).
+  release only links it, its speeds, lanes and counts blank there (`routemaker.open_data`:
+  not in `OPEN_ROAD_AGENCIES`).
 
 ## State road layers, Pennsylvania to Maine
 
@@ -576,6 +576,10 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
 - Whole-state files fetched 2026-12-24, read through one table (`routemaker.state_layers.ROADS`,
   `pipeline.agency_signals.STATE_SIGNALS`) by `scripts/install_reference_data.py --state-layer`.
   Speeds and lanes are held to the state road classes (`agency_roads.STATE_ROAD_HIGHWAYS`).
+
+- The data release only links all of these but the federal file (`src/routemaker/linked_sources.csv`): none is in
+  `routemaker.open_data.OPEN_ROAD_AGENCIES`. That CSV also lists the state, county and city files only
+  the raters read; add a row there for each new one (state, publisher, name, use, license, link).
 
 | Agency | Speed | Lanes | Count | Signals | Terms |
 | --- | --- | --- | --- | --- | --- |
@@ -617,7 +621,8 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   VTrans, NHDOT and MaineDOT (none stated) are refused without `--accept-terms`. The raw records stay private, as VDOT's do.
 - **For the raters only** (the owner, 2026-12-25: "Use state road data without a license as research
   for rating not distribution"): those four states' records, and city, county and regional files, are
-  set beside the roads to rate by `rating_records` (docs/OPERATIONS.md). They never reach the map, its popups or the data release.
+  set beside the roads to rate by `rating_records` (docs/OPERATIONS.md). They never reach a column of the data
+  release, which links them; a Why note may cite one.
 
 ## NOAA tide predictions (the beach path)
 
