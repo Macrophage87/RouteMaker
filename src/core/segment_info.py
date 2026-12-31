@@ -52,6 +52,7 @@ from routemaker.stress import (
     BESIDE_BUSY_ROAD_RULE,
     BUSY_RURAL_HIGHWAY_RULE,
     BUSY_STREET_RULE,
+    ESTIMATED_RULE,
     FAST_MULTILANE_PREFIX,
     RURAL_EXPRESSWAY_PREFIX,
     SERVICE_ROAD_RULE,
@@ -92,6 +93,8 @@ KMH_PER_MPH = 1.609344
 
 OSM = "OpenStreetMap"
 CLASSIFIER = "RouteMaker classifier"
+# A street no rater has read (`pipeline.street_estimates`).
+TRAINED_MODEL = "RouteMaker's trained model"
 OWNER = "Owner override"
 # A stress level from a rater's row (`agency_lts.OWNER`): the raters' call, not the owner's own
 # override (the owner, 2026-12-16: "We use inference considering a wide variety of data that
@@ -1023,7 +1026,8 @@ def stress_rows(row: dict, kind: str | None = None) -> list[dict]:
     adjusted = row.get("stress_adjustment_id") is not None or str(
         row.get("stress_rule", "")
     ).startswith(("override:", "named corridor:"))
-    source = override_source(row) if adjusted else CLASSIFIER
+    unread = ESTIMATED_RULE in str(row.get("stress_rule") or "")
+    source = override_source(row) if adjusted else TRAINED_MODEL if unread else CLASSIFIER
     whose = agency_lts.adjustment_source(row.get("stress_adjustment_id")) if adjusted else None
     county = whose == "moco"
     why = why_words(row, kind)
@@ -1144,6 +1148,8 @@ _USED_WORDS = {
     # stands: `routemaker.stress`, the published LTS tables (the owner, 2026-12-16: "we don't use
     # an LTS formula").
     agency_lts.FORMULA_USED: f"{UNRATED_ROAD_WORDS}. Agency ratings are for comparison only.",
+    agency_lts.MODEL_USED: "not yet rated; estimated by our trained model. Agency ratings are "
+    "for comparison only.",
     agency_lts.PAINTED_LANE_USED: "set to LTS 2.5: the agency's rating predates the painted "
     "lane mapped here, but a lane on a road it rated this busy may still be stressful",
 }

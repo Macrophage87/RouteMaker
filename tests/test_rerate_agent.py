@@ -1078,7 +1078,14 @@ def test_many_changes_go_in_a_thread_under_the_summary(changed, settings, monkey
 
     checked()
     drafts = [agreed(changed, key=f"k{i}", level="5", why="x" * 190) for i in range(20)]
-    run = night(changes=drafts, rated=30, disputed=4, later=900, usd=1.5, month_usd=12.0)
+    run = night(
+        changes=drafts,
+        rated=30,
+        disputed=4,
+        left={"over the nightly limits": 900, "x": 0},
+        usd=1.5,
+        month_usd=12.0,
+    )
     discord, naps = Discord(monkeypatch, settings), []
     assert rating_feed.post(run, changed, NOW, sleep=naps.append)
     paths = [path for path, _ in discord.posts]
@@ -1086,6 +1093,7 @@ def test_many_changes_go_in_a_thread_under_the_summary(changed, settings, monkey
     assert set(paths[2:]) == {"/channels/77/messages"} and 1 < len(paths[2:]) < 5
     assert discord.posts[0][1]["content"].endswith(
         "30 roads rated, 20 changed level, 4 disputed, 900 left for later nights.\n"
+        "Left: 900 over the nightly limits.\n"
         "$1.50 tonight, $12.00 this month."
     )
     assert sum(b["content"].count("→ Avoid") for _, b in discord.posts[2:]) == 20
@@ -1602,3 +1610,139 @@ def test_a_batch_out_over_the_end_of_a_month_counts_in_the_new_one(changed) -> N
     claude.looks = 0
     assert "3 agreed" in batch_night(claude, NOW + timedelta(days=30))
     assert saved()["month"] == "2027-01" and 0 < saved()["spent_usd"] < 4 * before
+
+
+# --- The trained model's part (v0.56.0; the owner, 2026-12-31) ----------------------------------
+
+ESTIMATED = "mixed traffic, 25 mph, estimated by our trained model"
+
+
+def unread(schema, way: int, tier: int, miss: float, **columns) -> None:
+    make_segment(schema, way, tier, rule=ESTIMATED, estimate_miss=miss, **columns)
+
+
+@db
+def test_the_least_sure_streets_no_rater_has_read_are_listed_the_most_worth_first(
+    segment_schemas,
+) -> None:
+    schema, _ = segment_schemas
+    unread(schema, 1, 2, 0.35)
+    unread(schema, 2, 3, 0.6)
+    unread(schema, 3, 2, 0.1)  # sure enough
+    unread(schema, 4, 2, 0.6, stress_adjustment_id="rerate-facts-2027-01-01-5")  # read since
+    make_segment(schema, 5, 2)  # a formula level
+    roads = agent.estimated_streets(schema, set())
+    assert [(r.way, r.key) for r in roads] == [(2, "e:2:3"), (1, "e:1:2")]
+    assert [r.way for r in agent.estimated_streets(schema, {"e:2:3"})] == [1]
+
+
+@db
+def test_a_map_built_before_the_models_part_lists_none(segment_schemas) -> None:
+    from django.db import connection
+
+    schema, _ = segment_schemas
+    with connection.cursor() as cursor:
+        cursor.execute(f"ALTER TABLE {schema}.segment DROP COLUMN estimate_miss")
+    assert agent.estimated_streets(schema, set()) == []
+
+
+@db
+def test_a_new_street_is_rated_without_the_models_level_and_applied(segment_schemas) -> None:
+    schema, _ = segment_schemas
+    unread(schema, WAY, 2, 0.6, road_speed_mph=35, road_lanes=1, volume_aadt=4200)
+    claude = Claude(RATED, AGREE)
+    line = agent.run(client=claude, get_json=osm(), now=NOW)
+    assert "asked 1 of 1 roads: 1 agreed" in line
+    asked = claude.asked[0]["messages"][0]["content"]
+    assert agent.UNREAD in asked
+    assert "Level now" not in asked and "- Level:" not in asked and "- Why:" not in asked
+    assert "estimated by" not in asked
+    draft = RerateDraft.objects.get()
+    assert (draft.source, draft.old_step) == ("estimated", 2.0)
+    assert draft.status == RerateDraft.Status.APPLIED
+    row = live_row(schema, WAY)
+    assert row["stress_tier"] == 3
+    assert row["stress_computed_tier"] is None, "the model's level is not the formula's"
+    assert "no rater had read it" in agent.export([draft], "2027-01-01")["groups"][0]["reason"]
+    # On the map as the rater's now, so it is not listed again.
+    assert agent.estimated_streets(schema, set()) == []
+
+
+@db
+def test_changed_roads_go_in_the_models_order(segment_schemas) -> None:
+    """The same count on two roads at LTS 2: the model reads the fast, busy one as far from it."""
+    schema, _ = segment_schemas
+    for way, speed, count in ((1, 25, 300), (2, 50, 18000)):
+        make_segment(schema, way, 2, road_speed_mph=speed, road_lanes=1, volume_aadt=count)
+        ReviewItem.objects.create(
+            queue=ReviewItem.Queue.FACTS_CHANGED,
+            build_id="b1",
+            osm_way_id=way,
+            kind="secondary" if way == 2 else "residential",
+            new_step=2.0,
+            inputs="abc",
+            length_m=200,
+            reason="Facts changed since rated: count 100 -> 200 a day",
+        )
+    assert [r.way for r in agent.changed_roads(schema)] == [2, 1]
+
+
+@db
+def test_the_nightly_order_reads_a_speed_from_openstreetmap(segment_schemas) -> None:
+    """Two uncounted streets alike but for the posted speed, its source unsaid."""
+    from core import rerate_triage
+
+    schema, _ = segment_schemas
+    for way, speed in ((1, 25), (2, 50)):
+        make_segment(schema, way, 2, road_speed_mph=speed, road_lanes=1, road_urban=True)
+    miss = rerate_triage.likely_misses(schema, {1: ("secondary", 2.0), 2: ("secondary", 2.0)})
+    assert miss[2] > miss[1]
+
+
+@db
+def test_the_nightly_order_reads_a_roads_other_stretches(segment_schemas) -> None:
+    """Two bare pieces at LTS 1.5: one is part of a busy road, by the offline table's names."""
+    from core import rerate_triage
+
+    schema, _ = segment_schemas
+    for way, busy in ((1, False), (2, False), (3, True)):
+        facts = {"road_speed_mph": 45, "road_lanes": 2, "volume_aadt": 24000} if busy else {}
+        make_segment(schema, way, 4 if busy else 1, road_urban=True, **facts)
+    streets = {1: ("tertiary", 1.5), 2: ("tertiary", 1.5)}
+    bare = rerate_triage.likely_misses(schema, streets)
+    with connection.cursor() as cursor:
+        for way, name in ((1, "Elm Road"), (2, "Oak Road"), (3, "Oak Road")):
+            cursor.execute(
+                f"INSERT INTO {schema}.offline_way (osm_way_id, node_ids, geometry, level2, name) "
+                f"SELECT %s, '{{1,2}}', geometry, 2, %s FROM {schema}.segment "
+                "WHERE osm_way_id = %s",
+                [way, name, way],
+            )
+    miss = rerate_triage.likely_misses(schema, streets)
+    assert bare[1] == bare[2]
+    assert miss[2] > miss[1]
+
+
+@db
+def test_a_survey_on_an_unread_street_does_not_tell_the_rater_the_models_level(
+    segment_schemas, monkeypatch, tmp_path
+) -> None:
+    schema, _ = segment_schemas
+    unread(schema, WAY, 2, 0.1)
+    spots = tmp_path / "spots.json"
+    spots.write_text(json.dumps({"spots": [{"id": "s1", "point_way": WAY, "road": "Oak"}]}))
+    monkeypatch.setattr(survey_spots, "SPOTS_FILE", spots)
+    SurveyAnswer.objects.create(spot_id="s1", day=NOW.date(), answers={"feel": "ok"})
+    claude = Claude(RATED, AGREE)
+    agent.run(client=claude, get_json=osm(), now=NOW)
+    asked = claude.asked[0]["messages"][0]["content"]
+    assert agent.UNREAD in asked and "Level now" not in asked and "estimated by" not in asked
+
+
+def test_the_table_still_orders_what_the_model_cannot_read() -> None:
+    from core import rerate_triage
+
+    count = "count 100 -> 9000 a day"
+    assert rerate_triage.worth(count, 2.0, 100) == rerate_triage.worth(count, 2.0, 100, None) > 0
+    assert rerate_triage.worth(count, 2.0, 100, 0.9) == pytest.approx(90)
+    assert rerate_triage.worth(count, 2.0, 1e6, 0.5) == 0.5 * rerate_triage.LENGTH_CAP_M
