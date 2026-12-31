@@ -69,7 +69,7 @@ import { STEP_WORDS } from "./stepWords.ts";
  */
 export const ZOOMED_OUT =
   "Zoomed out, only long-distance trails show: regional or national bike routes, long named trails, " +
-  "and roads closed to cars at set times. From zoom 11, country roads too.";
+  "and roads closed to cars at set times. Country roads: from zoom 10 or 11.";
 
 /**
  * The run a named paved trail needs to show at z11 and at z10, in miles
@@ -148,7 +148,7 @@ export function stressZoomHint(zoom: number | null): string {
     `${ZOOMED_OUT} Named paved trails: at zoom 11 if ${formatDistance(PAVED_RUN_MI[11] * METRES_PER_MILE)} or longer, farther out if ` +
     `${formatDistance(PAVED_RUN_MI[10] * METRES_PER_MILE)}. Unpaved ones need a longer run, or a regional bike route. ` +
     `Below zoom ${LONG_TRAILS_MAX_ZOOM}: only named trails and the main corridors. ${ROUTE_AT_EVERY_ZOOM} ${everyTrailFrom(quiet)} ` +
-    `Busy roads (LTS 3 and up), quiet streets and footways: from zoom ${quiet}, busy roads faint until zoom ${SOLID_MIN_ZOOM}. ` +
+    `Other busy roads (LTS 3 and up), quiet streets and footways: from zoom ${quiet}, busy roads faint until zoom ${SOLID_MIN_ZOOM}. ` +
     `In dense cities, zoom ${CITY_LADDER.major}: paths, protected lanes, popular corridors, long calm streets and their links. ` +
     `In dense cities, zoom ${CITY_LADDER.lane}: streets with painted lanes. In dense cities, zoom ${CITY_LADDER.street}: every other street and path. ${SIDEWALKS_NOTE} ` +
     `A busy road beside its bike lane or path: from zoom ${BESIDE_ROAD_MIN_ZOOM}, faint. Alleys: from zoom ${ALLEY_MIN_ZOOM}, faint. ` +

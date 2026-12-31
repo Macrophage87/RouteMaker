@@ -80,6 +80,24 @@ def test_the_copy_holds_the_trails_only_the_closer_zooms_keep(segment_schemas) -
 
 
 @db
+def test_the_copy_holds_the_country_roads(segment_schemas) -> None:
+    live, _staging = segment_schemas
+    lon, lat = CENTRE[0] - 0.001, CENTRE[1]
+    with connection.cursor() as cursor:
+        cursor.execute(f"ALTER TABLE {live}.segment ADD COLUMN IF NOT EXISTS calm_run_m int")
+        cursor.execute(
+            f"INSERT INTO {live}.segment (osm_way_id, ordinal, geometry, stress_tier, stress_rule, "
+            "is_unpaved, road_urban, setting_people, setting_jobs, setting_sq_mi, calm_run_m) VALUES "
+            "(9, 0, ST_MakeLine(ST_MakePoint(%s, %s), ST_MakePoint(%s, %s)), 1, 'x', "
+            "true, false, 8, 2, 1, 3300)",
+            [lon, lat, lon + 0.002, lat],
+        )
+    redraw()
+    drawn = [tile[0] for tile in FAR if tile_cache.get(tag(), *tile)[0]]
+    assert drawn == [10, 11]
+
+
+@db
 def test_the_redraw_lets_go_of_its_lock(live) -> None:
     import psycopg
 

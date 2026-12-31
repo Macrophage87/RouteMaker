@@ -1167,7 +1167,7 @@ and the Metro and MARC stations; the app has station points, not rail lines.
 connecting fire roads" and "In rural areas with sparse roads, the roads aren't shown until zoomed further
 in." Outside the Census urban areas, where under 500 people and jobs live and work a square mile within
 half a mile (`setting.RURAL_BELOW`; a way with no count passes), z11 keeps every road,
-fire roads included, but no dead end, scrap or ramp, and z10 the calm ones (LTS 1-2) in a run of 2 miles or
+fire roads and dead ends included, but no ramp and nothing the bike network marked as its own dead end or loose bit, and z10 the calm ones (LTS 1-2) in a run of 2 miles or
 more (every one was a tangle there). No map build is needed. The next one
 also lets `bike_network.mark_strays` count these roads as joining up a trail, and leave out their own
 pieces under a mile. Deploying it is a format change (the pre-draw below, which the beta's CD agent

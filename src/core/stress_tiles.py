@@ -312,8 +312,8 @@ def popular_and_calm(level: Level, optional: frozenset[str]) -> list[str]:
 # zoomed further in". From z12 every road is drawn; further out only a long calm one was, so a
 # forest showed bits of trail and none of the roads that join them. Where few people live
 # (outside a Census urban area, and under `setting.RURAL_BELOW` people and jobs a square mile
-# within half a mile), z11 keeps every road, fire roads included, but for a dead end, a scrap and a
-# ramp. z10 keeps the calm ones in a run of RIDE_ROAD_RUN_MI: with every one it was a tangle. The
+# within half a mile), z11 keeps every road, fire roads and dead ends included, but for a ramp and what
+# the bike network marked as its own dead end or loose bit. z10 keeps the calm ones in a run of RIDE_ROAD_RUN_MI: with every one it was a tangle. The
 # bar is the road panel's own for "rural"; the zooms and the run are our default, picked on maps of
 # Catoctin and Massanutten, unmeasured.
 RURAL_MIN_ZOOM = 10
