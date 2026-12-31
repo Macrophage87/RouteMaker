@@ -81,8 +81,8 @@ procedure"). A normal release takes about an hour. The owner is asked once.
    spot fix"). The data pull request that follows a map build adds the
    map's notes, `docs/releases/maps/<build>.md` (docs/releases/README.md, "Map releases"). Once that release
    is deployed and the map is live on the beta, the agent publishes the map's data release on
-   GitHub and posts the notes to the changelog, linked to each other (docs/BETA-RUNBOOK.md, "Map
-   releases").
+   GitHub and posts the notes to the changelog, linked to each other, then gives the data release a DOI on Zenodo
+   (docs/BETA-RUNBOOK.md, "Map releases").
 8. **After.** Merge main into the next release branch. After a map build, try to improve the rating model from it
    (docs/stress/rating-model.md, "Improve it after each map build"). Once a map
    swap on the beta is confirmed (or in the release itself, when its map ships with it), raise `MAP_RELEASE` in `docs/generator/common.py` (or set

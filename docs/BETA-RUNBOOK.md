@@ -264,7 +264,7 @@ database initialised with the old one. The required values and what is optional:
 | `MTA_BUS_API_KEY`; `NJTRANSIT_USERNAME`, `NJTRANSIT_PASSWORD` | no | New York's buses' and NJ TRANSIT's live arrivals on a stop's card (`core/live_arrivals.py`, `core/njt_token.py`; the accounts and terms are in docs/SOURCES.md). New York's does nothing until its area joins the map; NJ TRANSIT's is used from v0.54.0. The owner pastes them into `.env` himself, a password with a `$` in single quotes; then `beta-compose.sh up -d api`. Empty (or only one of NJ TRANSIT's two set): those cards say scheduled times. Allow outbound `gtfsrt.prod.obanyc.com`, `raildata.njtransit.com` and `pcsdata.njtransit.com` from the api. |
 | `CENSUS_API_KEY` | no | v0.35.0, the connector's `who_lives_along` (Census figures along a line). A free key from <https://api.census.gov/data/key_signup.html>; the owner pastes it into `.env` himself, then `beta-compose.sh up -d api`. Allow outbound `api.census.gov` and `tigerweb.geo.census.gov` from the api. Empty: the tool answers that the server has no Census key. Check: ask the connector who lives along a street. |
 | `FEEDBACK_WEBHOOK_URL` | no | v0.26.0 riders' Send feedback (`core/feedback.py`), read by the api: a webhook of the bug-reports forum on Discord, which the owner pastes himself; then `beta-compose.sh up -d api`. Empty: no Send feedback entry. Allow outbound `discord.com` from the api. Nothing a rider sends is kept on the server. |
-| `CLOSURE_FEED_BOT_TOKEN`, `CLOSURE_FEED_CHANNEL` | no | v0.34.0 the closure agent's posts to Discord #closure-feed (`core/closure_feed.py`), read by the **worker**: the owner's bot's token (the one in `$RM_STATE/discord/bot-token`, a secret the owner copies into `.env` himself) and the channel's name (default `closure-feed`) or id; then `beta-compose.sh up -d worker`. The bot needs View Channel and Send Messages in that channel. Empty token: nothing is posted. Allow outbound `discord.com` from the worker. Each closure the agent enters posts "Closed" and each it ends posts "Reopened", one message a page a run; moving one on a day posts nothing. The worker also reads `DJANGO_CSRF_TRUSTED_ORIGINS` (already in `.env`) for the map link. |
+| `CLOSURE_FEED_BOT_TOKEN`, `CLOSURE_FEED_CHANNEL` | no | v0.34.0 the closure agent's posts to Discord #closure-feed (`core/closure_feed.py`), read by the **worker**: the owner's bot's token (the one in `$RM_STATE/discord/bot-token`, a secret the owner copies into `.env` himself) and the channel's name (default `closure-feed`) or id; then `beta-compose.sh up -d worker`. The bot needs View Channel, Send Messages and, from v0.56.0, Read Message History in that channel, and the Message Content intent: the agent also reads the notices the owner forwards there (`core/closure_discord.py`). Empty token: nothing is posted or read. Allow outbound `discord.com` from the worker. Each closure the agent enters posts "Closed" and each it ends posts "Reopened", one message a page a run; each it cannot place posts "Not on the map" once; moving one on a day posts nothing. The worker also reads `DJANGO_CSRF_TRUSTED_ORIGINS` (already in `.env`) for the map link. |
 | `RATING_CHANGES_CHANNEL` | no | v0.46.0 the re-rate agent's nightly post to Discord (`core/rating_feed.py`), by the **worker** with `CLOSURE_FEED_BOT_TOKEN`: the channel's name (default `rating-changes`) or id; then `beta-compose.sh up -d worker`. The bot needs View Channel, Send Messages, Create Public Threads and Send Messages in Threads there. |
 | `ANTHROPIC_IDENTITY_TOKEN_FILE`, `ANTHROPIC_FEDERATION_RULE_ID`, `ANTHROPIC_ORGANIZATION_ID` | no | Claude for the **worker**'s agents, under Workload Identity Federation (no API key; DEPLOYMENT.md): the hourly closure agent (v0.31.0) and, from v0.34.0, the nightly re-rate agent (`run_rerate_agent`, 07:41 UTC), which spends up to `MONTH_CAP_USD` ($60) a month on the same credentials. Check each night's run row or the run line (an `off: ...` line says why it did not run). Neither agent has a switch of its own: without these, both are off. On the beta the nightly facts check (06:05 UTC) fills its "Facts changed" queue; the junction check is off there (`JUNCTION_FACTS_CHECK_OFF=1`). Since v0.46.0 the re-rate agent applies the drafts its skeptic agrees with to the map, logged as stress edits; export them before each map update (OPERATIONS, "The re-rate agent on the worker"). |
 | `DC311_API_KEY` | no | v0.7.0 Ride mode's 311 sent from the server (`core/dc311.py`), read by the api. The owner pastes it himself, only once DC issues one; then `beta-compose.sh up -d api`. Empty (as on beta): the problem stays in the rider's 311 log. Before setting it, put the DC 311 lines back in the privacy policy (`core/privacy_policy.py`, removed 2026-10-29 while the send is off). Allow outbound `app.311.dc.gov` from the api. Sending is for signed-in riders (signed out, the problem stays in the 311 log): each send needs a 15-minute ticket for that account from `GET /api/report311`, each account sends at most 10 an hour, and at most 60 reports an hour leave the server in all. |
@@ -1921,6 +1921,27 @@ agent cannot make it; without it every data release fails, as on 2026-12-27):
 ```sh
 . "$HOME/routemaker-beta-state/vars.sh"
 rm_absent "$RM_DATA/exports" && sudo install -d -m 755 -o "$(id -un)" -g "$(id -gn)" "$RM_DATA/exports"
+```
+
+**A DOI for each data release (the owner, 2026-12-31).** Once a data release is on GitHub, the agent
+copies its files to Zenodo (`scripts/beta/zenodo_release.py`, log `$RM_STATE/zenodo/log`), publishes
+them there under ODbL, and adds the DOI to the GitHub release. Each release is a new version of one
+Zenodo record, so a map older than the newest one there is never sent. The map of 2026-12-27 and older
+ones are left alone. A missing token or a failure is reported once a day while a release waits for its DOI; a failure is tried again a
+day later. A published DOI cannot be taken back; its title, description and authors can be edited on
+Zenodo. Zenodo takes 100 files and 50 GB a release. A release that can never succeed
+holds back the later ones: add its build id as a line to `$RM_STATE/zenodo/skip`. By hand (`--draft` stops
+before publishing and prints the draft's address):
+`RM_STATE="$RM_STATE" "${RM_PY:-python3}" "$RM_SRC/scripts/beta/zenodo_release.py" publish BUILD RELEASE_URL --draft`.
+
+The Zenodo token, once: on <https://zenodo.org/account/settings/applications/tokens/new/>, tick
+`deposit:write` and `deposit:actions` and nothing else. On the server, paste it where the prompt
+waits (it is not echoed); the last line says PASSED or FAILED. It cannot see whether
+`deposit:actions` was ticked; without it the upload works and publishing fails:
+
+```sh
+. "$HOME/routemaker-beta-state/vars.sh"
+( umask 077; RM_STATE="$RM_STATE" bash -c 'export RM_STATE; mkdir -p "$RM_STATE/zenodo" && read -rs -p "Paste the token, then press Enter: " t && echo && [ -n "$t" ] && cd "$RM_STATE/zenodo" && printf "%s\n" "$t" >token.new && mv token.new token && "$1" "$2" check || echo " FAILED: see above"' _ "${RM_PY:-python3}" "$RM_SRC/scripts/beta/zenodo_release.py" )
 ```
 
 Without `changelog-channel` the agent falls back to the old release webhook
