@@ -230,6 +230,29 @@ def test_each_closure_the_agent_opens_or_ends_is_posted_once(live, monkeypatch) 
 
 
 @db
+def test_a_one_day_closures_hours_are_kept_and_it_ends_unposted(live, monkeypatch) -> None:
+    """The owner, 2026-12-31: "Put clearly on the map when that closure would start"."""
+    posts = []
+    monkeypatch.setattr(
+        agent.closure_feed, "post", lambda changes, zone: posts.extend(o for _c, o, _u in changes)
+    )
+    event = dict(TREE, reason="ceremony", first_day=today(1), last_day=today(1), hours="")
+    claude = Claude([event])
+    agent.run(get=page("Closed for a ceremony"), client=claude)
+    # Read again with its hours: the same closure, by those hours.
+    claude.closures = [dict(event, hours="06:30-19:00")]
+    agent.run(get=page("Closed for a ceremony 6:30 to 7"), client=claude)
+    row = ReviewedClosure.objects.get()
+    local = [moment.astimezone(ridetime.ZONE) for moment in (row.start, row.end)]
+    assert [f"{m:%Y-%m-%d %H:%M}" for m in local] == [f"{today(1)} 06:30", f"{today(1)} 19:00"]
+    # Past its hours and still listed: ended, and no post says it reopened.
+    monkeypatch.setattr(agent.rc, "over", lambda day, hours: True)
+    agent.run(get=page("Closed for a ceremony 6:30 to 7"), client=claude)
+    row.refresh_from_db()
+    assert row.ended_at is not None and posts == [True]
+
+
+@db
 def test_a_closure_that_cannot_be_placed_is_posted_once(live, monkeypatch) -> None:
     """The owner, 2026-12-31, yes to a Discord alert for each closure the agent can't place."""
     posts, up = [], [False]

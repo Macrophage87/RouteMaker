@@ -1665,17 +1665,26 @@ def _meets_box(a, b, box) -> bool:
     return True
 
 
-def area_rows(box, permits: bool = False, now: datetime | None = None) -> list[dict]:
+def area_rows(
+    box, permits: bool = False, now: datetime | None = None, soon: bool = False
+) -> list[dict]:
     """The closures in force now with any part of their line in `box`, as the map and its card
-    show them (`closure_row`, effect "none", with words for the map instead of a route's)."""
+    show them (`closure_row`, effect "none", with words for the map instead of a route's). `soon`:
+    also those that start later today or tomorrow (`rules.soon`), not permits or construction."""
     now = now or _now()
     west, south, east, north = box
     cx, cy = (west + east) / 2, (south + north) / 2
     rows = []
     for zone in snapshot().zones:
-        if zone.kind not in AREA_KINDS or not rules.active(zone, now) or len(zone.line) < 2:
+        if zone.kind not in AREA_KINDS or len(zone.line) < 2:
             continue
         possible = rules.possible(zone)
+        starts = None
+        if not rules.active(zone, now):
+            if soon and not possible and zone.kind != rules.PENALTY:
+                starts = rules.soon(zone, now)
+            if starts is None:
+                continue
         if possible and (not permits or zone.kind == rules.PENALTY):
             continue
         lons = [lon for lon, _lat in zone.line]
@@ -1689,12 +1698,16 @@ def area_rows(box, permits: bool = False, now: datetime | None = None) -> list[d
         if zone.kind == rules.PENALTY:
             row["severity"] = "amber"
         row["can_bypass"] = False
-        if not possible:
+        if starts:
+            row["soon"] = starts
+            row["effect_text"] = "Open until then."
+        elif not possible:
             row["effect_text"] = AREA_EFFECT_TEXT[zone.kind]
         rows.append(row)
     rows.sort(
         key=lambda r: (
             r["effect"] == rules.POSSIBLE,
+            "soon" in r,
             r["winter"],  # last of those in force, as the map hides them zoomed out
             r["severity"] != "red",
             (r["point"][0] - cx) ** 2 + (r["point"][1] - cy) ** 2,
