@@ -136,6 +136,10 @@ PLAN_CANCEL = Limit(scope="plan-cancel-req", requests=60, window_s=60)
 # core.plan_progress): one every two seconds while a plan runs; a read of the shared cache.
 PLAN_PROGRESS = Limit(scope="plan-progress", requests=60, window_s=60)
 
+# The figures behind the (i) graphs on Plan's ride type card (POST /api/ride-figures,
+# core.ride_figures): arithmetic alone, no router or database call. Compare asks twice a pick.
+RIDE_FIGURES = Limit(scope="ride-figures", requests=60, window_s=60)
+
 # Go asking whether the calmer-route search's later look found a calmer route (GET
 # /api/route/calmer/<token>, core.calmer_later): one every few seconds for at most two minutes
 # a plan (five for typed places), counted apart from routing; a read of the shared cache, no
