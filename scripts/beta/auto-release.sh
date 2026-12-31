@@ -100,7 +100,8 @@
 #
 # Never touches nginx, sudo, the data bundle, or anything outside the beta's own checkout,
 # $RM_DATA/frontend, $RM_DATA/exports (a map's data release) and $RM_STATE. Holds no token; the
-# data release it starts (scripts/beta/data-release.sh) reads $RM_STATE/github/data-release-token.
+# data release it starts (scripts/beta/data-release.sh) reads $RM_STATE/github/data-release-token,
+# and its DOI (scripts/beta/zenodo_release.py) $RM_STATE/zenodo/token too.
 # Logs (in $RM_STATE/cd) carry no secret and no rider's data: commit ids, file names, step names,
 # and the smoke tests' PASS/FAIL lines.
 #
@@ -252,7 +253,11 @@ finish() { # word message
 		# A held, waiting or failed newer tag leaves the deployed one live: its notes are still due.
 		# A release shipped by hand is nearly always followed by such a tag.
 		case "$word" in deployed | up-to-date | held | waiting | failed) release_notes "$cd_dir/bin/alert.sh" ;; esac
-		case "$word" in deployed | up-to-date | held | waiting | failed) map_notes "$cd_dir/bin/alert.sh" ;; esac
+		case "$word" in deployed | up-to-date | held | waiting | failed)
+			data_doi "$cd_dir/bin/alert.sh"
+			map_notes "$cd_dir/bin/alert.sh"
+			;;
+		esac
 		case "$word" in deployed | up-to-date) reports_live ;; esac
 	fi
 }
@@ -354,6 +359,59 @@ release_notes() { # alert
 	} >>"$run_log" 2>&1 </dev/null
 	return 0
 }
+# In a unit of its own: systemd kills what a pass leaves in the pass's own unit when it ends,
+# setsid or not (2026-12-29: the data export was cut off each time, with no failure).
+detached() { # name log command...
+	local name=$1 log=$2
+	shift 2
+	if user_manager; then
+		systemd-run --user --quiet --collect --unit="routemaker-$name-$(utc)" \
+			--setenv="PATH=$PATH" --setenv="RM_VARS=$vars" --setenv="RM_STATE=$RM_STATE" \
+			-p StandardOutput="append:$log" -p StandardError="append:$log" \
+			"$@" </dev/null >>"$run_log" 2>&1
+	else
+		RM_VARS="$vars" RM_STATE="$RM_STATE" setsid -f "$@" </dev/null >>"$log" 2>&1
+	fi
+}
+# Each data release on GitHub gets a DOI from Zenodo (the owner, 2026-12-31: "each upcoming data
+# release"): scripts/beta/zenodo_release.py, detached, oldest first, a failed one again a day later.
+# Releases made before this shipped are left alone ($RM_STATE/zenodo/before). No token, or a failure,
+# is reported once a day. Never fails the pass.
+data_doi() { # alert
+	local released="$RM_STATE/data-release/released" z="$RM_STATE/zenodo" build url next="" since
+	if [ ! -f "$z/before" ]; then
+		mkdir -p "$z" && chmod 700 "$z" || return 0
+		cat "$released" 2>/dev/null >"$z/before.new"
+		mv "$z/before.new" "$z/before"
+	fi
+	[ -f "$released" ] || return 0
+	while read -r build url; do
+		! grep -q "^$build " "$z/before" "$z/published" 2>/dev/null || continue
+		next=$build
+		break
+	done <"$released"
+	if [ -z "$next" ]; then
+		[ ! -x "$1" ] || "$1" clear data-doi "every data release has its DOI" >>"$run_log" 2>&1 </dev/null
+		return 0
+	fi
+	if [ ! -s "$z/token" ]; then
+		[ ! -x "$1" ] || "$1" send data-doi "no-token $build" \
+			"the data release for map $build has no DOI: no Zenodo token on the server (docs/BETA-RUNBOOK.md, Map releases)" >>"$run_log" 2>&1 </dev/null
+		return 0
+	fi
+	flock -n "$z/lock" true 2>/dev/null || return 0 # running
+	since=$(sed -n "s/^$build //p" "$z/failed" 2>/dev/null)
+	if [ -n "$since" ]; then
+		[ ! -x "$1" ] || "$1" send data-doi "$build" \
+			"the DOI for map $build's data release failed; it is tried again a day after the failure (log: $z/log)" >>"$run_log" 2>&1 </dev/null
+		[ $(($(date +%s) - since)) -ge 86400 ] || return 0
+	fi
+	cp "$RM_SRC/scripts/beta/zenodo_release.py" "$z/run.py" || return 0
+	say "map $build: putting its data release on Zenodo (in the background: $z/log)"
+	detached data-doi "$z/log" "$py" "$z/run.py" publish "$build" "$url" ||
+		say "map $build: its DOI could not be started; tried again at the next pass"
+	return 0
+}
 # A map release (the owner, 2026-12-22: "for map releases post those to changelog too", "map
 # releases also should trigger data releases", "on github", "with a link between the two"): once
 # per build served by tiles/standard/current whose notes, docs/releases/maps/<build>.md, are in the
@@ -401,17 +459,8 @@ map_notes() { # alert
 			fi
 			cp "$RM_SRC/scripts/beta/data-release.sh" "$dr/run.sh" && cp "$notes" "$dr/notes.md" && chmod 700 "$dr/run.sh" || return 0
 			say "map $build: publishing its data release on GitHub (in the background: $dr/log)"
-			# In a unit of its own: systemd kills what a pass leaves in the pass's own unit when it
-			# ends, setsid or not (2026-12-29: the export was cut off each time, with no failure).
-			if user_manager; then
-				systemd-run --user --quiet --collect --unit="routemaker-data-release-$(utc)" \
-					--setenv="PATH=$PATH" --setenv="RM_VARS=$vars" \
-					-p StandardOutput="append:$dr/log" -p StandardError="append:$dr/log" \
-					"$dr/run.sh" "$build" "$dr/notes.md" "$(deployed_tag)" </dev/null >>"$run_log" 2>&1 ||
-					say "map $build: its data release could not be started; tried again at the next pass"
-			else
-				RM_VARS="$vars" setsid -f "$dr/run.sh" "$build" "$dr/notes.md" "$(deployed_tag)" </dev/null >>"$dr/log" 2>&1
-			fi
+			detached data-release "$dr/log" "$dr/run.sh" "$build" "$dr/notes.md" "$(deployed_tag)" ||
+				say "map $build: its data release could not be started; tried again at the next pass"
 			return 0
 		fi
 		# Says so only after a failure was reported (alert.sh clear).

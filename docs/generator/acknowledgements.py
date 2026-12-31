@@ -114,6 +114,8 @@ DOWNLOAD = f"""<h2 id="download">Download our data</h2>
 are too large for it). The README in each download explains every field.</li>
 <li>{next_map("0.55.0", "From the next map update, there is", "There is")} one set of files for each metro area and the
 country around it.</li>
+<li>{next_map("0.56.0", "From the next map update, each", "Each")} set has a DOI on
+<a href="https://zenodo.org/">Zenodo</a>, so you can cite the exact version. The release page links to it.</li>
 <li>License: <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a>, as it is built on OpenStreetMap:
 credit the sources and share what you derive from it under the same license.</li>
 <li>Each set also has our trained rating models. They rate no street. They estimate junctions our raters have not reached.</li>
