@@ -4,13 +4,18 @@ are rows in a real live schema."""
 
 from __future__ import annotations
 
+import io
+import json
 import logging
+import random
 
 import pytest
-from django.db import connection
+from django.core.management import call_command
+from django.db import connection, transaction
 from test_geocode_api import SEARCH, answer, feature, get, photon, router  # noqa: F401
 
 from core import geocode, street_corners, trail_places
+from pipeline.schema import CORNER_INDEXES
 
 db = pytest.mark.django_db(transaction=True)
 
@@ -269,7 +274,7 @@ def test_roads_that_cannot_be_read_leave_the_name_search(
     if fault == "slow":
         monkeypatch.setattr(street_corners, "TIMEOUT_MS", 50)
         monkeypatch.setattr(
-            street_corners, "_QUERY", "SELECT pg_sleep(5), %(first)s, %(second)s, 1 -- {schema}"
+            street_corners, "_QUERY", "SELECT pg_sleep(5), %(first)s, %(second)s, 1"
         )
     else:
         with connection.cursor() as cursor:
@@ -404,3 +409,169 @@ def test_a_trail_too_far_from_the_town_is_not_at_it(client, photon, segment_sche
     assert names(client, "CCT at Bethesda") == ["Bethesda"]
     way(live, 2, "Capital Crescent Trail", (-77.0947, lat), (-77.0947, lat + 0.01))
     assert names(client, "CCT at Bethesda")[0] == "Capital Crescent Trail at Bethesda"
+
+
+HERE = (-77.0, 38.91)
+
+
+def drop_corner_indexes(schema) -> None:
+    with connection.cursor() as cursor:
+        for name in CORNER_INDEXES:
+            cursor.execute(f"DROP INDEX {schema}.{name}")
+
+
+@pytest.fixture
+def town(segment_schemas):
+    """Some 6,000 roads within and around the box, named every way a crossing's words must tell
+    apart, few of them alike: a rider's search reads its own two streets."""
+    live, _ = segment_schemas
+    pick = random.Random(14)
+    starts = [
+        *(
+            "14th",
+            "Fourteenth",
+            "North 14th",
+            "north  14TH",
+            "West-14th",
+            "14th-U",
+            "140th",
+            "(14th",
+        ),
+        *("U", "u", "Upper", "South U", "Union", "U-Turn", "North", "Northern", "NORTH Capitol"),
+        *("North-Capitol", "Capitol", "O'Brien", "O\u2019Brien", "O", "\u00c9cole", "\u00e9cole"),
+    ]
+    ends = ["Street Northwest", "Street", "Avenue", "", "Road North", "U Street"]
+    rows = []
+    for number in range(6000):
+        lon, lat = HERE[0] + pick.uniform(-0.2, 0.2), HERE[1] + pick.uniform(-0.15, 0.15)
+        # A tenth are long: some reach into the box from well outside it.
+        long = 0.1 if number % 10 == 0 else 0.01
+        dx, dy = pick.uniform(-long, long), pick.uniform(-long, long)
+        name = [f"{pick.choice(starts)} {pick.choice(ends)}".strip(), f"Elm{number} Street", None][
+            min(number % 4, 2)
+        ]
+        line = f"LINESTRING({lon} {lat},{lon + dx} {lat + dy})"
+        rows.append((number, line, name))
+    with connection.cursor() as cursor:
+        for table, level, value in (
+            ("offline_way", ", level2", ", 4"),
+            ("offline_barred", "", ""),
+        ):
+            cursor.executemany(
+                f"INSERT INTO {live}.{table} (osm_way_id, node_ids, geometry, name{level})"
+                f" VALUES (%s, '{{1,2}}', ST_GeomFromText(%s, 4326), %s{value})",
+                rows if table == "offline_way" else rows[::7],
+            )
+            cursor.execute(f"ANALYZE {live}.{table}")
+    return live
+
+
+def by_name_and_box(schema, corner, reach_km) -> list[tuple]:
+    """The crossings by the names' patterns and the box alone, with no index's words."""
+    _, params = street_corners._sql(corner, HERE, reach_km)
+    ways = " UNION ALL ".join(
+        f"SELECT name, geometry FROM {schema}.{table} WHERE name ~* %({{0}})s AND geometry &&"
+        " ST_MakeEnvelope(%(west)s, %(south)s, %(east)s, %(north)s, 4326)"
+        for table in ("offline_way", "offline_barred")
+    )
+    query = street_corners._QUERY.format(first=ways.format("first"), second=ways.format("second"))
+    with connection.cursor() as cursor:
+        cursor.execute(query, params)
+        return sorted(cursor.fetchall())
+
+
+SEARCHES = [
+    *("14th and U", "Fourteenth St at U St", "North and 14th St", "North Capitol St & 14th"),
+    *("South U and Capitol", "O'Brien Rd and U", "\u00c9cole and 14th", "North 14th and U NW"),
+]
+
+
+@db
+def test_a_crossing_is_the_same_with_the_names_index_and_without(town) -> None:
+    corners = [street_corners.asked(q) for q in SEARCHES]
+    truth = [[by_name_and_box(town, c, km) for km in street_corners.REACH_KM] for c in corners]
+    assert all(far and near != far for near, far in truth)
+
+    def read() -> list:
+        return [
+            [sorted(street_corners._read(c, HERE, km, 60_000)) for km in street_corners.REACH_KM]
+            for c in corners
+        ]
+
+    assert read() == truth
+    drop_corner_indexes(town)
+    assert read() == truth
+
+
+@db
+def test_a_crossing_search_fetches_no_other_road_of_the_box(town, monkeypatch) -> None:
+    corner = street_corners.asked("14th and U")
+    sql = street_corners._sql
+    monkeypatch.setattr(
+        street_corners,
+        "_sql",
+        lambda *a: (f"EXPLAIN (ANALYZE, FORMAT JSON) {sql(*a)[0]}", sql(*a)[1]),
+    )
+    ((plan,),) = street_corners._read(corner, HERE, 6, 60_000)
+    plan = json.loads(plan) if isinstance(plan, str) else plan
+
+    def nodes(node):
+        yield node
+        for child in node.get("Plans", ()):
+            yield from nodes(child)
+
+    scans = [n for n in nodes(plan[0]["Plan"]) if n.get("Relation Name", "").startswith("offline_")]
+    assert len(scans) == 4
+    assert {n["Index Name"] for n in scans} == set(CORNER_INDEXES)
+    fetched = sum(n["Actual Rows"] + n.get("Rows Removed by Filter", 0) for n in scans)
+    with connection.cursor() as cursor:
+        cursor.execute(
+            f"SELECT count(*), count(*) FILTER (WHERE name ~* %(first)s OR name ~* %(second)s)"
+            f" FROM {town}.offline_way WHERE geometry &&"
+            " ST_MakeEnvelope(%(west)s, %(south)s, %(east)s, %(north)s, 4326)",
+            sql(corner, HERE, 6)[1],
+        )
+        in_box, named = cursor.fetchone()
+    # Those so named, and a few more just outside it or that only start alike ("U-Turn").
+    assert named < fetched < 2.5 * named < in_box / 3
+
+
+def corner_indexes(schema) -> dict[str, bool]:
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT c.relname, i.indisvalid FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid"
+            " WHERE c.relnamespace = %s::regnamespace AND c.relname = ANY(%s)",
+            [schema, list(CORNER_INDEXES)],
+        )
+        return dict(cursor.fetchall())
+
+
+@db
+def test_a_live_map_from_before_the_names_index_is_given_it(segment_schemas) -> None:
+    live, _ = segment_schemas
+    whole = dict.fromkeys(CORNER_INDEXES, True)
+    assert corner_indexes(live) == whole
+    drop_corner_indexes(live)
+    call_command("ensure_live_indexes", stdout=io.StringIO())
+    assert corner_indexes(live) == whole
+    # One whose build was cut short is built again; the other is left alone.
+    broken, fine = CORNER_INDEXES
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "UPDATE pg_index SET indisvalid = false WHERE indexrelid = %s::regclass",
+            [f"{live}.{broken}"],
+        )
+    call_command("ensure_live_indexes", stdout=(out := io.StringIO()))
+    assert corner_indexes(live) == whole
+    assert (
+        f"built {live}.{broken}" in out.getvalue() and f"{live}.{fine} is there" in out.getvalue()
+    )
+
+
+@db
+def test_the_names_index_waits_for_a_live_map(segment_schemas) -> None:
+    live, _ = segment_schemas
+    with transaction.atomic(), connection.cursor() as cursor:
+        cursor.execute(f"DROP SCHEMA {live} CASCADE")
+    call_command("ensure_live_indexes", stdout=(out := io.StringIO()))
+    assert out.getvalue().count("is not there yet") == 2
