@@ -204,8 +204,9 @@ export function descriptionText(
   const shown = viewFor(route, view);
   const entries = descriptionEntries(route, shown) ?? [];
   // Which view it is, said only where there is a choice of two.
-  const which = hasOverview(route) ? (shown === "full" ? " Full detail." : " Overview, short stretches merged.") : "";
-  const head = `RouteMaker ${presetSaid(rideIdOf(route.preset, route.dials))} route, ${formatDistance(route.distance_m)}.${which}`;
+  const which = hasOverview(route) ? ` ${shown === "full" ? tEs("Full detail.") : tEs("Overview, short stretches merged.")}` : "";
+  const type = presetSaid(rideIdOf(route.preset, route.dials));
+  const head = `${tEs("RouteMaker {type} route, {distance}.", { type, distance: formatDistance(route.distance_m) })}${which}`;
   const lead = capacityLead(route);
   // A Mass Ride's rider-marked hazards in riding order (FOLLOWUP-MASSRIDE-MAP part 3, 325).
   return [head, ...(lead ? [lead] : []), ...hazardLines(route), ...federal, ...entryLines(entries)].join("\n") + "\n";
@@ -235,13 +236,13 @@ export function gpxDescriptionText(route: Described & Partial<Pick<RouteResponse
   const federal = [...hazardLines(route), ...given];
   const full = descriptionEntries(route, "full");
   // The federal-land lines (item 239) are said even where the API gave no entries.
-  if (full === null) return federal.length > 0 ? ["Route description:", ...federal].join("\n") : "";
+  if (full === null) return federal.length > 0 ? [tEs("Route description:"), ...federal].join("\n") : "";
   const lines = entryLines;
   // The federal lines go in whichever view is chosen, so they count towards the limit.
   const fullText = [...federal, ...lines(full)].join("\n");
   const useFull = !hasOverview(route) || fullText.length <= GPX_FULL_MAX_CHARS;
   const entries = useFull ? full : (descriptionEntries(route, "overview") ?? full);
-  const label = hasOverview(route) ? (useFull ? "Route description, full detail:" : "Route description, overview:") : "Route description:";
+  const label = hasOverview(route) ? (useFull ? tEs("Route description, full detail:") : tEs("Route description, overview:")) : tEs("Route description:");
   const lead = capacityLead(route);
   return [label, ...(lead ? [lead] : []), ...federal, ...lines(entries)].join("\n");
 }

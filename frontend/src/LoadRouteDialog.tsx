@@ -22,7 +22,7 @@
  */
 import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { DiscordLogo } from "./DiscordLogo.tsx";
-import { signInLabel } from "./lib/signIn.ts";
+import { signInHref, signInLabel } from "./lib/signIn.ts";
 import { signInHasChoice } from "./lib/stressEditor.ts";
 import { Icon } from "./Icon.tsx";
 import { LoadRouteGpx } from "./LoadRouteGpx.tsx";
@@ -730,7 +730,7 @@ export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, inGo 
             </div>
             {!archivedView && !signedIn && signIn && (
               <>
-                <a className="button save-route-sign-in load-route-sign-in" href="/auth/login" onClick={signIn}>
+                <a className="button save-route-sign-in load-route-sign-in" href={signInHref("/auth/login")} onClick={signIn}>
                   {!signInHasChoice() && <DiscordLogo />}
                   {signInLabel()}
                 </a>

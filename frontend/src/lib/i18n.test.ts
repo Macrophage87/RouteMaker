@@ -528,7 +528,7 @@ test("Go and Ride's named phrases are worded in the language in force as their m
  * the wrong way, so a reviewer's edit that swaps them fails here (the 2026-10-29 review).
  */
 const LEFT_RIGHT: Record<Exclude<Language, "en">, readonly [RegExp, RegExp]> = {
-  es: [/izquierda/, /derecha/],
+  es: [/izquierda/i, /derecha/i],
   am: [/ግራ/, /ቀኝ/],
   ar: [/يسار/, /يمين/],
   bn: [/বাঁ/, /ডান/],

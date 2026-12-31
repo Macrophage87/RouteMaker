@@ -14,6 +14,7 @@
  * elevationsAlong), to a tenth of a metre.
  */
 import type { LonLat } from "./geo.ts";
+import { tEs } from "./i18n.ts";
 import { LOOP_START_NAME } from "./loop.ts";
 import { VIA_POINT_NAME } from "./pointKinds.ts";
 
@@ -194,7 +195,7 @@ export function planPointName(index: number, count: number, loop = false): strin
 }
 
 /**
- * Every plan point's name in a file: stops numbered among themselves (or by their own names, 2026-10-24), via points
+ * Every plan point's name in a file, in English whatever the language, as opening one reads its roles by them (pointKinds.ts ROLE_NAME): stops numbered among themselves (or by their own names, 2026-10-24), via points
  * named VIA_POINT_NAME.
  */
 export function planPointNames(count: number, loop = false, vias: readonly number[] = [], names: ReadonlyMap<number, string> = new Map()): string[] {
@@ -223,7 +224,7 @@ export function writeGpx(input: GpxExport): string {
   );
   lines.push("  <metadata>");
   lines.push(`    <name>${escapeXml(input.name)}</name>`);
-  lines.push(`    <desc>${escapeXml(`Route data: ${credit}.`)}</desc>`);
+  lines.push(`    <desc>${escapeXml(tEs("Route data: {credit}.", { credit }))}</desc>`);
   lines.push(`    <copyright author="${escapeXml(COPYRIGHT_AUTHOR)}">`);
   lines.push(`      <license>${COPYRIGHT_LICENSE}</license>`);
   lines.push("    </copyright>");
