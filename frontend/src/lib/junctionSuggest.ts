@@ -11,7 +11,8 @@
  */
 import type { RouteResponse } from "./api.ts";
 import { haversineM, type LonLat } from "./geo.ts";
-import { call, serverSaid, suggestionLine, type ReviewAction, type ReviewTallies, type SuggestionItem } from "./suggestions.ts";
+import { serverSaid } from "./serverSaid.ts";
+import { call, suggestionLine, type ReviewAction, type ReviewTallies, type SuggestionItem } from "./suggestions.ts";
 import { tEs } from "./i18n.ts";
 
 /** The levels, as the poll says them (core/suggestion_post.py JUNCTION_WORDS). 5 is Avoid. */

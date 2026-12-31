@@ -22,7 +22,7 @@
  */
 import { QUARTER_MILE, formatDistance } from "./format.ts";
 import { haversineM, type LonLat } from "./geo.ts";
-import { t } from "./i18n.ts";
+import { t, tEs } from "./i18n.ts";
 import type { PresetId } from "./presets.ts";
 import { mergeAlerts, newRideSecret, openValue, rideSeal, sealValue, sendable, sendableLine, type MergedAlert, type OpenedAlert, type RideSeal } from "./rideSeal.ts";
 import { serverSaid } from "./serverSaid.ts";
@@ -541,15 +541,19 @@ export function nearRoute(line: readonly LonLat[], p: LonLat): boolean {
 export function awayWords(here: LonLat | null, p: LonLat): string | null {
   if (!here) return null;
   const m = haversineM(here, p);
-  return m < 30 ? "beside you" : `${formatDistance(m)} away`;
+  if (m < 30) return tEs("beside you");
+  // Read inside a sentence, so with a small first letter ("a 0.3 mi").
+  const away = tEs("{distance} away", { distance: formatDistance(m) });
+  return away.charAt(0).toLowerCase() + away.slice(1);
 }
 
 /** "0.3 mi (0.5 km) behind you", "ahead of you", "beside you"; without your position, "4.2 mi (6.8 km) along the route". */
 export function relativeWords(otherAlongM: number, myAlongM: number | null): string {
-  if (myAlongM === null) return `${formatDistance(otherAlongM)} along the route`;
+  if (myAlongM === null) return tEs("{distance} along the route", { distance: formatDistance(otherAlongM) });
   const diff = otherAlongM - myAlongM;
-  if (Math.abs(diff) < 30) return "beside you";
-  return `${formatDistance(Math.abs(diff))} ${diff > 0 ? "ahead of you" : "behind you"}`;
+  if (Math.abs(diff) < 30) return tEs("beside you");
+  const distance = formatDistance(Math.abs(diff));
+  return diff > 0 ? tEs("{distance} ahead of you", { distance }) : tEs("{distance} behind you", { distance });
 }
 
 // ---- freshness -------------------------------------------------------------------------------------
@@ -585,9 +589,9 @@ export function freshness(ageS: number): Freshness {
 
 /** An age in words: "just now", "40 s ago", "1 min ago". */
 export function ageWords(ageS: number): string {
-  if (ageS < 10) return "just now";
-  if (ageS < 60) return `${Math.floor(ageS / 10) * 10} s ago`;
-  return `${Math.floor(ageS / 60)} min ago`;
+  if (ageS < 10) return tEs("just now");
+  if (ageS < 60) return tEs("{n} s ago", { n: Math.floor(ageS / 10) * 10 });
+  return tEs("{n} min ago", { n: Math.floor(ageS / 60) });
 }
 
 /**
@@ -599,7 +603,8 @@ export function dotName(role: RideRole, alongM: number, myAlongM: number | null,
   // A broadcast from Roam has no route: where the dot is from you in a straight line, or nothing without your position.
   if (away !== undefined) return away ? `${leader ? LEADER_LABEL : roleLabel(role)}, ${away}` : leader ? LEADER_LABEL : roleLabel(role);
   const diff = myAlongM === null ? null : alongM - myAlongM;
-  const where = diff === null || Math.abs(diff) < 30 ? relativeWords(alongM, myAlongM) : `${formatDistance(Math.abs(diff))} ${diff > 0 ? "ahead" : "behind"}`;
+  const distance = formatDistance(Math.abs(diff ?? 0));
+  const where = diff === null || Math.abs(diff) < 30 ? relativeWords(alongM, myAlongM) : diff > 0 ? tEs("{distance} ahead", { distance }) : tEs("{distance} behind", { distance });
   return `${leader ? LEADER_LABEL : roleLabel(role)}, ${where}`;
 }
 
@@ -608,7 +613,7 @@ export const LEADER_LABEL = t("Ride leader");
 
 /** What tapping a dot says: "Sweep, 0.5 mi (0.8 km) behind. Seen 40 s ago." */
 export function dotSaid(ageS: number, name: string | null = null): string {
-  const seen = ageS < 10 ? "Seen just now" : `Seen ${ageWords(ageS)}`;
+  const seen = tEs("Seen {ago}", { ago: ageWords(ageS) });
   return name ? `${name}. ${seen}.` : `${seen}.`;
 }
 
@@ -718,6 +723,8 @@ export function riderTotal(dots: readonly ShownDot[], meShown: boolean): number 
   return dots.length + (meShown ? 1 : 0);
 }
 
+const seenSaid = (name: string, dot: ShownDot): string => tEs("{name}, seen {ago}.", { name, ago: ageWords(dot.age_s) });
+
 /**
  * Said on request, a line each: the count, the nearest rider ahead (else behind) with its age, then the nearest of each
  * other role on the ride by name: "Lead line, 1.2 mi (1.9 km) ahead. Sweep, 0.5 mi (0.8 km) behind."
@@ -731,25 +738,25 @@ export function ridersSaid(dots: readonly ShownDot[], myAlongM: number | null, a
   if (around) {
     const from = (d: ShownDot) => awayWords(around.here, [d.lon, d.lat]);
     const leader = dots.find((d) => d.leader);
-    const lead = leader ? `${dotName(leader.role, 0, null, true, from(leader))}, seen ${ageWords(leader.age_s)}.` : "";
+    const lead = leader ? seenSaid(dotName(leader.role, 0, null, true, from(leader)), leader) : "";
     const here = around.here;
     const others = dots.filter((d) => !d.leader);
     const nearest = here ? others.sort((a, b) => haversineM(here, [a.lon, a.lat]) - haversineM(here, [b.lon, b.lat]))[0] : undefined;
-    const near = nearest ? `Nearest rider ${from(nearest)}, seen ${ageWords(nearest.age_s)}.` : "";
+    const near = nearest ? tEs("Nearest rider {away}, seen {ago}.", { away: from(nearest) ?? "", ago: ageWords(nearest.age_s) }) : "";
     return [count, lead, near].filter(Boolean);
   }
   if (myAlongM === null) {
     const leader = dots.find((d) => d.leader);
-    return leader ? [count, `${dotName(leader.role, leader.alongM, null, true)}, seen ${ageWords(leader.age_s)}.`] : [count];
+    return leader ? [count, seenSaid(dotName(leader.role, leader.alongM, null, true), leader)] : [count];
   }
   const leader = dots.find((d) => d.leader);
-  const lead = leader ? `${dotName(leader.role, leader.alongM, myAlongM, true)}, seen ${ageWords(leader.age_s)}.` : "";
+  const lead = leader ? seenSaid(dotName(leader.role, leader.alongM, myAlongM, true), leader) : "";
   const others = dots.filter((d) => !d.leader);
   const ahead = others.filter((d) => d.alongM >= myAlongM).sort((a, b) => a.alongM - b.alongM)[0];
   const behind = others.filter((d) => d.alongM < myAlongM).sort((a, b) => b.alongM - a.alongM)[0];
   const nearest = ahead ?? behind;
-  const which = ahead ? "ahead" : "behind";
-  const near = nearest ? `Nearest rider ${which}, ${formatDistance(Math.abs(nearest.alongM - myAlongM))}, seen ${ageWords(nearest.age_s)}.` : "";
+  const nearVars = nearest && { distance: formatDistance(Math.abs(nearest.alongM - myAlongM)), ago: ageWords(nearest.age_s) };
+  const near = !nearVars ? "" : ahead ? tEs("Nearest rider ahead, {distance}, seen {ago}.", nearVars) : tEs("Nearest rider behind, {distance}, seen {ago}.", nearVars);
   const roles = RIDE_ROLES.filter((r) => r.id !== DEFAULT_ROLE)
     .map((r) => others.filter((d) => d.role === r.id).sort((a, b) => Math.abs(a.alongM - myAlongM) - Math.abs(b.alongM - myAlongM))[0])
     .filter((d): d is ShownDot => d !== undefined)
@@ -985,7 +992,7 @@ export function alertText(alert: RideAlert, line: readonly LonLat[], myAlongM: n
   const what = alert.kind === "other" && alert.text ? `${alert.label}: ${alert.text}` : alert.label;
   // No route (a broadcast from Roam): from you in a straight line, or no place words without your position.
   const where = line.length === 0 ? awayWords(here, [alert.lon, alert.lat]) : relativeWords(project(line, [alert.lon, alert.lat]).alongM, myAlongM);
-  const reported = alert.count > 1 ? ` ${alert.count} riders reported.` : "";
+  const reported = alert.count > 1 ? ` ${tEs("{n} riders reported.", { n: alert.count })}` : "";
   return `${what}${where ? `, ${where}` : ""}, ${ageWords(alert.age_s + sinceS)}.${reported}`;
 }
 
