@@ -22,7 +22,9 @@ licence for. Kept out of the columns, and linked instead (`LINKED_NOT_INCLUDED`)
   Montgomery's and DDOT's have) and its scenic byway names (left out of `scenic`).
 - **PennDOT, DelDOT and WVDOH** (the owner, 2026-12-22: used and cited, a link only here): their
   traffic counts, speed limits and lanes (`speed_mph`, `lanes`, `lanes_fewer` and `aadt` are blank
-  where theirs, and so is `rule`, which quotes them). VDOT's stay.
+  where theirs, and so is `rule`, which quotes them).
+- **VDOT**, the same way (the owner, 2026-12-31: "Link only"): its disclaimer says the files are
+  for the official business of Virginia.
 - **Every other road agency not in `OPEN_ROAD_AGENCIES`**, New Jersey's counts among them, the same
   way: a new agency's figures stay out until its license is read and it is added there.
 - **The state, county and city files in `linked_sources.csv`**, most read only by the raters (the
@@ -54,7 +56,7 @@ AVOID_LEVEL = 5.0
 MARYLAND = "mdot-sha"
 
 # The road agencies whose figures go out, by their names in `volume_source` and `attr_sources`:
-# each has an open license, a public domain rule or, for VDOT, an open portal (docs/SOURCES.md),
+# each has an open license or a public domain rule (docs/SOURCES.md),
 # and a line in `INCLUDED`. Any other agency's are used and cited, and only linked here.
 OPEN_ROAD_AGENCIES = frozenset(
     {
@@ -62,7 +64,6 @@ OPEN_ROAD_AGENCIES = frozenset(
         "dc-roadway-block",
         "baltimore-centerline",
         "alexandria-transport-streets",
-        "vdot",
         "fdot",
         "fdot-rci",
         "fl-lee",
@@ -553,7 +554,7 @@ FIELD_NOTES = {
     "aadt": "Annual average daily traffic, both directions (blank where none, or where it is "
     "from an agency only linked in the README).",
     "aadt_year": "The year of that count.",
-    "aadt_source": "Who published the count: ddot, dc-roadway-block (DDOT's too), vdot or fdot.",
+    "aadt_source": "Who published the count: ddot, dc-roadway-block (DDOT's too) or fdot.",
     "moco_lts": "Montgomery County Planning's own Bicycle LTS for the way, where it rates it.",
     "ddot_lts": "DDOT's 2020 Level of Traffic Stress for the way, where it rates it.",
     "bike_access": "Why bicycles may not use the way (or why it was reopened), in words.",
@@ -648,6 +649,11 @@ LINKED_NOT_INCLUDED: tuple[tuple[str, str, str], ...] = (
         LINKED_ROADS_WHY,
     ),
     (
+        "VDOT road records (Virginia speeds, lanes and traffic counts)",
+        "https://www.virginiaroads.org/",
+        LINKED_ROADS_WHY,
+    ),
+    (
         "Arlington County Bike Comfort Index",
         ARLINGTON_BCI_URL,
         "Not included as data; our Arlington ratings are, their Why notes cite it, and the "
@@ -673,6 +679,7 @@ LINKED_TERMS: tuple[tuple[str, str, str, str], ...] = (
     ("PA", "PennDOT", "speeds, lanes, counts", "none stated"),
     ("DE", "DelDOT", "speeds, lanes, counts", "none stated"),
     ("WV", "WVDOH", "speeds, lanes, counts", "disclaimer only"),
+    ("VA", "VDOT", "speeds, lanes, counts", "for the official business of Virginia"),
     ("VA", "Arlington County", "comparison with our ratings", "not confirmed"),
     ("", "Capital Bikeshare", "popular corridors", "forbids handing the data on as a dataset"),
     ("", "Several agencies", "live closures in the app", "each agency's own"),
@@ -704,12 +711,6 @@ INCLUDED: tuple[tuple[str, str, str, str], ...] = (
         "Bicycle Level of Traffic Stress, Rustic Roads",
         "open, with attribution",
         "https://www.arcgis.com/home/item.html?id=fb903d1ffbc84b219bdb47629bd02b82",
-    ),
-    (
-        "VDOT",
-        "traffic volume, posted speed limits and lanes",
-        "open portal; its disclaimer says the files are for the official business of Virginia",
-        "https://www.virginiaroads.org/",
     ),
     (
         "City of Alexandria, VA",
