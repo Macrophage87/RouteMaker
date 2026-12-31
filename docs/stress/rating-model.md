@@ -151,16 +151,33 @@ and neither 18. So expect most second looks to confirm the rating.
   miss is chosen, and for a junction a level too calm counts twice (our default; on streets that brought more harsh
   misses and no gain overall). A junction model can also say that a move doesn't exist. The settings are our default and
   were never tuned.
-- **Facts.** 52 for a street and 86 for a junction, in `features.py`, from the same records the raters read. Notes are not
+- **Facts.** 55 for a street and 86 for a junction, in `features.py`, from the same records the raters read. Notes are not
   read, and names only to find a road's other stretches within about 8 miles: their middle count and speed, and most lanes. So give
   it every group of an area at once. A missing count or speed is filled from the local records the raters were shown.
-- **Trained on** ratings outside the hidden squares: 222,196 street groups and 111,653 junctions (on file 2026-12-31), in
-  DC, Maryland, Virginia, West Virginia, Delaware, Pennsylvania, New Jersey, New York City's suburbs and Southwest Florida. Some outer parts of
+- **Trained on** ratings outside the hidden squares: 225,813 street groups and 113,016 junctions (on file 2026-12-31), in
+  DC, Maryland, Virginia, West Virginia, Delaware, Pennsylvania, New Jersey, New York City and its suburbs, and Southwest Florida. Some outer parts of
   Maryland and Virginia are not in it yet. The files in `models/` hold the trees, not the records. Some records came
   from agencies whose terms don't let us publish them, so the training rows stay out of the repository.
-- **The models kept here, in the hidden squares:** streets 98.2% within half a level of 20,387 groups, 0.7% a level or
-  more too calm, 43 of 7,180 stressful streets called calm. Crossing a junction 97.7% of 4,732 (4 of 1,046 hard ones
-  called easy), turning left 98.2% of 9,236 (13 of 3,314).
+- **The models kept here, in the hidden squares:** streets 98.2% within half a level of 20,387 groups, 0.6% a level or
+  more too calm, 43 of 7,180 stressful streets called calm. Crossing a junction 97.5% of 4,735 (6 of 1,050 hard ones
+  called easy), turning left 98.1% of 9,240 (13 of 3,315). None of these squares is in New York City.
+- **The fourth versions** (2026-12-31) also learned from what our raters read in New York City: 3,617 street groups and
+  1,363 junctions. The street model now also reads, from a rating run's local records, a street's width between the curbs, how many
+  sides have parking, and the bike lane the city lists. The map's own records don't carry these. The third version was too harsh
+  on avenues with a protected lane, and too calm at the city's riskier junctions. Each half of the city was tested
+  by a model that had learned from the other half:
+
+  | Within half a level, New York City | Third version | Fourth version |
+  | --- | --- | --- |
+  | Random streets (700) | 98.3% | 99.0% |
+  | Risky streets (2,118) | 80.1% | 95.4% |
+  | Their stressful streets called calm | 26 of 260 | 13 of 260 |
+  | Crossing (mostly risky junctions) | 85.5% | 97.9% |
+  | Turning left | 89.9% | 97.2% |
+  | Hard left turns called easy | 24 of 358 | 2 of 358 |
+
+  In the older areas' hidden squares nothing changes: 0.3 standard errors for streets, -0.4 for crossing and -0.1 for
+  turning left. So our usual rule is not met, and we kept these versions for New York City.
 - **The third versions** (2026-12-31) also learned from what our raters read in New York City's suburbs (Long Island,
   northern New Jersey, the lower Hudson) and from more junctions in northern Pennsylvania. Outside the hidden squares
   that is 7,013 street groups and 7,011 junctions. For a street with no count, the state's traffic figure now stands in,
@@ -246,9 +263,9 @@ and neither 18. So expect most second looks to confirm the rating.
 - **`score` on ratings the model was trained on flatters it.** Test it in the hidden squares (`improve` prints that), or
   train without an area and pass that file with `--model`.
 - **Junctions with no road named** are skipped: the model called 1,152 hard crossings easy for want of the crossed road.
-- **Not known.** How it does in New York City, most of which is as dense as the densest third of Philadelphia: rate a
-  sample there with raters first. All the ratings, and the judges in the tests, are Claude models; nobody checked on
-  the ground.
+- **Who the raters are.** All the ratings, and the judges in the tests, are Claude models, so agreement with them is not
+  proof. The owner calibrated the raters' instructions on roads they know well, in DC and parts of Florida. Nobody
+  checked New York, New Jersey or Pennsylvania on the ground.
 - **If raters read only the riskiest streets** of an area, those ratings alone are not a fair test or lesson: rate the
   random sample too, and train on both.
 

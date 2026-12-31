@@ -31,12 +31,15 @@ NJ,City of Jersey City,Traffic Calming Elements,speed humps,none stated,https://
 NJ,New Jersey DOT (NJDOT),New Jersey Annual Average Daily Traffic,counts,disclaimer only; see the layer's page,https://www.arcgis.com/home/item.html?id=3380b1ffc18c4b50bf3b786f8a2f94d2
 NJ,North Jersey planning study (published by its consultant),MAP4S data (Meadowlands study),widths,not checked,https://services2.arcgis.com/d0NFID1O0ng4wccB/arcgis/rest/services/MAP4S_Data/FeatureServer/0
 NJ,Tewksbury Township,Township road list,widths,not checked,https://services7.arcgis.com/nhucVpWU9YfruBAu/arcgis/rest/services/Roadway_Records_Tewksbury/FeatureServer/0
-NY,City of New York,New York City street centerline,"speeds, lanes","NYC Open Data terms, not checked",https://data.cityofnewyork.us/d/inkn-q76z
+NY,City of New York,New York City street centerline,"speeds, lanes, widths, parking, truck routes","NYC Open Data terms, not checked",https://data.cityofnewyork.us/d/inkn-q76z
 NY,City of Syracuse,Syracuse Pavement Ratings (2023),street widths,for planning purposes only,https://services6.arcgis.com/bdPqSfflsdgFRVVM/arcgis/rest/services/Syracuse_Ratings_Open_Data_Copy_2023/FeatureServer/0
 NY,City of White Plains (published by Geocove),White Plains Street Centerlines,speeds,none stated,https://services1.arcgis.com/LUqvaC60LFeidJsA/arcgis/rest/services/White_Plains_Street_Centerlines/FeatureServer/0
 NY,City of Yonkers,Streets,speeds,none stated,https://services1.arcgis.com/gBhxGcfCoIWU5257/arcgis/rest/services/Streets/FeatureServer/0
 NY,New York City DOT,Automated Traffic Volume Counts,counts,"NYC Open Data terms, not checked",https://data.cityofnewyork.us/d/7ym2-wayt
 NY,New York City DOT,New York City Bike Routes,bike lanes,"NYC Open Data terms, not checked",https://data.cityofnewyork.us/d/mzxg-pwib
+NY,New York City DOT,VZV Speed Limits,speeds,"NYC Open Data terms, not checked",https://data.cityofnewyork.us/d/5mad-ntua
+NY,New York City DOT,VZV Speed Humps,speed humps,"NYC Open Data terms, not checked",https://data.cityofnewyork.us/d/jknp-skuy
+NY,New York City DOT,Bus Lanes - Local Streets,bus lanes,"NYC Open Data terms, not checked",https://data.cityofnewyork.us/d/ycrg-ses3
 NY,New York State DOT (NYSDOT),"Roadway inventory (speeds, lanes, counts)","speeds, lanes, counts",NYS Terms of Use (restrictive),https://gis.dot.ny.gov/hostingny/rest/services/Roadways/RoadwayData/MapServer/0
 NY,Syracuse Metropolitan Transportation Council,SMTC Count Program Review Map Files,counts,none stated,https://services.arcgis.com/VKsXnNFZWqZPADvR/arcgis/rest/services/SMTC_Count_Program_Review_Map_Files/FeatureServer/0
 NY,Syracuse speed limit study,Syracuse 85th Speeds UDPATE 20261111,speeds,none stated,https://services1.arcgis.com/NbEF7l0gBsrypoec/arcgis/rest/services/Syracuse_85th_Speeds_UDPATE_20261111/FeatureServer/6

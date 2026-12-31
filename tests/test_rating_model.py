@@ -70,7 +70,10 @@ def test_the_kept_model_calls_a_quiet_street_calm_and_a_highway_stressful() -> N
 
 
 def test_the_kept_junction_model_finds_a_highway_hard_to_cross() -> None:
-    items = [junction(), junction("j2", level=1, speed_mph=25, aadt=300, through_lanes_each_way=1)]
+    quiet = junction("j2", level=1, speed_mph=25, aadt=300, through_lanes_each_way=1)
+    for leg in quiet["legs"]:
+        leg["divided"] = False
+    items = [junction(), quiet]
     cross, left = rating_model.predict(
         rating_model.load("junctions"), rating_model.facts("junctions", items)
     )
@@ -125,10 +128,26 @@ def test_the_states_traffic_figure_stands_in_unless_marked_as_an_areas_average()
         assert traffic(**{mark: True}) is None
 
 
+def test_the_citys_street_width_parking_and_bike_lane_are_read() -> None:
+    def last_facts(**record) -> list[float]:
+        return features.street(street(agency_records=[record]))[-3:]
+
+    assert last_facts(
+        width_ft=[30, 40], sides_with_parking={"2": 5, "1": 3}, bike_lane="protected"
+    ) == [35, 2, 3]
+    assert last_facts(
+        width_ft=[30, 60],
+        middle_width_ft=34,
+        sides_with_parking=0,
+        bike_lane={"signs only": 1, "painted, buffered": 2},
+    ) == [34, 0, 2]
+    assert np.isnan(last_facts(speed_mph=25)).all()
+
+
 def test_a_missing_fact_is_nan_not_zero() -> None:
     row = features.street(street())
     assert np.isnan(row[3]) and row[4] == 25  # no recorded speed, a legal default
-    assert len(features.junction(junction())) == 86 and len(row) == 52
+    assert len(features.junction(junction())) == 86 and len(row) == 55
 
 
 def write(path: Path, rows: list[dict]) -> str:
