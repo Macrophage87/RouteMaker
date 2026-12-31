@@ -27,6 +27,11 @@ read by hand.
   (`like_counts`), and the rater is given each way's count, never a range; the spot's other
   ways are split off into items of their own by count (`count_groups`), each keyed by its
   first way, so each is rated and none is lost (the count split off is logged).
+- **New bike lanes.** Also every bike way beside a busy road that no rater has rated
+  (`new_lanes`): one mapped since the last re-rate holds only the build's formula level. The
+  owner, 2026-12-31 ("All three of them"), on 7th St SW's lanes, drawn on 2026-12-06 and shown
+  at 4.5. A lane's pieces are rated as one, up to `NEW_LANES_FIRST` lanes a night ahead of the
+  changed roads, with the facts of the road beside it. The rater is told no level for it.
 - **Batches.** The owner, 2026-12-27: "Also do a batch submission". A night's roads are asked as
   one batch for the rater and one for the skeptic, at half price (`core.rerate_batch`), waited for
   until `BUDGET_S`. A batch still out then is kept in the state and gone on with the next night,
@@ -109,6 +114,16 @@ APPLY_PER_NIGHT = 150
 # API's usage policy asks for no heavy use (our defaults, unmeasured).
 OSM_READS_PER_NIGHT = 300
 OSM_GAP_S = 1.0
+# New bike lanes asked about ahead of the changed roads each night; any others wait behind them, so
+# neither list starves the other (our default, unmeasured).
+NEW_LANES_FIRST = 50
+# Pieces of one lane this near each other are rated as one: a wide junction's width. In web
+# Mercator metres, about 0.8 of one on the ground here (our default, unmeasured).
+LANE_GAP_M = 60
+# The road a lane runs beside is looked for within this far of it (as `facility.SIDE_STREET_M`).
+LANE_ROAD_M = 25
+# The OpenStreetMap tags that say what a lane is like, given to its rater.
+LANE_TAGS = re.compile(r"(separation|cycleway|surface|smoothness|width|oneway|foot|segregated)\b")
 # How far back survey answers are read: every answer within it is weighed, and a spot whose
 # newest answers have a draft is not asked again (`RerateDraft.key`).
 SURVEY_DAYS = 120
@@ -167,6 +182,15 @@ RATER_TASK = (
     "the road and its traffic only: never a neighbourhood or the people who live there. Where the "
     "count and what is around the road seem to disagree, look for the reason before you settle on "
     'a level (the brief\'s "When the count and the surroundings disagree").'
+)
+NEW_LANE_TASK = (
+    "This bike lane or side path is new on the map and no rater has rated it. Rate it from its "
+    "own facts and those of the road beside it, by the brief's part on bike lanes, protected "
+    "lanes and side paths; its road crossings are rated apart. Where nothing says what separates "
+    "it from traffic, say so and do not suppose a barrier. Write `why` as the road panel's short "
+    "public note: the facts that decide the level, in at most 200 characters, with no agency "
+    "rating in it. It describes the lane and its traffic only: never a neighborhood or the "
+    "people who live there."
 )
 SKEPTIC_TASK = (
     "You are the skeptic. Another rater has rated this road from the facts below. Check the "
@@ -227,7 +251,7 @@ def basis(asked: str) -> tuple[str, str]:
 
 @dataclass
 class Road:
-    """One road to rate again: a listing in the facts_changed queue or a survey spot."""
+    """One road to rate: a listing in the facts_changed queue, a survey spot or a new lane."""
 
     key: str
     source: str
@@ -244,13 +268,16 @@ class Road:
     way_counts: dict[int, int | None] = field(default_factory=dict)
     # What is along it (`osm_places`): "" for nothing mapped, None where it was not read.
     places: str | None = None
+    # The facts of the road a new bike lane runs beside (`new_lanes`).
+    beside: list[dict] = field(default_factory=list)
 
     def text(self) -> str:
         lines = [f"Road: {self.name or 'unnamed'} (OpenStreetMap way {self.way}"]
         if len(self.ways) > 1:
             lines[0] += f" and {len(self.ways) - 1} more ways of the same stretch"
         lines[0] += ")."
-        if self.old_step is not None:
+        # A new lane's level now is a formula's, not a rating to weigh.
+        if self.old_step is not None and self.source != RerateDraft.Source.NEW_LANE:
             lines.append(f"Level now: {self.old_step:g}.")
         if self.old_why:
             lines.append(OLD_WHY + " ".join(self.old_why.split()))
@@ -259,6 +286,9 @@ class Road:
         if self.facts:
             lines.append("The road's facts on the live map now:")
             lines += [f"- {fact_words(f)}" for f in self.facts]
+        if self.beside:
+            lines.append("The road beside it:")
+            lines += [f"- {fact_words(f)}" for f in self.beside]
         if len(self.way_counts) > 1:
             lines.append(
                 "Each way's own count: "
@@ -379,7 +409,8 @@ def _params(task: str, schema: dict, content: str, effort: str) -> dict:
 
 def rater_params(road: dict) -> dict:
     """The rater's question about a road of a job (`_prepared`)."""
-    return _params(RATER_TASK, RATER_SCHEMA, road["asked"], RATER_EFFORT)
+    new = road.get("source") == RerateDraft.Source.NEW_LANE
+    return _params(NEW_LANE_TASK if new else RATER_TASK, RATER_SCHEMA, road["asked"], RATER_EFFORT)
 
 
 def skeptic_params(road: dict) -> dict:
@@ -578,17 +609,106 @@ def survey_roads(schema: str, today, done: set) -> list[Road]:
     return out
 
 
-def osm_way(way: int, get_json) -> tuple[datetime | None, str]:
+def new_lanes(schema: str) -> list[Road]:
+    """The bike ways beside a busy road whose level is still the build's formula
+    (`stress.BESIDE_BUSY_ROAD_RULE`), with no rater's row and no draft: a lane's pieces near each
+    other are one item, by its name and the formula's words (which hold the road's level). The
+    highest levels first. A piece added to a lane already rated is an item of its own."""
+    from routemaker.stress import BESIDE_BUSY_ROAD_RULE
+
+    columns = stress_review._columns(schema)
+    if not {"sidepath_name", "stress_adjustment_id"} <= columns:
+        return []
+    with connection.cursor() as cursor:
+        cursor.execute(
+            f"""
+            WITH piece AS (
+                SELECT osm_way_id, COALESCE(sidepath_name, '') AS name, stress_rule AS rule,
+                       {stress_review._step_sql(columns)} AS step,
+                       ST_Length(geometry::geography) AS metres,
+                       ST_ClusterDBSCAN(ST_Transform(geometry, 3857), %s, 1)
+                           OVER (PARTITION BY sidepath_name, stress_rule) AS lane
+                FROM {schema}.segment
+                WHERE stress_rule LIKE %s AND stress_adjustment_id IS NULL
+            )
+            SELECT array_agg(DISTINCT osm_way_id ORDER BY osm_way_id), name, max(step), sum(metres)
+            FROM piece GROUP BY name, rule, lane
+            ORDER BY max(step) DESC, min(osm_way_id)
+            """,
+            [LANE_GAP_M, f"{BESIDE_BUSY_ROAD_RULE}%"],
+        )
+        found = cursor.fetchall()
+    held = set(
+        Override.objects.filter(
+            kind=Override.Kind.STRESS,
+            osm_way_id__in={way for ways, *_ in found for way in ways},
+            approved=True,
+            superseded_by__isnull=True,
+        ).values_list("osm_way_id", flat=True)
+    )
+    drafted = RerateDraft.objects.filter(source=RerateDraft.Source.NEW_LANE)
+    held.update(way for ways in drafted.values_list("ways", flat=True) for way in ways)
+    out = []
+    for every, name, step, metres in found:
+        ways = [int(way) for way in every if way not in held]
+        if not ways:
+            continue
+        out.append(
+            Road(
+                key=f"n:{ways[0]}",
+                source=RerateDraft.Source.NEW_LANE,
+                way=ways[0],
+                ways=ways,
+                name=name,
+                old_step=float(step),
+                old_why="",
+                changed=f"new on the map, never rated; about {metres / 1609.344:.2f} mi",
+                facts=[],
+            )
+        )
+    return out
+
+
+def road_beside(schema: str, ways: list[int]) -> int | None:
+    """The road that runs along most of a lane, within `LANE_ROAD_M` of it."""
+    with connection.cursor() as cursor:
+        cursor.execute(
+            f"""
+            WITH lane AS (
+                SELECT ST_Buffer(ST_Collect(geometry)::geography, %s)::geometry AS near
+                FROM {schema}.segment WHERE osm_way_id = ANY(%s)
+            )
+            SELECT s.osm_way_id FROM lane JOIN {schema}.segment s
+                ON ST_Intersects(s.geometry, lane.near)
+            WHERE NOT s.is_trail_class AND s.map_class = 'road'
+            GROUP BY s.osm_way_id
+            ORDER BY sum(ST_Length(ST_Intersection(s.geometry, lane.near)::geography)) DESC,
+                     s.osm_way_id
+            LIMIT 1
+            """,
+            [LANE_ROAD_M, ways],
+        )
+        row = cursor.fetchone()
+    return int(row[0]) if row else None
+
+
+def lane_tags(tags: dict) -> str:
+    """What OpenStreetMap says a lane is like (`LANE_TAGS`), a mapper's words cut to a line."""
+    said = (f"{key}={value}" for key, value in sorted(tags.items()) if LANE_TAGS.match(key))
+    return " ".join(re.sub(r"[<>]", " ", ", ".join(said)).split())[:300]
+
+
+def osm_way(way: int, get_json) -> tuple[datetime | None, str, dict]:
     """When the way's current OpenStreetMap version was made (None where it cannot be read: the
-    road waits), and its name, else its route number ("MD 63"), else ""."""
+    road waits), its name, else its route number ("MD 63"), else "", and its tags."""
     try:
         found = get_json(OSM_WAY.format(way))["elements"][0]
         edited = datetime.fromisoformat(found["timestamp"].replace("Z", "+00:00"))
         tags = found.get("tags") or {}
         refs = (ref.strip() for ref in tags.get("ref", "").split(";"))
-        return edited, tags.get("name", "").strip() or " / ".join(filter(None, refs))
+        return edited, tags.get("name", "").strip() or " / ".join(filter(None, refs)), tags
     except Exception:  # noqa: BLE001 - unread: the road waits
-        return None, ""
+        return None, "", {}
 
 
 def osm_places(ways: list[int], get_json) -> str:
@@ -731,7 +851,11 @@ def _run(client, get_json, now: datetime, clock, sleep, tally: Tally) -> str:
     asking = {road["key"] for road in job["roads"]}
     done = asking | set(RerateDraft.objects.values_list("key", flat=True))
     roads = survey_roads(schema, now.date(), done)
+    lanes = [road for road in new_lanes(schema) if road.key not in done]
+    lanes.sort(key=lambda road: str(road.way) in until)  # one still settling holds no place
+    roads += lanes[:NEW_LANES_FIRST]
     roads += [road for road in changed_roads(schema) if road.key not in asking]
+    roads += lanes[NEW_LANES_FIRST:]
     listed = len(asking) + len(roads)
 
     def failing(road: Road) -> bool:
@@ -810,14 +934,15 @@ def _run(client, get_json, now: datetime, clock, sleep, tally: Tally) -> str:
         if not free or len(picked) >= room or asked_long_enough():
             capped += 1
             continue
-        if road.source == RerateDraft.Source.FACTS_CHANGED:
+        new = road.source == RerateDraft.Source.NEW_LANE
+        if road.source != RerateDraft.Source.SURVEY:
             if str(road.way) in until or osm_reads >= OSM_READS_PER_NIGHT:
                 waiting += 1
                 continue
             if osm_reads:
                 sleep(OSM_GAP_S)
             osm_reads += 1
-            edited, osm_name = osm_way(road.way, get_json)
+            edited, osm_name, tags = osm_way(road.way, get_json)
             if edited is None or edited > settle:
                 if edited is not None:
                     until[str(road.way)] = (edited + timedelta(days=SETTLE_DAYS)).isoformat()
@@ -827,7 +952,11 @@ def _run(client, get_json, now: datetime, clock, sleep, tally: Tally) -> str:
             # The map's table names trails only, so the queue has no name for most roads.
             road.name = road.name or osm_name
             road.old_why = _old_why(_pinned(road.way))
-        road.facts = stress_review._facts_of(schema, road.way)
+            if new and (said := lane_tags(tags)):
+                road.changed += f"; OpenStreetMap: {said}"
+        road.facts = stress_review._facts_of(schema, road.way, level=not new)
+        if new and (beside := road_beside(schema, road.ways)):
+            road.beside = stress_review._facts_of(schema, beside)
         if misses < PLACES_TRIES:  # a server that is down would use up the run's time
             try:
                 road.places, misses = osm_places(road.ways or [road.way], get_json), 0
@@ -1022,11 +1151,10 @@ def export(drafts, decided: str) -> dict:
         if not ways:
             continue
         seen.update(ways)
-        because = (
-            "riders answered the survey"
-            if draft.source == RerateDraft.Source.SURVEY
-            else "its facts changed"
-        )
+        because = {
+            RerateDraft.Source.SURVEY: "riders answered the survey",
+            RerateDraft.Source.NEW_LANE: "it was a new bike lane no rater had rated",
+        }.get(draft.source, "its facts changed")
         group = {
             "kind": "stress",
             "value": value,
@@ -1072,8 +1200,8 @@ def export(drafts, decided: str) -> dict:
         ),
         "annotations": (
             "Roads whose facts changed since they were rated, or that riders answered a survey "
-            "on, rated again by the server's re-rate agent with the lean brief and checked by a "
-            "skeptic (the owner, 2026-12-03, brainstorm item 11)."
+            "on, or new bike lanes, rated by the server's re-rate agent with the lean brief and "
+            "checked by a skeptic (the owner, 2026-12-03, brainstorm item 11)."
         ),
         "retire": retire,
         "groups": groups,

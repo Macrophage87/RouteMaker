@@ -123,108 +123,31 @@ def test_the_road_panel_says_why_in_words():
     assert words.startswith("Path beside a busy road (LTS 4)")
 
 
-# --- What a side path crosses (the owner, 2026-11-12: "If there are lots of intersections,
-# especially sliplanes it could get an even larger bump") -----------------------------------
+def test_what_a_short_lane_crosses_adds_nothing():
+    """7th St SW, Maine Ave to I St (2026-12-31): two short lanes between two junctions. The
+    junctions are rated on their own, so the lane is 1.5 beside its LTS 3 street, not 4.5."""
+    from pipeline.run import rate_side_paths
 
-
-def test_bad_crossings_or_a_slip_lane_add_half_a_level():
-    busy = beside_busy_road_step(PATH, 4.0, crossing_score=24.0)
-    assert (busy.tier, busy.half) == (Stress.LTS2, True)
-    assert "crossings score 24 a mile" in busy.rule
-    slip = beside_busy_road_step(PATH, 3.0, slip_lane=True)
-    assert (slip.tier, slip.half) == (Stress.LTS2, False)
-    assert "crosses a slip lane" in slip.rule
-    few = beside_busy_road_step(PATH, 4.0, crossing_score=8.0)
-    assert (few.tier, few.half) == (Stress.LTS2, False)
-    # No cap of its own (the owner: "no upper limit"), but nothing is Avoid: 4.5 at most.
-    worse = beside_busy_road_step(PATH, 4.0, crossing_score=61.0, slip_lane=True)
-    assert (worse.tier, worse.half) == (Stress.LTS4, False)
-    worst = beside_busy_road_step(PATH, 4.0, crossing_score=500.0, slip_lane=True)
-    assert (worst.tier, worst.half) == (Stress.LTS4, True)
-    # Beside a calm street, crossings alone do not step a path.
-    assert beside_busy_road_step(PATH, 2.0, crossing_score=90.0, slip_lane=True) is PATH
-
-
-def _line(lat0, n, step_deg=0.0005):
-    return [(-77.11, lat0 + i * step_deg) for i in range(n)]
-
-
-def test_crossings_are_weighted_by_how_bad_they_are_over_the_run():
-    side = {
-        10: facility.SideStreet("path beside Old Georgetown Road", {1: 100.0}),
-        11: facility.SideStreet("path beside Old Georgetown Road", {1: 100.0}),
-    }
+    lane = [(lon, lat) for lon, lat in _east(ROAD, 10)]
     ways = [
-        # Two side-path ways joined at node 103.
-        (10, {"highway": "cycleway"}, [100, 101, 102, 103], _line(39.0, 4)),
-        (11, {"highway": "cycleway"}, [103, 104, 105, 106], _line(39.0015, 4)),
-        # A driveway at 101 (class weight 1.5), a street at 102 rated 3 by the rebuild.
-        (20, {"highway": "service", "service": "driveway"}, [101, 900], []),
-        (21, {"highway": "residential"}, [102, 901], []),
-        # A slip lane at 104 (class weight 4 + 2), a tertiary at 105 (2.5).
-        (23, {"highway": "primary_link"}, [104, 903], []),
-        (22, {"highway": "tertiary"}, [105, 902], []),
-        # A footway at 106 is no crossing.
-        (24, {"highway": "footway"}, [106, 904], []),
+        _Way(1, {"highway": "primary", "name": "7th Street Southwest"}, ROAD),
+        _Way(2, {"highway": "cycleway", "oneway": "yes"}, lane, node_ids=(10, 11)),
+        # Main roads across both of its ends, one of them by a slip lane.
+        _Way(3, {"highway": "primary", "name": "Maine Avenue Southwest"}, [lane[0]], (10,)),
+        _Way(4, {"highway": "primary_link"}, [lane[-1]], (11,)),
     ]
-    found = facility.side_path_crossings(ways, side, {21: 3.0}.get)
-    miles = facility._length_m(_line(39.0, 7)) / 1609.344
-    assert found[10].score_per_mile == pytest.approx((1.5 + 3.0 + 6.0 + 2.5) / miles, rel=0.02)
-    assert found[10].score_per_mile == found[11].score_per_mile
-    assert (found[10].slip_lane, found[11].slip_lane) == (False, True)
+    level = StressResult(Stress.LTS3, "painted lane")
+    stress = {1: level, 2: PATH, 3: level, 4: level}
+    rate_side_paths(ways, stress)
+    assert (stress[2].tier, stress[2].half) == (Stress.LTS1, True)
 
 
-def test_a_short_run_reads_no_rate():
-    side = {10: facility.SideStreet("path beside Old Georgetown Road", {1: 50.0})}
-    ways = [
-        (10, {"highway": "cycleway"}, [100, 101], _line(39.0, 2)),
-        (20, {"highway": "service"}, [101, 900], []),
-    ]
-    assert facility.side_path_crossings(ways, side)[10].score_per_mile is None
-
-
-def test_a_crossing_mapped_as_its_own_way_is_scored_and_joins_the_run():
-    side = {
-        10: facility.SideStreet("path beside Old Georgetown Road", {1: 100.0}),
-        11: facility.SideStreet("path beside Old Georgetown Road", {1: 100.0}),
-    }
-    ways = [
-        (10, {"highway": "cycleway"}, [100, 101, 102], _line(39.0, 3)),
-        (11, {"highway": "cycleway"}, [200, 201, 202], _line(39.0015, 3)),
-        # The crosswalk over a slip lane, its own way, from the end of one to the start of
-        # the other.
-        (30, {"highway": "footway", "footway": "crossing"}, [102, 300, 200], []),
-        (23, {"highway": "primary_link"}, [300, 903], []),
-    ]
-    found = facility.side_path_crossings(ways, side)
-    assert found[10].score_per_mile == found[11].score_per_mile > 0
-    assert found[10].slip_lane and found[11].slip_lane
-
-
-def test_paths_beside_different_streets_are_never_one_run():
-    side = {
-        10: facility.SideStreet("path beside Old Georgetown Road", {1: 100.0}),
-        11: facility.SideStreet("path beside Cedar Lane", {2: 100.0}),
-    }
-    ways = [
-        (10, {"highway": "cycleway"}, [100, 101, 102], _line(39.0, 5)),
-        (11, {"highway": "cycleway"}, [102, 201, 202], _line(39.002, 5)),
-        (20, {"highway": "service"}, [101, 900], []),
-    ]
-    found = facility.side_path_crossings(ways, side)
-    assert found[10].score_per_mile > 0
-    assert not found[11].score_per_mile
-
-
-def test_a_way_with_no_nodes_is_read_as_no_crossings():
-    side = {10: facility.SideStreet("path beside Old Georgetown Road", {1: 100.0})}
-    found = facility.side_path_crossings([(10, {"highway": "cycleway"}, (), [])], side)
-    assert found[10] == facility.SidePathCrossings(None, False)
-
-
-def test_the_road_panel_names_bad_crossings_slip_lanes_and_avoid_roads():
-    rule = beside_busy_road_step(PATH, 4.0, crossing_score=45.0, slip_lane=True).rule
-    words = segment_info.rule_words(rule)
+def test_the_road_panel_words_a_built_map_and_avoid_roads():
+    # A map built before v0.56.0 holds the crossings in its rule until the next build.
+    words = segment_info.rule_words(
+        f"{BESIDE_BUSY_ROAD_RULE} (road at LTS 4; crossings score 45 a mile; crosses a slip lane),"
+        " trail-class way"
+    )
     assert "many or busy street and driveway crossings" in words
     assert "crosses a slip lane" in words
     avoid = segment_info.rule_words(beside_busy_road_step(PATH, 5.0).rule)

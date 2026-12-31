@@ -13,7 +13,7 @@ from types import SimpleNamespace
 import pytest
 from django.core.management import call_command
 from django.utils import timezone
-from test_stress_edits import live_row, make_segment, make_user
+from test_stress_edits import LAT, LON, live_row, make_segment, make_user
 
 from core import rerate_agent as agent
 from core import survey_spots
@@ -52,6 +52,24 @@ class Claude:
         self.answers = list(answers)
         self.asked: list[dict] = []
         self.beta = SimpleNamespace(messages=SimpleNamespace(create=self.create))
+        self.messages = SimpleNamespace(
+            batches=SimpleNamespace(
+                create=self.batch,
+                retrieve=lambda batch: SimpleNamespace(processing_status="ended"),
+                results=lambda batch: self.results,
+            )
+        )
+
+    def batch(self, requests):
+        """The second road and on are asked as one batch (`core.rerate_batch`)."""
+        self.results = [
+            SimpleNamespace(
+                custom_id=r["custom_id"],
+                result=SimpleNamespace(type="succeeded", message=self.create(**r["params"])),
+            )
+            for r in requests
+        ]
+        return SimpleNamespace(id="batch-1")
 
     def create(self, **kw):
         self.asked.append(kw)
@@ -258,6 +276,110 @@ def test_a_survey_answer_sends_its_spot_to_the_rater(segment_schemas) -> None:
     assert '"traffic": "steady"' in claude.asked[0]["messages"][0]["content"]
     # The same answers are not asked about again.
     assert agent.run(client=Claude(), get_json=osm(), now=NOW).startswith("asked 0 of 0")
+
+
+LANE = 9001
+LANE_RULE = "path beside a busy road (road at LTS 3), trail-class way (cycleway)"
+
+
+@pytest.fixture
+def new_lane(segment_schemas):
+    """A two-piece bike lane nobody rated beside a rated road, and a far piece of the same name."""
+    schema, _ = segment_schemas
+    lane = dict(
+        rule=LANE_RULE, is_trail_class=True, facility="path", sidepath_name="7th Street bike lane"
+    )
+    make_segment(schema, LANE, 4, stress_half=True, **lane)
+    make_segment(schema, LANE + 1, 4, stress_half=True, lon=LON + 0.0021, **lane)
+    make_segment(schema, LANE + 2, 1, stress_half=True, lon=LON + 0.05, **lane)
+    make_segment(schema, 9100, 3, lat=LAT + 0.0001, volume_aadt=10114, volume_source="DDOT")
+    # Beside a calm street the formula's 1 is no guess to check.
+    make_segment(schema, 9200, 1, lat=LAT + 0.01, rule="trail-class way", is_trail_class=True)
+    return schema
+
+
+def lane_osm(stamp=SETTLED):
+    def get_json(url):
+        if url.startswith(agent.OVERPASS):
+            return {"elements": []}
+        tags = {"highway": "cycleway", "separation:left": "flex_post", "note": "hi"}
+        return {"elements": [{"timestamp": stamp, "tags": tags}]}
+
+    return get_json
+
+
+LANE_RATED = {"level": "1.5", "confidence": "medium", "why": "Posts between it and 25 mph cars."}
+LANE_AGREE = {"agree": True, "level": "1.5", "why": "Fits."}
+
+
+@db
+def test_a_new_bike_lane_is_rated_as_one_and_reaches_the_map(new_lane) -> None:
+    claude = Claude(LANE_RATED, LANE_RATED, LANE_AGREE, LANE_AGREE)
+    line = agent.run(client=claude, get_json=lane_osm(), now=NOW)
+    assert line.startswith("asked 2 of 2 roads: 2 agreed")
+    drafts = list(RerateDraft.objects.order_by("osm_way_id"))
+    assert [d.ways for d in drafts] == [[LANE, LANE + 1], [LANE + 2]]
+    assert {d.source for d in drafts} == {RerateDraft.Source.NEW_LANE}
+    asked = claude.asked[0]["messages"][0]["content"]
+    assert "separation:left=flex_post" in asked and "note=" not in asked
+    assert "The road beside it:" in asked and "10,114" in asked
+    # The formula's level is not told to the rater, who is asked about a new lane.
+    assert "4.5" not in asked and "Level now" not in asked
+    assert claude.asked[0]["system"][1]["text"].endswith(agent.NEW_LANE_TASK)
+    for way in (LANE, LANE + 1, LANE + 2):
+        row = live_row(new_lane, way)
+        assert (row["stress_tier"], row["stress_half"]) == (1, True)
+    # Rated now: not asked about again.
+    assert agent.new_lanes(new_lane) == []
+
+
+@db
+def test_a_disputed_lane_is_not_asked_again_but_a_piece_added_to_it_is(new_lane) -> None:
+    no = {"agree": False, "level": "3", "why": "No barrier known."}
+    agent.run(client=Claude(LANE_RATED, LANE_RATED, no, no), get_json=lane_osm(), now=NOW)
+    assert agent.new_lanes(new_lane) == []
+    make_segment(
+        new_lane,
+        LANE + 3,
+        1,
+        lon=LON + 0.0042,
+        rule=LANE_RULE,
+        is_trail_class=True,
+        sidepath_name="7th Street bike lane",
+    )
+    assert [road.ways for road in agent.new_lanes(new_lane)] == [[LANE + 3]]
+
+
+@db
+def test_a_lane_just_mapped_waits_and_a_rated_one_is_left(new_lane) -> None:
+    for way in (LANE, LANE + 1):
+        Override.objects.create(
+            kind=Override.Kind.STRESS, osm_way_id=way, value=PINNED, reason="x", approved=True
+        )
+    assert [road.ways for road in agent.new_lanes(new_lane)] == [[LANE + 2]]
+    fresh = (NOW - timedelta(days=2)).isoformat()
+    line = agent.run(client=Claude(), get_json=lane_osm(fresh), now=NOW)
+    assert "1 waiting for a settled edit" in line
+
+
+@db
+def test_new_lanes_leave_room_for_the_changed_roads(changed, monkeypatch) -> None:
+    monkeypatch.setattr(agent, "NEW_LANES_FIRST", 1)
+    monkeypatch.setattr(agent, "ROADS_PER_NIGHT", 2)
+    for n in range(3):
+        make_segment(
+            changed, LANE + n, 1, lon=LON + 0.05 * n, rule=LANE_RULE, sidepath_name=f"Lane {n}"
+        )
+    claude = Claude(RATED, RATED, AGREE, AGREE)
+
+    def get_json(url):
+        return osm()(url) if url == agent.OSM_WAY.format(WAY) else lane_osm()(url)
+
+    agent.run(client=claude, get_json=get_json, now=NOW)
+    assert set(RerateDraft.objects.values_list("source", flat=True)) == {
+        RerateDraft.Source.NEW_LANE,
+        RerateDraft.Source.FACTS_CHANGED,
+    }
 
 
 @db

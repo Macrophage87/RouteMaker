@@ -7985,7 +7985,9 @@ night at 07:41 UTC; `core.rerate_agent`) runs on the beta's worker with the clos
 Claude credentials (Workload Identity Federation, above), and is off where the worker has none.
 
 - **What it re-rates.** Every road in Review's "Facts changed since rated" queue that nobody has
-  ruled on, and every survey spot with a new answer. Review's lists and rulings live on the
+  ruled on, every survey spot with a new answer, and (v0.56.0) every bike lane or side path beside
+  a busy road that no rater has rated, such as one new in OpenStreetMap: up to 50 of those lanes a
+  night go ahead of the changed roads (our default, unmeasured). Review's lists and rulings live on the
   home host only (never shipped); the beta's queue is filled each night by the check below
   (on there since 2026-12-22; before, `RATED_FACTS_CHECK_OFF` left the agent nothing to rate).
   A level set or Accepted in home's Review stores the live facts on the road's override row,

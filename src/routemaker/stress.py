@@ -1209,13 +1209,10 @@ BESIDE_BUSY_ROAD_STEPS = ((4.0, 2.0), (3.0, 1.5))
 # The share of a path's length beside one of the street's ways for that way's level to count,
 # so a few metres along a busier carriageway's end do not set the whole path. Our default.
 BESIDE_BUSY_ROAD_MIN_SHARE = 0.3
-# Half a level more for every CROSSING_SCORE_STEP of crossing score a mile along the path's run
-# (`facility.side_path_crossings`: each crossing weighted by how bad it is) and for a slip lane
-# the way crosses, up to 4.5: nothing is Avoid (the owner, 2026-11-12). 20 a mile is about ten
-# street crossings at LTS 2, or five across roads at LTS 4. Our defaults, not measured.
-BESIDE_BUSY_ROAD_CROSSINGS_STEP = 0.5
-CROSSING_SCORE_STEP = 20.0
-BESIDE_BUSY_ROAD_MAX = 4.5
+# What the path crosses is not counted: a junction is rated on its own (docs/stress/briefs), and
+# counting it here too put a short new bike lane, 7th St SW between two junctions, at 4.5 (the
+# owner, 2026-12-31, "All three of them", to "Stop the formula counting crossings, which we
+# already rate separately"; until then half a level was added for every 20 crossing points a mile).
 
 
 def level_of(result) -> float:
@@ -1226,43 +1223,22 @@ def level_of(result) -> float:
     return int(result.tier) + (0.5 if half else 0.0)
 
 
-def beside_busy_road_step(
-    result: StressResult,
-    road_level: float | None,
-    *,
-    crossing_score: float | None = None,
-    slip_lane: bool = False,
-) -> StressResult:
+def beside_busy_road_step(result: StressResult, road_level: float | None) -> StressResult:
     """The side-path step (`BESIDE_BUSY_ROAD_RULE`) over a trail-class way at a flat LTS 1,
-    from the level of the street it runs beside (None where it runs beside none), half a level
-    more for every `CROSSING_SCORE_STEP` of crossing score a mile along its run (each crossing
-    weighted by how bad it is) and for a slip lane the way crosses (the owner, 2026-11-12:
-    "If there are lots of intersections, especially sliplanes it could get an even larger
-    bump"). A way an owner row set (`result.adjustment`) and a way already above LTS 1 are
-    left alone."""
+    from the level of the street it runs beside (None where it runs beside none). A way an
+    owner row set (`result.adjustment`) and a way already above LTS 1 are left alone."""
     if road_level is None or getattr(result, "adjustment", None) is not None:
         return result
     if result.tier is not Stress.LTS1 or result.half:
         return result
     for at_least, level in BESIDE_BUSY_ROAD_STEPS:
         if road_level >= at_least:
-            why = ["road rated Avoid" if road_level >= 5 else f"road at LTS {road_level:g}"]
-            # Half a level for every CROSSING_SCORE_STEP, with no cap of its own (the owner,
-            # 2026-11-12: "no upper limit. There could be some really terrible bike paths"),
-            # and half a level for a slip lane; never past 4.5 ("nothing is avoid").
-            score = crossing_score or 0.0
-            steps = int(score // CROSSING_SCORE_STEP)
-            if steps:
-                why.append(f"crossings score {round(score):d} a mile")
-            if slip_lane:
-                why.append("crosses a slip lane")
-                steps += 1
-            level = min(BESIDE_BUSY_ROAD_MAX, level + steps * BESIDE_BUSY_ROAD_CROSSINGS_STEP)
+            why = "road rated Avoid" if road_level >= 5 else f"road at LTS {road_level:g}"
             return replace(
                 result,
                 tier=Stress(int(level)),
                 half=level % 1 == 0.5,
-                rule=f"{BESIDE_BUSY_ROAD_RULE} ({'; '.join(why)}), {result.rule}",
+                rule=f"{BESIDE_BUSY_ROAD_RULE} ({why}), {result.rule}",
             )
     return result
 

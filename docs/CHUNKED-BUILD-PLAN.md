@@ -70,8 +70,7 @@ rules run on small made-up inputs with a cut all gave a wrong answer. So the bui
    roads, pavement and ratings; state and stress of each way; overrides; closures, short links,
    sidewalks and stations; signals; roadside marks. A side path's level is sent from before
    `rate_side_paths` steps it, or it would be stepped twice.
-3. **After, whole map:** `short_paths_to_hide`, `trail_link_sidewalks`, `street_links` and
-   `side_path_crossings`; the federal traffic-count (HPMS) match, then the traffic estimates,
+3. **After, whole map:** `short_paths_to_hide`, `trail_link_sidewalks` and `street_links`; the federal traffic-count (HPMS) match, then the traffic estimates,
    which pool counted streets across states; the variant extracts; segment rows, in map order;
    minted ids; trail and calm runs, bridges, bikeshare corridors and the bike network; floors,
    checks and reports; the eight graphs. The join stops unless every way has exactly one answer
