@@ -718,6 +718,9 @@ class StressResult:
     # the way even where the row's floor (`at_least`) left the way's own tier and rule
     # standing (`pipeline.overrides.apply_stress`): not stress, so it never moves the tier.
     walkers: str | None = None
+    # Where the level is the trained model's (`ESTIMATED_RULE`): how far from a rater's it is
+    # likely to be, in levels.
+    estimate_miss: float | None = None
 
     @property
     def is_top_tier(self) -> bool:
@@ -1174,6 +1177,11 @@ def rural_floor(result: StressResult, tags: dict[str, str], urban: bool) -> Stre
 # any agency rating; a rural one is already at 2. THIS TEXT IS READ BACK by
 # `core.segment_info` and `pipeline.writers`.
 SERVICE_ROAD_RULE = "service road step"
+
+# Ends the rule of a street no rater has read, whose level is the trained model's
+# (`pipeline.street_estimates`). READ BACK by `core.segment_info`, `pipeline.writers`,
+# `routemaker.open_data` and `core.rerate_agent`.
+ESTIMATED_RULE = "estimated by our trained model"
 
 
 def service_road_step(result: StressResult, tags: dict[str, str]) -> StressResult:

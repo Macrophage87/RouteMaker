@@ -125,6 +125,7 @@ from . import (
     spot_fixes,
     stage_timing,
     states,
+    street_estimates,
     tiles,
     traffic_estimates,
     trail_closures,
@@ -5028,6 +5029,16 @@ def build_handlers(
         try:
             access, access_missing, superseding = overrides.apply_access(context.ways, rows)
             stress, stress_missing = overrides.apply_stress(context.stress_by_way, rows)
+            # Before anything reads a street's level: the paths beside it, the graph, the map.
+            if context.reference is not None:
+                street_estimates.apply(
+                    context.ways,
+                    context.stress_by_way,
+                    context.class_tags_by_way,
+                    context.reference.urban_way_ids,
+                    context.reference.setting_by_way,
+                    pinned,
+                )
             jurisdiction, jurisdiction_missing = overrides.apply_jurisdiction(context.ways, rows)
             surfaces, surface_missing = overrides.apply_surface(context.ways_by_id, rows)
             # The circle parks' walkways, after the overrides so a reviewed bicycle
@@ -6696,6 +6707,14 @@ def build_handlers(
         except Exception:  # noqa: BLE001 - information for people, never a reason to fail
             logger.exception("traffic estimates: not made; uncounted roads say so alone")
             context.volume_estimates = {}
+        street_estimates.with_traffic(
+            context.ways,
+            context.stress_by_way,
+            context.class_tags_by_way,
+            reference.urban_way_ids,
+            reference.setting_by_way,
+            context.volume_estimates,
+        )
 
     def write_segments() -> None:
         """The segment rows from memory, then the steps that derive columns from the rows

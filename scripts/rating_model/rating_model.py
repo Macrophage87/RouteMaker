@@ -21,8 +21,8 @@ them all, that no model here ever learns from. PAIR is as for `train`; a map's r
 
 The kind is `streets` or `junctions`. Files may be .gz. Ratings are a rating run's final file: a row
 an id with `final` or `level` (streets), or `answer` with `cross` and `left` (junctions). Needs
-lightgbm and numpy (requirements-dev.txt); the site and the map build use neither the model nor this
-file.
+lightgbm and numpy (requirements-dev.txt); the site and the map build read the street model with
+`routemaker.street_model` instead of this file.
 """
 
 from __future__ import annotations
