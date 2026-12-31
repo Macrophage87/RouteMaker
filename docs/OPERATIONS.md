@@ -1130,6 +1130,7 @@ no live segment table yet is 404 with `no-store`, which the front end reads as
 | Zoom | What is drawn | Measured on a copy of a promoted build |
 | --- | --- | --- |
 | 7-11 | only the long traffic-free paths and trails: the long trails below, roadside trails and roads closed to cars at set times among them (`pipeline.schema.trails_predicate`, then `long_trails_predicate`); one feature per class, simplified | miles of path drawn region-wide (in the Columbia and Patapsco box): every trail 5,461 (311), z11 1,037 (17), z10 894 (15); a read-only measurement on a full-size copy of the 2026-10-03 build, with the rebuild's own code filling the columns |
+| 10-11 | and the country roads (`core.stress_tiles.rural_roads`, FORMAT_VERSION 21): below | a made-up 600,000-way table, 30% of it drawn (2026-12-31): the copy 43 MB in 1 s, a tile 0.1 s; not measured on a real one |
 | 12-13 | every segment FULL draws (the owner, 2026-10-17: "Both from 12"): the busy roads at LTS 3 and above (faint until z14 in the front end), the quiet streets, footways and mountain-bike trails, but one feature per class, simplified (`core.stress_tiles.STREETS`); no alleys. Until FORMAT_VERSION 10 this was the ride layer (391, 402a, below) | a synthetic downtown grid of 48,050 segments (the density of the 1.2 MB z12 tile over downtown DC on the first promoted build): z12 482 KB merged against 1.33 MB one feature a segment, z13 148 KB against 345 KB; the same grid's z14 is 90 KB (2026-10-17, `tile_sql` on a local PostGIS) |
 | 14-16 | every segment, one feature each, the alleys too (`FULL`, from `SEGMENTS_MIN_ZOOM`) | z14: 8,190 tiles, 49 MB, at most 125 KB (2026-09-28) |
 
@@ -1161,6 +1162,18 @@ for any format change, so the weekly rebuild's pre-draw draws the same format. T
 `-v10"` (and the mass tags), and a z12 tile over downtown answers 200 with one. The rail
 stations draw from z10 (z8 until 2026-12-24) over everything, so zoomed out the map is the paths
 and the Metro and MARC stations; the app has station points, not rail lines.
+
+**The country roads (z10-11).** Stephen, 2026-12-31: "Often trails are shown at a further zoom than the
+connecting fire roads" and "In rural areas with sparse roads, the roads aren't shown until zoomed further
+in." Outside the Census urban areas, where under 500 people and jobs live and work a square mile within
+half a mile (`setting.RURAL_BELOW`; a way with no count passes), z11 keeps every road,
+fire roads and dead ends included, but no ramp and nothing the bike network marked as its own dead end or loose bit, and z10 the calm ones (LTS 1-2) in a run of 2 miles or
+more (every one was a tangle there). No map build is needed. The next one
+also lets `bike_network.mark_strays` count these roads as joining up a trail, and leave out their own
+pieces under a mile. Deploying it is a format change (the pre-draw below, which the beta's CD agent
+runs). The copy the z7-11 tiles are drawn from (`core/far_tiles.py`) then holds these roads too, so it is
+several times larger: check the box's free disk first, and the pre-draw's "zoomed-out ways read" log line after.
+
 **The long trails (z7-11; z10-11 until 2026-10-21).** The owner, 2026-10-04: "Also zoomed out, can we
 stick to mostly the longer trails, it's getting messy." (OWNER-DECISIONS 375),
 then "Car free roads stay. The point at this zoom is to see what would be a
@@ -1791,7 +1804,7 @@ refills itself.
 request over a city: each one drawn from the live table reads the whole table twice (2.7 GB for a
 1.4 GB table, on a made-up table of 1.4 million segments, 2026-12-24), and the beta's database has
 1 GiB. So the table is read once, 32 MB at a time, into a temporary table of the ways these tiles
-draw (41 MB there), and every tile is drawn from that. The pre-draw does this first, and the
+draw (41 MB there, before the country roads were added), and every tile is drawn from that. The pre-draw does this first, and the
 worker's `redraw_far_tiles` does it at 53 minutes past every hour (not 06:53 UTC, before the
 backup) for tiles that are missing or older than a road edit, reading nothing when none is. An edit
 meanwhile starts it again after a minute without one, three tries in all; then the next hour does it.
@@ -2018,6 +2031,21 @@ smaller, took 1.6 s), with the same `indisvalid` check before and after as above
        USING gist (geometry) WHERE is_unpaved IS TRUE AND stress_tier <= 2"
 
 Mountain Bike's trails need none: they are read through `segment_ride_geom_idx`.
+
+**The crossing search's indexes.** "14th and U" finds each street's ways by the start of its name and
+then by place, through `offline_way_corner_idx` and `offline_barred_corner_idx`
+(`pipeline.schema.CORNER_INDEXES`); the rebuild makes them in staging with the rest. **On a live map
+from before them** the search reads every road for miles, runs out of its 600 ms on a large map and
+leaves the answer to the name search. To add them in place (the release agent does so after each
+deploy; run it by hand on the first release that has it, whose deploy the agent before it runs, and
+after a map built by older code is swapped in):
+
+    scripts/beta/beta-compose.sh run --rm --no-deps migrate ./manage.py ensure_live_indexes
+
+It builds `CONCURRENTLY`, so plans and searches read on; a map swap, a vacuum or another index build
+of the same table waits for it, so do not start it just before a swap. On a synthetic 3,698,102 ways
+it took 7.4 s and 69 MB, and 0.3 s and 3 MB for the barred roads; not timed on beta. A build that
+failed is dropped and made again by the next run, and it says "is there" when there is nothing to do.
 
 **The covered area.** `GET /api/coverage` answers the area routes may be
 planned in as a GeoJSON polygon feature - `settings.COVERAGE_BBOX` with the joined areas'
@@ -7397,8 +7425,9 @@ export reads; where no ratings are loaded there it is left out, and the export s
 2. Copy `agency-comparison.json` into the docs generator's folder, beside its `agency_compare.py`
    (the copy the Methodology and architecture docs thread builds from), so the stress page's comparison charts carry the new numbers.
 3. The beta does steps 1 and 4 itself after each map (the owner, 2026-12-22: "map releases also
-   should trigger data releases", "on github"; docs/BETA-RUNBOOK.md, "Map releases"). Step 2,
-   and a release by hand, still follow these steps.
+   should trigger data releases", "on github"; docs/BETA-RUNBOOK.md, "Map releases"), and gives
+   the release a DOI on Zenodo (one made by hand gets none). Step 2, and a release by hand, still
+   follow these steps.
 4. By hand, make a release named and tagged `data-<date>` on
    <https://github.com/Macrophage87/RouteMaker/releases/new> (target `main`, "Set as the latest
    release" on, as for data-2026-11-11: GitHub's releases hold only the data downloads, so no app
@@ -7929,7 +7958,7 @@ is more useful", then "Should we expand further than just those 3 agencies? ther
   3, ended 0; not placed 1; failed baltco (HTTPError), laurel (HTTPError)".
 - **Posting to Discord** (v0.34.0, `core/closure_feed.py`; the owner, 2026-12-03: "When a
   trail is automatically marked closed or open have it post in closure-feed on routemaker"): each
-  closure the agent enters posts "Closed" (its reason, days, the agency's notice and the spot on
+  closure the agent enters posts "Closed" (its reason, days, one day as its date alone, the agency's notice and the spot on
   the map) to the owner's #closure-feed, and each it ends because the page no longer lists it
   posts "Reopened", a page's changes of one run in one message. Moving one on a day, a person's
   closures, the end of a duplicate row and a dated closure reaching its own last day post

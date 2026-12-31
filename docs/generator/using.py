@@ -1011,13 +1011,14 @@ ratings</a>. Bike facilities are lines along both sides of the stress line: soli
 path, blocks for a protected lane and dots for a painted lane. Sharrows count as no facility.
 These edges start at zoom 13.5. Farther out, main paths are solid violet, protected lanes thinner solid blue-green,
 and the rest thin. High contrast shows the edges at every zoom.
-Zoomed out, a protected lane in the roadway shows with its street. At zoom 11 and further out, the stress map draws only the long trails, such as
+Zoomed out, a protected lane in the roadway shows with its street. At zoom 11 and further out, the stress map draws the long trails, such as
 the Capital Crescent, the Metropolitan Branch Trail and the W&amp;OD, and roads closed to cars at set
 times. They show from the map's widest zoom, drawn above its main roads. The
 busiest bike corridors and long calm streets show there too, the long trails are named from zoom 10,
-and the well-known corridors at zoom 10 and 11. Further out than zoom 10, only named trails, the busiest
+and the well-known corridors at zoom 10 and 11. In the country, long calm roads show from zoom 10
+and the rest, fire roads too, from zoom 11. Further out than zoom 10, only named trails, the busiest
 corridors and roads closed to cars at set times are drawn. A busier bikeshare street that is not a path, a protected lane,
-a named corridor or a road closed to cars at set times waits for zoom 12, so the opening view stays clear. From zoom 12 the other paths and roads join them, with busy roads drawn faint until zoom 14 (one with its bike way mapped beside it waits for zoom 15 and stays faint).
+a named corridor or a road closed to cars at set times waits for zoom 12, so the opening view stays clear. From zoom 12 all other paths and roads join them, with busy roads drawn faint until zoom 14 (one with its bike way mapped beside it waits for zoom 15 and stays faint).
 In a city the map builds up as a road map does for cars. Off-road paths, protected lanes, the busier
 <a href="/about/stress.html#popular">popular bike corridors</a> and long calm streets come first, at zoom 12.
 Painted lanes and the other corridors follow at zoom 13. Every other street and busy road waits for
