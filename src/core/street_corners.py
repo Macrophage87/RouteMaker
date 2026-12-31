@@ -4,9 +4,10 @@ indexing").
 
 Photon has no crossings, so the map's own roads answer: the ways a bicycle may ride
 (`offline_way`) and those it may not (`offline_barred`), which the rebuild writes for the phone's
-no-signal squares. Only the roads near the search's point are read, by their geometry index: a few
-miles, then, where the words can only be streets, a few more (REACH_KM). A slow or failed read is
-no crossing, and the name search answers. Nothing typed is logged.
+no-signal squares. Only the roads near the search's point are read, a few miles, then, where the
+words can only be streets, a few more (REACH_KM), and of those only the ones whose name starts as
+typed (`pipeline.schema.CORNER_INDEXES`). A slow or failed read is no crossing, and the name
+search answers. Nothing typed is logged.
 """
 
 from __future__ import annotations
@@ -20,7 +21,7 @@ from typing import NamedTuple
 from django.conf import settings
 from django.db import DatabaseError, connection, transaction
 
-from pipeline.schema import validate_schema_name
+from pipeline.schema import CORNER_SIDES, corner_bound, corner_key, validate_schema_name
 from routemaker.geo import Point, haversine
 from routemaker.park_alerts import ORDINALS
 
@@ -44,7 +45,7 @@ _WORD_JOINT = re.compile(r"\s+(?:and|at|&|@|/)\s+", re.IGNORECASE)
 _TIGHT_JOINT = re.compile(r"\s*[&@/]\s*")
 _WORDS = re.compile(r"[^\W_]+(?:['\u2019][^\W_]+)*")
 
-SIDES = ("north", "south", "east", "west")
+SIDES = CORNER_SIDES
 QUADRANTS = ("northeast", "northwest", "southeast", "southwest")
 # A street known by the rest of its name leaves these off: "Wisconsin" is the Avenue, before
 # Wisconsin Circle.
@@ -68,6 +69,18 @@ class Street(NamedTuple):
     # Whether it was typed as a street is: 2 with a number or a street's type ("14th", "River
     # Rd"), 1 as a letter ("U"), 0 as any name ("Wisconsin", "Busboys").
     looks: int
+    # What the name must start with, as the index has it: any of `starts`, or, for a direction
+    # alone ("North"), that and any word after it.
+    starts: tuple[str, ...]
+    side_alone: bool
+
+
+def _starts(either: list[list[str]]) -> tuple[str, ...]:
+    """The first words of every name `_street`'s pattern matches."""
+    first, *more = either
+    if first[0] in SIDES:
+        return tuple(f"{first[0]} {word}" for word in more[0]) if more else (first[0],)
+    return tuple(side + word for word in first for side in ("", *(f"{side} " for side in SIDES)))
 
 
 def _street(text: str) -> Street | None:
@@ -94,6 +107,8 @@ def _street(text: str) -> Street | None:
         re.compile(rf"{side}{own.replace('[^[:alnum:]]', '[^a-z0-9]')}( ({rest}))*", re.IGNORECASE),
         quadrant,
         looks,
+        _starts(either),
+        words[0] in SIDES and len(words) == 1,
     )
 
 
@@ -142,19 +157,23 @@ def asked(q: str, trail=lambda text: None) -> Corner | None:
     return corner
 
 
-# The roads of either name in the box, then where one of each meets. The names are matched on
-# the box's rows alone. A road and a bridge over it count: a trail's crossing often is one.
+# The roads of each name in the box, then where one of each meets. {start} and the bounds only say
+# again, in the index's own words, what the name's pattern and the box do: with the index
+# (`pipeline.schema.CORNER_INDEXES`) hardly another road is fetched, and a live table from before
+# it gives the same answer, slowly, by its geometry index. A road and a bridge over it count: a
+# trail's crossing often is one.
+_WAYS = f"""
+    SELECT w.name, w.geometry FROM {{schema}}.{{table}} AS w
+    WHERE w.name IS NOT NULL AND {{start}}
+      AND {corner_bound("YMin", "w.geometry")} <= %(top)s
+      AND {corner_bound("YMax", "w.geometry")} >= %(bottom)s
+      AND {corner_bound("XMin", "w.geometry")} <= %(right)s
+      AND {corner_bound("XMax", "w.geometry")} >= %(left)s
+      AND w.geometry && ST_MakeEnvelope(%(west)s, %(south)s, %(east)s, %(north)s, 4326)
+      AND w.name ~* %({{street}})s"""
 _QUERY = """
-WITH box AS (
-    SELECT ST_MakeEnvelope(%(west)s, %(south)s, %(east)s, %(north)s, 4326) AS g
-), named AS MATERIALIZED (
-    SELECT w.name, w.geometry FROM {schema}.offline_way AS w
-    WHERE w.geometry && (SELECT g FROM box) AND (w.name ~* %(first)s OR w.name ~* %(second)s)
-    UNION ALL
-    SELECT b.name, b.geometry FROM {schema}.offline_barred AS b
-    WHERE b.geometry && (SELECT g FROM box) AND (b.name ~* %(first)s OR b.name ~* %(second)s)
-), firsts AS MATERIALIZED (SELECT * FROM named WHERE name ~* %(first)s
-), seconds AS MATERIALIZED (SELECT * FROM named WHERE name ~* %(second)s)
+WITH firsts AS MATERIALIZED ({first}
+), seconds AS MATERIALIZED ({second})
 SELECT DISTINCT a.name, b.name, ST_X(met.p), ST_Y(met.p)
 FROM firsts AS a
 JOIN seconds AS b ON a.name <> b.name AND ST_Intersects(a.geometry, b.geometry)
@@ -165,7 +184,24 @@ CROSS JOIN LATERAL (
 """
 
 
-def _read(corner: Corner, near: tuple[float, float], reach_km: float, ms: int) -> list[tuple]:
+# The box's edges in the index's units are widened by this, degrees (1 m), so that no rounding of a
+# way's bounds can leave out one that touches the box.
+_ROUNDING = 1e-5
+
+
+def _start_sql(street: Street, of: str, params: dict) -> str:
+    """The condition that a way's name starts as the street typed; its words go in `params`."""
+    key = corner_key("w.name")
+    words = {f"{of}{n}": word for n, word in enumerate(street.starts)}
+    params |= words
+    typed = [corner_key(f"%({word})s::text") for word in words]
+    if street.side_alone:
+        # "north" and "north 14th", not "northern": "!" is the character after a space.
+        return f"{key} >= {typed[0]} AND {key} < ({typed[0]} || '!')"
+    return f"{key} IN ({', '.join(typed)})"
+
+
+def _sql(corner: Corner, near: tuple[float, float], reach_km: float) -> tuple[str, dict]:
     schema = validate_schema_name(settings.SEGMENT_SCHEMA_LIVE)
     lon, lat = near
     dlat = reach_km / 111.32
@@ -178,13 +214,32 @@ def _read(corner: Corner, near: tuple[float, float], reach_km: float, ms: int) -
         "first": corner.streets[0].pattern,
         "second": corner.streets[1].pattern,
     }
+    params |= {
+        "left": math.floor((params["west"] - _ROUNDING) * 100),
+        "right": math.floor((params["east"] + _ROUNDING) * 100),
+        "bottom": math.floor((params["south"] - _ROUNDING) * 100),
+        "top": math.floor((params["north"] + _ROUNDING) * 100),
+    }
+    ways = {}
+    for of, street in zip(("first", "second"), corner.streets, strict=True):
+        start = _start_sql(street, of, params)
+        ways[of] = "\n    UNION ALL".join(
+            _WAYS.format(schema=schema, table=table, start=start, street=of)
+            for table in ("offline_way", "offline_barred")
+        )
+    return _QUERY.format(**ways), params
+
+
+def _read(corner: Corner, near: tuple[float, float], reach_km: float, ms: int) -> list[tuple]:
     with transaction.atomic(), connection.cursor() as cursor:
+        # No bitmap scan: it would join the names' index with the geometry one, and read that for
+        # every road in the box, which the bounds in the names' index have already answered.
         cursor.execute(
             "SELECT set_config('statement_timeout', %s, true), set_config('work_mem', %s, true),"
-            " set_config('jit', 'off', true)",
+            " set_config('jit', 'off', true), set_config('enable_bitmapscan', 'off', true)",
             [str(ms), WORK_MEM],
         )
-        cursor.execute(_QUERY.format(schema=schema), params)
+        cursor.execute(*_sql(corner, near, reach_km))
         return cursor.fetchall()
 
 
