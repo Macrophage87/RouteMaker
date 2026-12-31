@@ -77,7 +77,9 @@ def _group(way, tags: Mapping[str, str], rated: StressResult, urban: bool, censu
     return group
 
 
-def _roads(asked, ways, stress_by_way, tags_of, urban_ways, setting_by_way) -> street_model.Roads:
+def _roads(
+    asked, ways, stress_by_way, tags_of, urban_ways, setting_by_way, traffic
+) -> street_model.Roads:
     """The stretches of every road that a street in `asked` is part of."""
     names = {tags_of.get(way.osm_id, way.tags).get("name") for way in asked}
     roads = street_model.Roads(names - {None})
@@ -87,7 +89,8 @@ def _roads(asked, ways, stress_by_way, tags_of, urban_ways, setting_by_way) -> s
             continue
         if roads.model.reads(tags.get("highway")):
             urban, census = way.osm_id in urban_ways, setting_by_way.get(way.osm_id)
-            roads.add(way.osm_id, _group(way, tags, rated, urban, census, None))
+            estimate = traffic.get(way.osm_id)
+            roads.add(way.osm_id, _group(way, tags, rated, urban, census, estimate))
     return roads
 
 
@@ -113,7 +116,7 @@ def apply(
             continue
         if model.reads(tags_of.get(way.osm_id, way.tags).get("highway")):
             asked.append(way)
-    roads = _roads(asked, ways, stress_by_way, tags_of, urban_ways, setting_by_way)
+    roads = _roads(asked, ways, stress_by_way, tags_of, urban_ways, setting_by_way, {})
     for way in asked:
         rated, tags = stress_by_way[way.osm_id], tags_of.get(way.osm_id, way.tags)
         urban, census = way.osm_id in urban_ways, setting_by_way.get(way.osm_id)
@@ -153,7 +156,7 @@ def with_traffic(
         if way.osm_id in traffic
         and getattr(stress_by_way.get(way.osm_id), "estimate_miss", None) is not None
     ]
-    roads = _roads(asked, ways, stress_by_way, tags_of, urban_ways, setting_by_way)
+    roads = _roads(asked, ways, stress_by_way, tags_of, urban_ways, setting_by_way, traffic)
     for way in asked:
         rated, tags = stress_by_way[way.osm_id], tags_of.get(way.osm_id, way.tags)
         census, urban = setting_by_way.get(way.osm_id), way.osm_id in urban_ways
