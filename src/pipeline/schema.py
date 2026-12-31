@@ -984,6 +984,42 @@ CREATE TABLE {schema}.offline_sign (
 """
 
 
+# The search for where two streets cross ("14th and U"; core.street_corners) reads the ways by the
+# start of their name, then by where they are, so it fetches from the table only the ways of a
+# street so named near the rider: by the geometry index alone it fetched every road for miles.
+# The start is the first word, with the word before it where that is a direction ("north 14th",
+# "north capitol"): CORNER_SIDES. Where they are is the way's bounds in hundredths of a degree
+# (about 1 km), rounded down: 8 bytes, and enough to leave out the rest of the region.
+CORNER_SIDES = ("north", "south", "east", "west")
+
+
+def corner_key(name: str) -> str:
+    """The SQL for the start of a name, of the SQL text `name`. The search must use the very
+    expression the index is on, and puts the words typed through it too."""
+    words = f"regexp_replace(lower({name}), '[^[:alnum:]]+', ' ', 'g')"
+    first = rf"'(?:(?:{'|'.join(CORNER_SIDES)}) )?[[:alnum:]]+'"
+    return f"""(coalesce(substring({words} from {first}), '') COLLATE "C")"""
+
+
+def corner_bound(edge: str, geometry: str) -> str:
+    """The SQL for one of a way's bounds (`edge`: XMin, YMin, XMax or YMax), as the index has it."""
+    return f"(floor(ST_{edge}({geometry}) * 100)::smallint)"
+
+
+_CORNER_ON = ", ".join(
+    [
+        corner_key("name"),
+        *(corner_bound(edge, "geometry") for edge in ("YMin", "YMax", "XMin", "XMax")),
+    ]
+)
+# Each table's, by the index's name: the rebuild makes them with the rest (SEGMENT_INDEX_DDL), and
+# `manage.py ensure_live_indexes` on a live table from before them.
+CORNER_INDEXES = {
+    f"{table}_corner_idx": (table, f"({_CORNER_ON}) WHERE name IS NOT NULL")
+    for table in ("offline_way", "offline_barred")
+}
+
+
 # The segment table's indexes, apart from its unique key. Separate from SEGMENT_DDL so
 # the rebuild can create them after its bulk insert (`create_segment_indexes`): building
 # a GiST index over the loaded rows is much cheaper than maintaining nine of them row by
@@ -1018,7 +1054,10 @@ CREATE INDEX IF NOT EXISTS segment_ride_geom_idx ON {schema}.segment USING gist 
 -- The popular corridors and long calm roads the z10-11 tiles keep (ZOOMED_OUT_INDEX_PREDICATE).
 CREATE INDEX IF NOT EXISTS segment_zoomed_out_geom_idx ON {schema}.segment USING gist (geometry)
     WHERE {zoomed_out};
-"""
+""" + "".join(
+    f"CREATE INDEX IF NOT EXISTS {name} ON {{schema}}.{table} {on};\n"
+    for name, (table, on) in CORNER_INDEXES.items()
+)
 
 
 def create_segment_schema(schema: str, indexes: bool = True) -> None:
@@ -1035,7 +1074,9 @@ def create_segment_schema(schema: str, indexes: bool = True) -> None:
 
 
 def create_segment_indexes(schema: str, analyze: bool = True) -> None:
-    """Create the segment table's indexes, then (by default) ANALYZE it.
+    """Create the segment table's indexes and the offline tables', then (by default) ANALYZE
+    the segments and what the crossing search reads (its indexes are on expressions, which the
+    planner knows nothing of until then).
 
     The rebuild calls it straight after the bulk insert, before the steps that
     update and join the rows, so every one of those has the indexes it always had.
@@ -1053,6 +1094,8 @@ def create_segment_indexes(schema: str, analyze: bool = True) -> None:
             )
         )
         if analyze:
+            for table, _ in CORNER_INDEXES.values():
+                cursor.execute(f"ANALYZE {schema}.{table}")
             cursor.execute(f"ANALYZE {schema}.segment")
 
 
