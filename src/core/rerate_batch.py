@@ -79,8 +79,11 @@ def ask_all(
 
     while True:
         todo = [road for road in job["roads"] if stage not in road]
-        if job.get("batch"):
-            batch, by_key = job["batch"], {road["key"]: road for road in todo}
+        batch = job.get("batch")
+        # Another stage's batch is left for that stage: read here, its answers would be thrown away
+        # (beta, 2026-12-30 and 31). One saved before v0.56.0 does not say whose it is.
+        if batch and (batch["stage"] == stage if "stage" in batch else todo):
+            by_key = {road["key"]: road for road in todo}
             try:
                 if not _ended(batch["id"], caller, late, sleep):
                     return False
@@ -94,7 +97,9 @@ def ask_all(
             job["batch"] = None
             for result in results:
                 road = by_key.pop(batch["keys"][int(result.custom_id[1:])], None)
-                if road is None:
+                if road is None:  # ruled on since: paid for all the same
+                    if result.result.type == "succeeded":
+                        spend.add(result.result.message.usage, True)
                     continue
                 if result.result.type == "succeeded":
                     keep(road, result.result.message, batched=True)
@@ -118,8 +123,8 @@ def ask_all(
                 keep(road, ask_now(caller, params_of(road)), batched=False)
             else:
                 sent = [{"custom_id": f"r{n}", "params": params_of(r)} for n, r in enumerate(todo)]
-                batch = caller.call(lambda c, s=sent: c.messages.batches.create(requests=s))
-                job["batch"] = {"id": batch.id, "keys": [r["key"] for r in todo]}
+                new = caller.call(lambda c, s=sent: c.messages.batches.create(requests=s))
+                job["batch"] = {"id": new.id, "stage": stage, "keys": [r["key"] for r in todo]}
         except Exception as error:
             # A batch that is not taken is no road's own failure: the answers so far are kept.
             if road is None or service_down(error):
