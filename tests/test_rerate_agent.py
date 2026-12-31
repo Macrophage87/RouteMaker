@@ -1454,6 +1454,7 @@ def test_a_batch_still_out_is_gone_on_with_the_next_night(changed) -> None:
     # Still out: no new road is taken.
     line = batch_night(claude, NOW + timedelta(days=1))
     assert "3 still being asked about" in line and len(claude.batches) == 1
+    assert "0 held for the caps; 1 held behind last night's roads" in line
     # Done: nothing is asked twice, and the new road follows.
     claude.looks = 0
     assert batch_night(claude, NOW + timedelta(days=2)).startswith("asked 4 of 4 roads: 4 agreed")

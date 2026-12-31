@@ -1065,8 +1065,12 @@ def _run(client, get_json, now: datetime, clock, sleep, tally: Tally) -> str:
     free = finish() if job["roads"] else True
     room = min(ROADS_PER_NIGHT, int((MONTH_CAP_USD - spent - spend.usd) / ROAD_USD))
     picked: list[dict] = []
+    behind = 0
     for road in roads:
-        if not free or len(picked) >= room or asked_long_enough():
+        if not free:
+            behind += 1
+            continue
+        if len(picked) >= room or asked_long_enough():
             capped += 1
             continue
         new = road.source == RerateDraft.Source.NEW_LANE
@@ -1118,13 +1122,15 @@ def _run(client, get_json, now: datetime, clock, sleep, tally: Tally) -> str:
     tally.left = {
         f"waiting out the {SETTLE_DAYS} days after a map edit": waiting,
         "over the nightly limits": capped,
+        "behind roads still being asked about": behind,
         "still being asked about": len(job["roads"]),
     }
     apply_agreed(schema, now, tally, late)
     week = f" | {week_line(now)}" if now.weekday() == 0 else ""
     often = sum(map(failing, roads))
     given_up = f" ({often} failed {ASK_TRIES} times or more)" if often else ""
-    still_out = f" {len(job['roads'])} still being asked about;" if job["roads"] else ""
+    still_out = f" {behind} held behind last night's roads;" if behind else ""
+    still_out += f" {len(job['roads'])} still being asked about;" if job["roads"] else ""
     return (
         f"asked {asked} of {listed} roads: {made['agreed']} agreed,"
         f" {made['disputed']} disputed,"

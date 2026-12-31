@@ -81,7 +81,7 @@ def ask_all(
         todo = [road for road in job["roads"] if stage not in road]
         batch = job.get("batch")
         # Another stage's batch is left for that stage: read here, its answers would be thrown away
-        # (beta, 2026-12-30 and 31). One saved before v0.55.2 does not say whose it is.
+        # (beta, 2026-12-30 and 31). One saved before v0.56.0 does not say whose it is.
         if batch and (batch["stage"] == stage if "stage" in batch else todo):
             by_key = {road["key"]: road for road in todo}
             try:
