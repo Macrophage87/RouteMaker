@@ -6,6 +6,7 @@
  */
 import { locale, t } from "./i18n.ts";
 import { csrfFromCookie } from "./stressEditor.ts";
+import { serverSaid } from "./serverSaid.ts";
 
 export const CONNECT_PATH = "/auth/garmin/start";
 export const RETURN_PARAM = "garmin";
@@ -127,7 +128,7 @@ export async function sendDirect(origin: string, course: DirectCourse, post: Fet
       body: JSON.stringify(course),
     });
     const body = (await response.json().catch(() => ({}))) as { sent?: string; error?: string; code?: string };
-    const reason = typeof body.error === "string" ? body.error.trim() : "";
+    const reason = typeof body.error === "string" ? serverSaid(body.error.trim()) : "";
     if (response.ok) return { said: body.sent === "updated" ? COURSE_UPDATED : COURSE_ADDED };
     if (response.status === 409 && body.code === "not_connected") return { asFile: CONNECTION_ENDED };
     // The reason in the server's words: Garmin's refusal (its permission, too many courses, the course not read) or

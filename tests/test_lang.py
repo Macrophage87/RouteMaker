@@ -272,7 +272,7 @@ class TestWorkZones:
             assert wz.citation(zone).endswith(", hasta el 30 de nov.")
 
     def test_the_cards_dates(self):
-        # In Spanish since 2026-12-31 (the owner: all fixed wording a rider sees); no other language.
+        # In Spanish since 2026-12-31 (the owner), and in no other language.
         wz, zone = self.zone()
         with lang.speaking("es"):
             assert wz.date_text(zone.end) == "30 de nov"

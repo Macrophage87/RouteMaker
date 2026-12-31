@@ -13,6 +13,7 @@ import { IMPORT_START_POINTS, type ImportedPlan } from "./gpxPlan.ts";
 import type { When } from "./dials.ts";
 import type { PresetId } from "./presets.ts";
 import { cumulative, viaPoints } from "./trackMatch.ts";
+import { serverSaid } from "./serverSaid.ts";
 
 /** Most points sent (core.map_match.MAX_POINTS; the reference line keeps at most this many). */
 export const MATCH_MAX_POINTS = 5000;
@@ -75,7 +76,7 @@ export async function matchTrack(origin: string, line: readonly LonLat[], ride: 
     });
     const body = (await response.json().catch(() => ({}))) as { error?: string; line?: LonLat[]; matched_share?: number };
     if (response.status === 429) return { ok: false, message: "Too many requests from here just now; try again in a minute." };
-    if (!response.ok) return { ok: false, message: body.error || "The router did not answer; try again shortly." };
+    if (!response.ok) return { ok: false, message: serverSaid(body.error ?? "") || "The router did not answer; try again shortly." };
     const share = typeof body.matched_share === "number" ? body.matched_share : 0;
     if (!Array.isArray(body.line) || body.line.length < 2) return { ok: false, message: "No street or path along the track was found." };
     if (share < MATCH_MIN_SHARE) {
