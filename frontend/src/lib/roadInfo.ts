@@ -21,7 +21,7 @@ import { formatRadius, unitsFirstDeep } from "./format.ts";
 import { mapToolsWays } from "./accessMode.ts";
 import { applyPlace, choicesFor, type PlaceChoice } from "./geocode.ts";
 import { pointName } from "./summary.ts";
-import { t } from "./i18n.ts";
+import { t, tEs } from "./i18n.ts";
 
 export interface InfoRow {
   label: string;
@@ -294,20 +294,20 @@ export interface TrailRider {
 export function trailNotRouted(info: SegmentInfo | null, rider: TrailRider): string | null {
   if (info?.mtb_trail !== true) return null;
   const open = info.trail_open ?? null;
-  if (open === null) return "No ride type's routes use this trail.";
+  if (open === null) return tEs("No ride type's routes use this trail.");
   if (open === "atv") {
     // Shared with ATVs and dirt bikes (the owner, 2026-12-24): Mountain Bike with ATV trails on, at no level of its own.
-    if (rider.rideType === "mountain-bike") return rider.atvTrails === true ? null : "Mountain Bike routes skip this trail: ATV trails is off.";
-    return "Only Mountain Bike routes with ATV trails on use this trail.";
+    if (rider.rideType === "mountain-bike") return rider.atvTrails === true ? null : tEs("Mountain Bike routes skip this trail: ATV trails is off.");
+    return tEs("Only Mountain Bike routes with ATV trails on use this trail.");
   }
   if (rider.rideType === "mountain-bike") {
     const level = info.trail_level ?? null;
     return level !== null && rider.mtbLevel !== null && level > rider.mtbLevel
-      ? "Mountain Bike routes skip this trail: it is above the level you chose."
+      ? tEs("Mountain Bike routes skip this trail: it is above the level you chose.")
       : null;
   }
   if (open === "offroad" && (rider.rideType === "gravel" || rider.rideType === "mountain-goat")) return null;
-  return open === "offroad" ? "Only Gravel, Mountain Goat and Mountain Bike routes use this trail." : "Only Mountain Bike routes use this trail.";
+  return open === "offroad" ? tEs("Only Gravel, Mountain Goat and Mountain Bike routes use this trail.") : tEs("Only Mountain Bike routes use this trail.");
 }
 
 /**
@@ -360,7 +360,7 @@ export const UNNAMED_TITLES: readonly string[] = [
 ];
 /** How far the API looks for a way (core.segment_info.SNAP_RADIUS_M). */
 export const SNAP_RADIUS_M = 30;
-export const NO_ROAD_HINT = `No road or path within about ${formatRadius(SNAP_RADIUS_M)} of this spot.`;
+export const NO_ROAD_HINT = tEs("No road or path within about {distance} of this spot.", { distance: formatRadius(SNAP_RADIUS_M) });
 export const STREET_VIEW_TEXT = "Street View";
 /** Street View's one-line privacy note, its link's description. */
 export const STREET_VIEW_NOTE = t("Opens in a new tab. Google gets this spot only if you open it.");
@@ -388,8 +388,10 @@ export function infoHelp(accessMode: boolean, go = false, touch = false): string
     touch && !accessMode
       ? []
       : [
-          `From the keyboard: with the map focused, press I for the road at the center of the map, or ${ways.roadAndAdd}.`,
-          `With NVDA or JAWS, I reaches the map only in focus mode (in browse mode it moves to the next list item); ${accessMode ? "" : "in accessibility mode, "}${MAP_TOOLS_LABEL} works in either.`,
+          tEs("From the keyboard: with the map focused, press I for the road at the center of the map, or {ways}.", { ways: ways.roadAndAdd }),
+          accessMode
+            ? tEs("With NVDA or JAWS, I reaches the map only in focus mode (in browse mode it moves to the next list item); {tools} works in either.", { tools: tEs("Map tools") })
+            : tEs("With NVDA or JAWS, I reaches the map only in focus mode (in browse mode it moves to the next list item); in accessibility mode, {tools} works in either.", { tools: tEs("Map tools") }),
         ];
   return [
     touch
@@ -439,9 +441,9 @@ export interface SpotAction {
 }
 
 export const SPOT_ACTION_TEXT: Record<PlaceChoice, string> = {
-  start: "Set as start",
-  end: "Set as end",
-  via: "Add as stop",
+  start: tEs("Set as start"),
+  end: tEs("Set as end"),
+  via: tEs("Add as stop"),
 };
 
 /**
@@ -459,10 +461,10 @@ export function spotActions(points: number, loop: boolean, startKnown = false): 
   const open = [...choicesFor(count, full, loop), ...(loop && count >= 1 && !full ? (["end"] as const) : [])];
   const why = (choice: PlaceChoice): string | null => {
     if (open.includes(choice)) return null;
-    if (choice === "end" && count === 0) return "Set a start first.";
-    if (full) return `The route has the most points it can (${MAX_POINTS}).`;
-    if (count === 0) return "Set a start first.";
-    return "Set an end first.";
+    if (choice === "end" && count === 0) return tEs("Set a start first.");
+    if (full) return tEs("The route has the most points it can ({n}).", { n: MAX_POINTS });
+    if (count === 0) return tEs("Set a start first.");
+    return tEs("Set an end first.");
   };
   return (["start", "end", "via"] as const).map((choice) => ({ choice, text: SPOT_ACTION_TEXT[choice], unavailable: why(choice) }));
 }
@@ -481,7 +483,7 @@ export function placeAtSpot(
   if (loop && choice === "end" && points.length >= 1) return { next: [...points, point], said: LOOP_ENDED_SAID, loopOff: true };
   const next = applyPlace(points, point, choice, loop);
   const index = next.indexOf(point);
-  return { next, said: `${pointName(index, next.length, loop)} set here.` };
+  return { next, said: tEs("{point} set here.", { point: pointName(index, next.length, loop) }) };
 }
 
 /** The request for a spot; the coordinates go in the query only, never in a log (OWNER-DECISIONS 395). */
@@ -491,9 +493,9 @@ export function segmentInfoUrl(origin: string, [lon, lat]: LonLat, trail = false
 
 /** What the API's refusals mean to a rider. */
 export function infoError(status: number): string {
-  if (status === 400) return "This spot is outside the area RouteMaker covers.";
-  if (status === 429) return "Too many look-ups at once; wait a moment and try again.";
-  return "The road information is not available right now; try again shortly.";
+  if (status === 400) return tEs("This spot is outside the area RouteMaker covers.");
+  if (status === 429) return tEs("Too many look-ups at once; wait a moment and try again.");
+  return tEs("The road information is not available right now; try again shortly.");
 }
 
 /** Ask the API about a spot. */
@@ -631,7 +633,7 @@ export function shownSummary(info: SegmentInfo, massRide: boolean): SummaryRow[]
 
 /** Where the spot is, in a few words. */
 export function originText(origin: InfoOrigin): string {
-  return origin === "centre" ? "nearest the map center" : "nearest the spot you picked";
+  return origin === "centre" ? tEs("nearest the map center") : tEs("nearest the spot you picked");
 }
 
 /** The line under the heading: the kind ("Main road"), and where for the keyboard's map center or with no kind. */
