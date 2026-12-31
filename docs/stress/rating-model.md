@@ -67,7 +67,8 @@ first part of the queue:
 | By the model, as the nightly job runs it | 90% | 95% |
 
 Both steps give the model what the road's other stretches nearby say (its count, speed and lanes), which matters most for
-a new piece with no count of its own. On 25,000 rated, named streets of the live map in the hidden squares, as the build
+a new piece with no count of its own. The state's traffic figures come later in a build, so they change only the
+expected miss. On 25,000 rated, named streets of the live map in the hidden squares, as the build
 gives them when it sets a level (third version of the model):
 
 | | Within half a level | A level or more too calm |

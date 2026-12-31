@@ -108,14 +108,21 @@ def test_a_way_whose_nodes_have_no_place_is_passed_over() -> None:
     assert street_estimates.apply([nowhere], got, {}, {1}, {}) == 0
 
 
-def test_a_traffic_estimate_changes_how_sure_the_model_is_and_never_the_level() -> None:
+def test_a_traffic_estimate_changes_how_sure_the_model_is_and_never_the_level(monkeypatch) -> None:
     got = {1: classify(BUSY, urban=True)}
     estimate(got, BUSY)
     before = got[1]
+    # A model sure of Avoid for a street with an estimate, whatever the trained one would say.
+    monkeypatch.setattr(
+        street_model.model(),
+        "chances",
+        lambda group, others=None: [0.0] * 8 + [float("count_estimate" in group)],
+        raising=False,
+    )
     traffic = {1: {"aadt": 24000, "low": 18000, "high": 30000}, 2: {"aadt": 5}}
     street_estimates.with_traffic([way(1, BUSY), way(2, BUSY)], got, {}, {1}, {}, traffic)
     assert (got[1].tier, got[1].half) == (before.tier, before.half)
-    assert got[1].estimate_miss != before.estimate_miss
+    assert got[1].estimate_miss == 5 - (int(before.tier) + 0.5 * before.half)
     assert 2 not in got
 
 
