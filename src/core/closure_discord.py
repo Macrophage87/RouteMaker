@@ -1,0 +1,156 @@
+"""The closure notices the owner forwards to the Discord closure channel, read for the closure
+agent (the owner, 2026-12-31: "make it so the closure check will also check the closure
+notifications on Discord and add those forwarded into the map").
+
+The channel is the one the agent posts to (`core.closure_feed`: same bot, same token). Read from it:
+messages by the server's owner, forwarded or written there, and posts of an announcement channel it
+follows, which only someone who manages the channel's webhooks can add. Everyone else's are left
+alone, as the server is open to anyone and a closure here moves routes; so are the bot's own posts,
+which are what the agent already closed.
+
+A notice counts until its message is deleted, a newer one says the way is open, its last day passes
+or, with no last day, `UNDATED_DAYS` after it was posted. The bot posts here daily, so the ids of
+the notices found are kept and one that has scrolled past the page read is asked for by itself. The
+bot needs Read Message History there, and the Message Content intent.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import time
+import urllib.error
+from datetime import datetime, timedelta
+
+from . import closure_feed
+from . import reviewed_closures as rc
+
+# All our defaults, unmeasured. The first read goes back FIRST_DAYS; a notice is kept KEEP_DAYS at
+# most, the newest KEEP_MAX of them.
+UNDATED_DAYS = 14
+FIRST_DAYS = 30
+KEEP_DAYS = 180
+KEEP_MAX = 50
+PAGE = 100  # Discord's limit on one read
+PAGES_MAX = 10
+TRIES = 3
+WAIT_MAX_S = 5.0
+
+DISCORD_EPOCH_MS = 1_420_070_400_000
+IS_CROSSPOST = 1 << 1
+WORDS = (0, 19)  # a message and a reply; the other types are Discord's own ("pinned a message")
+
+
+def _get(path: str):
+    """One read, waited for and tried again where Discord says it is asked too fast."""
+    for left in reversed(range(TRIES)):
+        try:
+            return closure_feed._call("GET", path)
+        except urllib.error.HTTPError as error:
+            if error.code != 429 or not left:
+                raise
+            try:
+                wait = float(json.loads(error.read() or b"{}").get("retry_after", 1))
+            except (AttributeError, TypeError, ValueError):
+                wait = 1.0
+            time.sleep(min(wait, WAIT_MAX_S))
+
+
+def _id_at(moment: datetime) -> int:
+    return (int(moment.timestamp() * 1000) - DISCORD_EPOCH_MS) << 22
+
+
+def _day(stamp) -> str:
+    return datetime.fromisoformat(str(stamp)).astimezone(rc._zone_info()).date().isoformat()
+
+
+def _when(found: re.Match) -> str:
+    moment = datetime.fromtimestamp(int(found.group(1)), rc._zone_info())
+    return f"{moment:%Y-%m-%d %H:%M}"
+
+
+def plain(text: str) -> str:
+    """Discord's marks as words: a time as its date, no mention of a person, role or channel."""
+    text = re.sub(r"<t:(\d{1,11})(?::\w)?>", _when, text)
+    text = re.sub(r"<(?:@[!&]?|#)\d+>", "", text)
+    return re.sub(r"<a?:(\w+):\d+>", r"\1", text).strip()
+
+
+def _words(body: dict) -> str:
+    parts = [body.get("content")]
+    for embed in body.get("embeds") or []:
+        parts += [embed.get("title"), embed.get("description"), embed.get("url")]
+        for field in embed.get("fields") or []:
+            parts += [field.get("name"), field.get("value")]
+    return plain("\n".join(str(p) for p in parts if p))
+
+
+def notice(message: dict) -> str:
+    """One message as Claude reads it, or "" where it holds no words (a picture alone). No name."""
+    head = f"[posted {_day(message['timestamp'])}]"
+    bodies = [message]
+    for shot in message.get("message_snapshots") or []:
+        inner = shot.get("message") or {}
+        bodies.append(inner)
+        if inner.get("timestamp"):
+            head += f" [forwarded; first posted {_day(inner['timestamp'])}]"
+    if not any(
+        body.get(k)
+        for body in bodies
+        for k in ("content", "embeds", "attachments", "sticker_items", "poll")
+    ):
+        raise ValueError("a message without its words: is the bot's Message Content intent on?")
+    words = "\n".join(filter(None, map(_words, bodies)))
+    return f"{head}\n{words}" if words else ""
+
+
+def trusted(message: dict, owner: str) -> bool:
+    if message.get("type") not in WORDS:
+        return False
+    if message.get("webhook_id"):
+        return bool(int(message.get("flags") or 0) & IS_CROSSPOST)
+    return str((message.get("author") or {}).get("id")) == owner
+
+
+def read(state: dict, now: datetime) -> tuple[str, dict]:
+    """The channel's notices as one text, newest first, and what to remember for the next read
+    (`ids` of the notices, `last` message seen). Any failed read raises, so no closure is ended."""
+    where = f"/channels/{closure_feed.channel_id()}"
+    guild = _get(where)["guild_id"]
+    owner = str(_get(f"/guilds/{guild}")["owner_id"])
+    since = int(state.get("last") or _id_at(now - timedelta(days=FIRST_DAYS)))
+    seen: dict[int, dict] = {}
+    before = ""
+    for _ in range(PAGES_MAX):
+        page = _get(f"{where}/messages?limit={PAGE}{before}")
+        seen.update((int(m["id"]), m) for m in page)
+        if len(page) < PAGE or min(seen) <= since:
+            break
+        before = f"&before={min(seen)}"
+    known = {int(i) for i in state.get("ids") or []}
+    oldest = _id_at(now - timedelta(days=KEEP_DAYS))
+    for missing in known - set(seen):
+        if missing < oldest:
+            continue
+        try:
+            seen[missing] = _get(f"{where}/messages/{missing}")
+        except urllib.error.HTTPError as error:
+            if error.code != 404:
+                raise  # 404: deleted, so its notice is over
+    texts = {}
+    for i in sorted(seen, reverse=True):
+        if (i > since or i in known) and trusted(seen[i], owner) and len(texts) < KEEP_MAX:
+            texts[i] = notice(seen[i])
+    texts = {i: text for i, text in texts.items() if text}
+    return "\n\n".join(texts.values()), {
+        "ids": [str(i) for i in texts],
+        "last": str(max([since, *seen])),
+    }
+
+
+def notice_link(link, text: str) -> str:
+    """`link` where the notices hold it and it leads out of Discord, else ""."""
+    link = str(link or "").strip()
+    if not re.fullmatch(r"https?://[^\s<>]{4,480}", link) or link not in text:
+        return ""
+    return "" if re.match(r"https?://([\w-]+\.)*discord(app)?\.(com|gg)\b", link) else link

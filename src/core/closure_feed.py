@@ -112,7 +112,8 @@ def entry(closure, opened: bool, zone, site: str = "", undated: bool = False) ->
             f"{first} {through} {last}" if first and first != last else f"{through} {last}"
         )
     elif not opened:
-        lines.append("No longer listed by the agency")
+        ours = str(getattr(closure, "agent_key", "") or "").startswith("a:discord:")
+        lines.append("Per this channel" if ours else "No longer listed by the agency")
     if closure.source_url:
         lines.append(f"Notice: <{closure.source_url}>")
     point = _middle(closure.lines)

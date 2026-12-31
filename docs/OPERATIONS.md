@@ -7938,6 +7938,18 @@ is more useful", then "Should we expand further than just those 3 agencies? ther
   the worker has the bot's token as `CLOSURE_FEED_BOT_TOKEN` (docs/BETA-RUNBOOK.md); the bot needs View
   Channel and Send Messages there. The worker also reads `DJANGO_CSRF_TRUSTED_ORIGINS` for the map
   link. A failed post (5 s timeout) is logged by its kind only and changes nothing.
+- **Notices forwarded to Discord** (v0.56.0, `core/closure_discord.py`; the owner, 2026-12-31:
+  "make it so the closure check will also check the closure notifications on Discord and add those
+  forwarded into the map"): the agent reads the same channel each hour as one more page (`discord`
+  in the run line). It takes only the server owner's messages, forwarded or written there, and posts
+  of an announcement channel it follows: anyone can join the server, and a closure moves routes. A
+  notice needs one named way and two places on it (or one bridge or tunnel), as on any page; Claude
+  also names its county, which the search needs. A closure ends when its message is deleted, a newer
+  one says it is open, or its last day passes; with no last day, `UNDATED_DAYS` (14, our default) after it
+  was posted. One an agency's page closes, or closed since, along the same line is left to that
+  page. It links the notice's own web address where it has one. A picture without words is not
+  read. "never read: discord" in the run line: the bot lacks Read Message History there, or the
+  Message Content intent.
 - **Brake and alert** (the owner, 2026-12-02: a daily cap with an alert, no tap): at most
   `NEW_PER_PAGE` (5) new closures from one page at a read and `NEW_PER_DAY` (12) a day; the
   rest wait for a later run. Every run fails after saving ("held N new closures") for
