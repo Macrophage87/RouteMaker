@@ -126,24 +126,24 @@ and neither 18. So expect most second looks to confirm the rating.
   more too calm, 43 of 7,180 stressful streets called calm. Crossing a junction 97.7% of 4,732 (4 of 1,046 hard ones
   called easy), turning left 98.2% of 9,236 (13 of 3,314).
 - **The third versions** (2026-12-31) also learned from what our raters read in New York City's suburbs (Long Island,
-  northern New Jersey, the lower Hudson; 7,358 street groups, 2,529 junctions) and from 5,300 junctions in northern
-  Pennsylvania. The street model now also reads the state's traffic figure for a street with no count, unless it is an
-  area's average. **We kept them for the gain in the new areas; the older areas show none.** Each half of a new area was
-  tested with the other half left in:
+  northern New Jersey, the lower Hudson) and from more junctions in northern Pennsylvania. Outside the hidden squares
+  that is 7,013 street groups and 7,011 junctions. For a street with no count, the state's traffic figure now stands in,
+  also when judging the road's other stretches, unless it is marked as an area's average (Pennsylvania's and South
+  Jersey's in the training records carry no such mark). **We kept these versions for the gain in the new areas.** Each
+  half of an area was tested by a model that had learned from the other half:
 
   | Within half a level | Second version | Third version |
   | --- | --- | --- |
-  | Risky streets, New York City's suburbs | 96.0% | 97.6% |
-  | Their stressful streets called calm | 51 of 1,179 | 25 of 1,179 |
+  | Risky streets, New York City's suburbs | 95.0% | 97.6% |
+  | Their stressful streets called calm | 75 of 1,179 | 25 of 1,179 |
   | Crossing, New York City's suburbs | 90.1% | 95.3% |
   | Turning left, New York City's suburbs | 88.5% | 96.8% |
   | Crossing, northern Pennsylvania | 82.5% | 98.6% |
   | Turning left, northern Pennsylvania | 80.5% | 98.7% |
 
-  On the hidden squares of the older areas the gain is 1.7 standard errors for streets, -1.6 for crossings and -0.6 for
-  left turns, so by our usual rule (two, in the hidden squares) only the junction model passes, and only with the new
-  areas' own hidden squares counted (2.4 and 9.1). Most junctions read were the riskiest, and most of what the second
-  version got wrong there was too harsh.
+  In the older areas' hidden squares the gain is 1.6 standard errors for streets, -1.6 for crossing and -0.6 for turning
+  left. Our rule asks for two: streets fail it, and junctions pass only with the new areas' hidden squares (2.4 and 9.1).
+  The suburbs' own 345 hidden streets show no gain (96.5% both).
 - **First pass on New York City's suburbs:** before it learned from any of them, the second street version was within half
   a level of the raters on 99.4% of 700 random streets.
 - **The street model's second version** (2026-12-31) also learned from 2,539 street groups our raters read in northern Pennsylvania (the

@@ -176,7 +176,7 @@ def add_other_stretches(units: list[dict]) -> None:
 
 
 def _traffic(unit: dict) -> int | None:
-    """The street's own count, else the state's figure for it, unless that is an area's average."""
+    """The street's own count, else the state's figure for it, unless marked as an area's average."""
     estimate = unit.get("traffic_estimate")
     if unit.get("aadt") or not isinstance(estimate, dict) or estimate.get("source") != "hpms":
         return unit.get("aadt")
