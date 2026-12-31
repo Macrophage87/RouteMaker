@@ -86,7 +86,7 @@ const JUNCTION = { m: 1931, lon: -77, lat: 38.9, movement: "straight", control: 
 test("a route's junctions, listed and on their card", async () => {
   const route = { intersections: [JUNCTION] } as unknown as RouteResponse;
   const [item] = markers.junctionItems(route);
-  assert.equal(cards.cardName(item), "Estrés muy alto en el cruce, a 1.2 mi (1.9 km)");
+  assert.equal(cards.cardName(item), "Estrés muy alto en la intersección, a 1.2 mi (1.9 km)");
   const body = cards.junctionCardBody(item);
   const lines = [...body.children].map((el) => el.textContent);
   assert.deepEqual(lines, [

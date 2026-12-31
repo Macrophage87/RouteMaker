@@ -29,7 +29,7 @@ test("the legend: levels, surfaces and what a tap does, no English word left; Av
   const screen = await render(h(StressLegend, { facilities: new Set(["path", "protected", "painted"]), zoom: 12, shown: true }));
   // The link names the English page's language itself.
   assert.doesNotMatch(screen.text(), ENGLISH);
-  assert.match(screen.text(), /Mucho estrés: tráfico intenso y rápido/);
+  assert.match(screen.text(), /Estrés alto: tráfico intenso y rápido/);
   assert.match(screen.text(), /\bAvoid\b/);
   assert.doesNotMatch(screen.text(), /Evitar/);
   await screen.unmount();
@@ -72,7 +72,7 @@ test("a stop on federal land, a hazard on the route and a trail's card", async (
 test("the suggestion forms: the slider, their own checks and the server's answers", async () => {
   const { quickValueText, quickProblem } = await import("./lib/suggestions.ts");
   const { serverSaid } = await import("./lib/serverSaid.ts");
-  assert.equal(quickValueText(2.5), "Entre 2 y 3: Bien para la mayoría de los adultos seguros");
+  assert.equal(quickValueText(2.5), "Entre 2 y 3: Bien para la mayoría de los adultos con confianza al pedalear");
   assert.equal(quickValueText(5), "Avoid");
   assert.equal(quickProblem(3, 2, [], "")?.message, "Elija al menos un motivo.");
   assert.equal(

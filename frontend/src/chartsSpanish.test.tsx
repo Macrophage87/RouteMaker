@@ -145,7 +145,7 @@ test("the Mass Ride charts: riders, corkers and elevation in Spanish, whole, wit
   const { route, profile } = massRoute();
   const load = chart.corkerLoad(profile, 3 * MILE, 500);
   const leads = chart.massLeads(route, profile, load, 500);
-  assert.match(leads.corkers.lead, /^Al menos unos \d+ cortadores para el paseo: 2 veces el máximo a la vez, para que puedan ir adelantándose; la cuenta puede ser baja, porque parte de la ruta no se revisó/);
+  assert.match(leads.corkers.lead, /^Al menos unos \d+ cortadores para el recorrido: 2 veces el máximo a la vez, para que puedan ir adelantándose; la cuenta puede ser baja, porque parte de la ruta no se revisó/);
   assert.match(leads.riders.lead, /^Lo más estrecho en plano: unos 90 ciclistas por minuto \(justo\), en la milla 0\.0\.|^Lo más estrecho: /);
   assert.match(
     chart.massReadings(route, profile, load, 300, 500).riders,
@@ -229,5 +229,5 @@ test("steep grades, said and in the key, and the ride summary's figures", async 
     noEnglish(allText(key.container));
   }
   const rows = summaryRows({ startedAt: 0, movingMs: 600_000, distanceM: 3000, climbM: 20 } as never, 900_000);
-  assert.deepEqual(rows.map((row) => row.name), ["Distancia", "Tiempo en movimiento", "Velocidad media", "Tiempo total", "Desnivel subido"]);
+  assert.deepEqual(rows.map((row) => row.name), ["Distancia", "Tiempo en movimiento", "Velocidad media", "Tiempo total", "Desnivel"]);
 });
