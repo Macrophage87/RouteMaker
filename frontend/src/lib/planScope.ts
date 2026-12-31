@@ -1,5 +1,5 @@
 /**
- * Plan stays in English for the 19 languages (lib/i18n.ts planStaysEnglish; the owner, 2026-10-28: "planning requires
+ * Plan stays in English for the draft languages (lib/i18n.ts planStaysEnglish; the owner, 2026-10-28: "planning requires
  * nuances that can't be easily done by automatic translation"), while Go and Ride read in the rider's language. Some
  * components show in both (the Ride settings popup since 2026-11-21), so the phrase is chosen by where it renders, not
  * by the phrase: Plan's containers set PlanEnglish, and a component made with planScoped renders under it with t()
@@ -23,7 +23,7 @@ export function planScoped<P extends object>(render: (props: P) => ReactNode): (
 
 /**
  * For words made in an event handler, after the render: the same choice planScoped makes, kept from the render
- * ("Keeping the route…" said from Plan's Save is English for the 19, as the button it answers is).
+ * ("Keeping the route…" said from Plan's Save is English for the drafts, as the button it answers is).
  */
 export function usePlanWords(): <T>(words: () => T) => T {
   const plan = useContext(PlanEnglish);

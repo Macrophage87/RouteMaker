@@ -173,7 +173,7 @@ and not giant walls of text. Ordered lines over paragraphs like numbers too"):
    live or scheduled, counted or estimated. Privacy and license lines keep their exact meaning.
    On a road closed to bikes, the level (Avoid too) and its facts do fold: the closure and warnings lead.
 7. A screen reader hears everything the screen shows.
-8. A changed Go or Ride phrase is changed in all 20 languages.
+8. A changed Go or Ride phrase is changed in all 26 languages.
 9. An agency's notice and a rater's reason are quoted, never reworded.
 
 ## Buttons and links

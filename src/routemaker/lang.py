@@ -23,10 +23,12 @@ from routemaker.lang_es import ES
 
 # DC's languages (the owner, 2026-10-28, the city's Language ID poster), as the app names them
 # (frontend/src/lib/i18n.ts LANGUAGES): Spanish in the whole app, the rest in Go and Ride. Mandarin
-# ("zh") in Simplified characters, Cantonese ("yue") in Traditional.
+# ("zh") in Simplified characters, Cantonese ("yue") in Traditional. The last six are for the
+# wider map (the owner, 2026-12-31).
 LANGUAGES = (
     "en", "es", "am", "ar", "bn", "yue", "fa", "fr", "ht", "hi", "id",
     "ja", "ko", "zh", "ps", "pt", "ru", "th", "ti", "tr", "vi",
+    "tl", "gu", "pl", "ne", "it", "ur",
 )  # fmt: skip
 
 

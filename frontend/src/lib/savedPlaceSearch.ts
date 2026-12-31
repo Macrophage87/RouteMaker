@@ -38,6 +38,12 @@ const WORDS: Record<Language, { home: readonly string[]; work: readonly string[]
   ti: { home: ["ገዛ", "ገዛይ"], work: ["ስራሕ", "ቤት ጽሕፈት"] },
   tr: { home: ["ev", "eve", "evim"], work: ["iş", "işe", "ofis"] },
   vi: { home: ["nhà", "về nhà"], work: ["nơi làm việc", "chỗ làm", "công ty"] },
+  tl: { home: ["bahay", "sa bahay", "tahanan"], work: ["trabaho", "sa trabaho", "opisina"] },
+  gu: { home: ["ઘર", "ઘરે"], work: ["કામ", "ઑફિસ", "ઓફિસ"] },
+  pl: { home: ["dom", "do domu"], work: ["praca", "do pracy", "biuro"] },
+  ne: { home: ["घर"], work: ["काम", "अफिस", "कार्यालय"] },
+  it: { home: ["casa", "a casa", "casa mia"], work: ["lavoro", "al lavoro", "ufficio"] },
+  ur: { home: ["گھر"], work: ["کام", "دفتر", "آفس"] },
 };
 
 /** Words said before a place: "take me home", "go to work", "llévame a casa". */
