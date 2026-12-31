@@ -80,12 +80,43 @@ def test_the_riders_own_settings_are_the_ones_shown():
     assert of(cycling_speed_kmh=32.2)["mph"] == 20.0
 
 
+def test_a_target_distance_doubles_what_stress_is_worth_at_the_top():
+    plain, target = of("trailmaxxing"), of("trailmaxxing", target_distance_m=60000)
+    assert (plain["road"][AT[3.0]], target["road"][AT[3.0]]) == (6.0, 11.0)
+    assert (plain["junction_times"], target["junction_times"]) == ([5.0, 10.0], [10.0, 20.0])
+    assert of(target_distance_m=60000) == of()
+
+
+def test_road_bike_off_trails_rides_a_map_that_keeps_packed_gravel():
+    own, off = of("road-bike"), of("road-bike", trails_off=True)
+    assert own["loose_gravel"] and not off["loose_gravel"]
+    assert off["surface"][1] < own["surface"][1] / 3
+
+
+@pytest.mark.parametrize("fewer", [False, True])
+@pytest.mark.parametrize(
+    "at, load, sharp", [(0, 1, 0), (2, 1, refine.SHARP_TURN_EXTRA), (3, 1, refine.U_TURN_EXTRA)]
+)
+def test_a_turn_costs_what_the_ranking_adds_for_it(fewer, at, load, sharp):
+    got = of(fewer_turns=fewer)
+    ms = got["mph"] * 1.609344 / 3.6
+    lost = refine.turn_lost_s((10, 10, 11, 12)[at], ms, ms)
+    read = SimpleNamespace(ranked_turns=load, turn_sharp=sharp, turn_lost_s=lost)
+    ctx = SimpleNamespace(
+        quiet_cost=refine.QUIET_COST_FACTOR, fewer_turns=fewer, maxcalm=False, rate=0.0,
+        costing=presets.costing("default", 70),
+        sharp_weight=presets.sharp_turn_weight_for("default", None),
+    )  # fmt: skip
+    assert got["turn"][at] == pytest.approx(refine.turn_m(read, ctx), abs=0.6)
+
+
 def test_novice_reads_every_road_a_level_up_and_enters_avoid_at_lts_4():
     novice, calmest = of("novice"), of("trailmaxxing")
     for level in (2.0, 2.5, 3.0):
         assert novice["road"][AT[level]] >= calmest["road"][AT[level + 1]] - 0.01 or level == 2.5
     assert novice["road"][AT[2.0]] == calmest["road"][AT[3.0]]
     assert (novice["entry_from"], calmest["entry_from"]) == (4.0, 5.0)
+    assert novice["junction_times"] == [10.0, 10.0]
 
 
 @pytest.mark.parametrize("preset", sorted(presets.PRESETS))
@@ -100,7 +131,8 @@ def test_every_ride_type_has_figures_that_never_fall_as_the_road_gets_worse(pres
 
 @pytest.mark.django_db
 def test_the_endpoint_takes_the_pages_own_dials(client):
-    body = {"preset": "road-bike", "stress": 40, "hills": 0, "loop": True, "mtb_level": 2}
+    body = {"preset": "road-bike", "stress": 40, "hills": 0, "loop": True, "mtb_level": 2,
+            "target_distance_m": 40000}  # fmt: skip
     answer = client.post("/api/ride-figures", body, content_type="application/json")
     assert answer.status_code == 200
     assert answer.json() == of("road-bike", stress=40, hills=0)
@@ -124,8 +156,6 @@ def test_the_numbers_the_cards_sentences_state_are_the_planners():
         "lts3JunctionMi": intersections.RATER_COST_FT[3.0] / 5280,
         "lts4JunctionMi": intersections.RATER_COST_FT[4.0] / 5280,
         "avoidJunctionMi": intersections.RATER_COST_FT[5.0] / 5280,
-        "topLts3Weight": calm.WORTH_DEFAULT * calm.WORTH_WEIGHTS[3],
-        "topLts4Weight": calm.WORTH_DEFAULT * calm.WORTH_WEIGHTS[4],
         "lts45Mi": calm.LTS45_EXTRA_M,
         "lts45DetourMi": refine.LTS45_DETOUR_FLOOR_M / MILE,
         "pushWeight": 1 + hill_cost.WALK_PENALTY,
@@ -136,7 +166,7 @@ def test_the_numbers_the_cards_sentences_state_are_the_planners():
     assert quoted.keys() == planner.keys()
     for name, own in planner.items():
         assert quoted[name] == pytest.approx(own, rel=0.02), name
-    # "at most a quarter to the route", "The second ... counts double", "About 8 seconds at 11 mph".
+    # "at most 25%", "The second ... counts double", "About 8 seconds at 11 mph".
     assert refine.LTS45_DETOUR_SHARE == 0.25
     assert refine.JOG_TURN_EXTRA == 1.0
     assert (junction_delay.STOP_DELAY_S, junction_delay.STOP_REFERENCE_KMH) == (8.0, 18.0)

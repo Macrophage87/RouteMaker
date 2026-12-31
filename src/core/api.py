@@ -5637,6 +5637,7 @@ class RideFiguresIn(Schema):
     wait_weight: float | None = Field(default=None, ge=1, le=10)
     sharp_turn_weight: float | None = Field(default=None, ge=0, le=presets.MAX_SHARP_TURN_WEIGHT)
     system_weight_kg: StrictInt | None = None
+    target_distance_m: StrictInt | None = Field(default=None, gt=0)
     cycling_speed_kmh: float | None = Field(
         default=None, ge=presets.RIDER_SPEED_MIN_KMH, le=presets.RIDER_SPEED_MAX_KMH
     )
@@ -5652,7 +5653,9 @@ class RideFiguresOut(Schema):
     junction: list[float] = Field(description="Calm miles a junction counts as, the same levels.")
     avoid_entry: float = Field(description="Calm miles added each time the ride enters Avoid.")
     entry_from: float = Field(description="The level that charge starts at: 5 (Avoid), or 4.")
-    junction_weight: float = Field(description="The share of a junction's cost that counts.")
+    junction_times: list[float] = Field(
+        description="How many times over a junction's cost counts, at LTS 3 and at LTS 4."
+    )
     red_minutes: int = Field(description="The detour a very high stress junction is worth.")
     climb_time: list[float] = Field(
         description="Flat miles a half-mile climb's time counts as a mile, at 0 to 12%."
@@ -5661,7 +5664,7 @@ class RideFiguresOut(Schema):
     surface: list[float] = Field(
         description="Paved miles a mile counts as: pavement, gravel, dirt, rough path."
     )
-    bike: str = Field(description="The bicycle type the router times the ride on.")
+    loose_gravel: bool = Field(description="Packed gravel is priced as loose gravel.")
     turn: list[int] = Field(
         description="Seconds a turn counts as: a turn, the second of two, a sharp one, a U-turn."
     )
@@ -5695,6 +5698,7 @@ def ride_figures_for(request, body: RideFiguresIn):
         wait_weight=body.wait_weight,
         sharp_turn_weight=body.sharp_turn_weight,
         system_weight_kg=share.system_weight_kg if share else body.system_weight_kg,
+        target_distance_m=body.target_distance_m,
         cycling_speed_kmh=presets.rider_speed(body.preset, body.cycling_speed_kmh),
     )
     return ride_figures.figures(body.preset, dials)

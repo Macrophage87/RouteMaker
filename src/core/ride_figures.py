@@ -9,6 +9,7 @@ route: the router's real cost also reads each road's speed limit and lanes."""
 
 from __future__ import annotations
 
+from pipeline.variants import PAVED_GRAPHS
 from routemaker import calm, hill_cost, intersections, junction_delay
 
 from . import presets, refine, routing
@@ -32,21 +33,6 @@ SURFACE_SPEED = {
 }
 WORST_SURFACE = {"Road": COMPACTED, "Hybrid": DIRT, "Cross": GRAVEL, "Mountain": PATH}
 SURFACE_FACTOR = (1.0, 2.5, 4.5, 7.0)
-
-
-def _pricing(
-    exposure: presets.Exposure, stress: int, options: dict, no_trail: bool
-) -> calm.Pricing:
-    return calm.Pricing(
-        use_roads=options["use_roads"],
-        rate=presets.calm_rate_for(stress),
-        weights=(exposure.lts3, exposure.lts4, exposure.avoid),
-        maxcalm=presets.maxcalm_for(stress),
-        no_trail=no_trail,
-        quiet_cost_s=refine.quiet_cost_per_m({"bicycle": options}),
-        junction_weight=refine.intersection_weight(stress),
-        lts45_extra=not exposure.lts4_as_avoid,
-    )
 
 
 def road_miles(level: float, exposure: presets.Exposure, pricing: calm.Pricing) -> float:
@@ -89,10 +75,11 @@ def surface_miles(surface: int, options: dict, kmh: float) -> float:
     return (paved + charged) / paved * pace[0] / pace[surface]
 
 
-def turn_s(load: float, sharp: float, kind: int, own_s: float, weight: float, ms: float) -> float:
+def turn_s(
+    load: float, sharp: float, kind: int, rank_s: float, own_s: float, weight: float, ms: float
+) -> float:
     """What a turn counts as, seconds of riding (`refine.turn_m`), ridden up to at full pace."""
-    lost = refine.turn_lost_s(kind, ms, ms)
-    return own_s * load + weight * (refine.TURN_RANK_S * sharp + lost)
+    return own_s * load + weight * (rank_s * sharp + refine.turn_lost_s(kind, ms, ms))
 
 
 def figures(preset: str, dials: routing.Dials) -> dict:
@@ -105,9 +92,15 @@ def figures(preset: str, dials: routing.Dials) -> dict:
     options = costing["bicycle"]
     kmh = presets.planning_speed_kmh(costing)
     ms = kmh / 3.6
-    no_trail = routing.ride_variant(preset, dials) == presets.Variant.NO_TRAIL.value
+    variant = routing.ride_variant(preset, dials)
     exposure = presets.exposure_for(preset, dials.carrying)
-    pricing = _pricing(exposure, stress, options, no_trail)
+    pricing = routing.calm_pricing(
+        exposure,
+        stress,
+        dials.target_distance_m is not None,
+        variant,
+        refine.quiet_cost_per_m(costing),
+    )
 
     lt1 = hill_cost.lt1_grade_for(hills)
     mass_kg = presets.system_weight_for(preset, dials.carrying, dials.system_weight_kg)
@@ -118,7 +111,8 @@ def figures(preset: str, dials: routing.Dials) -> dict:
         for g in GRADES_PCT
     ]
 
-    own_s = max(refine.TURN_RANK_S, float(options.get("maneuver_penalty") or 0.0))
+    rank_s = presets.FEWER_TURNS_PENALTY_S if dials.fewer_turns else refine.TURN_RANK_S
+    own_s = max(rank_s, float(options.get("maneuver_penalty") or 0.0))
     sharp = presets.sharp_turn_weight_for(preset, dials.sharp_turn_weight)
     wait = presets.wait_weight_for(preset, dials.wait_weight)
     stop_s = junction_delay.STOP_DELAY_S + junction_delay.stop_speed_extra_s(kmh)
@@ -129,21 +123,28 @@ def figures(preset: str, dials: routing.Dials) -> dict:
         max(junction_delay.MAX_STACKED_WEIGHT, junction_delay.SUBURBAN_SIGNAL_WEIGHT),
     )
     # Road Bike's own map reads packed gravel as loose (lua/routemaker_remap.lua).
-    gravel = GRAVEL if options["bicycle_type"] == "Road" else COMPACTED
+    loose = variant in {graph.value for graph in PAVED_GRAPHS}
+    gravel = GRAVEL if loose else COMPACTED
     return {
         "mph": round(kmh / 1.609344, 1),
         "road": [round(road_miles(n, exposure, pricing), 2) for n in LEVELS],
         "junction": [round(junction_miles(n, exposure, pricing, stress), 2) for n in LEVELS],
         "avoid_entry": round(calm.avoid_entry_m(pricing) / METRES_PER_MILE, 2),
         "entry_from": 4.0 if exposure.lts4_as_avoid else 5.0,
-        "junction_weight": round(pricing.junction_weight, 2),
+        "junction_times": [
+            round(calm.junction_m(1.0, severity, True, pricing) / calm.METRES_PER_FOOT, 2)
+            for severity in (
+                presets.shifted_severity(intersections.ORANGE, exposure.shift),
+                presets.shifted_severity(intersections.RED, exposure.shift),
+            )
+        ],
         "red_minutes": round(refine.red_detour_s_for(stress) / 60),
         "climb_time": [round(1 + t / flat_s, 2) for t, _ in climbs],
         "climb": [round(1 + (t + p) / flat_s, 2) for t, p in climbs],
         "surface": [round(surface_miles(s, options, kmh), 2) for s in (0, gravel, DIRT, PATH)],
-        "bike": options["bicycle_type"],
+        "loose_gravel": loose,
         "turn": [
-            round(turn_s(load, extra, kind, own_s, sharp, ms))
+            round(turn_s(load, extra, kind, rank_s, own_s, sharp, ms))
             for load, extra, kind in (
                 (1.0, 0.0, 10),
                 (1.0 + refine.JOG_TURN_EXTRA, 0.0, 10),

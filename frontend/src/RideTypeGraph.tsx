@@ -13,9 +13,10 @@ import { rideFactors } from "./lib/ridePriorities.ts";
 import { ROUTE_AVOID_MAGENTA } from "./lib/avoidColour.ts";
 import { ACCESSIBILITY_PALETTE, currentPalette, currentTiers, halfStep } from "./stressStyle.js";
 
-/** The figures at these settings, asked for again as they change; `failed` once an ask did not get through. */
-export function useRideFigures(preset: PresetId, dials: Dials): { figures: RideFigures | null; failed: boolean } {
-  const key = `${preset} ${JSON.stringify(dials)}`;
+/** The figures at these settings, asked for again as they change; `failed` once an ask did not get through, until `retry`. */
+export function useRideFigures(preset: PresetId, dials: Dials): { figures: RideFigures | null; failed: boolean; retry: () => void } {
+  const [tries, setTries] = useState(0);
+  const key = `${tries} ${preset} ${JSON.stringify(dials)}`;
   const [got, setGot] = useState<{ key: string; figures: RideFigures | null } | null>(null);
   useEffect(() => {
     const leaving = new AbortController();
@@ -26,7 +27,7 @@ export function useRideFigures(preset: PresetId, dials: Dials): { figures: RideF
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` is the ride type and its settings.
   }, [key]);
   const now = got?.key === key ? got : null;
-  return { figures: now?.figures ?? null, failed: now !== null && now.figures === null };
+  return { figures: now?.figures ?? null, failed: now !== null && now.figures === null, retry: () => setTries(tries + 1) };
 }
 
 const bold = (said: string): ReactNode => said.split("**").map((part, i) => (i % 2 === 1 ? <b key={i}>{part}</b> : part));
@@ -39,7 +40,7 @@ function scale(most: number): { top: number; step: number } {
 }
 
 const valuesOf = (graph: GraphId, f: RideFigures) => (graph === "traffic" ? f.road : graph === "hills" ? f.climb : graph === "surface" ? f.surface : graph === "turns" ? f.turn : f.wait);
-/** A steep climb's cost runs off the top rather than flatten the rest. */
+/** A steep climb's line runs off the top, rather than flatten the rest. */
 const CLIMB_TOP = 12;
 
 /** The axes' tops, one for every ride shown, so two graphs side by side read alike. */
@@ -101,7 +102,7 @@ const Chart = planScoped(function Chart({ graph, figures: f, name, grade, at, on
   const unit = graph === "turns" || graph === "waits" ? "s" : "×";
   const ticks = ({ top, step: by }: { top: number; step: number }) => Array.from({ length: Math.round(top / by) + 1 }, (_, i) => i * by);
   const values = valuesOf(graph, f);
-  const line = (of: number[]) => of.map((value, i) => `${middle(i)},${y(value, left.top)}`).join(" ");
+  const line = (of: number[]) => of.map((value, i) => `${middle(i)},${T + plotH - (plotH * value) / left.top}`).join(" ");
   const fills = traffic ? LEVELS.map((level) => levelFill(level, id)) : [];
   const onKeyDown = (event: KeyboardEvent) => {
     const by = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[event.key];
@@ -124,7 +125,10 @@ const Chart = planScoped(function Chart({ graph, figures: f, name, grade, at, on
       aria-valuetext={plain(lead(graph, f, at))}
       onKeyDown={onKeyDown}
     >
-      <defs>{fills.map(({ bands }) => bands)}</defs>
+      <defs>
+        {fills.map(({ bands }) => bands)}
+        {hills && <clipPath id={`${id}-plot`}><rect x={L} y={T - 6} width={plotW} height={plotH + 6} /></clipPath>}
+      </defs>
       <rect className="ride-graph-at" x={x0 + step * at} y={T - 6} width={step} height={plotH + 30} rx={6} />
       {ticks(left).map((value) => (
         <g key={value}>
@@ -136,8 +140,8 @@ const Chart = planScoped(function Chart({ graph, figures: f, name, grade, at, on
         <>
           <rect className="ride-graph-easy" x={L} y={T} width={middle(Math.min(grade, names.length - 1)) - L} height={plotH} />
           <text x={L + 6} y={T + 14}>{t("Comfortable")}</text>
-          <polyline className="ride-graph-time" points={line(f.climb_time)} />
-          <polyline className="ride-graph-line" points={line(f.climb)} />
+          <polyline className="ride-graph-time" clipPath={`url(#${id}-plot)`} points={line(f.climb_time)} />
+          <polyline className="ride-graph-line" clipPath={`url(#${id}-plot)`} points={line(f.climb)} />
         </>
       )}
       {!hills &&
@@ -231,15 +235,20 @@ export const RideGraph = planScoped(function RideGraph({ graph, ride, figures, t
 });
 
 /** While the figures are on their way, and where they did not come. */
-export const GraphWait = planScoped(function GraphWait({ failed }: { failed: boolean }) {
-  return <p className="ride-graph-wait" role="status">{failed ? t("The graph needs a connection. Open it again once you are back online.") : t("Loading the graph…")}</p>;
+export const GraphWait = planScoped(function GraphWait({ failed, onRetry }: { failed: boolean; onRetry: () => void }) {
+  return (
+    <div className="ride-graph-wait">
+      <p role="status">{failed ? t("Couldn't load the graph. It needs a connection.") : t("Loading the graph…")}</p>
+      {failed && <button type="button" onClick={onRetry}>{t("Try again")}</button>}
+    </div>
+  );
 });
 
 /** The (i) on one setting. */
 export const RideSettingGraph = planScoped(function RideSettingGraph({ graph, ride }: { graph: GraphId; ride: GraphedRide }) {
-  const { figures, failed } = useRideFigures(ride.preset, ride.dials);
+  const { figures, failed, retry } = useRideFigures(ride.preset, ride.dials);
   const [at, setAt] = useState(FIRST_PICK[graph]);
-  if (!figures) return <GraphWait failed={failed} />;
+  if (!figures) return <GraphWait failed={failed} onRetry={retry} />;
   return (
     <div className="ride-setting">
       <GraphKey graph={graph} />

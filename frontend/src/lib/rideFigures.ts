@@ -6,7 +6,7 @@
  */
 import { dialFields, hillsGradePosition, rideStart, sharpTurnWeightOf, waitWeightOf, type Dials } from "./dials.ts";
 import { t } from "./i18n.ts";
-import type { PresetId } from "./presets.ts";
+import { rideIdOf, type PresetId } from "./presets.ts";
 import { readSpeed, takesRiderSpeed, withSpeed } from "./ridingSpeed.ts";
 
 export type GraphId = "traffic" | "hills" | "surface" | "turns" | "waits";
@@ -18,12 +18,12 @@ export interface RideFigures {
   junction: number[];
   avoid_entry: number;
   entry_from: number;
-  junction_weight: number;
+  junction_times: number[];
   red_minutes: number;
   climb_time: number[];
   climb: number[];
   surface: number[];
-  bike: string;
+  loose_gravel: boolean;
   turn: number[];
   wait_shown: number[];
   wait: number[];
@@ -36,8 +36,6 @@ export const QUOTED = {
   lts3JunctionMi: 0.3,
   lts4JunctionMi: 0.76,
   avoidJunctionMi: 2,
-  topLts3Weight: 5,
-  topLts4Weight: 10,
   lts45Mi: 5.7,
   lts45DetourMi: 1,
   pushWeight: 5,
@@ -67,7 +65,7 @@ export function graphNames(graph: GraphId): string[] {
   if (graph === "traffic") return LEVELS.map((level) => (level === 5 ? t("Avoid") : String(level)));
   if (graph === "hills") return Array.from({ length: 13 }, (_, grade) => `${grade}%`);
   if (graph === "surface") return [t("Paved"), t("Gravel"), t("Dirt"), t("Rough path")];
-  if (graph === "turns") return [t("Turn"), t("Two quick"), t("Sharp"), t("U-turn")];
+  if (graph === "turns") return [t("Turn"), t("2nd quick"), t("Sharp"), t("U-turn")];
   return [t("Stop sign"), t("City light"), t("Suburban light")];
 }
 
@@ -116,6 +114,8 @@ export interface Source {
 }
 const from = (tag: Tag, name: string, line: string): Source => ({ tag, name, line });
 
+const rideTime = () => from("default", t("Ride time"), t("Rush hour, nights and weekends change this. Not shown here."));
+
 function trafficSources(f: RideFigures, dials: Dials): Source[] {
   const extra = (at: number) => short(f.road[at] - 1);
   const top = dials.stress === 100;
@@ -125,46 +125,51 @@ function trafficSources(f: RideFigures, dials: Dials): Source[] {
     ...(novice ? [from("choice", t("One level busier"), t("Every road is priced as the next level up, and LTS 4 and up as Avoid."))] : []),
     ...(top
       ? [
-          from("choice", t("Busiest first"), t("Finds the route with the least LTS {level} and up before anything else. The graph is how far it will go to do that.", { level: novice ? 3 : 4 })),
+          from("choice", t("Busiest first"), t("Avoids LTS {level} and up first. The graph shows how far it will detour.", { level: novice ? 3 : 4 })),
           from("default", t("Roads"), t("Extra miles worth riding to avoid 1 mile: {a} for LTS 3, {b} for LTS 4, {c} for Avoid.", { a: extra(4), b: extra(6), c: extra(8) })),
         ]
-      : [from("router", t("Roads"), t("What the router charges for traffic at this setting. A real road varies with its speed and lanes."))]),
+      : [from("router", t("Roads"), t("The router's price at this setting. Real roads vary.")), ...((dials.stress ?? 0) > 80 ? [from("default", t("Above 80"), t("Adds our own price to the router's."))] : [])]),
     from("default", t("LTS 1.5 and 2"), f.road[2] < 1.5 ? t("Only break ties between similar routes.") : t("Count for more than the tiebreak other rides use.")),
-    ...(top ? [] : [from("choice", "LTS 4.5", t("{n} calm miles more per mile than LTS 4. A way around adds at most a quarter to the route, or {mi} mile.", { n: QUOTED.lts45Mi, mi: QUOTED.lts45DetourMi }))]),
+    ...(top || novice ? [] : [from("choice", "LTS 4.5", t("{n} more than LTS 4. Detours add at most 25%, or {mi} mile if that is more.", { n: QUOTED.lts45Mi, mi: QUOTED.lts45DetourMi }))]),
     from("default", novice ? t("Entering LTS 4 and up") : t("Entering Avoid"), t("{n} calm miles each time, on top of the road's own cost.", { n: short(f.avoid_entry) })),
     from("study", t("LTS 3 junction"), t("{n} miles: the top of what GPS studies of riders found (Portland 2012, Eugene 2017).", { n: QUOTED.lts3JunctionMi })),
-    from("choice", t("Harder junctions"), t("{a} miles at LTS 4 and {b} at Avoid. Portland riders averaged 0.32 to 0.62 on the busiest roads; we go higher.", { a: QUOTED.lts4JunctionMi, b: QUOTED.avoidJunctionMi })),
+    from("choice", t("Harder junctions"), t("{a} miles at LTS 4 and {b} at Avoid. Portland riders: 0.32 to 0.62.", { a: QUOTED.lts4JunctionMi, b: QUOTED.avoidJunctionMi })),
     ...(top
-      ? [from("default", t("At this setting"), t("Junctions count {a} times that from LTS 3 and {b} times from LTS 4, and an LTS 4 junction at least {n} minutes of riding.", { a: QUOTED.topLts3Weight, b: QUOTED.topLts4Weight, n: f.red_minutes }))]
+      ? [from("default", t("At this setting"), t("Junctions count {a} times that at LTS 3, {b} times at LTS 4 and up, and LTS 4 at least {n} minutes.", { a: f.junction_times[0], b: f.junction_times[1], n: f.red_minutes }))]
       : [
-          ...(f.junction_weight < 1 ? [from("default", t("At this setting"), t("Junctions count {n}% of that.", { n: Math.round(f.junction_weight * 100) }))] : []),
-          from("choice", t("Worst junctions"), t("LTS 4 and up add {n} minutes of riding, since riders told us bad junctions were underpriced.", { n: f.red_minutes })),
+          ...(f.junction_times[0] < 1 ? [from("default", t("At this setting"), t("Junctions count {n}% of that.", { n: Math.round(f.junction_times[0] * 100) }))] : []),
+          from("choice", t("Worst junctions"), t("LTS 4 and up add {n} minutes. Riders said bad junctions counted too little.", { n: f.red_minutes })),
         ]),
+    rideTime(),
   ];
 }
 
 /** Where a setting started and, once the rider has moved it, where it is. */
 const started = (own: string, now: string) => (own === now ? t("Starts at {own}.", { own }) : t("Starts at {own}. Yours is {now}.", { own, now }));
 
+/** The ride types core/fit_round.py does not charge for rough unpaved path. */
+const DIRT_RIDES: ReadonlySet<PresetId> = new Set<PresetId>(["gravel", "mountain-bike", "mountain-goat"]);
+
 /** How the figures were got, a short line each. */
 export function sources(graph: GraphId, f: RideFigures, preset: PresetId, dials: Dials, share: number): Source[] {
-  const start = rideStart(preset);
+  const start = rideStart(rideIdOf(preset, dials));
   if (graph === "traffic") return trafficSources(f, dials);
   if (graph === "hills") {
     const at = (hills: number) => `${hillsGradePosition(hills)}%`;
     return [
       from("study", t("Time"), t("Cycling physics: weight, grade, rolling and air drag (Martin 1998).")),
-      from("study", t("Comfortable grade"), t("The steepest you can hold while still able to talk, about 75% of your one-hour power (Coggan).")),
-      from("choice", t("Steeper"), t("Extra cost starts near your comfortable grade and grows faster the steeper it gets.")),
+      from("study", t("Comfortable grade"), t("The steepest you can climb and still talk, about 75% of your one-hour power (Coggan).")),
+      from("choice", t("Steeper"), t("Costs extra past your comfortable grade, rising fast.")),
       from("default", t("Too steep to ride"), t("Pushing counts {n} times its time.", { n: QUOTED.pushWeight })),
       from(preset === "default" ? "choice" : "default", t("This ride type"), started(at(start.hills), at(dials.hills))),
     ];
   }
   if (graph === "surface") {
     return [
-      from("router", t("Slower riding"), t("The router's speeds for a {bike} bike on each surface.", { bike: f.bike.toLowerCase() })),
+      from("router", t("Slower riding"), t("The router's speed on each surface.")),
       ...(share > 0 ? [from("router", t("Roughness"), t("The router's penalty for each surface, times this setting."))] : []),
-      from("choice", t("Gravel"), f.bike === "Road" ? t("Priced as loose gravel, since thin tires can't handle it.") : t("Priced as packed gravel, since those paths ride fine.")),
+      from("choice", t("Gravel"), f.loose_gravel ? t("Priced as loose gravel, since thin tires can't handle it.") : t("Priced as packed gravel, since those paths ride fine.")),
+      ...(DIRT_RIDES.has(preset) ? [] : [from("default", t("Rough paths"), t("We add more when choosing between routes."))]),
       dials.paved
         ? from("default", t("Paved only"), t("Sets this to {n} of 100.", { n: Math.round(share * 100) }))
         : from(share === 0.25 ? "router" : "default", t("This ride type"), t("Starts at {own}.", { own: Math.round(share * 100) })),
@@ -173,17 +178,18 @@ export function sources(graph: GraphId, f: RideFigures, preset: PresetId, dials:
   if (graph === "turns") {
     const sharp = sharpTurnWeightOf(preset, dials);
     return [
-      from("default", t("Each turn"), t("For the effort of finding your way. Copenhagen riders gave up 62 ft for a right and 154 ft for a left (2018).")),
+      from("default", t("Each turn"), t("Copenhagen riders: 62 ft for a right, 154 ft for a left (2018). We charge more.")),
       from("default", t("Two quick turns"), t("The second, within {n} ft, counts double.", { n: QUOTED.jogFt })),
       from("default", t("Sharp and U-turns"), sharp === 1 ? t("Extra seconds.") : t("Extra seconds, times {n}.", { n: sharp })),
-      from("study", t("Braking"), t("The time lost slowing down and speeding up. Turn sizes are our default.")),
+      from("default", t("Braking"), t("The time lost slowing down and speeding up.")),
     ];
   }
   const weight = waitWeightOf(preset, dials);
   return [
-    from("study", t("Stop sign"), t("About 8 seconds at 11 mph, from the energy a stop costs (Fajans and Curry 2001).")),
+    from("default", t("Stop sign"), t("About 8 seconds at 11 mph. A 2001 study suggests 9.5 (Fajans and Curry).")),
     from("measured", t("City light"), t("The median red crossing a big road, from about 2,300 DC-area rides.")),
     from("choice", t("Suburban light"), t("On a big road, counted {n} times, or up to {most} with this setting.", { n: QUOTED.suburbanWeight, most: QUOTED.mostWeight })),
     from("default", t("This ride type"), started(`${waitWeightOf(preset, start)}×`, `${weight}×`)),
+    rideTime(),
   ];
 }

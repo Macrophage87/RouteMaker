@@ -86,7 +86,7 @@ export const RideTypeCompare = planScoped(function RideTypeCompare({ options, st
               )}
             </div>
             <div className="ride-compare-two">{sides.map(side)}</div>
-            {graphed && shown && !both && <GraphWait failed={first.failed || second.failed} />}
+            {graphed && shown && !both && <GraphWait failed={first.failed || second.failed} onRetry={() => [first, second].forEach((side) => side.failed && side.retry())} />}
             {graphed && shown && both && (
               <>
                 <GraphKey graph={graph} />
