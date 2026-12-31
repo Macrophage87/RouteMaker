@@ -240,6 +240,7 @@ def test_a_downed_tree_lapses_after_a_day_or_two(live, midday, discord) -> None:
     agent.run(client=Claude([]))  # nothing new: not moved on
     assert last_day(ReviewedClosure.objects.get()) == today(0)
     ReviewedClosure.objects.all().delete()
+    agent.BikeshareFeedCache.objects.all().delete()  # read as if for the first time
     discord.add(forwarded=WORDS, days_ago=2)
     line = agent.run(client=Claude([dict(tree, posted=today(-2))]))
     assert "entered 0" in line and "ended 0" in line, line
@@ -296,6 +297,17 @@ def test_the_page_a_notice_links_to_is_read_and_opened_again_each_day(
 
 
 @db
+def test_work_still_to_come_does_not_hide_a_tree_down_today(live, midday, discord) -> None:
+    agency = dict(
+        agent.drawn(SOURCE, [dict(TREE, first_day=today(20), last_day=today(25))], None)[0][0]
+    )
+    agent.apply(SOURCE, [agency], timezone.localdate())
+    discord.add(forwarded=WORDS)
+    line = agent.run(client=Claude([dict(FOUND, posted=today(0), brief=True)]))
+    assert "entered 1" in line, line
+
+
+@db
 def test_a_link_left_out_ends_nothing(live, midday, discord) -> None:
     discord.add(f"See {LINK}", days_ago=1)
     claude = Claude([dict(FOUND, posted=today(-1), last_day=today(9))])
@@ -306,6 +318,9 @@ def test_a_link_left_out_ends_nothing(live, midday, discord) -> None:
         discord.pages.update(dict.fromkeys(links, "News"))
         discord.add(" ".join(links))
     assert "ended 0" in agent.run(client=claude)
+    # Its own message deleted: over, though other links are still left out.
+    discord.messages.pop()
+    assert "ended 1" in agent.run(client=claude)
 
 
 def test_links_are_read_out_of_a_notice() -> None:

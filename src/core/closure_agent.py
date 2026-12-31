@@ -1454,10 +1454,10 @@ def open_page(url: str, client=None) -> str:
     raise ValueError("the page was not opened")
 
 
-def open_links(text: str, before: dict, today: date, clock, client=None):
-    """The pages the notices link to (`before`: the last run's), each opened once a day within
-    `LINKS_BUDGET_S`; how many opens were tried, why any failed, and whether any page's words may
-    be missing. One that fails keeps its last words for `LINK_GONE_DAYS`."""
+def open_links(text: str, before: dict, today: date, clock, client=None, most: int = 99):
+    """The pages the notices link to (`before`: the last run's), each opened once a day, at most
+    `most` now and within `LINKS_BUDGET_S`; how many opens were tried, why any failed, and whether
+    any page's words may be missing. One that fails keeps its last words for `LINK_GONE_DAYS`."""
     urls = closure_discord.links(text)
     part = len(urls) > closure_discord.LINKS_MAX
     pages: dict[str, dict] = {}
@@ -1468,6 +1468,7 @@ def open_links(text: str, before: dict, today: date, clock, client=None):
         if (
             kept.get("on") != day
             and tries < closure_discord.LINK_TRIES
+            and asked < most
             and clock() < until
             and not isinstance(client, _Unreachable)
         ):
@@ -1639,10 +1640,15 @@ def _agency_has(source: Source, key: str, line: list, item: dict) -> bool:
     """Whether an agency's own page closes, or closed since the notice was forwarded, the same
     stretch: the page's word stands, also when it says the stretch is open again."""
     rows = ReviewedClosure.objects.filter(agent_key__startswith="a:", created_by__isnull=True)
+    now = timezone.now()
     for row in rows.exclude(agent_key__startswith=f"a:{source.key}:"):
-        if row.lines and (closure_key(source, _ends(row)) == key or _covers(row.lines, line)):
-            if row.ended_at is None and (row.end is None or row.end > timezone.now()):
+        if not row.lines or (row.start and row.start > now):
+            continue  # work still to come leaves today's tree
+        same = closure_key(source, _ends(row)) == key
+        if row.ended_at is None and (row.end is None or row.end > now):
+            if same or _covers(row.lines, line):
                 return True
+        elif same:
             # Reopened on or after the day the notice was forwarded; or run out after it (a notice
             # forwarded on or past the page's last day says the closure goes on).
             over = row.ended_at or row.end - timedelta(days=1, seconds=1)
@@ -1657,6 +1663,7 @@ def apply(
     today: date,
     allow: int | None = None,
     whole: bool = True,
+    forwarded: str = "",
 ) -> dict:
     """Enter, extend and end this source's agent closures so they match `wanted`, entering at
     most `allow` new ones (the rest are counted `held`). A closure is matched by its line
@@ -1664,7 +1671,8 @@ def apply(
     same closure. One a person ended (from the road panel's list) is not entered again: the
     person's word stands. One starting past `reviewed_closures.AGENT_AHEAD_DAYS` waits. Where
     `wanted` is not all the page lists (`whole` False), none is ended: the one missing may be
-    it, worded anew. `failed` counts the refused that a person should look at."""
+    it, worded anew; but a Discord one whose own link is in no notice now (`forwarded`) is.
+    `failed` counts the refused that a person should look at."""
     counts = {"entered": 0, "extended": 0, "ended": 0, "refused": 0, "held": 0, "failed": 0}
     feed: list[tuple] = []  # posted to Discord at the end (core.closure_feed)
     prefix = f"a:{source.key}:"
@@ -1735,7 +1743,11 @@ def apply(
                 log.info("closure agent: %s %s refused: %s", source.key, key, why)
                 counts["refused"] += 1
                 counts["failed"] += 1
-    for closure in [c for key, c in live.items() if whole and key not in keep]:
+
+    def over(row) -> bool:
+        return whole or bool(forwarded and row.source_url and row.source_url not in forwarded)
+
+    for closure in [c for key, c in live.items() if key not in keep and over(c)]:
         feed.append((rc.end_now(rc.WORKER, closure.pk), False, False))
         counts["ended"] += 1
     for closure in extra:  # a second row of one closure: housekeeping, not posted
@@ -1877,6 +1889,7 @@ def run(
     asked = missed = unread = read_ok = screened = ask_failed = 0
     failed, cut, capped, gave_up, waiting, late = [], [], [], [], [], []
     unopened: list[str] = []
+    forwarded = ""  # every Discord notice, without the pages they link to
     # Without the NPS key the units read by their alerts alone are passed over, as before them.
     sources = [s for s in SOURCES if served(s) and (not s.alerts_only or closure_sources.nps_key())]
     if closure_feed.enabled():
@@ -1907,10 +1920,12 @@ def run(
             if source.key == DISCORD.key:
                 before = (state.get("discord") or {}).get("pages") or {}
                 text, state["discord"] = closure_discord.read(state.get("discord") or {}, now)
-                if used < CALLS_PER_DAY:
-                    before, opened, unopened, part = open_links(text, before, today, clock, client)
-                    used += opened
-                    state["discord"]["full"] |= part
+                before, opened, unopened, part = open_links(
+                    text, before, today, clock, client, CALLS_PER_DAY - used
+                )
+                used += opened
+                forwarded = "" if state["discord"]["full"] else text
+                state["discord"]["full"] |= part
                 state["discord"]["pages"] = before
                 text = closure_discord.with_pages(text, before)
             else:
@@ -2010,7 +2025,8 @@ def run(
             )
             if source.key == DISCORD.key and (state["discord"]["full"] or source.key in cut):
                 whole = False  # the oldest notices were left out: not over for that
-            counts = apply(source, kept.get("closures") or [], today, allow, whole)
+            said = forwarded if source.key == DISCORD.key else ""
+            counts = apply(source, kept.get("closures") or [], today, allow, whole, said)
             for name, count in counts.items():
                 totals[name] += count
                 if count and name in ("held", "failed"):
