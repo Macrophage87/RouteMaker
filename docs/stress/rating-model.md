@@ -159,7 +159,7 @@ and neither 18. So expect most second looks to confirm the rating.
   Maryland and Virginia are not in it yet. The files in `models/` hold the trees, not the records. Some records came
   from agencies whose terms don't let us publish them, so the training rows stay out of the repository.
 - **The models kept here, in the hidden squares:** streets 98.2% within half a level of 20,387 groups, 0.6% a level or
-  more too calm, 43 of 7,180 stressful streets called calm. Crossing a junction 97.5% of 4,735 (6 of 1,050 hard ones
+  more too calm, 41 of 7,180 stressful streets called calm. Crossing a junction 97.5% of 4,735 (6 of 1,050 hard ones
   called easy), turning left 98.1% of 9,240 (13 of 3,315). None of these squares is in New York City.
 - **The fourth versions** (2026-12-31) also learned from what our raters read in New York City: 3,617 street groups and
   1,363 junctions. The street model now also reads, from a rating run's local records, a street's width between the curbs, how many
@@ -167,19 +167,19 @@ and neither 18. So expect most second looks to confirm the rating.
   on avenues with a protected lane, and too calm at the city's riskier junctions. Each half of the city was tested
   by a model that had learned from the other half:
 
-  | Within half a level, New York City | Third version | Fourth version |
-  | --- | --- | --- |
-  | Random other streets (700) | 98.3% | 99.0% |
-  | Risky streets (2,118) | 80.1% | 95.4% |
-  | Their stressful streets called calm | 26 of 260 | 13 of 260 |
-  | Crossing (mostly risky junctions) | 85.5% | 97.9% |
-  | Turning left | 89.9% | 97.2% |
-  | Hard left turns called easy | 24 of 358 | 2 of 358 |
+  | Within half a level, New York City | Third version | Fourth version | Fourth, without those three facts |
+  | --- | --- | --- | --- |
+  | Random other streets (700) | 98.3% | 98.7% | 98.3% |
+  | Risky streets (2,118) | 80.1% | 94.2% | 92.3% |
+  | Their stressful streets called calm | 26 of 260 | 15 of 260 | 18 of 260 |
+  | Crossing (mostly risky junctions) | 85.5% | 97.9% | |
+  | Turning left | 89.9% | 97.2% | |
+  | Hard left turns called easy | 24 of 358 | 2 of 358 | |
 
-  The street figures need a rating run's local records. Without those three facts, as in a map build, risky streets reach
-  only 83.6% (even trained on them), nearly as harsh as before, though 10 of 260 stressful ones are called calm.
+  A map build doesn't have those facts, so the model learned each of the city's streets twice, with and without them.
+  Learned only with them, it got 95.4% of the risky streets with the facts but 83.6% without.
 
-  In the older areas' hidden squares nothing changes: 0.3 standard errors for streets, -0.4 for crossing and -0.1 for
+  In the older areas' hidden squares nothing changes: -0.2 standard errors for streets, -0.4 for crossing and -0.1 for
   turning left. So our usual rule is not met, and we kept these versions for New York City.
 - **The third versions** (2026-12-31) also learned from what our raters read in New York City's suburbs (Long Island,
   northern New Jersey, the lower Hudson) and from more junctions in northern Pennsylvania. Outside the hidden squares
