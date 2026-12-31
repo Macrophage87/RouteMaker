@@ -375,21 +375,19 @@ detached() { # name log command...
 }
 # Each data release on GitHub gets a DOI from Zenodo (the owner, 2026-12-31: "each upcoming data
 # release"): scripts/beta/zenodo_release.py, detached, oldest first, a failed one again a day later.
-# Releases made before this shipped are left alone ($RM_STATE/zenodo/before). No token, or a failure,
-# is reported once a day. Never fails the pass.
+# Left alone: the map of 2026-12-27 and older (out before he asked), a map older than one that has its
+# DOI (after a rollback), and builds listed in $RM_STATE/zenodo/skip. No token, or a failure, is
+# reported once a day. Never fails the pass.
 data_doi() { # alert
 	local released="$RM_STATE/data-release/released" z="$RM_STATE/zenodo" build url next="" since
-	if [ ! -f "$z/before" ]; then
-		mkdir -p "$z" && chmod 700 "$z" || return 0
-		cat "$released" 2>/dev/null >"$z/before.new"
-		mv "$z/before.new" "$z/before"
-	fi
+	local after
+	after=$({ echo 20261227T015857Z; cut -d' ' -f1 "$z/published" 2>/dev/null; } | sort | tail -n 1)
 	[ -f "$released" ] || return 0
 	while read -r build url; do
-		! grep -q "^$build " "$z/before" "$z/published" 2>/dev/null || continue
+		[[ $build > $after ]] && ! grep -qx "$build" "$z/skip" 2>/dev/null || continue
 		next=$build
 		break
-	done <"$released"
+	done < <(sort "$released")
 	if [ -z "$next" ]; then
 		[ ! -x "$1" ] || "$1" clear data-doi "every data release has its DOI" >>"$run_log" 2>&1 </dev/null
 		return 0
@@ -399,6 +397,7 @@ data_doi() { # alert
 			"the data release for map $build has no DOI: no Zenodo token on the server (docs/BETA-RUNBOOK.md, Map releases)" >>"$run_log" 2>&1 </dev/null
 		return 0
 	fi
+	[ "$(gitc rev-parse HEAD 2>/dev/null)" = "$(deployed_sha)" ] || return 0
 	flock -n "$z/lock" true 2>/dev/null || return 0 # running
 	since=$(sed -n "s/^$build //p" "$z/failed" 2>/dev/null)
 	if [ -n "$since" ]; then

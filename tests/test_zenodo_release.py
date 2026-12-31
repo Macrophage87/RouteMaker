@@ -17,7 +17,8 @@ import pytest
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "beta" / "zenodo_release.py"
 BUILD, NEXT = "20261218T135804Z", "20270105T010203Z"
-URL = "https://github.com/x/y/releases/tag/data-2026-12-18"
+REPO = "https://github.com/Macrophage87/RouteMaker/releases/tag"
+URL = f"{REPO}/data-2026-12-18"
 BODY = (
     "- The map reaches Pittsburgh\n\n# RouteMaker open data, 2026-12-18\n\n"
     "Ratings for every road & trail.\n\n## Files\n\n- the gpkg\n"
@@ -29,7 +30,7 @@ class Web:
 
     def __init__(self) -> None:
         self.files = {"a-gpkg.zip": b"g" * 300_000, "a-SHA256SUMS": b"sums"}
-        self.release_body = BODY
+        self.release_body, self.name = BODY, "RouteMaker data"
         self.deposits: dict[int, dict] = {}
         self.calls: list[tuple[str, str, str]] = []
         self.break_on = ""  # "METHOD path-part": answered with a 500
@@ -61,6 +62,7 @@ class Web:
     def release(self) -> dict:
         return {
             "id": 7,
+            "name": self.name,
             "html_url": URL,
             "published_at": "2026-12-20T13:00:00Z",
             "body": self.release_body,
@@ -157,7 +159,8 @@ class Box:
         )
 
     def publish(self, build: str = BUILD, *more: str) -> subprocess.CompletedProcess:
-        return self.run("publish", build, URL, *more)
+        day = f"{build[:4]}-{build[4:6]}-{build[6:8]}"
+        return self.run("publish", build, f"{REPO}/data-{day}", *more)
 
     def held(self, name: str) -> str:
         path = self.dir / name
@@ -183,6 +186,7 @@ def test_a_release_is_copied_whole_published_under_odbl_and_its_doi_linked(box) 
     assert "Ratings for every road &amp; trail." in about["description"]
     assert "Pittsburgh" not in about["description"] and URL in about["description"]
     assert "© OpenStreetMap contributors" in about["description"]
+    assert "rating-models" not in about["description"]  # this one has none
     link = "https://doi.org/10.5281/zenodo.100"
     assert box.web.release_body == f"{BODY}\nDOI, to cite this release: {link}\n"
     assert box.held("published") == f"{BUILD} 100 10.5281/zenodo.100\n"
@@ -270,3 +274,43 @@ def test_check_says_whether_the_token_works(box) -> None:
     assert done.returncode == 1 and done.stdout.startswith("FAILED")
     (box.dir / "token").unlink()
     assert "no Zenodo token" in box.run("check").stdout
+
+
+def test_a_map_published_but_not_recorded_blocks_another_until_it_is_recorded(box) -> None:
+    box.web.break_on = "PATCH .*"
+    assert box.publish().returncode == 1
+    box.web.break_on = ""
+    done = box.publish(NEXT)
+    assert done.returncode == 1 and f"{BUILD} is on Zenodo but not recorded" in done.stdout
+    assert box.publish().returncode == 0 and box.publish(NEXT).returncode == 0
+    assert [line.split()[:2] for line in box.held("published").splitlines()] == [
+        [BUILD, "100"],
+        [NEXT, "101"],
+    ]
+
+
+def test_an_older_map_never_becomes_the_newest_version(box) -> None:
+    assert box.publish(NEXT).returncode == 0
+    done = box.publish()
+    assert done.returncode == 1 and "older map" in done.stdout
+    assert list(box.web.deposits) == [100]
+
+
+def test_only_that_maps_own_data_release_is_sent(box) -> None:
+    for url in (f"{REPO}/v0.55.0", f"{REPO}/data-2026-12-19", URL.replace("Route", "Other")):
+        done = box.run("publish", BUILD, url)
+        assert done.returncode == 1 and "not the data release" in done.stdout
+    box.web.name = "RouteMaker data, map of 2026-12-18 (20261218T010101Z)"
+    done = box.publish()
+    assert done.returncode == 1 and "is the data of 20261218T010101Z" in done.stdout
+    assert box.web.deposits == {}
+
+
+def test_a_stop_just_after_the_new_version_keeps_its_draft(box) -> None:
+    assert box.publish().returncode == 0
+    box.web.break_on = "GET /z/deposit/depositions/101"
+    assert box.publish(NEXT).returncode == 1
+    assert box.held("draft") == f"{NEXT} 101\n"
+    box.web.break_on = ""
+    assert box.publish(NEXT).returncode == 0
+    assert list(box.web.deposits) == [100, 101]

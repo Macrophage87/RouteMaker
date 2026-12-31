@@ -9,7 +9,8 @@ out to have no ODbL, "we can go with Zenodo").
 publish  copies every file of the GitHub release at RELEASE_URL to Zenodo, streamed (never on disk
          or whole in memory), publishes it, adds the DOI to the GitHub release's text, and appends
          "BUILD RECORD DOI" to $RM_STATE/zenodo/published. Every release is a new version of one
-         Zenodo record, so each has its own DOI and one more DOI always means the newest.
+         Zenodo record, so each has its own DOI and one more DOI always means the newest; a map
+         older than the newest one published is refused.
          A published DOI cannot be taken back. --draft stops before publishing and prints the
          draft's address; the next publish carries on with that draft.
 check    says whether the stored token works. Writes nothing.
@@ -42,6 +43,7 @@ from pathlib import Path
 
 ZENODO = os.environ.get("RM_ZENODO_API", "https://zenodo.org/api").rstrip("/")
 GITHUB = os.environ.get("RM_GITHUB_API", "https://api.github.com").rstrip("/")
+REPO = os.environ.get("RM_GITHUB_REPO", "Macrophage87/RouteMaker")
 AGENT = "RouteMaker-data-release/1.0 (+https://github.com/Macrophage87/RouteMaker)"
 # Zenodo's limits for one record (support.zenodo.org, read 2026-12-31).
 MAX_FILES = 100
@@ -148,6 +150,9 @@ def metadata(build: str, release: dict) -> dict:
     about = found[1] if found else "Traffic stress (LTS) ratings and bike facilities."
     about = " ".join(about.split())
     url = html.escape(release["html_url"])
+    models = ""
+    if any("rating-models" in asset["name"] for asset in release["assets"]):
+        models = " The rating-models zip is under the MIT license."
     return {
         "upload_type": "dataset",
         "title": f"RouteMaker data, map of {day}",
@@ -158,8 +163,7 @@ def metadata(build: str, release: dict) -> dict:
             f"<p>{html.escape(about)}</p>"
             f'<p>Release notes and the same files: <a href="{url}">{url}</a></p>'
             "<p>License: ODbL 1.0. Contains information from OpenStreetMap, © OpenStreetMap "
-            "contributors. LICENSE.md in each data zip credits every source. The rating-models zip "
-            "is under the MIT license.</p>"
+            f"contributors. LICENSE.md in each data zip credits every source.{models}</p>"
         ),
         "access_right": "open",
         "license": "odbl-1.0",
@@ -204,26 +208,47 @@ class Run:
                 if getattr(error, "code", 0) not in (404, 410):
                     raise
                 continue  # deleted on Zenodo by hand
-            # Published, and stopped before it was recorded: done if it is this map's.
-            if not deposit["submitted"] or left_build == build:
-                return deposit
+            # Published, and stopped before it was recorded. Forgetting it would publish it twice.
+            if deposit["submitted"] and left_build != build:
+                raise Failed(
+                    f"{left_build} is on Zenodo but not recorded: run publish for it first"
+                )
+            self.keep_draft(build, deposit["id"])
+            return deposit
         published = self.lines("published")
         if published:
             old = call(
                 "POST", f"{self.api}/{published[-1][1]}/actions/newversion", self.token, timeout=600
             )
-            return call("GET", old["links"]["latest_draft"], self.token)
-        return call("POST", self.api, self.token, {})
+            number = int(old["links"]["latest_draft"].rstrip("/").rsplit("/", 1)[1])
+            self.keep_draft(build, number)
+            return call("GET", f"{self.api}/{number}", self.token)
+        deposit = call("POST", self.api, self.token, {})
+        self.keep_draft(build, deposit["id"])
+        return deposit
+
+    def keep_draft(self, build: str, number: int) -> None:
+        (self.dir / "draft").write_text(f"{build} {number}\n")
 
     def publish(self, build: str, url: str, draft_only: bool) -> None:
         if any(row[0] == build for row in self.lines("published")):
             say(f"{build} already has its DOI")
             return
-        found = re.fullmatch(r"https://github\.com/([\w.-]+/[\w.-]+)/releases/tag/([\w.-]+)", url)
-        if not found:
-            raise Failed(f"not a GitHub release: {url}")
+        newest = max((row[0] for row in self.lines("published")), default="")
+        if build < newest:
+            raise Failed(
+                f"{newest} has its DOI already: an older map would become the newest version"
+            )
+        day = f"{build[:4]}-{build[4:6]}-{build[6:8]}"
+        tag = url.removeprefix(f"https://github.com/{REPO}/releases/tag/")
+        if tag not in (f"data-{day}", f"data-{build}"):
+            raise Failed(f"not the data release of {build}: {url}")
         github = self.secret(self.github, "GitHub")
-        release = call("GET", f"{GITHUB}/repos/{found[1]}/releases/tags/{found[2]}", github)
+        at = f"{GITHUB}/repos/{REPO}/releases"
+        release = call("GET", f"{at}/tags/{tag}", github)
+        named = re.search(r"\d{8}T\d{6}Z", release.get("name") or "")
+        if named and named[0] != build:
+            raise Failed(f"{url} is the data of {named[0]}, not {build}")
         assets = release["assets"]
         size = sum(asset["size"] for asset in assets)
         if not assets or any(asset.get("state", "uploaded") != "uploaded" for asset in assets):
@@ -236,7 +261,6 @@ class Run:
 
         deposit = self.draft(build)
         number = deposit["id"]
-        (self.dir / "draft").write_text(f"{build} {number}\n")
         if not deposit["submitted"]:
             # A new version starts with the last one's files, a stopped run's with some of its own.
             for old in call("GET", f"{self.api}/{number}/files", self.token):
@@ -253,11 +277,11 @@ class Run:
             deposit = call("POST", f"{self.api}/{number}/actions/publish", self.token, timeout=600)
         doi = deposit["doi"]
         link = f"https://doi.org/{doi}"
-        body = release.get("body") or ""
+        # Read again: the copy takes minutes, and the text may have been edited meanwhile.
+        body = call("GET", f"{at}/{release['id']}", github).get("body") or ""
         if link not in body:
             text = f"{body.rstrip()}\n\nDOI, to cite this release: {link}\n"
-            edit = f"{GITHUB}/repos/{found[1]}/releases/{release['id']}"
-            call("PATCH", edit, github, {"body": text})
+            call("PATCH", f"{at}/{release['id']}", github, {"body": text})
         with (self.dir / "published").open("a") as record:
             record.write(f"{build} {number} {doi}\n")
         (self.dir / "draft").unlink()

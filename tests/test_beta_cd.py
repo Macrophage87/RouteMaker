@@ -4573,44 +4573,52 @@ def test_each_new_data_release_gets_its_doi_and_older_ones_are_left_alone(beta: 
     _alert_stub(beta)
     dr, z = beta.state / "data-release", beta.state / "zenodo"
     dr.mkdir()
-    old = "20261130T173941Z https://x/old\n"
+    old, new = "20261227T015857Z https://x/old\n", "20270105T010203Z"
     (dr / "released").write_text(old)
     beta.release("v0.2.0", {"scripts/beta/zenodo_release.py": STUB_ZENODO})
     log = beta.tmp / "zenodo.log"
     env = {"STUB_ALERTS": str(beta.tmp / "alerts.log"), "STUB_ZENODO": str(log)}
     done = beta.agent("run", **DEPLOY, **env)
     assert done.returncode == 0, done.stdout + done.stderr
-    assert (z / "before").read_text() == old
     assert not any("data-doi" in a for a in _alerts(beta) if a.startswith("send"))
 
     # A new one, and no token yet: the owner is told.
-    (dr / "released").write_text(f"{old}{MAP_BUILD} https://x/new\n")
+    (dr / "released").write_text(f"{old}{new} https://x/new\n")
     beta.agent("run", **env)
-    assert any(a.startswith(f"send|data-doi|no-token {MAP_BUILD}|") for a in _alerts(beta))
+    assert any(a.startswith(f"send|data-doi|no-token {new}|") for a in _alerts(beta))
     assert not log.exists()
 
+    z.mkdir()
     (z / "token").write_text("t\n")
     beta.agent("run", **env)
-    assert _wait_for(log) == f"publish {MAP_BUILD} https://x/new\n"
+    assert _wait_for(log) == f"publish {new} https://x/new\n"
 
     # Failed an hour ago: told, and not tried yet. A day ago: tried again.
     log.unlink()
-    (z / "failed").write_text(f"{MAP_BUILD} {int(time.time()) - 3600}\n")
+    (z / "failed").write_text(f"{new} {int(time.time()) - 3600}\n")
     beta.agent("run", **env)
-    assert any(a.startswith(f"send|data-doi|{MAP_BUILD}|") for a in _alerts(beta))
+    assert any(a.startswith(f"send|data-doi|{new}|") for a in _alerts(beta))
     time.sleep(0.3)
     assert not log.exists()
-    (z / "failed").write_text(f"{MAP_BUILD} {int(time.time()) - 90000}\n")
+    (z / "failed").write_text(f"{new} {int(time.time()) - 90000}\n")
     beta.agent("run", **env)
     _wait_for(log)
 
     # Published: nothing more is started.
     log.unlink()
-    (z / "published").write_text(f"{MAP_BUILD} 100 10.5281/zenodo.100\n")
+    (z / "published").write_text(f"{new} 100 10.5281/zenodo.100\n")
     beta.agent("run", **env)
     time.sleep(0.3)
     assert not log.exists()
     assert any(a.startswith("clear|data-doi|") for a in _alerts(beta))
+
+    # An older map released after a rollback, and one the owner skips, are left alone.
+    (z / "skip").write_text("20270110T010203Z\n")
+    with (dr / "released").open("a") as f:
+        f.write("20270101T010203Z https://x/older\n20270110T010203Z https://x/skipped\n")
+    beta.agent("run", **env)
+    time.sleep(0.3)
+    assert not log.exists()
 
 
 def test_the_first_pass_records_older_maps_and_posts_a_live_one_with_notes(beta: Beta) -> None:
