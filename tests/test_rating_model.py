@@ -96,10 +96,29 @@ def test_a_missing_count_or_speed_is_filled_from_the_local_records_and_never_ove
     assert (known["aadt"], known["speed_mph"]) == (50, 20)
 
 
+def test_a_stretch_with_no_count_is_judged_by_the_rest_of_its_road(tmp_path) -> None:
+    road = {"name": "Main Street", "state": "PA", "highway": "secondary", "near": "41.2,-76.0"}
+    bare = {**street("D1", **road), "miles": 0.05}
+    busy = [
+        street(f"D{n}", **{**road, "near": f"41.2,-76.0{n}"}, aadt=14000, speed_mph=40)
+        for n in (2, 3)
+    ]
+    far = [{**unit, "near": "41.9,-76.0"} for unit in busy]
+
+    def rated(units: list[dict]) -> float:
+        items = tmp_path / "items.jsonl"
+        items.write_text("".join(json.dumps(u) + "\n" for u in units))
+        out = tmp_path / "out.jsonl"
+        rating_model.main(["rate", "streets", "--items", str(items), "--out", str(out)])
+        return json.loads(out.read_text().splitlines()[0])["level"]
+
+    assert rated([bare, *busy]) > rated([bare, *far])
+
+
 def test_a_missing_fact_is_nan_not_zero() -> None:
     row = features.street(street())
     assert np.isnan(row[3]) and row[4] == 25  # no recorded speed, a legal default
-    assert len(features.junction(junction())) == 86 and len(row) == 45
+    assert len(features.junction(junction())) == 86 and len(row) == 50
 
 
 def write(path: Path, rows: list[dict]) -> str:
