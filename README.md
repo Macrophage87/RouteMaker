@@ -17,7 +17,7 @@ reconsidered and why.
 
 ## Status
 
-Release 0.55.0. The planner (the map, the ride types, transit and bikeshare
+Release 0.55.1. The planner (the map, the ride types, transit and bikeshare
 trips, saved and shared routes, sign-in with Discord, Google or Apple) runs as an
 open beta: anyone can sign up from the app, and no account is needed to plan or ride.
 It works in DC, Maryland, Delaware, Virginia, West Virginia, most of Pennsylvania,
