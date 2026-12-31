@@ -277,6 +277,14 @@ SOURCES = (
         dc_closures.PARKS["gwmp"].url,
         "Virginia",
     ),
+    # The Mount Vernon Trail's rebuild (Dec 2026 to early 2029) posts its closures on its own page,
+    # not with the parkway's alerts (the owner, 2026-12-31: closures there "aren't listed").
+    Source(
+        "mvtrehab",
+        "NPS, Mount Vernon Trail Rehabilitation",
+        "https://www.nps.gov/gwmp/learn/management/mount-vernon-trail-rehabilitation.htm",
+        "Virginia",
+    ),
     Source("anac", "NPS, Anacostia Park", dc_closures.PARKS["anac"].url, "Washington, DC"),
     # Added 2026-12-18 (the owner: "update closure lists as we expand");
     # each read as plain text that day.
@@ -1637,6 +1645,76 @@ def apply(
     return counts
 
 
+def _unplaced_text(source: Source, found: dict) -> str:
+    """ "Test Trail closed, First Street to Second Street: tree down (Test Parks)"."""
+
+    def words(name: str) -> str:
+        return " ".join(str(found.get(name) or "").split())[:160]
+
+    places = " to ".join(filter(None, (words("from_place"), words("to_place"))))
+    miles = [f"{m:g}" for m in found.get("mileposts") or [] if isinstance(m, int | float)]
+    if not places and miles:
+        places = "mile " + " to ".join(dict.fromkeys(miles))
+    way, structure = words("way"), words("structure")
+    what = f"{way} {structure}" if structure and structure not in way.lower() else way
+    what = f"{what} closed".strip()
+    why = words("reason")
+    return (
+        what + (f", {places}" if places else "") + (f": {why}" if why else "") + f" ({source.name})"
+    )
+
+
+def _reworded(a: list, b: list) -> bool:
+    """Whether two closures as posted ([way, days, places]) are one in other words: the same way
+    and days, and a place in common."""
+    return a[:2] == b[:2] and bool(set(a[2]) & set(b[2]))
+
+
+def tell_unplaced(sources: list[Source], pages: dict, told: dict, today: date) -> dict:
+    """Posts each closure listed now that could not be placed on the map, once (the owner,
+    2026-12-31, yes to "a Discord alert whenever it finds a closure it can't place"). `told` and
+    the answer: for each page, the `alert_key` of each one posted, with its way, days and places.
+    One Claude words anew has a new key: where a posted one like it (`_reworded`) went from the
+    page's list, it is taken as that one. One not posted is tried at the next run."""
+    keep = dict(told)  # a page not in this run keeps its own
+    fresh: list[tuple[str, str, list]] = []
+    posts: list[tuple] = []
+    for source in sources:
+        kept = pages.get(source.key) or {}
+        before = told.get(source.key) or {}
+        listed = {alert_key(source, item): item for item in kept.get("found") or []}
+        on_map = {item["key"] for item in kept.get("closures") or []}  # an older drawing stands
+        same = {key: said for key, said in before.items() if key in listed}
+        gone = [said for key, said in before.items() if key not in listed]
+        for key in kept.get("unplaced_since") or {}:
+            item = listed.get(key)
+            if item is None or key in same or key in on_map:
+                continue
+            days = {name: _day(item.get(name)) for name in ("first_day", "last_day", "posted")}
+            first, last = days["first_day"], days["last_day"]
+            if last and last < today.isoformat():
+                continue
+            if source.key == DISCORD.key and _undated_over(days, today):
+                continue
+            way, *places = (
+                " ".join(str(item.get(name) or "").lower().split())
+                for name in ("way", "from_place", "to_place")
+            )
+            said = [way, [first, last], [p for p in places if p]]
+            twin = next((g for g in gone if _reworded(g, said)), None)
+            if twin:
+                gone.remove(twin)
+                same[key] = said
+                continue
+            fresh.append((source.key, key, said))
+            url = item.get("link") if source.key == DISCORD.key else source.page
+            posts.append((_unplaced_text(source, item), first, last, url or ""))
+        keep[source.key] = same
+    for page, key, said in fresh[: closure_feed.post_unplaced(posts)]:
+        keep[page][key] = said
+    return {page: keys for page, keys in keep.items() if keys}
+
+
 # --- The hourly run -----------------------------------------------------------------------
 
 
@@ -1852,6 +1930,7 @@ def run(
         state["failing_runs"] = int(state.get("failing_runs") or 0) + 1
     if totals["held"]:
         state["held"] = {"at": now.isoformat(), "n": totals["held"], "from": named["held"]}
+    state["told"] = tell_unplaced(sources, pages, state.get("told") or {}, today)
     state.update(
         pages=pages,
         calls={"day": today.isoformat(), "n": used},

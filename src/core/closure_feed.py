@@ -10,7 +10,8 @@ One entry a closure, a page's entries of one run in one message (Discord limits 
 channel takes posts): "Closed" when the agent enters it, with its days, the agency's notice and
 the spot on the map; "Reopened" when it ends it because the agency no longer lists it. Moving an
 open closure on a day is not posted (it would post every closure every day). A closure a person
-enters or ends is not posted: this is the agent's feed.
+enters or ends is not posted: this is the agent's feed. "Not on the map" is a closure a page lists
+that the agent could not place, posted once (`closure_agent.tell_unplaced`, v0.56.0).
 
 Off unless the worker has the bot's token; the bot needs View Channel and Send Messages in the
 channel. The token is a secret and is never printed. A failed post is logged by its kind only and
@@ -24,7 +25,7 @@ import logging
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import timedelta
+from datetime import date, timedelta
 
 from django.conf import settings
 
@@ -131,6 +132,21 @@ def entry(closure, opened: bool, zone, site: str = "", undated: bool = False) ->
     return "\n".join(lines)
 
 
+def unplaced_entry(text: str, first: str, last: str, url: str) -> str:
+    """One closure that could not be placed: what, when (YYYY-MM-DD or "") and its notice."""
+    days = [f"{d:%a %b} {d.day}" for d in map(date.fromisoformat, filter(None, (first, last)))]
+    lines = [f"⚠️ **Not on the map**: {text}"]
+    if first and last and first != last:
+        lines.append(f"{days[0]} through {days[1]}")
+    elif last:
+        lines.append(days[0] if first else f"Through {days[0]}")
+    elif first:
+        lines.append(f"From {days[0]}, no last day given")
+    if url:
+        lines.append(f"Notice: <{url}>")
+    return "\n".join(lines)
+
+
 def messages(entries: list[str]) -> list[dict]:
     """The page's entries in as few posts as fit Discord's length (one Discord request each)."""
     out: list[str] = []
@@ -160,16 +176,11 @@ def _post(body: dict) -> int:
         return error.code
 
 
-def post(changes: list[tuple], zone) -> bool:
-    """Posts one page's run of changes, each (closure, opened, undated), in as few messages as fit;
-    False where it is off, there is nothing to post, or Discord did not take one. Stops at the
-    first failure, so an unreachable Discord costs one timeout a page."""
-    if not changes or not enabled():
-        return False
+def _send(entries) -> bool:
+    """Posts the entries `entries()` gives in as few messages as fit; False where Discord did not
+    take one. Stops at the first failure, so an unreachable Discord costs one timeout."""
     try:
-        site = _site()
-        bodies = messages([entry(c, opened, zone, site, undated) for c, opened, undated in changes])
-        for body in bodies:
+        for body in messages(entries()):
             status = _post(body)
             if status >= 300:
                 logger.warning("closure feed: Discord answered %s", status)
@@ -179,3 +190,30 @@ def post(changes: list[tuple], zone) -> bool:
         logger.warning("closure feed: not posted (%s)", type(failed).__name__)
         return False
     return True
+
+
+def post(changes: list[tuple], zone) -> bool:
+    """Posts one page's run of changes, each (closure, opened, undated); False where it is off,
+    there is nothing to post, or Discord did not take one."""
+    if not changes or not enabled():
+        return False
+    return _send(
+        lambda: [entry(c, opened, zone, _site(), undated) for c, opened, undated in changes]
+    )
+
+
+def post_unplaced(rows: list[tuple]) -> int:
+    """Posts a run's closures that could not be placed, each `unplaced_entry`'s arguments, one
+    message at a time; how many, from the first, Discord took."""
+    if not enabled():
+        return 0
+    entries = [unplaced_entry(*row) for row in rows]
+    done = 0
+    while done < len(entries):
+        n = 1
+        while done + n < len(entries) and len(messages(entries[done : done + n + 1])) == 1:
+            n += 1
+        if not _send(lambda batch=entries[done : done + n]: batch):
+            break
+        done += n
+    return done
