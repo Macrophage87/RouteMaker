@@ -162,17 +162,20 @@ def add_other_stretches(units: list[dict]) -> None:
                 if other is not unit and abs(y - lat) + abs(x - lon) < NEXT
             ]
             if others:
-                speeds = sorted(o["speed_mph"] for o in others if o.get("speed_mph"))
-                lanes = [
-                    o["through_lanes_each_way"] for o in others if o.get("through_lanes_each_way")
-                ]
-                unit["other_stretches"] = {
-                    "aadt": _middle_count(others),
-                    "speed_mph": speeds[len(speeds) // 2] if speeds else None,
-                    "lanes": max(lanes, default=None),
-                    # The map splits a road's groups by level too, so there their number would tell.
-                    "groups": None if unit.get("kind") == FROM_MAP else len(others),
-                }
+                unit["other_stretches"] = what_they_say(others)
+                # The map splits a road's groups by level too, so there their number would tell.
+                if unit.get("kind") != FROM_MAP:
+                    unit["other_stretches"]["groups"] = len(others)
+
+
+def what_they_say(others: list[dict]) -> dict:
+    speeds = sorted(o["speed_mph"] for o in others if o.get("speed_mph"))
+    lanes = [o["through_lanes_each_way"] for o in others if o.get("through_lanes_each_way")]
+    return {
+        "aadt": _middle_count(others),
+        "speed_mph": speeds[len(speeds) // 2] if speeds else None,
+        "lanes": max(lanes, default=None),
+    }
 
 
 def _middle_count(units: list[dict]) -> int | None:

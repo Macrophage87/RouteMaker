@@ -119,6 +119,25 @@ def test_a_traffic_estimate_changes_how_sure_the_model_is_and_never_the_level() 
     assert 2 not in got
 
 
+def test_a_piece_with_no_count_is_read_with_its_roads_other_stretches() -> None:
+    """A short new piece of a busy road says little itself. Another road's count is not its."""
+    from dataclasses import replace
+
+    piece = {"highway": "tertiary", "name": "Oak Road"}
+    miles = [(-77.0, 39.01), (-77.0, 39.03)]
+    levels = {}
+    for other in ("Oak Road", "Elm Road", "far away"):
+        name = "Oak Road" if other == "far away" else other
+        line = [(-77.0, 39.4), (-77.0, 39.42)] if other == "far away" else miles
+        tags = {1: piece, 2: {**BUSY, "highway": "tertiary", "name": name}}
+        ways = [way(1, piece), SimpleNamespace(osm_id=2, tags=tags[2], coordinates=line)]
+        got = {i: classify(t, urban=True) for i, t in tags.items()}
+        got[2] = replace(got[2], volume_aadt=24000)
+        street_estimates.apply(ways, got, tags, {1, 2}, {}, {2})
+        levels[other] = int(got[1].tier) + 0.5 * got[1].half
+    assert levels["Oak Road"] > levels["Elm Road"] == levels["far away"]
+
+
 def test_the_rural_floor_stands_over_the_models_level(monkeypatch) -> None:
     monkeypatch.setattr(street_model, "best_level", lambda chances: 1.0)
     tags = {"highway": "secondary", "maxspeed": "50 mph", "lanes": "2"}

@@ -1700,6 +1700,30 @@ def test_the_nightly_order_reads_a_speed_from_openstreetmap(segment_schemas) -> 
 
 
 @db
+def test_the_nightly_order_reads_a_roads_other_stretches(segment_schemas) -> None:
+    """Two bare pieces at LTS 1.5: one is part of a busy road, by the offline table's names."""
+    from core import rerate_triage
+
+    schema, _ = segment_schemas
+    for way, busy in ((1, False), (2, False), (3, True)):
+        facts = {"road_speed_mph": 45, "road_lanes": 2, "volume_aadt": 24000} if busy else {}
+        make_segment(schema, way, 4 if busy else 1, road_urban=True, **facts)
+    streets = {1: ("tertiary", 1.5), 2: ("tertiary", 1.5)}
+    bare = rerate_triage.likely_misses(schema, streets)
+    with connection.cursor() as cursor:
+        for way, name in ((1, "Elm Road"), (2, "Oak Road"), (3, "Oak Road")):
+            cursor.execute(
+                f"INSERT INTO {schema}.offline_way (osm_way_id, node_ids, geometry, level2, name) "
+                f"SELECT %s, '{{1,2}}', geometry, 2, %s FROM {schema}.segment "
+                "WHERE osm_way_id = %s",
+                [way, name, way],
+            )
+    miss = rerate_triage.likely_misses(schema, streets)
+    assert bare[1] == bare[2]
+    assert miss[2] > miss[1]
+
+
+@db
 def test_a_survey_on_an_unread_street_does_not_tell_the_rater_the_models_level(
     segment_schemas, monkeypatch, tmp_path
 ) -> None:

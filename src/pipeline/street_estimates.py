@@ -77,6 +77,20 @@ def _group(way, tags: Mapping[str, str], rated: StressResult, urban: bool, censu
     return group
 
 
+def _roads(asked, ways, stress_by_way, tags_of, urban_ways, setting_by_way) -> street_model.Roads:
+    """The stretches of every road that a street in `asked` is part of."""
+    names = {tags_of.get(way.osm_id, way.tags).get("name") for way in asked}
+    roads = street_model.Roads(names - {None})
+    for way in ways:
+        rated, tags = stress_by_way.get(way.osm_id), tags_of.get(way.osm_id, way.tags)
+        if rated is None or tags.get("name") not in roads.names or len(way.coordinates) < 2:
+            continue
+        if roads.model.reads(tags.get("highway")):
+            urban, census = way.osm_id in urban_ways, setting_by_way.get(way.osm_id)
+            roads.add(way.osm_id, _group(way, tags, rated, urban, census, None))
+    return roads
+
+
 def apply(
     ways: Iterable,
     stress_by_way: dict[int, StressResult],
@@ -87,8 +101,9 @@ def apply(
 ) -> int:
     """Put the model's level on each street only the formula has rated; returns how many.
     `pinned`: the ways with a row of ours, a floor the formula already met among them."""
+    ways = list(ways)
     model = street_model.model()
-    found = 0
+    asked = []
     for way in ways:
         rated = stress_by_way.get(way.osm_id)
         if rated is None or rated.adjustment is not None or not rated.rule.startswith(PLAIN):
@@ -96,12 +111,14 @@ def apply(
         # The owner's lane level (`bike_lanes`); and a way whose nodes have no place.
         if way.osm_id in pinned or CURATED_LANE in rated.rule or len(way.coordinates) < 2:
             continue
-        tags = tags_of.get(way.osm_id, way.tags)
-        if not model.reads(tags.get("highway")):
-            continue
-        urban = way.osm_id in urban_ways
-        census = setting_by_way.get(way.osm_id)
-        chances = model.chances(_group(way, tags, rated, urban, census, None))
+        if model.reads(tags_of.get(way.osm_id, way.tags).get("highway")):
+            asked.append(way)
+    roads = _roads(asked, ways, stress_by_way, tags_of, urban_ways, setting_by_way)
+    for way in asked:
+        rated, tags = stress_by_way[way.osm_id], tags_of.get(way.osm_id, way.tags)
+        urban, census = way.osm_id in urban_ways, setting_by_way.get(way.osm_id)
+        group = _group(way, tags, rated, urban, census, None)
+        chances = model.chances(group, roads.others(way.osm_id, group))
         level = street_model.best_level(chances)
         # The formula's reasons ("a main road, so rated at least this") are not the model's.
         read_as = ", ".join(rated.rule.split(", ")[:2])
@@ -114,9 +131,8 @@ def apply(
             estimate_miss=round(street_model.expected_miss(chances, level), 3),
         )
         stress_by_way[way.osm_id] = rural_floor(estimated, tags, urban=urban)
-        found += 1
-    logger.info("streets no rater has read, given the trained model's level: %d", found)
-    return found
+    logger.info("streets no rater has read, given the trained model's level: %d", len(asked))
+    return len(asked)
 
 
 def with_traffic(
@@ -129,14 +145,21 @@ def with_traffic(
 ) -> None:
     """How far off each estimate may be, again, now that the uncounted roads have their traffic
     estimates (made after every level is set, so none sets one). The level stays."""
+    ways = list(ways)
     model = street_model.model()
-    for way in ways:
-        rated = stress_by_way.get(way.osm_id)
-        if way.osm_id not in traffic or getattr(rated, "estimate_miss", None) is None:
-            continue
-        tags = tags_of.get(way.osm_id, way.tags)
+    asked = [
+        way
+        for way in ways
+        if way.osm_id in traffic
+        and getattr(stress_by_way.get(way.osm_id), "estimate_miss", None) is not None
+    ]
+    roads = _roads(asked, ways, stress_by_way, tags_of, urban_ways, setting_by_way)
+    for way in asked:
+        rated, tags = stress_by_way[way.osm_id], tags_of.get(way.osm_id, way.tags)
         census, urban = setting_by_way.get(way.osm_id), way.osm_id in urban_ways
         group = _group(way, tags, rated, urban, census, traffic[way.osm_id])
         level = int(rated.tier) + (0.5 if rated.half else 0.0)
-        miss = street_model.expected_miss(model.chances(group), level)
+        miss = street_model.expected_miss(
+            model.chances(group, roads.others(way.osm_id, group)), level
+        )
         stress_by_way[way.osm_id] = replace(rated, estimate_miss=round(miss, 3))

@@ -11,6 +11,8 @@ import importlib.util
 import json
 import lzma
 import math
+from collections import defaultdict
+from collections.abc import Collection
 from functools import lru_cache
 from pathlib import Path
 
@@ -63,10 +65,14 @@ class StreetModel:
         """Whether it learned from roads of this class: streets, never paths or service roads."""
         return (highway or "").removesuffix("_link") in self.features.ROAD_CLASS
 
-    def chances(self, group: dict) -> list[float]:
+    def chances(self, group: dict, others: list[dict] | None = None) -> list[float]:
         """How likely each of `LEVELS` is, for a street as the map's lists hold one
-        (`core.rating_export`, `features.from_map`)."""
-        row = [float(v) for v in self.features.street(self.features.from_map(group))]
+        (`core.rating_export`, `features.from_map`). `others`: the road's other stretches near it,
+        as `features.from_map` gives them."""
+        unit = self.features.from_map(group)
+        if others:
+            unit["other_stretches"] = self.features.what_they_say(others)
+        row = [float(v) for v in self.features.street(unit)]
         scores = [0.0] * len(LEVELS)
         for n, (split, threshold, kinds, left, right, leaves) in enumerate(self.trees):
             node = 0 if split else -1
@@ -97,3 +103,35 @@ def best_level(chances: list[float]) -> float:
 @lru_cache(maxsize=1)
 def model() -> StreetModel:
     return StreetModel()
+
+
+class Roads:
+    """Each named road's stretches: one with no count or speed of its own is read with the others
+    within about 8 miles, as the model learned to (`features.add_other_stretches`)."""
+
+    def __init__(self, names: Collection[str]) -> None:
+        self.model, self.names, self.near = model(), names, defaultdict(list)
+        self.features = self.model.features
+
+    def add(self, way_id: int, group: dict) -> None:
+        unit = self.features.from_map(group)
+        # Quiet streets that are one of many alike have no name there: they are no road's stretch.
+        if unit.get("name") in self.names:
+            unit["way"], unit["at"] = way_id, (group["lat"], group["lon"])
+            self.near[unit["name"], *self._cell(group)].append(unit)
+
+    def _cell(self, group: dict) -> tuple[int, int]:
+        reach = self.features.NEXT
+        return int(group["lat"] // reach), int(group["lon"] // reach)
+
+    def others(self, way_id: int, group: dict) -> list[dict]:
+        name, (y, x) = self.features.from_map(group).get("name"), self._cell(group)
+        return [
+            unit
+            for dy in (-1, 0, 1)
+            for dx in (-1, 0, 1)
+            for unit in self.near.get((name, y + dy, x + dx), ())
+            if unit["way"] != way_id
+            and abs(unit["at"][0] - group["lat"]) + abs(unit["at"][1] - group["lon"])
+            < self.features.NEXT
+        ]
