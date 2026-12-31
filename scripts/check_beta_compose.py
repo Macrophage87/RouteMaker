@@ -707,10 +707,10 @@ def table(compose: dict) -> str:
         f"{'resident total':<{w}}{mib(total):>12.0f}   = {total / 1024**3:.2f} GiB "
         f"of about {HOST_AVAILABLE_GB} GiB available"
     )
-    peak = peak_bytes(services)
+    peak = peak_bytes(services) - map_room_bytes(services)
     rows.append(
         f"{'startup peak':<{w}}{mib(peak):>12.0f}   = {peak / 1024**3:.2f} GiB "
-        "(resident plus the largest one-shot)"
+        "(resident less map pages, plus the largest one-shot)"
     )
     return "\n".join(rows)
 
