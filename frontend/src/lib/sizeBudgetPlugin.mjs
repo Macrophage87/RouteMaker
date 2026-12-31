@@ -72,7 +72,9 @@ export const BUDGET_KB = {
   // (lib/plannerOut.ts; what plans on the phone still loads on first use) took it from 972.7 KB to 973.2 KB.
   // 975 since 2026-12-28: the map's trail signs, drawn in a ride type's (i) too, with the phone standing in: 974.1 KB.
   // 976 since 2026-12-28: v0.54.0's small fixes (dock checks wait for a tab in view, one tap opens one card): 975.1 KB.
-  firstLoad: 976,
+  // 977 since 2026-12-31: six more languages (#2210; their catalogs load on first use) and closures that start later
+  // (#2209) took release/v0.56.0 to 976.1 KB together.
+  firstLoad: 977,
   // App's own chunk. 329 since v0.28.0: 323 KB measured with Ride mode on first use (it was 356 before); 362 in v0.27.1.
   // 332 since v0.30.0: the intuitiveness review's Plan changes (#1398) on top of Ride settings, Surface and own ride
   // types brought it to 329.7 KB. 335 since v0.30.3: Go's route card at a tapped spot (#1420) brought it to 332.7 KB.
