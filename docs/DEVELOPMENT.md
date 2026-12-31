@@ -2768,8 +2768,8 @@ when it finds none the answer is the name search's, unchanged. Its rows have no 
 `osm_value` of `intersection`, `trail_mile` or `trail_place`, and the page keeps them first.
 
 - **Crossings** (`core/street_corners.py`): "14th and U", "6th/C", two names joined by and, at, &,
-  @ or /. The streets are looked up in `offline_way` and `offline_barred` by those tables' geometry
-  indexes, near the bias point, or the town after a comma where one is found (a ZIP is dropped, and
+  @ or /. The streets are looked up in `offline_way` and `offline_barred` by the start of their name
+  (`pipeline.schema.CORNER_INDEXES`), near the bias point, or the town after a comma where one is found (a ZIP is dropped, and
   "14th and U, NW" is a quadrant). A quadrant on either street counts for both. A longer name than
   was typed counts only where both parts look like streets ("Black and White" is not Black Oak
   Court).
@@ -2783,7 +2783,25 @@ when it finds none the answer is the name search's, unchanged. Its rows have no 
   (155,402 ways): "14th and U" 33 ms; names cost what the name search does ("Busboys and Poets" 8 ms,
   "AT&T" 10) unless no place has the words ("Smith and Jones" 73 ms, 45 of them the name search).
   With the same roads scattered through 5.4 million ways: "14th and U" 140 ms, "Busboys and Poets"
-  8, "Smith and Jones" 170, and "Barnes and N", which reads both, 590 to 710. Not measured on beta.
+  8, "Smith and Jones" 170, and "Barnes and N", which reads both, 590 to 710. These are from before
+  the names' index, below.
+- **The names' index** (2026-12-30). On beta every crossing search ran out of its 600 ms: by the
+  geometry index, "14th and U" fetched all 65,118 roads within 6 km to keep 221, 6.7 s from disk. The
+  index is a B-tree on the name's first word (with a direction before it: "north 14th") and the
+  way's bounds in hundredths of a degree, so only the ways so named near the rider are fetched. A
+  bitmap of the names joined with the geometry index's would still read that index for the whole box
+  (about 850 pages at 12 km), so the read turns bitmap scans off. The pattern and the box are still
+  checked on each row, so the answers are the same with the index and without. Pages touched on a
+  synthetic 3,698,102 ways, with two to three times beta's ways of these names:
+
+  | "14th and U" | Ways fetched | Pages touched | At beta's 0.7 ms a page |
+  |---|---|---|---|
+  | 6 km, before | 70,057 | 63,668 | |
+  | 6 km, now | 477 | 513 | 0.36 s |
+  | 12 km, before | 168,706 | 149,269 | |
+  | 12 km, now | 690 | 697 | 0.49 s |
+
+  Two names borne by over a thousand ways nearby can still run out of time on a cold read.
 - **Trail miles** (`core/trail_places.py`): "C&O mile 14", "mile 7 Capital Crescent Trail". The
   post in `trail-miles.json`, else the place on its line (`park_alerts.trail_lines`). A mile past
   the end, or of a trail with two sections numbered alike (the WB&A), is a name search.

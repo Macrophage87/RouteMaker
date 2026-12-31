@@ -8,6 +8,7 @@ import pytest
 # The route tests' fixtures, by name.
 from test_route_api import good_body, post, router, segments, standard_router  # noqa: F401
 
+from config.settings import BytesOnlySerde
 from core import plan_progress, route_cache, routing, timing
 
 PLAN = "0123456789abcdef0123456789abcdef"
@@ -15,7 +16,8 @@ pytestmark = pytest.mark.usefixtures("weekday_clock")
 
 
 class Shared:
-    """A memcached of the test's own; `said`: every step kept, in order."""
+    """A memcached of the test's own, bytes only as the real one is (`BytesOnlySerde`);
+    `said`: every step kept, in order."""
 
     def __init__(self) -> None:
         self.kept: dict = {}
@@ -23,11 +25,12 @@ class Shared:
 
     def set(self, name, value, ttl) -> None:
         assert 0 < ttl <= 120, "a rider's plan is kept two minutes at most"
-        self.kept[name] = value
-        self.said.append(value)
+        self.kept[name] = BytesOnlySerde().serialize(name, value)
+        self.said.append(value.decode())
 
     def get(self, name):
-        return self.kept.get(name)
+        value, flags = self.kept.get(name, (None, 0))
+        return BytesOnlySerde().deserialize(name, value, flags)
 
 
 @pytest.fixture
