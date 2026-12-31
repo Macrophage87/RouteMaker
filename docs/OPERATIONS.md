@@ -8153,10 +8153,7 @@ Claude credentials (Workload Identity Federation, above), and is off where the w
   batch's model declines. Each batch is looked at every 30 s (our default, unmeasured) until 40 min
   into the run (`BUDGET_S`). One still out then is kept in the agent's state row (`job`), the run
   line says "N still being asked about", and the next night goes on with it before it takes new
-  roads: it stops the batch, keeps what it answered and asks the rest directly, at full price
-  (from v0.56.0; "N came back unasked from a batch"). Before, they went into another batch, and on
-  2026-12-30 and 31 one road a night was rated while 522 waited. New roads behind them are "held
-  behind last night's roads", not "for the caps". A road ruled on in Review meanwhile is left out.
+  roads. A road ruled on in Review meanwhile is left out.
 - **Drafts.** Each answer is a `RerateDraft` row: `agreed` where the skeptic agrees, `disputed`
   where not, or where the answer could not be loaded (a closed road, or a note over 200
   characters or about a neighbourhood's people). A newer draft supersedes older open ones it

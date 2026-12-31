@@ -1356,13 +1356,6 @@ class Batches(Claude):
         self.looks, self.turns, self.sent = looks, dict(turns), {}
         self.messages = SimpleNamespace(batches=self)
         self.batches: list[list[dict]] = []
-        self.stopped: list[str] = []
-
-    def cancel(self, batch_id):
-        if self.looks <= 0:
-            raise Down(400)  # ended already
-        self.stopped.append(batch_id)
-        self.looks = 0
 
     def answer(self, kw, refused=False):
         checking = "The rater's answer:" in kw["messages"][0]["content"]
@@ -1389,7 +1382,7 @@ class Batches(Claude):
         for request in reversed(self.sent[batch_id]):  # in any order
             text = request["params"]["messages"][0]["content"]
             way = next((w for w in self.turns if f"way {w}" in text), None)
-            turn = "canceled" if batch_id in self.stopped else self.turns.pop(way, None)
+            turn = self.turns.pop(way, None)
             result = SimpleNamespace(type=turn or "succeeded")
             if turn in (None, "refused", "nul"):
                 result.type = "succeeded"
@@ -1458,11 +1451,41 @@ def test_a_batch_still_out_is_gone_on_with_the_next_night(changed) -> None:
         queue=ReviewItem.Queue.FACTS_CHANGED, build_id="b1", osm_way_id=7004, new_step=2.0,
         inputs="ghi", reason="Facts changed since rated: speed 25 -> 35 mph",
     )  # fmt: skip
-    # Done since: nothing is asked twice, and the new road follows.
+    # Still out: no new road is taken.
+    line = batch_night(claude, NOW + timedelta(days=1))
+    assert "3 still being asked about" in line and len(claude.batches) == 1
+    # Done: nothing is asked twice, and the new road follows.
     claude.looks = 0
-    assert batch_night(claude, NOW + timedelta(days=1)).startswith("asked 4 of 4 roads: 4 agreed")
+    assert batch_night(claude, NOW + timedelta(days=2)).startswith("asked 4 of 4 roads: 4 agreed")
     rated = [kw for kw in claude.asked if "The rater's answer:" not in kw["messages"][0]["content"]]
     assert len(rated) == 4
+
+
+@db
+@pytest.mark.parametrize("says_whose", [True, False])
+def test_a_skeptics_batch_still_out_is_read_the_next_night(changed, says_whose) -> None:
+    """Its answers were thrown away and asked for again each night (beta, 2026-12-30 and 31)."""
+    three_roads(changed)
+    claude = Batches()
+    create = claude.create
+
+    def slow_skeptics(**kw):
+        if len(claude.batches) == 1 and "requests" in kw:
+            claude.looks = 1000
+        return create(**kw)
+
+    claude.messages.batches = SimpleNamespace(
+        create=slow_skeptics, retrieve=claude.retrieve, results=claude.results
+    )
+    line = batch_night(claude)
+    assert "1 agreed" in line and "2 still being asked about" in line
+    if not says_whose:  # as v0.53.0 to v0.55.1 saved it
+        row = BikeshareFeedCache.objects.get(key=agent.KEY)
+        del row.payload["job"]["batch"]["stage"]
+        row.save()
+    claude.looks = 0
+    assert "2 agreed" in batch_night(claude, NOW + timedelta(days=1))
+    assert len(claude.batches) == 2 and len(claude.asked) == 6  # nobody was asked twice
 
 
 @db
@@ -1584,47 +1607,12 @@ def test_an_error_while_looking_at_a_batch_is_looked_past(changed) -> None:
 
 
 @db
-def test_a_request_that_expired_is_asked_directly_and_a_nul_fails_its_road(changed) -> None:
+def test_a_request_that_expired_is_sent_again_and_a_nul_fails_its_road(changed) -> None:
     three_roads(changed)
     claude = Batches(turns={7002: "expired", 7003: "nul"})
     line = batch_night(claude)
     assert "2 agreed" in line and "1 failed" in line
-    assert "1 came back unasked from a batch" in line
-    assert [len(batch) for batch in claude.batches] == [2, 1]
-
-
-@db
-def test_batches_that_never_run_do_not_hold_up_the_nights_after(changed) -> None:
-    """Beta, 2026-12-30 and 31: one road a night was rated and 522 waited."""
-    three_roads(changed)
-    claude = Batches(looks=1000)
-    line = batch_night(claude)
-    assert "0 agreed" in line and "3 still being asked about" in line
-    make_segment(changed, 7004, 3, road_speed_mph=35, volume_aadt=4200, facility="none")
-    ReviewItem.objects.create(
-        queue=ReviewItem.Queue.FACTS_CHANGED, build_id="b1", osm_way_id=7004, new_step=2.0,
-        inputs="def", reason="Facts changed since rated: speed 25 -> 35 mph, way 7004",
-    )  # fmt: skip
-    # The next night the first batch is stopped before it ran; the new road's skeptic goes after.
-    line = batch_night(claude, NOW + timedelta(days=1))
-    assert claude.stopped == ["b1"]
-    assert "2 came back unasked from a batch" in line
-    assert RerateDraft.objects.filter(osm_way_id__in=[WAY, 7002, 7003]).count() == 3
-
-
-@db
-def test_new_roads_behind_a_batch_are_not_said_to_be_over_the_limits(changed) -> None:
-    three_roads(changed)
-    claude = Batches(looks=1000)
-    batch_night(claude)
-    make_segment(changed, 7004, 3, road_speed_mph=35, volume_aadt=4200, facility="none")
-    ReviewItem.objects.create(
-        queue=ReviewItem.Queue.FACTS_CHANGED, build_id="b1", osm_way_id=7004, new_step=2.0,
-        inputs="def", reason="Facts changed since rated: speed 25 -> 35 mph, way 7004",
-    )  # fmt: skip
-    claude.cancel = lambda batch_id: (_ for _ in ()).throw(Down(529))
-    line = batch_night(claude, NOW + timedelta(days=1))
-    assert "0 held for the caps; 1 held behind last night's roads" in line
+    assert [len(batch) for batch in claude.batches] == [2, 1, 1]
 
 
 @db
@@ -1638,6 +1626,9 @@ def test_a_road_ruled_on_while_its_batch_is_out_is_left_alone(changed) -> None:
     claude.looks = 0
     assert "2 agreed" in batch_night(claude, NOW + timedelta(days=1))
     assert not RerateDraft.objects.filter(osm_way_id=7002).exists()
+    # Its rater's answer was paid for, though nobody needs it.
+    kept = sum(float(d.cost_usd) for d in RerateDraft.objects.all())
+    assert saved()["spent_usd"] > kept + 0.005
 
 
 @db
