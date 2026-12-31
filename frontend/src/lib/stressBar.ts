@@ -20,6 +20,7 @@
 import { ACCESSIBILITY_PALETTE, currentPalette, currentTiers, halfStep } from "../stressStyle.js";
 import type { StressSpan } from "./api.ts";
 import { ROUTE_AVOID_HALO, ROUTE_AVOID_MAGENTA } from "./avoidColour.ts";
+import { tEs } from "./i18n.ts";
 import { STEP_WORDS } from "./stepWords.ts";
 
 export type StressKey = "1" | "2" | "3" | "4" | "5" | "unknown";
@@ -50,7 +51,7 @@ export interface StressSegment {
 }
 
 /** What no segment rated: the breakdown's and the route line's colour for it. */
-export const UNRATED = { short: "Not rated", label: "No stress rating on these segments", color: "#9aa0a6" };
+export const UNRATED = { short: tEs("Not rated"), label: tEs("No stress rating on these segments"), color: "#9aa0a6" };
 
 /**
  * "Not rated" in the colour-blind-friendly palette: a warm grey of the same

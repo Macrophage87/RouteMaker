@@ -9,6 +9,7 @@ import { ClimbProfileChart, climbTitle, fetchClimbProfile } from "./climbCard.ts
 import { categoryName, climbLength, type Climb } from "./climbs.ts";
 import { formatClimb } from "./format.ts";
 import type { LonLat } from "./geo.ts";
+import { tEs } from "./i18n.ts";
 import { fetchSegmentInfo } from "./roadInfo.ts";
 import { TrailProfileChart, fetchTrailProfile, type TrailProfile } from "./trailProfile.ts";
 import { MTB_LEVEL_OPTIONS } from "./mtbMode.ts";
@@ -27,7 +28,7 @@ export function climbHoverWords(c: Climb): HoverWords {
     key: `climb|${c.id}`,
     title: climbTitle(c),
     // An unnamed climb's title is its category already ("Category 4 climb").
-    detail: `${c.name ? `${categoryName(c.category)}, ` : ""}${climbLength(c.lengthM)} at ${c.gradePct.toFixed(1)}%, up ${formatClimb(c.gainM)}`,
+    detail: `${c.name ? `${categoryName(c.category)}, ` : ""}${tEs("{length} at {grade}%, up {climb}", { length: climbLength(c.lengthM), grade: c.gradePct.toFixed(1), climb: formatClimb(c.gainM) })}`,
   };
 }
 
