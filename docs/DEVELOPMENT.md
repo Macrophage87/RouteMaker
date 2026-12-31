@@ -10927,7 +10927,7 @@ stops on the server reads `q=` as well: the assistant's `open_link` and a kept s
 
 The owner, 2026-10-27: "have this app compatible with multiple languages", Spanish first; then,
 2026-10-28, all the languages on DC's Language ID poster. English and Spanish cover the whole app.
-The other 19 cover Go and Ride only, and Plan (and Review) stay in English ("planning requires
+The other 25 cover Go and Ride only, and Plan (and Review) stay in English ("planning requires
 nuances that can't be easily done by automatic translation"). PLAN.md, Owner amendments, has the
 decisions.
 
@@ -10946,19 +10946,19 @@ written. Miles come first in every language.
   the first time a rider uses it.
 - The language a page opens in (`startLanguage`): the rider's choice (Settings > Display >
   Language, kept on this device), else the phone's first language the app has, drafts included,
-  else English. A phone in one of the 19 draft languages opens Go and Ride in it with no Settings
+  else English. A phone in one of the draft languages opens Go and Ride in it with no Settings
   step (the owner, 2026-10-29: "It should show it when they open it ... It's best to make things
   easy"); Plan stays in English. Choosing a language reloads the page, because many labels are
   module constants built once at load.
-- Right to left (Arabic, Farsi, Pashto): `markPageLanguage` sets the page's `lang` and `dir`, and
+- Right to left (Arabic, Farsi, Pashto, Urdu): `markPageLanguage` sets the page's `lang` and `dir`, and
   `planLanguageAttributes` marks Plan's containers English and left to right, so they are not
   mirrored. Turn sentences keep left and right as written. A test checks that no catalog swaps
   them.
 - The server's sentences (the route description, hazards, work zones, steep grades, climbs,
   signal cards) come in the request's `lang` (`RouteIn.lang`). `routemaker.lang` has the same `t`,
-  with a list per language: `routemaker.lang_es` and `routemaker.lang_<code>` for the other 19
+  with a list per language: `routemaker.lang_es` and `routemaker.lang_<code>` for the other 25
   (2026-11-18, backlog 2026-11-12 languages item 6; Claude drafts like the app's). A language with
-  no server catalog is answered wholly in English (`speaking`). Transit steps in the 19 are still
+  no server catalog is answered wholly in English (`speaking`). Transit steps in the drafts are still
   worded by the app from the step's fields (`lib/rideTrip.ts stepText`). The app keeps a copy of
   the server's lists (`frontend/src/i18n/server/<code>.ts`, written by `scripts/translation_sheet.py
   sync`, fetched with the catalog) only to read those sentences back to English for the voice on a
@@ -10970,11 +10970,11 @@ written. Miles come first in every language.
 
 **The checks.** `frontend/src/lib/i18n.test.ts`: every phrase the code marks has its Spanish with
 the same `{places}`, every language has every Go and Ride phrase and turn sentence, and Plan is
-marked English for the 19. `frontend/src/lib/i18nLint.test.ts` parses every `.tsx` file and fails
+marked English for the drafts. `frontend/src/lib/i18nLint.test.ts` parses every `.tsx` file and fails
 on English that does not go through `t()`: JSX text, a string child, `aria-label`, `title`,
 `placeholder` or `alt`, or a string passed to `announce`, `setNotice` and the other sayers.
 Something that must stay as written (a brand, a symbol) goes on its `ALLOWED` list with a reason.
-On the server, `tests/test_lang.py` checks the Spanish list, and each of the other 19, against
+On the server, `tests/test_lang.py` checks the Spanish list, and each of the other 25, against
 every phrase the code passes.
 
 **A native speaker's fixes.** `scripts/translation_sheet.py export <code>` writes one CSV per
@@ -10987,7 +10987,7 @@ phrases in `frontend/src/i18n/checked/<code>.json` (the next export marks them) 
 semicolon-separated save is read). Review the diff before committing; `tests/test_translation_sheet.py` covers the round trip.
 
 **Adding or changing a phrase.** Write the English through `t()`, add its Spanish to `es.ts`
-(and, for a server sentence, to `lang_es.py` and the other 19 `lang_<code>.py`, then run
+(and, for a server sentence, to `lang_es.py` and the other 25 `lang_<code>.py`, then run
 `scripts/translation_sheet.py sync`), then run the two front-end tests: for a Go or Ride
 phrase they name each catalog that still lacks it. Changing the English of a phrase orphans
 every translation of it, so change all the catalogs in the same commit.

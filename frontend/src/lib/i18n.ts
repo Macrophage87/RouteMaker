@@ -17,10 +17,12 @@ import { browserStore, type KeyValueStore } from "./accessMode.ts";
  * The languages (the owner, 2026-10-28: "These are all the languages supported in DC", the city's Language ID
  * poster): English and Spanish in the whole app; the rest in Go and Ride (the owner: "planning requires nuances
  * that can't be easily done by automatic translation"), Plan staying in English. Mandarin ("zh") is written in
- * Simplified characters, Cantonese ("yue") in Traditional. Every catalog but English is a Claude draft.
+ * Simplified characters, Cantonese ("yue") in Traditional. Tagalog, Gujarati, Polish, Nepali, Italian and Urdu since
+ * 2026-12-31, for the wider map (the owner), in Go and Ride too. Every catalog but English is a Claude draft.
  */
 export const LANGUAGES = [
   "en", "es", "am", "ar", "bn", "yue", "fa", "fr", "ht", "hi", "id", "ja", "ko", "zh", "ps", "pt", "ru", "th", "ti", "tr", "vi",
+  "tl", "gu", "pl", "ne", "it", "ur",
 ] as const;
 export type Language = (typeof LANGUAGES)[number];
 /** The stored choice: "" is unset (the device's language). */
@@ -51,10 +53,16 @@ export const LANGUAGE_NAME: Record<Language, string> = {
   ti: "ትግርኛ",
   tr: "Türkçe",
   vi: "Tiếng Việt",
+  tl: "Tagalog (Filipino)",
+  gu: "ગુજરાતી",
+  pl: "Polski",
+  ne: "नेपाली",
+  it: "Italiano",
+  ur: "اردو",
 };
 
 /** The languages written right to left: the page is mirrored for them (markPageLanguage). */
-export const RIGHT_TO_LEFT: ReadonlySet<Language> = new Set<Language>(["ar", "fa", "ps"]);
+export const RIGHT_TO_LEFT: ReadonlySet<Language> = new Set<Language>(["ar", "fa", "ps", "ur"]);
 
 /**
  * Each language's tag for the page, dates and numbers: the script named for Chinese, so the browser picks a
@@ -64,6 +72,7 @@ const LOCALE: Record<Language, string> = {
   en: "en-US", es: "es-US", am: "am-ET", ar: "ar", bn: "bn", yue: "yue-Hant-HK", fa: "fa-IR", fr: "fr", ht: "ht",
   hi: "hi-IN", id: "id-ID", ja: "ja-JP", ko: "ko-KR", zh: "zh-Hans-CN", ps: "ps-AF", pt: "pt-BR", ru: "ru-RU",
   th: "th-TH", ti: "ti-ER", tr: "tr-TR", vi: "vi-VN",
+  tl: "fil-PH", gu: "gu-IN", pl: "pl-PL", ne: "ne-NP", it: "it-IT", ur: "ur-PK",
 };
 
 /**
@@ -76,6 +85,7 @@ const VOICE: Record<Language, readonly string[]> = {
   yue: ["yue-HK", "zh-HK", "yue"], fa: ["fa-IR", "fa"], fr: ["fr-FR", "fr"], ht: ["ht-HT", "ht"], hi: ["hi-IN", "hi"],
   id: ["id-ID", "in-ID", "id"], ja: ["ja-JP", "ja"], ko: ["ko-KR", "ko"], zh: ["zh-CN", "cmn-CN", "zh-TW", "cmn-TW", "zh-SG", "zh"], ps: ["ps-AF", "ps"],
   pt: ["pt-BR", "pt"], ru: ["ru-RU", "ru"], th: ["th-TH", "th"], ti: ["ti-ER", "ti-ET", "ti"], tr: ["tr-TR", "tr"], vi: ["vi-VN", "vi"],
+  tl: ["fil-PH", "tl-PH", "fil", "tl"], gu: ["gu-IN", "gu"], pl: ["pl-PL", "pl"], ne: ["ne-NP", "ne-IN", "ne"], it: ["it-IT", "it"], ur: ["ur-PK", "ur-IN", "ur"],
 };
 
 /**
@@ -104,6 +114,12 @@ const LOADERS: Partial<Record<Language, () => Promise<Readonly<Record<string, st
   ti: () => import("../i18n/ti.ts").then((m) => m.CATALOG),
   tr: () => import("../i18n/tr.ts").then((m) => m.CATALOG),
   vi: () => import("../i18n/vi.ts").then((m) => m.CATALOG),
+  tl: () => import("../i18n/tl.ts").then((m) => m.CATALOG),
+  gu: () => import("../i18n/gu.ts").then((m) => m.CATALOG),
+  pl: () => import("../i18n/pl.ts").then((m) => m.CATALOG),
+  ne: () => import("../i18n/ne.ts").then((m) => m.CATALOG),
+  it: () => import("../i18n/it.ts").then((m) => m.CATALOG),
+  ur: () => import("../i18n/ur.ts").then((m) => m.CATALOG),
 };
 const CATALOGS: Partial<Record<Language, Readonly<Record<string, string>>>> = {};
 
@@ -133,6 +149,12 @@ const SERVER_LOADERS: Partial<Record<Language, () => Promise<Readonly<Record<str
   ti: () => import("../i18n/server/ti.ts").then((m) => m.SERVER),
   tr: () => import("../i18n/server/tr.ts").then((m) => m.SERVER),
   vi: () => import("../i18n/server/vi.ts").then((m) => m.SERVER),
+  tl: () => import("../i18n/server/tl.ts").then((m) => m.SERVER),
+  gu: () => import("../i18n/server/gu.ts").then((m) => m.SERVER),
+  pl: () => import("../i18n/server/pl.ts").then((m) => m.SERVER),
+  ne: () => import("../i18n/server/ne.ts").then((m) => m.SERVER),
+  it: () => import("../i18n/server/it.ts").then((m) => m.SERVER),
+  ur: () => import("../i18n/server/ur.ts").then((m) => m.SERVER),
 };
 const SERVER_CATALOGS: Partial<Record<Language, Readonly<Record<string, string>>>> = {};
 
@@ -157,7 +179,7 @@ export function writeLanguageChoice(choice: LanguageChoice, store: KeyValueStore
   }
 }
 
-/** A device's language tag as one of the app's: Cantonese by its Hong Kong or Macau Chinese, Dari as Farsi. */
+/** A device's language tag as one of the app's: Cantonese by its Hong Kong or Macau Chinese, Dari as Farsi, Filipino as Tagalog. */
 function fromTag(tag: string): Language | null {
   const parts = tag.toLowerCase().split(/[-_]/);
   const base = parts[0];
@@ -165,6 +187,7 @@ function fromTag(tag: string): Language | null {
   if (base === "cmn") return "zh";
   if (base === "prs" || base === "pes") return "fa";
   if (base === "in") return "id";
+  if (base === "fil") return "tl";
   return isLanguage(base) ? base : null;
 }
 
@@ -222,9 +245,9 @@ export function clockLocale(preferred: readonly string[] | undefined = typeof na
   return first !== undefined && fromTag(first) === current ? undefined : LOCALE[current];
 }
 
-/** The language's full stop, to end a sentence the code joins from parts: "。" in Chinese and Japanese, "।" in Hindi and Bengali, "።" in Amharic and Tigrinya. */
+/** The language's full stop, to end a sentence the code joins from parts: "。" in Chinese and Japanese, "।" in Hindi, Bengali and Nepali, "۔" in Urdu, "።" in Amharic and Tigrinya. */
 export function fullStop(lang: Language = current): string {
-  return ({ zh: "。", yue: "。", ja: "。", hi: "।", bn: "।", am: "።", ti: "።" } as Partial<Record<Language, string>>)[lang] ?? ".";
+  return ({ zh: "。", yue: "。", ja: "。", hi: "।", bn: "।", ne: "।", ur: "۔", am: "።", ti: "።" } as Partial<Record<Language, string>>)[lang] ?? ".";
 }
 
 /** Whether the language in force is written right to left. */
@@ -259,7 +282,7 @@ export function catalogOf(lang: Language = current): Readonly<Record<string, str
   return CATALOGS[lang] ?? null;
 }
 
-/** Set while a Plan component renders (inPlanEnglish): t gives the English there, for the 19 languages. */
+/** Set while a Plan component renders (inPlanEnglish): t gives the English there, for the draft languages. */
 let planEnglish = false;
 
 /**
@@ -306,7 +329,7 @@ interface Made {
 const MADE = new Map<string, Made>();
 const MADE_KEPT = 10_000;
 const ISOLATES = /[\u2068\u2069]/g;
-const STOP_AT_END = /[.。।።]$/u;
+const STOP_AT_END = /[.。।።۔]$/u;
 /** Keyed without the first letter's case or a full stop at the end, which a sentence built round it may change. */
 const madeKey = (lang: Language, text: string) => {
   const plain = text.replace(ISOLATES, "").trim().replace(STOP_AT_END, "");
@@ -334,8 +357,9 @@ export function t(english: string, vars?: Readonly<Record<string, string | numbe
   // numbers stay with it ("R Street NW." would otherwise show its full stop at the wrong end).
   const fill = RIGHT_TO_LEFT.has(lang) && text !== english ? (value: string) => `\u2068${value}\u2069` : (value: string) => value;
   const said = vars ? text.replace(/\{(\w+)\}/g, (all, key: string) => (key in vars ? fill(String(vars[key])) : all)) : text;
-  // A phrase that is its place alone ("the {trail}" with no article, "{road}。") is kept out: a name is no phrase.
-  if (translated !== undefined && lang !== "en" && /\p{L}/u.test(translated.replace(/\{\w+\}/g, ""))) {
+  // A phrase that is its place alone ("the {trail}" with no article, "{road}。") is kept out: a name is no phrase. One
+  // that joins two ("{cue}, {surface}.") is kept: read back by pattern, a longer phrase could claim its words.
+  if (translated !== undefined && lang !== "en" && (/\p{L}/u.test(translated.replace(/\{\w+\}/g, "")) || /\}.*\{/s.test(translated))) {
     remember(lang, said, { english, vars });
   }
   return said;
@@ -351,7 +375,7 @@ export function firstWordAndRest(text: string): [string, string] {
 }
 
 /**
- * Whether Plan (and Review) stay in English for this language: Spanish covers the whole app, the other 19 Go and Ride
+ * Whether Plan (and Review) stay in English for this language: Spanish covers the whole app, the others Go and Ride
  * only (the owner, 2026-10-28: "planning requires nuances that can't be easily done by automatic translation").
  * Plan's panel and map bar are then marked English and left to right, so a right-to-left page does not mirror them.
  */
@@ -421,7 +445,7 @@ function reverseOf(lang: Language): Reverse | null {
 
 /** The sentence ends a phrase may carry, in the scripts of the app's languages. */
 // A space after it, except where the script writes none ("0.6 miles" is one sentence; "。" ends one outright).
-const SENTENCE_END = /(?<=[.!?।።؟])\s+|(?<=[。！？])\s*/u;
+const SENTENCE_END = /(?<=[.!?।።؟۔])\s+|(?<=[。！？])\s*/u;
 
 const upperFirst = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);

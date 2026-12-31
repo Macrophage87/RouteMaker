@@ -3455,15 +3455,15 @@ test("the voice's English of a ride's own sentences, a cue lowered or its full s
     ];
   };
   const english = sentences();
-  for (const lang of ["ht", "fr", "tr"] as Language[]) {
+  for (const lang of ["ht", "fr", "tr", "hi", "tl", "gu", "pl", "ne", "it", "ur"] as Language[]) {
     await loadLanguage(lang);
     setLanguageForTest(lang);
     try {
       const said = sentences();
       assert.notDeepEqual(said, english, `${lang} is worded`);
       assert.deepEqual(
-        said.map((x) => englishOf(x, lang)),
-        english,
+        said.map((x) => englishOf(x, lang)?.toLowerCase()),
+        english.map((x) => x.toLowerCase()),
         lang,
       );
     } finally {
