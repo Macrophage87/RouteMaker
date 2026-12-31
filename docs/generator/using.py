@@ -1322,9 +1322,10 @@ the link, the map opens near where you last were, rounded to about 0.6 mi [1 km]
 never sent; the first time, or with site data blocked, it opens on DC.</li>
 <li><strong>Riding</strong> and <strong>Display:</strong> cues, large text, rider and bike weight, high
 contrast and the rest, on <a href="/about/accessibility.html">Accessibility</a>.</li>
-<li><strong>Language</strong> (Display): <strong>Phone default</strong>, the default, or one of 21 languages, each named in its own words:
-English, Spanish (Español), and Amharic, Arabic, Bengali, Cantonese, Farsi, French, Haitian Creole, Hindi, Indonesian,
-Japanese, Korean, Mandarin, Pashto, Portuguese, Russian, Thai, Tigrinya, Turkish and Vietnamese. Kept on this device.
+<li><strong>Language</strong> (Display): <strong>Phone default</strong>, the default, or one of 27 languages, each named in its own words:
+English, Spanish (Español), and Amharic, Arabic, Bengali, Cantonese, Farsi, French, Gujarati, Haitian Creole, Hindi, Indonesian,
+Italian, Japanese, Korean, Mandarin, Nepali, Pashto, Polish, Portuguese, Russian, Tagalog, Thai, Tigrinya, Turkish, Urdu and
+Vietnamese. Kept on this device.
 With Phone default, a phone set to any of them opens Go and Ride in that language, drafts included; a language you
 choose here wins. Dates and times, such as when a route was saved, follow the app's language.
 Every language but English is a first draft, waiting for a native speaker's check. Arabic, Farsi and Pashto are
@@ -1344,7 +1345,7 @@ notices. Street, trail and place names and agency notices stay as
 written, and miles stay first. Go, Ride, Roam, Settings, the place search, Plan and the route's summary (the elevation chart and
 its key, stress figures, junction lists and the directions' controls), Suggest, My routes and shared links are in
 Spanish. Ride type names and descriptions are in Spanish too; these guides are still in English. Choosing a different language reloads the page.</li>
-<li><strong>The other 19 languages</strong> cover Go, Ride, Roam and Settings; Plan stays in English. The route's
+<li><strong>The other 25 languages</strong> cover Go, Ride, Roam and Settings; Plan stays in English. The route's
 own sentences from the server, such as the Directions and the hazard, work zone and steep grade lines, come in the
 language too. Where the phone has no voice for the language (Amharic or Tigrinya on many phones), the cues are shown
 in the language and spoken in English. Spot a wrong word? The note under the language picker links to our Discord.</li>

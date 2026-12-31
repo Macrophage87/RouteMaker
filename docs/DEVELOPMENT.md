@@ -10926,7 +10926,7 @@ written. Miles come first in every language.
   the first time a rider uses it.
 - The language a page opens in (`startLanguage`): the rider's choice (Settings > Display >
   Language, kept on this device), else the phone's first language the app has, drafts included,
-  else English. A phone in one of the 19 draft languages opens Go and Ride in it with no Settings
+  else English. A phone in one of the draft languages opens Go and Ride in it with no Settings
   step (the owner, 2026-10-29: "It should show it when they open it ... It's best to make things
   easy"); Plan stays in English. Choosing a language reloads the page, because many labels are
   module constants built once at load.

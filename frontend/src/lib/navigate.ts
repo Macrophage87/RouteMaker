@@ -2078,9 +2078,9 @@ export function offThreshold(accuracyM: number): number {
   return Math.min(OFF_MAX_M, Math.max(OFF_MIN_M, OFF_ACCURACY_FACTOR * Math.max(accuracyM, 0)));
 }
 
-/** A sentence without its full stop, as each script writes it: ".", the Chinese and Japanese "。", "।", "።". */
+/** A sentence without its full stop, as each script writes it: ".", the Chinese and Japanese "。", "।", "።", "۔". */
 export function withoutFullStop(text: string): string {
-  return text.replace(/[.。।።]$/u, "");
+  return text.replace(/[.。।።۔]$/u, "");
 }
 
 export function lowerFirst(text: string): string {

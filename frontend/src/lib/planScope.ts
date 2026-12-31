@@ -1,5 +1,5 @@
 /**
- * Plan stays in English for the 19 languages (lib/i18n.ts planStaysEnglish; the owner, 2026-10-28: "planning requires
+ * Plan stays in English for the draft languages (lib/i18n.ts planStaysEnglish; the owner, 2026-10-28: "planning requires
  * nuances that can't be easily done by automatic translation"), while Go and Ride read in the rider's language. Some
  * components show in both (the Ride settings popup since 2026-11-21), so the phrase is chosen by where it renders, not
  * by the phrase: Plan's containers set PlanEnglish, and a component made with planScoped renders under it with t()
