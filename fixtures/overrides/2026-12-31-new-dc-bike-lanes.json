@@ -16,8 +16,8 @@
     "public_note": "Concrete curb separates the lane, but it ends by merging into a turn lane.",
     "adjustment_id": "rate-new-lanes-20261231-1"
    },
-   "reason": "First rating, 2026-12-31, of a bike lane new in OpenStreetMap; lean rater brief, two raters blind to the level on the map, given what the owner saw there (a concrete curb; it is short and merges into a turn lane). Southbound: the raters gave 1.5 and 2; the higher is used, as the merge is much of a 330 ft lane. That the merge is southbound is read from the turn lanes (right-turn-only at Maine Ave).",
-   "evidence": "The owner, on the spot, 2026-12-31: \"There's a concrete curb on it. It's a protected bike lane. It's short and merges into a turn lane though.\" 25 mph, 10,114 cars a day (DDOT 2024); DDOT's bicycle lane layer still lists it as buffered.",
+   "reason": "First rating, 2026-12-31, of a bike lane new in OpenStreetMap; lean rater brief, two raters blind to the level on the map, given what the owner saw there (a concrete curb; it is short and merges into a turn lane). Southbound: the raters gave 1.5 and 2; the higher is used, as the merge is much of a short lane. That the merge is southbound is read from the turn lanes (right-turn-only at Maine Ave).",
+   "evidence": "The owner, who has seen it: \"There's a concrete curb on it. It's a protected bike lane. It's short and merges into a turn lane though.\" 25 mph, 10,114 cars a day (DDOT 2024); DDOT's bicycle lane layer still lists it as buffered.",
    "ways": [
     1590491109,
     1590491110,
@@ -52,11 +52,11 @@
     "category": "other",
     "visibility": "public",
     "annotation_status": "approved",
-    "public_note": "Concrete curb separates the lane from traffic, with no driveways on the block.",
+    "public_note": "Concrete curb separates the lane from traffic.",
     "adjustment_id": "rate-new-lanes-20261231-5"
    },
-   "reason": "First rating, 2026-12-31, of a bike lane new in OpenStreetMap; lean rater brief, two raters blind to the level on the map, given what the owner saw there (a concrete curb; it is short and merges into a turn lane). Northbound: both raters gave 1; no turn-only lane is mapped at I St.",
-   "evidence": "The owner, on the spot, 2026-12-31: \"There's a concrete curb on it. It's a protected bike lane. It's short and merges into a turn lane though.\" 25 mph, 10,114 cars a day (DDOT 2024); DDOT's bicycle lane layer still lists it as buffered.",
+   "reason": "First rating, 2026-12-31, of a bike lane new in OpenStreetMap; lean rater brief, two raters blind to the level on the map, given what the owner saw there (a concrete curb; it is short and merges into a turn lane). Northbound: both raters gave 1; no turn-only lane is mapped at I St. The owner did not say which side the curb is on; both lanes are taken to have it, as they were mapped together.",
+   "evidence": "The owner, who has seen it: \"There's a concrete curb on it. It's a protected bike lane. It's short and merges into a turn lane though.\" 25 mph, 10,114 cars a day (DDOT 2024); DDOT's bicycle lane layer still lists it as buffered.",
    "ways": [
     1590491114,
     1590491115,
