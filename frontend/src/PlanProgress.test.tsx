@@ -79,7 +79,7 @@ test("Plan's popup lists every step, the one under way marked, with the seconds 
   from.remove();
 });
 
-test("the popup waits for another question to close, and gives a folded box's focus to the route's heading", async () => {
+test("the popup waits for another question or typing to end, and gives a folded box's focus to the route's heading", async () => {
   const noop = () => {};
   const steps = (seconds: number | null) => <PlanSteps routing={seconds === null ? null : { step: null, elapsed: `${seconds} s` }} onCancel={noop} />;
   const popup = () => document.querySelector("dialog.plan-steps-dialog");
@@ -99,7 +99,11 @@ test("the popup waits for another question to close, and gives a folded box's fo
   assert.ok(document.activeElement === box);
   other.close();
   box.focus();
+  box.value = "Union St";
   await screen.rerender(steps(1));
+  assert.ok(!popup(), "not over a box being typed in");
+  box.value = "";
+  await screen.rerender(steps(2));
   assert.ok(popup());
   box.focus = noop; // As a browser does with a box that is hidden.
   await screen.rerender(steps(null));

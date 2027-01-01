@@ -6,6 +6,7 @@
  */
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { typesText } from "../lib/editHistory.ts";
 import { planLanguageAttributes, t } from "../lib/i18n.ts";
 import { planSteps, planStepSaid, stepsDone, type PlanStepState } from "../lib/planProgress.ts";
 import type { PlanStep } from "../lib/api.ts";
@@ -24,14 +25,16 @@ export const STEPS_AFTER_MS = 400;
 
 const MARK: Record<PlanStepState, string> = { done: "✓", now: "●", later: "○" };
 
+const typing = (at: Element | null) => typesText(at as HTMLInputElement | null) && !!(at as HTMLInputElement).value;
+
 export function PlanSteps({ routing, onCancel }: { routing: PlanRouting | null; onCancel: () => void }) {
   const due = useLongerThan(routing !== null, STEPS_AFTER_MS);
   const [open, setOpen] = useState(false);
   // Never over another question (a ride left going, a stop's name): it waits for that to close, looked at on each render,
-  // which the seconds make twice a second.
+  // which the seconds make twice a second. Nor over a box being typed in, as a link's first route is planned.
   useEffect(() => {
     if (!due) setOpen(false);
-    else if (!open && !document.querySelector("dialog:modal")) setOpen(true);
+    else if (!open && !document.querySelector("dialog:modal") && !typing(document.activeElement)) setOpen(true);
   });
   const opener = useRef<Element | null>(null);
   // Closed: the focus goes back, unless the page has put it elsewhere. Folded away by the new route, it goes to the
