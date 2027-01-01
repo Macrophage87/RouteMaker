@@ -8,6 +8,10 @@ count, which copies the page. So:
 - `Line`: a line's points in one array, 16 bytes each, read as (lon, lat) pairs as before.
 - `Rows`: a file's rows in its order, with the squares each touches (`Cells`), so a lookup reads
   only the rows near it and leaves the other rows' pages shared.
+- `mapped`: the rows and their lookups moved to a temporary file that is mapped, not held. The
+  kernel keeps one copy of the pages in use for the master and every worker it forks, and may drop
+  them; a row is made from its bytes each time it is asked for (about 2 microseconds, measured
+  locally), so two reads of one row are equal but not the same object. All but Reach's places.
 
 `near` and `by_id` also take a plain sequence, which they read whole. A lookup by box may give rows
 just outside it; the caller's own test decides, as it did when it read every row.
@@ -16,14 +20,22 @@ just outside it; the caller's own test decides, as it did when it read every row
 from __future__ import annotations
 
 import json
+import logging
+import marshal
 import math
+import mmap
+import tempfile
 from array import array
 from bisect import bisect_left, bisect_right
 from collections.abc import Iterable, Iterator, Sequence
+from dataclasses import fields
+from operator import attrgetter
 from pathlib import Path
 from zlib import crc32
 
 from .geo import EARTH_RADIUS_M
+
+logger = logging.getLogger(__name__)
 
 Box = tuple[float, float, float, float]  # west, south, east, north
 WORLD: Box = (-180.0, -90.0, 180.0, 90.0)
@@ -85,29 +97,111 @@ class Line(Sequence):
         return min(xs), min(ys), max(xs), max(ys)
 
 
+def _frozen(value):
+    """A row's value as `marshal` writes it: each `Line` as its numbers' bytes."""
+    if isinstance(value, Line):
+        return value._xy.tobytes()
+    return tuple(map(_frozen, value)) if isinstance(value, tuple) else value
+
+
+def _thawed(value):
+    """`_frozen`'s value back: no row holds bytes of its own."""
+    kind = type(value)
+    if kind is bytes:
+        line = object.__new__(Line)
+        line._xy = array("d", value)
+        return line
+    return tuple(map(_thawed, value)) if kind is tuple else value
+
+
+class _Mapped(Sequence):
+    """Rows of one dataclass in a mapped file, each made when it is asked for."""
+
+    __slots__ = ("_bytes", "_kind", "_lined", "_starts")
+
+    def __init__(
+        self, kind: type, lined: Sequence[int], data: memoryview, starts: memoryview
+    ) -> None:
+        """`lined`: the places of the fields that hold lines."""
+        self._kind, self._lined, self._bytes, self._starts = kind, lined, data, starts
+
+    def __len__(self) -> int:
+        return len(self._starts)
+
+    def __getitem__(self, i):
+        if isinstance(i, slice):
+            return tuple(self[j] for j in range(*i.indices(len(self))))
+        # A row's end is not kept: `marshal` stops at it.
+        values = list(marshal.loads(self._bytes[self._starts[i] :]))
+        for at in self._lined:
+            values[at] = _thawed(values[at])
+        return self._kind(*values)
+
+
+def mapped(
+    items: Sequence, lookups: Sequence[_Lookup], numbers: Sequence[array] = ()
+) -> tuple[Sequence, Sequence[Sequence[int]]]:
+    """`items` (dataclass rows of one kind) and arrays of numbers, moved to a mapped file, and
+    `lookups` with them, in place. All as they were where there are no rows, or no file can be
+    written (a full or read-only disk).
+
+    The file has no name: it is this process's and its forks' alone, and goes with the last of
+    them, so none is ever out of date or left behind. Where the temporary folder is itself in
+    memory, its pages are held there, still about half of what the objects take."""
+    if not items:
+        return items, numbers
+    kind = type(items[0])
+    row = attrgetter(*(field.name for field in fields(kind)))
+    starts = array("Q")
+    lined: set[int] = set()
+    spans = []
+    try:
+        with tempfile.TemporaryFile() as file:
+            at = 0
+            for item in items:
+                starts.append(at)
+                values = row(item)
+                lined.update(i for i, v in enumerate(values) if isinstance(v, Line | tuple))
+                at += file.write(marshal.dumps(_frozen(values)))
+            for part in (starts, *(a for one in lookups for a in (one.keys, one.rows)), *numbers):
+                at += file.write(bytes(-at % 8))
+                spans.append((part.typecode, at, at + len(part) * part.itemsize))
+                at += file.write(part)
+            file.flush()
+            data = memoryview(mmap.mmap(file.fileno(), 0, access=mmap.ACCESS_READ))
+    except OSError as error:
+        logger.warning("map data is held in memory, not in a mapped file: %s", error)
+        return items, numbers
+    parts = (data[start:end].cast(code) for code, start, end in spans)
+    rows = _Mapped(kind, tuple(lined), data, next(parts))
+    for one in lookups:
+        one.keys, one.rows = next(parts), next(parts)
+    return rows, tuple(parts)
+
+
 class _Lookup:
     """Row numbers by a whole-number key: two arrays sorted by key, rows of one key in order."""
 
-    __slots__ = ("_keys", "_rows")
+    __slots__ = ("keys", "rows")
 
     def __init__(self, keys: array, rows: Iterable[int]) -> None:
         rows = array("i", rows)
         order = sorted(range(len(keys)), key=keys.__getitem__)
-        self._keys = array("q", (keys[i] for i in order))
-        self._rows = array("i", (rows[i] for i in order))
+        self.keys = array("q", (keys[i] for i in order))
+        self.rows = array("i", (rows[i] for i in order))
 
-    def between(self, low: int, high: int) -> array:
-        keys = self._keys
+    def between(self, low: int, high: int) -> Sequence[int]:
+        keys = self.keys
         start = bisect_left(keys, low)
         if start == len(keys) or keys[start] > high:
             return _NONE
-        return self._rows[start : bisect_right(keys, high, start)]
+        return self.rows[start : bisect_right(keys, high, start)]
 
 
 class Cells:
     """The rows touching each square of a grid `size` degrees wide."""
 
-    __slots__ = ("_found", "size")
+    __slots__ = ("found", "size")
 
     def __init__(self, size: float, boxes: Iterable[Box]) -> None:
         self.size = size
@@ -117,12 +211,12 @@ class Cells:
                 for y in range(math.floor(south / size), math.floor(north / size) + 1):
                     keys.append(x * _COLUMN + y)
                     rows.append(row)
-        self._found = _Lookup(keys, rows)
+        self.found = _Lookup(keys, rows)
 
     def around(self, lon: float, lat: float) -> list[int]:
         """The rows of a point's square and the eight about it: by column, then up it."""
         middle = math.floor(lon / self.size) * _COLUMN + math.floor(lat / self.size)
-        between, out = self._found.between, []
+        between, out = self.found.between, []
         for key in (middle - _COLUMN, middle, middle + _COLUMN):
             out += between(key - 1, key + 1)
         return out
@@ -135,7 +229,7 @@ class Cells:
         for x in range(
             math.floor((west - _SLACK) / self.size), math.floor((east + _SLACK) / self.size) + 1
         ):
-            out.update(self._found.between(x * _COLUMN + low, x * _COLUMN + high))
+            out.update(self.found.between(x * _COLUMN + low, x * _COLUMN + high))
         return out
 
 
@@ -166,6 +260,11 @@ class Rows(Sequence):
         return tuple(self) == tuple(other) if isinstance(other, Rows | tuple) else NotImplemented
 
     __hash__ = None
+
+    def mapped(self) -> Rows:
+        """These rows, moved to a mapped file (`mapped`)."""
+        self._items, _ = mapped(self._items, (self._cells.found, self._ids))
+        return self
 
     def near(self, *boxes: Box) -> list:
         """The rows touching every one of `boxes`, in the file's order."""
