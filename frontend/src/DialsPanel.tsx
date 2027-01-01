@@ -71,7 +71,7 @@ interface Props {
  */
 const Compact = createContext(false);
 
-const Slider = planScoped(function Slider(props: {
+export const Slider = planScoped(function Slider(props: {
   label: string;
   /** Names the slider for code that goes to it (Go's climb figure opens Hills, P3). */
   dial?: string;
@@ -303,7 +303,7 @@ function withField(dials: Dials, key: "targetDistanceM", value: number | undefin
 }
 
 /** The dials with the rider's wait weight, taken off the object at the ride type's own (so the link stays as it was). */
-function withWaitWeight(dials: Dials, preset: PresetId, weight: number): Dials {
+export function withWaitWeight(dials: Dials, preset: PresetId, weight: number): Dials {
   const next: Dials = { ...dials };
   const fitted = fitWaitWeight(preset, weight);
   if (fitted === undefined) delete next.waitWeight;
@@ -312,7 +312,7 @@ function withWaitWeight(dials: Dials, preset: PresetId, weight: number): Dials {
 }
 
 /** The dials with the rider's sharp-turn weight, taken off the object at the ride type's own (so the link stays as it was). */
-function withSharpTurnWeight(dials: Dials, preset: PresetId, weight: number): Dials {
+export function withSharpTurnWeight(dials: Dials, preset: PresetId, weight: number): Dials {
   const next: Dials = { ...dials };
   const fitted = fitSharpTurnWeight(preset, weight);
   if (fitted === undefined) delete next.sharpTurnWeight;
@@ -321,7 +321,7 @@ function withSharpTurnWeight(dials: Dials, preset: PresetId, weight: number): Di
 }
 
 /** The dials with Fewer turns on, or taken off the object when off. */
-function withFewerTurns(dials: Dials, on: boolean): Dials {
+export function withFewerTurns(dials: Dials, on: boolean): Dials {
   const next: Dials = { ...dials };
   if (on) next.fewerTurns = true;
   else delete next.fewerTurns;
