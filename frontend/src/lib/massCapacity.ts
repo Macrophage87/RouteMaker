@@ -17,7 +17,7 @@ import type { RouteProfile, StressSpan } from "./api.ts";
 import { formatDistance, formatRunMiles, formatSpeedRange } from "./format.ts";
 import { MASS_MIN_ZOOM } from "./mapStyle.ts";
 import { wholePercents } from "./stressBar.ts";
-import { t } from "./i18n.ts";
+import { t, tEs } from "./i18n.ts";
 
 /** The ride type this is the capacity map of. */
 export const isMassRide = (preset: string | null | undefined): boolean => preset === "mass-ride";
@@ -35,9 +35,7 @@ export const CAPACITY_LEGEND_TITLE = t("Riders per minute at {speed}", { speed: 
  * is not called calibrated.
  */
 export const CAPACITY_SOURCE =
-  "Estimated for the road's narrower direction. Widths in DC: DC Open Data, Roadway Block (CC BY 4.0, adapted). " +
-  "Elsewhere, and where DC has none: © OpenStreetMap contributors, or a typical width. " +
-  "A working model, from DC Bike Party counts.";
+  tEs("Estimated for the road's narrower direction. Widths in DC: DC Open Data, Roadway Block (CC BY 4.0, adapted). Elsewhere, and where DC has none: © OpenStreetMap contributors, or a typical width. A working model, from DC Bike Party counts.");
 
 /** The route panel's title for the same figures. */
 export const CAPACITY_FIGURE_TITLE = t("Riders per minute along the route");
@@ -47,7 +45,7 @@ export const CAPACITY_FOLD_TITLE = t("Riders per minute");
 
 /** What the figure is, said once in plain words (the stress legend's LTS_MEANS, for this map). */
 export const CAPACITY_MEANS =
-  "Riders a road lets through, on flat ground. A ride flows at its narrowest point.";
+  tEs("Riders a road lets through, on flat ground. A ride flows at its narrowest point.");
 
 /** Below the map's first zoom: nothing is drawn yet. */
 export const MASS_ZOOM_IN = t("Zoom in to see each road's riders per minute.");
@@ -62,8 +60,11 @@ export function massZoomNotice(zoom: number | null, shown: boolean): string | nu
   return null;
 }
 
-const bandList = (names: string[]): string =>
-  names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+/** The bands' names, worded, as a list. */
+const bandList = (names: string[]): string => {
+  const said = names.map((name) => tEs(name));
+  return said.length < 2 ? said.join("") : tEs("{list} and {last}", { list: said.slice(0, -1).join(", "), last: said[said.length - 1] });
+};
 
 /** The zoom below which the Wide open run applies: the next band's first zoom (422). */
 const RUN_BELOW_ZOOM = Math.min(...MASS_BANDS.filter((band) => band.minzoom > MASS_BANDS[MASS_BANDS.length - 1].minzoom).map((b) => b.minzoom));
@@ -79,23 +80,23 @@ export function massBandsSaid(zoom: number | null, shown = true): string | null 
   const at = massBandsAt(zoom) as number[];
   if (at.length === 0) return MASS_ZOOM_IN;
   if (at.length === MASS_BANDS.length) {
-    return "Showing every road.";
+    return tEs("Showing every road.");
   }
   const shownBands = at.map((i) => MASS_BANDS[i]).reverse();
   const lowest = shownBands[shownBands.length - 1];
   const run =
-    Math.floor(zoom) < RUN_BELOW_ZOOM ? `, ${formatRunMiles(MASS_WIDE_RUN_MI)} or longer` : "";
+    Math.floor(zoom) < RUN_BELOW_ZOOM ? tEs(", {distance} or longer", { distance: formatRunMiles(MASS_WIDE_RUN_MI) }) : "";
   const later = new Map<number, string[]>();
   MASS_BANDS.forEach((band, i) => {
     if (!at.includes(i)) later.set(band.minzoom, [band.name, ...(later.get(band.minzoom) ?? [])]);
   });
   const zoomIn = [...later.entries()]
     .sort(([a], [b]) => a - b)
-    .map(([z, names]) => `${bandList(names)} roads (zoom ${z})`);
-  return (
-    `Showing ${shownBands.length === 1 ? "only " : ""}${bandList(shownBands.map((band) => band.name))} roads ` +
-    `(${lowest.min} and up riders per minute)${run}. Zoom in for ${zoomIn.join(", then ")}.`
-  );
+    .map(([z, names]) => tEs("{bands} roads (zoom {zoom})", { bands: bandList(names), zoom: z }));
+  const vars = { bands: bandList(shownBands.map((band) => band.name)), min: lowest.min, run, later: zoomIn.join(tEs(", then ")) };
+  return shownBands.length === 1
+    ? tEs("Showing only {bands} roads ({min} and up riders per minute){run}. Zoom in for {later}.", vars)
+    : tEs("Showing {bands} roads ({min} and up riders per minute){run}. Zoom in for {later}.", vars);
 }
 
 /**
@@ -110,7 +111,7 @@ export function massBandsChangeSaid(before: string | null, now: string | null, l
 
 /** The standing note under the legend: where roads come in, and what this map leaves out (417, 417a, 421, 422). */
 export const MASS_ZOOM_HINT =
-  "Every zoom: stretches marked Avoid. Never drawn: trails, paths, bike lanes and alleys.";
+  tEs("Every zoom: stretches marked Avoid. Never drawn: trails, paths, bike lanes and alleys.");
 
 /** The legend row for a band: "Under 60: bottleneck". */
 export function bandLegendText(index: number): string {
@@ -364,7 +365,7 @@ export const capitalise = (label: string): string => label.charAt(0).toUpperCase
 /** The narrowest lines as one clause: "narrowest on the flat: 55 riders ...; narrowest with the hills: 40 riders ...". */
 export function narrowestClause(pair: CapacityPair): string {
   const lines = narrowestLines(pair);
-  return lines.length === 0 ? "no capacity figure for this route" : lines.map((l) => `${l.label}: ${l.text}`).join("; ");
+  return lines.length === 0 ? tEs("no capacity figure for this route") : lines.map((l) => `${l.label}: ${l.text}`).join("; ");
 }
 
 /** Under Go's totals where part of the route is outside DC (427), beside the one capacity line. */
@@ -438,5 +439,5 @@ export function capacityDescription(summary: CapacitySummary, flow?: HillsFlow):
   const shares = capacityRows(summary)
     .map((row) => `${row.percent}% ${inSentence(row)}`)
     .join("; ");
-  return `Carrying capacity: ${narrowestClause(capacityPair(summary, flow))}. By distance: ${shares}.`;
+  return tEs("Carrying capacity: {narrowest}. By distance: {shares}.", { narrowest: narrowestClause(capacityPair(summary, flow)), shares });
 }

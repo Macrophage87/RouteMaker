@@ -52,6 +52,7 @@ from routemaker.stress import (
     BESIDE_BUSY_ROAD_RULE,
     BUSY_RURAL_HIGHWAY_RULE,
     BUSY_STREET_RULE,
+    ESTIMATED_RULE,
     FAST_MULTILANE_PREFIX,
     RURAL_EXPRESSWAY_PREFIX,
     SERVICE_ROAD_RULE,
@@ -92,6 +93,8 @@ KMH_PER_MPH = 1.609344
 
 OSM = "OpenStreetMap"
 CLASSIFIER = "RouteMaker classifier"
+# A street no rater has read (`pipeline.street_estimates`).
+TRAINED_MODEL = "RouteMaker's trained model"
 OWNER = "Owner override"
 # A stress level from a rater's row (`agency_lts.OWNER`): the raters' call, not the owner's own
 # override (the owner, 2026-12-16: "We use inference considering a wide variety of data that
@@ -118,6 +121,12 @@ WILDERNESS_ACCESS_SOURCE = (
     "Wilderness Act, 16 U.S.C. 1133(c), and the agencies' rules (36 CFR 261.18 in national"
     " forests, 36 CFR 4.30 in parks, 50 CFR 35.5 in refuges); boundaries from Wilderness Connect,"
     " University of Montana, applied to OpenStreetMap by the RouteMaker classifier"
+)
+# New York's own wilderness, in the Adirondack and Catskill Parks (the same rule's state part).
+STATE_WILDERNESS_ACCESS_SOURCE = (
+    "6 NYCRR 196.7 and the Adirondack Park and Catskill Park State Land Master Plans; boundaries"
+    " from the U.S. Geological Survey's PAD-US, applied to OpenStreetMap by the RouteMaker"
+    " classifier"
 )
 # A state's bar on riding a sidewalk in a business district (`pipeline.business_districts`).
 BUSINESS_SIDEWALK_SOURCE = (
@@ -314,6 +323,10 @@ ACCESS_WORDS = {
     "wilderness": (
         False,
         "Closed: in a federal wilderness, where bikes aren't allowed (Wilderness Act)",
+    ),
+    "state_wilderness": (
+        False,
+        "Closed: New York State bars bikes on trails here",
     ),
     "gated": (
         False,
@@ -769,12 +782,16 @@ def _rule_words(rule: str) -> str:
             if road
             else (" (Avoid)" if "road rated Avoid" in rule else "")
         )
+        if ESTIMATED_RULE in rule:
+            return f"Path beside a busy road{level}, estimated by our trained model"
         crossed = re.search(r"crossings score (\d+) a mile", rule)
         extra = ["many or busy street and driveway crossings"] if crossed else []
         if "crosses a slip lane" in rule:
             extra.append("crosses a slip lane")
         tail = ", ".join(extra) if extra else "driveways, turning cars and traffic beside it"
         return f"Path beside a busy road{level}: {tail}"
+    if rule.startswith("trail-class way") and ESTIMATED_RULE in rule:
+        return "Path beside a street, estimated by our trained model"
     if rule.startswith(USE_SIDEPATH_RULE):
         return "Avoid: riders are asked to use the side path"
     if rule.startswith(USE_SIDEPATH_ON_ROAD_RULE):
@@ -1023,7 +1040,8 @@ def stress_rows(row: dict, kind: str | None = None) -> list[dict]:
     adjusted = row.get("stress_adjustment_id") is not None or str(
         row.get("stress_rule", "")
     ).startswith(("override:", "named corridor:"))
-    source = override_source(row) if adjusted else CLASSIFIER
+    unread = ESTIMATED_RULE in str(row.get("stress_rule") or "")
+    source = override_source(row) if adjusted else TRAINED_MODEL if unread else CLASSIFIER
     whose = agency_lts.adjustment_source(row.get("stress_adjustment_id")) if adjusted else None
     county = whose == "moco"
     why = why_words(row, kind)
@@ -1144,6 +1162,8 @@ _USED_WORDS = {
     # stands: `routemaker.stress`, the published LTS tables (the owner, 2026-12-16: "we don't use
     # an LTS formula").
     agency_lts.FORMULA_USED: f"{UNRATED_ROAD_WORDS}. Agency ratings are for comparison only.",
+    agency_lts.MODEL_USED: "not yet rated; estimated by our trained model. Agency ratings are "
+    "for comparison only.",
     agency_lts.PAINTED_LANE_USED: "set to LTS 2.5: the agency's rating predates the painted "
     "lane mapped here, but a lane on a road it rated this busy may still be stressful",
 }
@@ -1639,6 +1659,8 @@ def access_rows(row: dict, bicycle: bool | None) -> tuple[bool | None, list[dict
             if reason == "nps_unpaved"
             else WILDERNESS_ACCESS_SOURCE
             if reason == "wilderness"
+            else STATE_WILDERNESS_ACCESS_SOURCE
+            if reason == "state_wilderness"
             else BUSINESS_SIDEWALK_SOURCE
             if reason == "business_sidewalk"
             else BANNED_SIDEWALK_SOURCE
@@ -1720,6 +1742,7 @@ ACCESS_SHORT = {
     "atv": "shared with ATVs and dirt bikes",
     "nps_unpaved": "national park trail or unpaved way (36 CFR 4.30)",
     "wilderness": "federal wilderness trail (Wilderness Act)",
+    "state_wilderness": "New York State wilderness trail",
     "gated": "gated community",
     "bicycle_no": "no-bike rule",
     agency_lts.PROHIBITED_NO_BICYCLE: "prohibited by MDOT SHA",
@@ -2465,7 +2488,7 @@ def narrative(row: dict, facts: list[dict], kind: str | None = None) -> str | No
         reason = words if words.lower().startswith("avoid") else f"Avoid: {words}"
     elif row.get("stress_adjustment_id") is not None:
         reason = why_words(row, kind)
-    elif rule.startswith("trail-class way") and not rule.startswith(BESIDE_BUSY_ROAD_RULE):
+    elif rule.startswith("trail-class way") and ESTIMATED_RULE not in rule:
         reason = "Path away from traffic: no cars"
     elif rule.startswith("mixed traffic") and recorded:
         reason = "Shared lane with cars"
@@ -2593,9 +2616,10 @@ def segment_info(lat: float, lon: float, trail: bool = False) -> dict:
     row = nearest_row(lat, lon, trail)
     if row is None:
         return {"found": False, "title": "No road here", "summary": [], "sections": []}
-    from . import stress_edits
+    from . import cards_es, stress_edits
 
     row["reviewer_surface"] = stress_edits.surface_of(int(row["osm_way_id"]))
     row["stress_pending"] = stress_edits.routing_pending(int(row["osm_way_id"]))
     router = router_facts(float(row["on_lat"]), float(row["on_lon"]), int(row["osm_way_id"]))
-    return describe(row, router)
+    # Made in English, then worded for a Spanish reader (`cards_es`); a rater's note stays.
+    return cards_es.road_card(describe(row, router), noted=override_note(row) is not None)

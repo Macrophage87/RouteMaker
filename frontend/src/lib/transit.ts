@@ -13,9 +13,10 @@ import type { ClosedStation, RouteResponse, StressSpan, TransitAlert, TransitOpt
 import type { Dials } from "./dials.ts";
 import { formatDistance } from "./format.ts";
 import type { LonLat } from "./geo.ts";
-import { englishOf, language, t } from "./i18n.ts";
+import { englishOf, language, t, tEs } from "./i18n.ts";
 import { isTransit, presetSaid, rideIdOf, type PresetId } from "./presets.ts";
 import { routeSections, usableSpans, type RouteSection } from "./routeColours.ts";
+import { serverSaid } from "./serverSaid.ts";
 import { legName, type LegWords } from "./transitMarks.ts";
 
 /**
@@ -69,7 +70,17 @@ export function tripNotes(plan: Pick<TransitPlan, "notes" | "note_kinds" | "step
       if (used.length === 0 || takes) out.steps.push(note);
     } else out[kind === "rule" || kind === "dock" ? "steps" : "shown"].push(note);
   });
-  return out;
+  return { shown: out.shown.map(noteSaid), steps: out.steps.map(noteSaid) };
+}
+
+/** A note in Spanish; a bike rule ("Metro: use the elevators ...") by the rule's own sentence (core/transitdata/systems.json). */
+function noteSaid(note: string): string {
+  const said = serverSaid(note);
+  const at = note.indexOf(": ") + 2;
+  if (said !== note || at < 2) return said;
+  const rule = note[at].toUpperCase() + note.slice(at + 1);
+  const words = serverSaid(rule);
+  return words === rule ? note : note.slice(0, at) + words[0].toLowerCase() + words.slice(1);
 }
 
 /** An alert's kinds in a headline, few and plain (core/alert_words.py KINDS). */
@@ -331,7 +342,7 @@ export function transitMarkers(plan: TransitPlan | null): TransitMarker[] {
     if (drawOf(step) !== "transit" || step.coordinates.length < 2) continue;
     // The middle stop where the step lists them (its line may be a track's many points), else the line's middle.
     const [lon, lat] = step.stops && step.stops.length >= 2 ? middle(step.stops.map((stop) => stop.point)) : middle(step.coordinates);
-    const lines = step.lines.join(" or ");
+    const lines = step.lines.join(tEs(" or "));
     const bus = step.mode === "bus";
     const badge = bus ? t("Bus") : (step.system ?? t("Train"));
     const sameName = !bus && lines.toLowerCase() === badge.toLowerCase();

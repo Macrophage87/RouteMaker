@@ -53,7 +53,8 @@ NOT_LISTED_FOOTWAY = frozenset({"crossing", "traffic_island", "access_aisle"})
 # An escalator is closed whatever its tags say (`routemaker.station_links`): not listed either.
 # A National Park Service unit's trails and unpaved ways (`nps_unpaved`) are federal law (36 CFR
 # 4.30), listed in the rebuild's nps-closures.csv: not listed here either. Nor are a federal
-# wilderness's trails (`wilderness`, 16 U.S.C. 1133(c)), listed in wilderness-closures.csv.
+# wilderness's trails (`wilderness`, 16 U.S.C. 1133(c)) or New York's own (`state_wilderness`),
+# listed in wilderness-closures.csv.
 UNLISTED_REASONS = frozenset(
     {
         CBD_SIDEWALK,
@@ -63,6 +64,7 @@ UNLISTED_REASONS = frozenset(
         "atv",
         "nps_unpaved",
         "wilderness",
+        "state_wilderness",
         "zoo",
         "military",
         "secured",

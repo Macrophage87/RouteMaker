@@ -22,7 +22,7 @@
  */
 import { FEET_PER_METRE, formatDistance, METRES_PER_MILE } from "./format.ts";
 import { haversineM, type LonLat } from "./geo.ts";
-import { t } from "./i18n.ts";
+import { t, tEs } from "./i18n.ts";
 import { hexToRgb, rasterise, type Raster, type Rgb } from "./stationIcons.ts";
 
 export interface TrailMarker {
@@ -194,11 +194,11 @@ export function mileWords(at: TrailMile): string {
  * computed; US units first, metric in brackets.
  */
 export function milePanelValue(at: TrailMile): string {
-  if (at.kind === "computed") return `About mile ${at.mile.toFixed(1)} here`;
-  return `Mile marker ${mileFigure(at.mile)}, ${formatDistance(at.metres)} away`;
+  if (at.kind === "computed") return tEs("About mile {mile} here", { mile: at.mile.toFixed(1) });
+  return tEs("Mile marker {mile}, {distance} away", { mile: mileFigure(at.mile), distance: formatDistance(at.metres) });
 }
 
-export const MILE_PANEL_LABEL = "Trail mile";
+export const MILE_PANEL_LABEL = tEs("Trail mile");
 
 /**
  * The road panel's summary line for the way found (its name, the panel's title) at `point` (the nearest
@@ -333,6 +333,6 @@ export function milesLayer(): Record<string, unknown> {
 
 /** The tap card's lines: the trail and the marker, then where it is from (a computed mile says "about"). */
 export function milesCard(marker: TrailMarker): string[] {
-  if (marker.computed) return [marker.trail, `About mile ${marker.mile}.`];
-  return [marker.trail, `Mile marker ${mileFigure(marker.mile)}.`, "From OpenStreetMap."];
+  if (marker.computed) return [marker.trail, tEs("About mile {mile}.", { mile: marker.mile })];
+  return [marker.trail, tEs("Mile marker {mile}.", { mile: mileFigure(marker.mile) }), tEs("From OpenStreetMap.")];
 }

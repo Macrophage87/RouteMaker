@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""The federal wilderness areas that touch the map's areas, from Wilderness Connect.
+"""The federal wilderness areas that touch the map's areas, from Wilderness Connect, and New York's
+own in the Adirondack and Catskill Parks, from the USGS Protected Areas Database.
 
 Bicycles are not allowed in federally designated Wilderness: the Wilderness Act, 16 U.S.C. 1133(c)
 ("no other form of mechanical transport"), and each agency's own rule (36 CFR 261.18 for the
@@ -18,6 +19,14 @@ is available for public use of any kind. Crediting Wilderness Connect is request
 map area is added (it takes every area's boxes, served yet or not) and once a year. The first file
 records the boxes asked for (`boxes`), and the rebuild's preflight refuses a map area outside them.
 It refuses to drop an area the committed file has unless given --allow-fewer. Needs shapely.
+
+New York's (`fetch_new_york`): PAD-US 4.1, "These data are in the public domain" (its metadata;
+DEC's own layer may not be redistributed). Bicycles are barred in the Adirondacks' wilderness
+(6 NYCRR 196.7(b)) and the Catskills' (the Catskill Park State Land Master Plan); in the
+Adirondacks' primitive and canoe areas, but for public roads and the roads DEC opens to them
+(196.7(c), (d)), so there the rule closes trails alone (`trails_only`) and the map's picture
+leaves them out. The Catskills' primitive bicycle corridors are open to bicycles, and are gaps
+in the wilderness round them.
 """
 
 from __future__ import annotations
@@ -44,6 +53,25 @@ LAYER = (
 )
 FIELDS = "NAME,STATE,Agency,URL,WID"
 CREDIT = "Wilderness Connect, University of Montana"
+NEW_YORK_LAYER = (
+    "https://services.arcgis.com/v01gqwM5QqNysAAi/arcgis/rest/services/"
+    "Manager_Name_PADUS/FeatureServer/0"
+)
+NEW_YORK_CREDIT = (
+    "U.S. Geological Survey, Protected Areas Database of the United States (PAD-US) 4.1"
+)
+# DEC's Forest Preserve units as PAD-US holds them, by the classes the rules name.
+NEW_YORK_WHERE = (
+    "State_Nm='NY' AND Category='Fee' AND Loc_Ds='FOREST PRESERVE' AND "
+    "(Des_Tp='SW' OR Unit_Nm LIKE '%Primitive Area' OR Unit_Nm LIKE '%Canoe Area')"
+)
+# Its former all-season roads are open to bicycles (Adirondack Park State Land Master Plan, November
+# 2025, "Primitive", Bicycles (b)), and the data does not say which they are.
+NEW_YORK_LEFT_OUT = frozenset({"Essex Chain Lakes Primitive Area"})
+# The Catskill Park lies south of this latitude, the Adirondack Park north of it.
+PARKS_PARTED_AT = 42.8
+ADIRONDACK_RULE = "6 NYCRR 196.7; Adirondack Park State Land Master Plan"
+CATSKILL_RULE = "Catskill Park State Land Master Plan"
 # Degrees of simplification: about 5 m for the rule, 10 m for the picture. Our defaults.
 RULE_TOLERANCE = 0.00005
 MAP_TOLERANCE = 0.0001
@@ -82,13 +110,57 @@ def fetch(box) -> list[dict]:
     return doc["features"]
 
 
+def fetch_new_york() -> list[dict]:
+    """New York's wilderness, primitive and canoe areas, in the shape `fetch` gives."""
+    query = {
+        "where": NEW_YORK_WHERE,
+        "outSR": "4326",
+        "outFields": "Unit_Nm,Des_Tp,Source_PAID",
+        "geometryPrecision": "6",
+        "f": "geojson",
+    }
+    ask = urllib.request.Request(
+        f"{NEW_YORK_LAYER}/query?{urllib.parse.urlencode(query)}",
+        headers={"User-Agent": "wilderness-data-build/1.0"},
+    )
+    with urllib.request.urlopen(ask, timeout=120) as answer:
+        doc = json.loads(answer.read())
+    if not doc.get("features") or doc.get("properties", {}).get("exceededTransferLimit"):
+        raise ValueError(f"PAD-US gave no whole answer: {str(doc)[:200]}")
+    return new_york_areas(doc["features"])
+
+
+def new_york_areas(features: list[dict]) -> list[dict]:
+    """PAD-US's features with this file's properties, each with its park's rule."""
+    from shapely.geometry import shape
+
+    out = []
+    for f in features:
+        p = f["properties"]
+        name = " ".join(p["Unit_Nm"].split()).replace("Mckenzie", "McKenzie")
+        if name in NEW_YORK_LEFT_OUT:
+            continue
+        adirondacks = shape(f["geometry"]).bounds[1] > PARKS_PARTED_AT
+        own = {
+            "WID": p["Source_PAID"],
+            "NAME": name,
+            "Agency": "NYSDEC",
+            "URL": "",
+            "rule": ADIRONDACK_RULE if adirondacks else CATSKILL_RULE,
+        }
+        if p["Des_Tp"] != "SW":
+            own["trails_only"] = True
+        out.append({"type": "Feature", "properties": own, "geometry": f["geometry"]})
+    return out
+
+
 def shaped(features: list[dict], tolerance: float) -> list[dict]:
     """The features simplified, polygons only, by name, with the properties the map uses."""
     import shapely
     from shapely.geometry import mapping, shape
 
     out = []
-    for f in sorted(features, key=lambda f: (f["properties"]["NAME"], f["properties"]["WID"])):
+    for f in sorted(features, key=lambda f: (f["properties"]["NAME"], str(f["properties"]["WID"]))):
         geom = shapely.make_valid(shape(f["geometry"])).simplify(tolerance)
         geom = shapely.set_precision(geom, 1e-5)
         # make_valid can leave a collection of polygons and stray lines: two levels deep at most.
@@ -106,6 +178,7 @@ def shaped(features: list[dict], tolerance: float) -> list[dict]:
                     "name": " ".join(p["NAME"].split()),
                     "agency": p["Agency"],
                     "url": p["URL"],
+                    **{key: p[key] for key in ("rule", "trails_only") if key in p},
                 },
                 "geometry": json.loads(json.dumps(mapping(geom))),
             }
@@ -115,7 +188,11 @@ def shaped(features: list[dict], tolerance: float) -> list[dict]:
 
 def text(features: list[dict], day: str, boxes=None) -> str:
     """One area per line, so a change reads as one. `boxes`: what the file covers, recorded."""
-    facts = {"credit": CREDIT, "source": LAYER, "fetched": day}
+    facts = {
+        "credit": f"{CREDIT}; {NEW_YORK_CREDIT}",
+        "source": f"{LAYER} {NEW_YORK_LAYER}",
+        "fetched": day,
+    }
     if boxes is not None:
         facts["boxes"] = [list(box) for box in boxes]
     head = json.dumps(facts)[1:-1]
@@ -137,8 +214,11 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     boxes = every_box()
     found = {f["properties"]["WID"]: f for box in boxes for f in fetch(box)}
-    features = list(found.values())
-    rule, drawn = shaped(features, RULE_TOLERANCE), shaped(features, MAP_TOLERANCE)
+    features = [*found.values(), *fetch_new_york()]
+    rule = shaped(features, RULE_TOLERANCE)
+    # A primitive or canoe area has roads open to bicycles: "No bikes" would be wrong there.
+    whole = [f for f in features if not f["properties"].get("trails_only")]
+    drawn = shaped(whole, MAP_TOLERANCE)
     had, has = names(RULE_FILE), {f["properties"]["id"]: f["properties"]["name"] for f in rule}
     gone = [had[i] for i in had if i not in has]
     print(

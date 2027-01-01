@@ -23,14 +23,15 @@ import { FACILITIES, STRESS_TILE_LAYER, accessibilityOn, casingWidth, closeIn, c
 import { LayerSection } from "./layerSection.ts";
 import { withDarkPaint } from "./darkPaint.ts";
 import type { SightPlace } from "./places.ts";
+import { tEs } from "./i18n.ts";
 
-export const SCENIC_LABEL = "Scenic";
+export const SCENIC_LABEL = tEs("Scenic");
 /** Read on every focus, so one short line. */
-export const SCENIC_HINT = "Scenic roads, long bike routes, covered bridges and viewpoints. Tap a road for its name.";
-export const SCENIC_NO_STRESS = "Scenic roads need the stress map, unavailable for now.";
-export const SCENIC_NO_PLACES = "Covered bridges and viewpoints are unavailable for now.";
+export const SCENIC_HINT = tEs("Scenic roads, long bike routes, covered bridges and viewpoints. Tap a road for its name.");
+export const SCENIC_NO_STRESS = tEs("Scenic roads need the stress map, unavailable for now.");
+export const SCENIC_NO_PLACES = tEs("Covered bridges and viewpoints are unavailable for now.");
 /** Places to see's file ships empty until the build host fills it (amenity-data/README.md), as PLACES_NONE says. */
-export const SCENIC_PLACES_NONE = "No covered bridges or viewpoints yet: they arrive with the next map data update.";
+export const SCENIC_PLACES_NONE = tEs("No covered bridges or viewpoints yet: they arrive with the next map data update.");
 export const SCENIC_PREF_KEY = "routemaker.scenicLayer";
 
 /**
@@ -143,7 +144,7 @@ export function scenicPointLayers(dark?: boolean): Record<string, unknown>[] {
 
 /** A dot's tap card, in words. */
 export function scenicPointCard(place: SightPlace): string[] {
-  return [place.name, scenicKind(place) === "bridge" ? "Covered bridge." : "Viewpoint.", "From OpenStreetMap."];
+  return [place.name, scenicKind(place) === "bridge" ? tEs("Covered bridge.") : tEs("Viewpoint."), tEs("From OpenStreetMap.")];
 }
 
 // --- The switch, its status and the legend --------------------------------------------------
@@ -196,7 +197,7 @@ export function ScenicSection({ on, onChange, status = "", drawn = on }: { on: b
   );
 }
 
-export const SCENIC_LEGEND = ["Rustic road, scenic byway, East Coast Greenway or US Bicycle Route", "Covered bridge", "Viewpoint"] as const;
+export const SCENIC_LEGEND = [tEs("Rustic road, scenic byway, East Coast Greenway or US Bicycle Route"), tEs("Covered bridge"), tEs("Viewpoint")] as const;
 
 /** The legend: the casing round a road's line, the bridges' dot and the viewpoints' ring. */
 export function ScenicLegend(): ReactElement {
@@ -211,7 +212,7 @@ export function ScenicLegend(): ReactElement {
   ];
   return h(
     "ul",
-    { className: "legend scenic-legend", "aria-label": "Scenic legend" },
+    { className: "legend scenic-legend", "aria-label": tEs("Scenic legend") },
     ...SCENIC_LEGEND.map((words, i) =>
       h(
         "li",

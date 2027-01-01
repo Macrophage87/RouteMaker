@@ -11,6 +11,7 @@
 import { createElement as h, useEffect, useState, type ReactElement } from "react";
 import { ElevationProfileChart, gradeText, profileEnds } from "./climbCard.ts";
 import { formatClimb, formatDistance, unitsFirstDeep } from "./format.ts";
+import { tEs } from "./i18n.ts";
 import { setPanelTrail } from "./trailHighlight.ts";
 
 /** GET /api/trails/{way}/profile (core.api.TrailProfileOut). */
@@ -35,10 +36,10 @@ export interface TrailProfile {
 
 export type TrailProfileState = { kind: "loading" } | { kind: "ready"; profile: TrailProfile } | { kind: "none" } | { kind: "error" };
 
-export const TRAIL_PROFILE_HEADING = "Elevation";
-export const TRAIL_PROFILE_LOADING = "Loading the elevation profile…";
-export const TRAIL_ONE_WAY = "One way: ridden left to right";
-export const TRAIL_PROFILE_ERROR = "The elevation profile is not available right now.";
+export const TRAIL_PROFILE_HEADING = tEs("Elevation");
+export const TRAIL_PROFILE_LOADING = tEs("Loading the elevation profile…");
+export const TRAIL_ONE_WAY = tEs("One way: ridden left to right");
+export const TRAIL_PROFILE_ERROR = tEs("The elevation profile is not available right now.");
 
 export function trailProfileUrl(way: number): string {
   return `/api/trails/${encodeURIComponent(String(way))}/profile`;
@@ -121,8 +122,10 @@ export async function fetchTrailProfile(
 
 /** The profile in words: its length, climbing, descending and steepest grade, US units first. */
 export function trailProfileSummary(p: Pick<TrailProfile, "length_m" | "gain_m" | "loss_m" | "max_grade_pct">): string {
-  const steepest = p.max_grade_pct === null ? "" : `, steepest ${gradeText(p.max_grade_pct)}`;
-  return `This section: ${formatDistance(p.length_m)}, up ${formatClimb(p.gain_m)}, down ${formatClimb(p.loss_m)}${steepest}.`;
+  const vars = { distance: formatDistance(p.length_m), up: formatClimb(p.gain_m), down: formatClimb(p.loss_m) };
+  return p.max_grade_pct === null
+    ? tEs("This section: {distance}, up {up}, down {down}.", vars)
+    : tEs("This section: {distance}, up {up}, down {down}, steepest {grade}.", { ...vars, grade: gradeText(p.max_grade_pct) });
 }
 
 /** The panel's elevation part for one trail way: asked once the panel shows the trail; says nothing where there is none. */
@@ -160,9 +163,9 @@ export function TrailProfileBody({ state, uid }: { state: TrailProfileState; uid
 
 /** The trail's chart, with the compass point at each end where the answer has the way's ends. */
 export function TrailProfileChart({ profile, uid }: { profile: TrailProfile; uid: string }): ReactElement {
-  const ends = profile.start && profile.end ? profileEnds(profile.start, profile.end) : null;
+  const ends = profile.start && profile.end ? profileEnds(profile.start, profile.end, undefined, !!profile.oneway) : null;
   const summary = trailProfileSummary(profile);
   // A one-way trail says so, and which way (the owner, 2026-11-03: "Make that clear when clicking on it too").
-  const way = profile.oneway ? (ends ? `One way: ${ends.words.replace(/^Runs /, "ridden ")}` : `${TRAIL_ONE_WAY}.`) : ends?.words;
+  const way = ends ? ends.words : profile.oneway ? `${TRAIL_ONE_WAY}.` : null;
   return h(ElevationProfileChart, { profile, summary: way ? `${summary} ${way}` : summary, uid, ends });
 }

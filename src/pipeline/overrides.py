@@ -53,6 +53,8 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from types import MappingProxyType
 
+from routemaker.tags import BUS_KEYS, COMMERCIAL_KEYS
+
 # What an access override may write. Deliberately not the whole tag space: an
 # override is a correction to what a rider may legally do, not a second tag
 # editor, and `highway` in particular sets the hierarchy level an edge lands on,
@@ -67,7 +69,8 @@ ACCESS_KEYS = frozenset(
 # owner's go-ahead; Beach Drive NW). Written before the facility class is
 # taken, it makes the road a path (`routemaker.facility.closed_to_motor_traffic`)
 # and nothing about who may ride changes: upstream reads `motor_vehicle` for
-# motor access only.
+# motor access only. OSM's own `hgv`, `motorcar` and the like on the road are closed with it.
+NARROWER_MOTOR_KEYS = ("motorcar", *(k for k in COMMERCIAL_KEYS if k not in BUS_KEYS))
 
 # The subset of those keys that states whether a bicycle may use the way at all,
 # and so the subset the crossings fixture's legality column competes with: the
@@ -574,6 +577,12 @@ def apply_access(
                 superseding[override.osm_way_id] = (
                     superseding.get(override.osm_way_id, frozenset()) | BICYCLE_ACCESS_KEYS[key]
                 )
+        if override.value.get("motor_vehicle") == "no":
+            # The row closes the road; OSM's narrower grants would open it again. A bus
+            # grant stays: buses may still run (FOLLOWUP-BUS-ROADS).
+            for key in NARROWER_MOTOR_KEYS:
+                if key in way.tags:
+                    way.tags[key] = "no"
         applied += 1
 
     return applied, unmatched, superseding

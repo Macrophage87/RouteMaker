@@ -22,6 +22,7 @@ import { language, t } from "./i18n.ts";
 import { OFFLINE_SAID } from "./appWorker.ts";
 import type { WithClosures } from "./closureMap.ts";
 import { closureFields, dialFields, type Bike, type Carrying, type Dials, type Ending, type When } from "./dials.ts";
+import { serverSaid } from "./serverSaid.ts";
 
 /**
  * One coloured section of the route, in whole metres along its traced length
@@ -1374,6 +1375,8 @@ export interface RouteResponse {
     avoid_gravel?: boolean;
     /** "Fewer turns" and "All paved" (a named option chosen, then its ride's re-plans); absent from an older API. */
     fewer_turns?: boolean;
+    /** "Turns", in seconds; null or absent is the ride type's own. */
+    turn_cost_s?: number | null;
     wait_weight?: number;
     sharp_turn_weight?: number;
     paved?: boolean;
@@ -1624,8 +1627,8 @@ function inputRefusal(said: string | undefined): [string, boolean] {
   }
   if (/at least 2|too short|min_length/i.test(said)) return [t("Set a start and an end first."), true];
   if (/at most|too long|max_length/i.test(said)) return [t("That is more points than one route can take."), true];
-  // The validator's own reason stays as the API words it.
-  const reason = withoutValidatorPrefix(said.split(";")[0]);
+  // The validator's own reason, as the API words it (in Spanish where the catalog has it).
+  const reason = serverSaid(withoutValidatorPrefix(said.split(";")[0]));
   return [reason ? t("The planner could not use these points: {reason}.", { reason }) : t("The planner could not use these points."), false];
 }
 
@@ -1671,7 +1674,7 @@ export function describeError(status: number, body: unknown, retryAfter: string 
       kind: "too-long",
       title: t("Too long to plan"),
       // The API's own words: the ceiling is its to set, and it says what it is.
-      message: asSentence(withoutValidatorPrefix(said)),
+      message: asSentence(serverSaid(withoutValidatorPrefix(said))),
     };
   }
   const refusal = body && typeof body === "object" ? (body as { code?: unknown }).code : undefined;
@@ -1706,7 +1709,7 @@ export function describeError(status: number, body: unknown, retryAfter: string 
       ...base,
       kind: "no-route",
       title: t("No bikeshare plan"),
-      message: said ? asSentence(said) : t("No dock can be used for this plan. Try the other bike type."),
+      message: said ? asSentence(serverSaid(said)) : t("No dock can be used for this plan. Try the other bike type."),
     };
   }
   if (status === 422 && code === NO_TRANSIT) {
@@ -1714,19 +1717,19 @@ export function describeError(status: number, body: unknown, retryAfter: string 
       ...base,
       kind: "no-route",
       title: t("No transit plan"),
-      message: said ? asSentence(said) : t("No Metro or bus combination can be planned here. Try riding the whole way."),
+      message: said ? asSentence(serverSaid(said)) : t("No Metro or bus combination can be planned here. Try riding the whole way."),
     };
   }
   if (status === 404 || status === 422) {
     // The API's plain refusal (core/api.py _router_refusal), or none: said in a rider's words, and in Go with the
     // destination's name (routeErrorShown). An explanation the API adds after it (a Mass Ride's roadways) is kept.
     const plain = !said || said.startsWith(NO_ROUTE_SAID);
-    const detail = plain && said ? said.slice(NO_ROUTE_SAID.length).trim() : "";
+    const detail = plain && said ? serverSaid(said.slice(NO_ROUTE_SAID.length).trim()) : "";
     return {
       ...base,
       kind: "no-route",
       title: t("No route found"),
-      message: plain ? [t("No route joins these points. Try moving a point or another ride type."), detail].filter(Boolean).join(" ") : (said ?? ""),
+      message: plain ? [t("No route joins these points. Try moving a point or another ride type."), detail].filter(Boolean).join(" ") : serverSaid(said ?? ""),
       ...(plain ? { joins: { detail } } : {}),
     };
   }
@@ -1759,7 +1762,7 @@ export function describeError(status: number, body: unknown, retryAfter: string 
       ...base,
       kind: "timed-out",
       title: t("Transit times unavailable"),
-      message: said ? asSentence(said) : `${t("Transit times are not available right now.")} ${wait(retryAfterS, t("Try again shortly."))}`,
+      message: said ? asSentence(serverSaid(said)) : `${t("Transit times are not available right now.")} ${wait(retryAfterS, t("Try again shortly."))}`,
       noAutoResend: true,
     };
   }
@@ -1768,7 +1771,7 @@ export function describeError(status: number, body: unknown, retryAfter: string 
       ...base,
       kind: "timed-out",
       title: t("Long ride not planned"),
-      message: said ?? `${t("Planning this long ride ran out of time.")} ${wait(retryAfterS, t("Try again shortly."))}`,
+      message: said ? serverSaid(said) : `${t("Planning this long ride ran out of time.")} ${wait(retryAfterS, t("Try again shortly."))}`,
       noAutoResend: true,
     };
   }
@@ -2089,7 +2092,7 @@ async function sendRoute(
   const said = serverSentence(body);
   // A long ride that ran out of time already has its own title and words.
   if (options.confirmLong && (status === 429 || status === 503) && said && !error.noAutoResend) {
-    return { ok: false, error: { ...error, title: t("Planner busy"), message: said } };
+    return { ok: false, error: { ...error, title: t("Planner busy"), message: serverSaid(said) } };
   }
   return { ok: false, error };
 }

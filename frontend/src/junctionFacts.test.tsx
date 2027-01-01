@@ -252,7 +252,7 @@ test("the card gets the drawing in each movement's colour and the facts, records
   const svg = card.querySelector("svg.junction-diagram");
   assert.ok(svg, "drawn under the title");
   assert.equal(svg.getAttribute("aria-hidden"), "true", "the list says it in words");
-  assert.equal(card.querySelector("strong")?.nextElementSibling?.className, "junction-diagram-box");
+  assert.equal(card.querySelector(".junction-card-street-view")?.nextElementSibling?.className, "junction-diagram-box");
   assert.equal(svg.querySelectorAll(".junction-arrow").length, 8);
   assert.ok(svg.innerHTML.includes(PALETTES.twotone[4].color), "the left in LTS 4's colour");
   assert.ok(svg.innerHTML.includes(PALETTES.twotone[1].color), "riding along in LTS 1's colour");
@@ -346,8 +346,9 @@ test("the card says its control in one line right under its title, before the fa
   assert.equal((await lines("crosswalk"))[1], "Crosswalk, no signal or sign");
   // Nothing mapped: the raters took it as having none, so the line says it is an estimate.
   assert.equal((await lines("none"))[1], "No signal or sign estimated");
-  // An older server's rows carry no control: no line, the movements under the title as before.
-  assert.ok((await lines(undefined))[1].startsWith("Crossing"));
+  // An older server's rows carry no control: no line, Street View then the movements under the title.
+  assert.equal((await lines(undefined))[1], "Street View");
+  assert.ok((await lines(undefined))[2].startsWith("Crossing"));
 });
 
 test("the control line stays under the title, above the drawing, and the facts tell an all-way stop apart", async () => {
@@ -356,8 +357,8 @@ test("the control line stays under the title, above the drawing, and the facts t
   document.body.append(card);
   const allWay = { ...FACTS, control: fact("control", "Control", "All-way stop", "record", "OpenStreetMap"), control_key: "all_way_stop" as const };
   assert.equal(await attachJunctionFacts(card, stop, stop.moves, null, undefined, answering(allWay)), true);
-  const said = [...card.children].slice(0, 3).map((el) => el.className || el.tagName);
-  assert.deepEqual(said, ["STRONG", "junction-control", "junction-diagram-box"]);
+  const said = [...card.children].slice(0, 4).map((el) => el.className || el.tagName);
+  assert.deepEqual(said, ["STRONG", "junction-control", "junction-card-street-view", "junction-diagram-box"]);
   assert.equal(card.querySelectorAll(".junction-control").length, 1, "one line, replaced");
   assert.equal(card.querySelector(".junction-control")?.textContent, "All-way stop");
   card.remove();

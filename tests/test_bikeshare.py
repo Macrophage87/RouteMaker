@@ -476,9 +476,14 @@ def fee_plans(price: str) -> list[gbfs.PricingPlan]:
     )
 
 
-def test_only_capital_bikeshare_lets_an_ebike_end_outside_a_dock() -> None:
-    assert [o.id for o in micromobility.OPERATORS if o.outside_docks] == ["cabi"]
-    assert [o.id for o in micromobility.OPERATORS if o.system.outside_docks] == ["cabi"]
+def test_an_ebike_ends_outside_a_dock_only_where_the_systems_page_allows_it() -> None:
+    allowed = ["cabi", "cdphp", "ithaca"]
+    assert [o.id for o in micromobility.OPERATORS if o.outside_docks] == allowed
+    assert [o.id for o in micromobility.OPERATORS if o.system.outside_docks] == allowed
+    # Only Capital Bikeshare's app is known to shade where not to.
+    assert bikeshare.outside_words(None, micromobility.BY_ID["ithaca"].system) == (
+        "Extra fee. Lock it to a public bike rack. https://ithacabikeshare.org/"
+    )
 
 
 def test_an_outside_ending_is_offered_beside_the_dock_which_stays_the_default() -> None:

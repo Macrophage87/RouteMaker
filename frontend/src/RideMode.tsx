@@ -366,6 +366,8 @@ import {
   type RideView,
 } from "./rideStart.ts";
 import { RideSettingsFields } from "./RideSettingsFields.tsx";
+// Shown by App as a ride ends, and in this file's code so it is on the phone by then.
+export { RideSummaryCard } from "./RideSummaryCard.tsx";
 // Moved out so App and Settings need not load this file at once (src/rideStart.ts); still exported from here.
 export {
   CHECKING_CLOSURES,

@@ -22,17 +22,18 @@ import { formatMileRange } from "./format.ts";
 import { haversineM, type LonLat } from "./geo.ts";
 import { FEDERAL_STYLE, federalAreaAt, inFeature, type FederalArea, type FederalData } from "./federalLand.ts";
 import { pointName } from "./summary.ts";
+import { tEs } from "./i18n.ts";
 
 /** The owner's words for a stop on federal land (item 239 (b)). */
 export const FEDERAL_STOP_WARNING = "federal land: check permit requirements for gathering here";
 /** A parkway stretch's warning (item 239 (d)). */
 export const FEDERAL_ROAD_WARNING = "federal road: check permit requirements for riding it as a group";
 /** The caveat every one of these carries once (items 236, 239). */
-export const FEDERAL_ADVICE = "Information, not legal advice: federal ownership is not police jurisdiction.";
+export const FEDERAL_ADVICE = tEs("Information, not legal advice: federal ownership is not police jurisdiction.");
 /** The description's heading line for the federal notes. */
-export const FEDERAL_DESCRIPTION_HEADING = `Federal land on this route. ${FEDERAL_ADVICE}`;
+export const FEDERAL_DESCRIPTION_HEADING = `${tEs("Federal land on this route.")} ${FEDERAL_ADVICE}`;
 /** A Mass Ride's one line while the overlay's data is loading or could not be had. */
-export const FEDERAL_UNCHECKED = "Federal land could not be checked for this route.";
+export const FEDERAL_UNCHECKED = tEs("Federal land could not be checked for this route.");
 
 // The area code is federalLand.ts's; these re-exports keep one place to import from.
 export { FEDERAL_EDGE_M, federalAreaAt, type FederalArea } from "./federalLand.ts";
@@ -53,17 +54,23 @@ export const UNNAMED_PATH_BEFORE = "unnamed path";
 
 /** "U.S. Capitol grounds, managed by Architect of the Capitol"; the kind where no agency is known. */
 export function areaWords(area: FederalArea): string {
-  return area.agency ? `${area.name}, managed by ${area.agency}` : `${area.name} (${FEDERAL_STYLE[area.kind].label})`;
+  return area.agency ? tEs("{area}, managed by {agency}", { area: area.name, agency: area.agency }) : `${area.name} (${tEs(FEDERAL_STYLE[area.kind].label)})`;
 }
 
 /** A stop's warning without its name, for its own row and marker: "Inside ... – federal land: ..." ("Next to" within 66 ft (20 m) of an edge). */
 export function stopWarningShort(area: FederalArea): string {
-  return `${area.near ? "Next to" : "Inside"} ${areaWords(area)} – ${FEDERAL_STOP_WARNING}.`;
+  const vars = { area: areaWords(area) };
+  return area.near
+    ? tEs("Next to {area} – federal land: check permit requirements for gathering here.", vars)
+    : tEs("Inside {area} – federal land: check permit requirements for gathering here.", vars);
 }
 
 /** "End is inside U.S. Capitol grounds, managed by ... – federal land: check permit requirements for gathering here." */
 export function stopWarning(name: string, area: FederalArea): string {
-  return `${name} is ${area.near ? "next to" : "inside"} ${areaWords(area)} – ${FEDERAL_STOP_WARNING}.`;
+  const vars = { name, area: areaWords(area) };
+  return area.near
+    ? tEs("{name} is next to {area} – federal land: check permit requirements for gathering here.", vars)
+    : tEs("{name} is inside {area} – federal land: check permit requirements for gathering here.", vars);
 }
 
 /** Each point's area, or null: the stop list's rows and the map's markers. Empty unless it is a Mass Ride with the data in. */
@@ -180,7 +187,10 @@ export function parkwayRuns(
 
 /** "2.1 to 3.4 mi (3.4 to 5.5 km): Rock Creek and Potomac Pkwy, a National Park Service parkway – federal road: ..." */
 export function parkwayWarning(run: ParkwayRun): string {
-  return `${formatMileRange(run.from_m, run.to_m)}: ${run.parkway.name}, a National Park Service parkway – ${FEDERAL_ROAD_WARNING}.`;
+  return tEs("{range}: {parkway}, a National Park Service parkway – federal road: check permit requirements for riding it as a group.", {
+    range: formatMileRange(run.from_m, run.to_m),
+    parkway: run.parkway.name,
+  });
 }
 
 export interface FederalNotes {

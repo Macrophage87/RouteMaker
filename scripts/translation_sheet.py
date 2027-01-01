@@ -9,7 +9,7 @@ Google Sheets): the English, the draft, where in the app it shows, and two colum
 From Excel, save it as "CSV UTF-8"; from Google Sheets, File, Download, CSV.
 
     python scripts/translation_sheet.py export ko --out sheets/      # sheets/ko.csv
-    python scripts/translation_sheet.py export all --out sheets/     # all 20
+    python scripts/translation_sheet.py export all --out sheets/     # all
     python scripts/translation_sheet.py import ko sheets/ko.csv      # fixes into the catalogs
     python scripts/translation_sheet.py sync                         # the app's copy of the
                                                                      # route's sentences

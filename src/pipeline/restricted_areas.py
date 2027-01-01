@@ -414,8 +414,11 @@ class _NamedArea(tuple):
     nps: bool = False
     # A prison's grounds (`prison_area`), for its named public streets (`secured_closures`).
     prison: bool = False
-    # The agency that manages a federal wilderness (`wilderness_areas`): FS, NPS or FWS.
+    # The agency that manages a wilderness (`wilderness_areas`): FS, NPS or FWS, or New York's DEC.
     agency: str = ""
+    # A state's own rule for its wilderness, and whether it bars bicycles from trails alone.
+    rule: str = ""
+    trails_only: bool = False
 
 
 def named_area(
@@ -2560,7 +2563,33 @@ def nps_summary(found: Sequence[MilitaryWay]) -> list[tuple[str, int, float, int
 
 # The `rm:no_bicycle` reason of a way the wilderness rule closes.
 WILDERNESS_NO_BICYCLE = "wilderness"
-# Written by scripts/build_wilderness.py from Wilderness Connect (docs/SOURCES.md).
+# New York's own, in the Adirondack and Catskill Parks: state law, not the Act. 6 NYCRR 196.7(b),
+# "The operation of bicycles is prohibited" in the Adirondacks' wilderness areas; (c) and (d), in
+# its primitive areas and the St. Regis Canoe Area "except on existing roads legally open to the
+# public or where specifically allowed by the department", so there only trails close
+# (`trails_only`). The Catskill Park State Land Master Plan: in wilderness, public use of
+# "bicycles ... will be prohibited". All read 2027-01-01 (docs/SOURCES.md).
+STATE_WILDERNESS_NO_BICYCLE = "state_wilderness"
+WHY_STATE_WILDERNESS = "closed: in New York State wilderness, where bicycles are barred ("
+WHY_STATE_DESIGNATED = "open: tagged for bicycles in a primitive or canoe area (6 NYCRR 196.7)"
+# The trails DEC itself opens to bicycles in the St. Regis Canoe Area, by OSM way id (read
+# 2027-01-01): its Unit Management Plan, June 2006, p. 83, "Open the Fish Pond Truck Trail and the
+# St. Regis Pond Truck Trail to mountain bike use"
+# (https://extapps.dec.ny.gov/docs/lands_forests_pdf/srcafinal.pdf). The rest of the Fish Pond one
+# is mapped as tracks, which the rule leaves alone. The St. Regis Pond one, 1,400 ft from the Fish
+# Pond one to the pond's fish dam, is mapped as a canoe carry; 1227055199, `bicycle=yes`, is the
+# plan's ski trail by Bone Pond, not opened. A way renumbered upstream closes (err closed).
+STATE_OPENED_WAYS = {
+    1227046412: "Fish Pond Truck Trail",
+    1227055145: "Fish Pond Truck Trail",
+    1328262677: "Fish Pond Truck Trail",
+    1049195472: "St. Regis Pond Truck Trail",
+}
+WHY_STATE_OPENED = (
+    "open: the state's own plan opens it to bicycles (STATE_OPENED_WAYS; St. Regis Canoe Area"
+    " Unit Management Plan, 2006, p. 83)"
+)
+# Written by scripts/build_wilderness.py from Wilderness Connect and PAD-US (docs/SOURCES.md).
 WILDERNESS_FILE = Path(__file__).resolve().parents[1] / "core" / "geodata" / "wilderness.geojson"
 # Only what lies more than this far inside the boundary counts as inside (our default,
 # unmeasured). The boundary and OSM's lines are each some metres off, and legal trails and roads
@@ -2585,9 +2614,9 @@ WILDERNESS_PARK_KINDS = frozenset(
 
 
 def wilderness_areas(path: Path = WILDERNESS_FILE) -> list[Area]:
-    """The federal wilderness areas, each drawn in by WILDERNESS_MARGIN_M (from its holes too),
-    with its name and agency. Raises where the file is missing or holds no area: without it
-    the trails inside would open silently. An area too narrow to have anything that far
+    """The federal wilderness areas, and New York's, each drawn in by WILDERNESS_MARGIN_M (from
+    its holes too), with its name and agency. Raises where the file is missing or holds no area:
+    without it the trails inside would open silently. An area too narrow to have anything that far
     inside is left out."""
     import shapely
     from shapely.geometry import shape
@@ -2619,6 +2648,8 @@ def wilderness_areas(path: Path = WILDERNESS_FILE) -> list[Area]:
             feature["properties"]["id"],
         )
         area.agency = feature["properties"]["agency"]
+        area.rule = feature["properties"].get("rule", "")
+        area.trails_only = feature["properties"].get("trails_only", False)
         out.append(area)
     return out
 
@@ -2653,14 +2684,17 @@ def wilderness_closures(
     park_opened: Collection[int] = frozenset(),
 ) -> list[MilitaryWay]:
     """Every judged way (`wilderness_candidate`) at least INSIDE_FRACTION of whose length lies
-    in a federal wilderness (`wilderness_areas`: more than WILDERNESS_MARGIN_M inside), closed
+    in a wilderness (`wilderness_areas`: more than WILDERNESS_MARGIN_M inside), closed
     or (with the reason) left open. A way cannot be split, so one mostly outside stays open
     whole, and is not listed.
 
     The law outranks the way's own `bicycle=yes` or `designated`. Open: an owner's override
-    (`reopened`), and what the park itself opens (`park_opened`, `wilderness_park_opened`). A
-    way whose own tags already close it (`track_closed_by_tags`) is the tag rules' and is not
-    listed; `skip` are the ways the rules before this one judged, or in a park closed."""
+    (`reopened`), what the park itself opens (`park_opened`, `wilderness_park_opened`) and what
+    New York's own plan does (`STATE_OPENED_WAYS`). A way whose own tags already close it
+    (`track_closed_by_tags`) is the tag rules' and is not listed; `skip` are the ways the rules
+    before this one judged, or in a park closed. In a `trails_only` area a track or service road
+    is not judged, and a trail tagged `bicycle=designated` is taken as one the department
+    allows."""
     if not areas:
         return []
     shapes = _Shapes(areas)
@@ -2673,10 +2707,18 @@ def wilderness_closures(
         share, area = shapes.share(coords)
         if area is None or share < INSIDE_FRACTION:
             continue
+        if area.trails_only and tags.get("highway") not in NPS_TRAIL_HIGHWAY:
+            continue
         if osm_id in reopened and reopened_by_override(tags):
             status, why = OPEN, WHY_OVERRIDE
         elif osm_id in park_opened:
             status, why = OPEN, WHY_WILDERNESS_PARK
+        elif osm_id in STATE_OPENED_WAYS:
+            status, why = OPEN, WHY_STATE_OPENED
+        elif area.trails_only and tags.get("bicycle") == "designated":
+            status, why = OPEN, WHY_STATE_DESIGNATED
+        elif area.rule:
+            status, why = CLOSED, f"{WHY_STATE_WILDERNESS}{area.rule})"
         else:
             rule = WILDERNESS_AGENCY_RULE.get(area.agency)
             status, why = CLOSED, f"{WHY_WILDERNESS}{f'; {rule}' if rule else ''})"
@@ -2694,6 +2736,11 @@ def wilderness_closures(
             )
         )
     return out
+
+
+def state_wilderness_closed(found: Sequence[MilitaryWay]) -> set[int]:
+    """Of `wilderness_closures`, the ways a state's own rule closes, not federal law."""
+    return {m.way_id for m in found if m.closed and m.why.startswith(WHY_STATE_WILDERNESS)}
 
 
 # Ways a bicycle may ride outside a base, for `through_networks`' entry points.

@@ -903,8 +903,18 @@ def test_the_ride_type_cards_surfaces_are_the_apis() -> None:
         if name in presets.ON_FOOT_PRESETS or name == presets.RUN:
             continue
         assert float(rows.get(name, 0.25)) == preset.costing_options["avoid_bad_surfaces"], name
-    assert presets.CALM_MANEUVER_PENALTY_S == int(re.search(r"const TURN_S = (\d+)", text)[1])
-    assert presets.HIGH_MANEUVER_PENALTY_S == int(re.search(r"FEWER_TURNS_S = (\d+)", text)[1])
+    # The seconds a turn counts as, and the "Turns at junctions" slider's top (dials.ts).
+    dials = DIALS_TS.read_text()
+    plain, more, top = (
+        int(re.search(rf"const {name} = (\d+)", dials)[1])
+        for name in ("TURN_SECONDS", "FEWER_TURNS_SECONDS", "TURN_SECONDS_MAX")
+    )
+    counted_more = set(
+        re.findall(r'"([a-z-]+)"', re.search(r"FEWER_TURNS_ALREADY.*= \[(.*)\]", dials)[1])
+    )
+    for name in set(presets.PRESETS) - presets.ON_FOOT_PRESETS - {presets.RUN}:
+        assert presets.own_turn_s(name) == (more if name in counted_more else plain), name
+    assert (top, more) == (presets.MAX_TURN_COST_S, presets.FEWER_TURNS_PENALTY_S)
     heavy = set(re.findall(r'"([a-z-]+)"', re.search(r"HEAVY_8.*= \[(.*)\]", text)[1]))
     riding = set(presets.PRESETS) - presets.ON_FOOT_PRESETS - {presets.RUN, presets.NOVICE}
     assert heavy == {name for name in riding if presets.exposure_for(name).lts4 == 8}
@@ -912,3 +922,22 @@ def test_the_ride_type_cards_surfaces_are_the_apis() -> None:
     assert presets.wait_weight_for(presets.RUN) == int(re.search(r"RUN_WAIT = (\d+)", text)[1])
     assert run_plan.TRAIL_WEIGHT == float(re.search(r"RUN_TRAIL = ([\d.]+)", text)[1])
     assert presets.PAVED_SURFACE_AVOIDANCE == float(re.search(r"const PAVED = ([\d.]+)", text)[1])
+
+
+def test_the_riding_speed_slider_starts_at_the_planners_own_pace():
+    """`OWN_KMH` and `ASSIST_KMH` in frontend/src/lib/ridingSpeed.ts, where Plan's Riding speed
+    stands until the rider moves it, for every ride type that takes a rider's speed."""
+    source = (Path(__file__).parent.parent / "frontend/src/lib/ridingSpeed.ts").read_text()
+
+    def table(name):
+        block = re.search(rf"const {name}\b.*?= \{{(.*?)\}};", source).group(1)
+        return {k: float(n) for k, n in re.findall(r'"?([\w-]+)"?: ([\d.]+)', block)}
+
+    own, assisted = table("OWN_KMH"), table("ASSIST_KMH")
+    takes = {name for name in presets.PRESETS if presets.rider_speed(name, 20) is not None}
+    for name in takes:
+        planned = presets.planning_speed_kmh(presets.costing(name))
+        assert own.get(name, 18.0) == planned, name
+        with_assist = presets.planning_speed_kmh(presets.costing(name, assist=True))
+        assert assisted.get(name, own.get(name, 18.0)) == with_assist, name
+    assert own.keys() <= takes and assisted.keys() <= takes

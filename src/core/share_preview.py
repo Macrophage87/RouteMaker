@@ -84,6 +84,8 @@ from django.utils import timezone
 from django.utils.cache import patch_vary_headers
 from django.views.decorators.http import require_safe
 
+from routemaker import lang
+
 from . import preview_basemap, ratelimit, shared_routes
 
 logger = logging.getLogger(__name__)
@@ -207,15 +209,17 @@ def climb_of(row) -> float | None:
 
 def ride_name(row) -> str:
     if row.source == "gpx":
-        return "GPX route"
+        return lang.es("GPX route")
     preset = str((row.inputs or {}).get("preset", ""))
-    return RIDE_NAMES.get(preset, "Bike ride")
+    # Each in Spanish in routemaker.lang_es_plan, for an embedded map's page (core.route_embed).
+    return lang.es(RIDE_NAMES.get(preset, "Bike ride"))
 
 
 def stats_line(row) -> str:
     climb = climb_of(row)
     distance = format_distance(row.distance_m)
-    return f"{distance} · {format_climb(climb)} climb" if climb and climb >= 1 else distance
+    said = lang.es("{climb} climb", climb=format_climb(climb)) if climb and climb >= 1 else ""
+    return f"{distance} · {said}" if said else distance
 
 
 def title(row) -> str:
