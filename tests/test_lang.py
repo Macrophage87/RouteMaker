@@ -434,7 +434,7 @@ class TestTransitAndBikeshareSteps:
             classic = 5
             docks = 1
 
-            def bikes_of(self, bike):
+            def said_of(self, bike):
                 return self.classic
 
         start = bikeshare.Pick("dock", "4th & E St NW", 0.0, 0.0, status=Status())
