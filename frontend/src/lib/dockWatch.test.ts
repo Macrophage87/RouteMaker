@@ -83,6 +83,9 @@ test("out: none of the planned kind to take, or no free slot, or closed; unknown
   assert.equal(dockOut(info("a", PICKUP.at, { classic: 0 }), "pickup", "classic"), true);
   assert.equal(dockOut(info("a", PICKUP.at, { classic: 0 }), "pickup", "ebike"), false);
   assert.equal(dockOut(info("a", PICKUP.at, { ebikes: 0 }), "pickup", "ebike"), true);
+  // Kinds not told apart: any bike counts for either.
+  assert.equal(dockOut(info("a", PICKUP.at, { classic: null, ebikes: null, bikes: 1 }), "pickup", "ebike"), false);
+  assert.equal(dockOut(info("a", PICKUP.at, { classic: null, ebikes: null, bikes: 0 }), "pickup", "classic"), true);
   assert.equal(dockOut(info("a", PICKUP.at, { docks: 0 }), "dropoff", "classic"), true);
   assert.equal(dockOut(info("a", PICKUP.at, { docks: 1 }), "dropoff", "classic"), false);
   assert.equal(dockOut(info("a", PICKUP.at, { classic: null }), "pickup", "classic"), false);

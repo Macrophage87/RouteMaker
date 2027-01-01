@@ -2462,7 +2462,7 @@ unless named; PLAN.md quotes the owner's words):
   and winding trails (`routemaker.winding`, 40 degrees of turning per 100 m or more) pay the LTS 3
   stress penalty (trail class only, `variants.is_trail_class`; the trail seek drops the same
   ways and no others, so a car-free parkway or a cycle track that bends stays a corridor:
-  `trailseek.corridor_segments`, T3-5); a Road bicycle at `avoid_bad_surfaces` 0.9 prices gravel at about seventeen
+  `trailseek.corridor_segments`, T3-5); a Road bicycle at `avoid_bad_surfaces` 0.9 prices gravel at about eleven
   times a paved path. Every other graph prices gravel as packed gravel (`compacted`, #877). A
   link or plan with the old box ticked plans as Road Bike on a rider's own bike
   (`presets.AVOID_GRAVEL_BECOMES`); elsewhere the box is dropped. When routes are ranked, its junction waits (signals,
@@ -2605,8 +2605,10 @@ half step reaches the transform as `rm:stress_half=yes` beside its lower `rm:str
 `use_sidepath` plus `maxspeed:practical` at the road's own speed but at least 90 and 11 lanes
 each way (0.8-1.2 of the midpoint between LTS 3 and LTS 4, modelled as for the table above); 2.5
 10 lanes each way and no `use_sidepath` (short of the midpoint, below LTS 3 except at
-`use_roads` 1.0); 1.5 nothing; 4.5 LTS 4's marks and never the alley mark. The rolling chart
-reads the same marks (`calm.road_multiplier`'s `half`, `HALF_GRADED_LANES`). docs/stress/
+`use_roads` 1.0); 1.5 nothing; 4.5 LTS 4's marks and never the alley mark. 4.5's price
+over LTS 4 is added by the ranking at plan time, not by the graph
+(`presets.LTS45_EXTRA_QUIET_M`, `refine.busy_extra_m`, `refine._off_lts45`;
+`tests/test_lts45_price.py`). The rolling chart reads the same marks (`calm.road_multiplier`'s `half`, `HALF_GRADED_LANES`). docs/stress/
 stress-number.md section 3 has the table, why 2.5 stops short, and the one exception;
 `tests/test_half_step_model.py` pins them.
 
@@ -3433,7 +3435,7 @@ of the slider every alternative that passes the guards also joins the routes the
 rider is offered (`candidates`).
 
 Everyday at 80 or below, with the hills slider at its start (6%) or the middle and no
-"All paved", "Fewer turns" or raised "Sharp turns", asks too (`Context.faster_way`; the
+"All paved", "Fewer turns", raised "Turns at junctions" or raised "Sharp turns", asks too (`Context.faster_way`; the
 owner, 2026-12-27: "Yes, build and measure it"), but only to take a much faster way
 (`refine.much_faster`: 5 minutes and 10% saved, at most 400 m more LTS 3, no more LTS 4,
 unrated way or red junctions, added steepness (`Analysis.steep_s`) off the time saved,
@@ -3503,6 +3505,13 @@ Round 1's review found four more things the search now does:
   `time`, `untraceable`, `no_route`, `span`, `long_ride` and `split` in one short
   English line ("Ran out of time looking for a way round busy crossings.");
   Go says nothing there (2026-11-08 hunt, S6).
+
+**The next light, not the way round** (`refine._other_turns`, 2026-12-29): a crossing round
+closes the whole junction and the street the route arrives by, so a hard left off an arterial
+also closed riding on to the next light. After the rounds, the search asks up to twice more
+with only the edge the route turns onto closed, and takes that route where it ranks better and
+adds no more than 400 m to the one the rounds kept (`OTHER_TURNS_ADD_M`; our default, unmeasured). Vineland to Millville:
+10.7 to 8.0 mi. It runs only where the router's first route has a red junction.
 
 **Time, alternates and limits** (live router, 2026-10-01): a calm round is a
 `/route` (0.5 to 1.5 s), a `/trace_attributes` (0.1 to 0.3 s), the stress and road
@@ -5403,25 +5412,48 @@ own copy of them: ask `compact.near` or `compact.by_id` instead. Measured locall
 files laid side by side (the five data sets alone; a worker's own is after one plan and one of each
 lookup, and grows with the places asked about: 43 MB after 400 on today's map):
 
-| Map | Shared, before | Shared, now | Each worker's own, before | Now |
+| Map | Shared, before | Shared, 12-23 | Each worker's own, before | 12-23 |
 |---|---|---|---|---|
 | Today's | 245 MB | 94 MB | 179 MB | 18 MB |
 | 4 times | 945 MB | 341 MB | 720 MB | 19 MB |
 | 19 times | 4.3 GB | 1.5 GB | 3.4 GB | 19 MB |
 
 Under gunicorn with the api's own settings (7 workers, a stub router, 400 mixed requests), 71 workers
-were retired for passing the then 150 MB limit before, and none now.
+were retired for passing the then 150 MB limit before, and none after.
 
-19 times does not fit the api's 2 GiB with the rest of the app: it needs the rows' own fields in
-arrays too, a file built once and mapped into memory, or a table. Tests: tests/test_compact.py.
+**In mapped files since 2027-01-01** (`compact.mapped`; all but Reach's places). After reading a
+file, the loader writes its rows and lookups to a temporary file with no name and maps it; the
+master does so before the first fork, and the workers inherit the map. The kernel keeps one copy of
+the pages in use and can drop them. A row is made from its bytes when asked for, about 2
+microseconds, so still ask `near` or `by_id`, and compare rows with `==`, not `is`. The dev server
+and any other process that asks for the data do the same for themselves. Nothing is left on the
+disk after the process ends, and a changed file is read and mapped again as before. Where no
+temporary file can be written, the rows stay in memory and the log says so.
+
+Measured locally under the api's gunicorn settings, 6 workers, no router, 60 requests in all,
+each many lookups across the map; the full map is the Virginia-to-Maine trial's files:
+
+| | Today's, before | Now | Full map, before | Now |
+|---|---|---|---|---|
+| Master's own memory | 338 MB | 160 MB | 493 MB | 153 MB |
+| Each worker's own, after the requests | 89-97 MB | 17-22 MB | 141-147 MB | 16-21 MB |
+| All processes together, file cache left out | 884 MB | 279 MB | 1,350 MB | 260 MB |
+| Start to first answer | 5.3 s | 6.8 s | 9.1 s | 11.5 s |
+
+The workers' share fell more than the master's because reading a Python object copies its page. The
+temporary files take about 70 MB of the container's disk today and 125 MB for the full map. Making
+the climbs' rows would add up to 0.35 s to a 120-mile hilly plan. Two changes to the search more than
+make up for it: a plan's climb lookups take 0.6 to 1.3 s at 120 miles, against 0.8 to 2.3 s before.
+Tests: tests/test_compact.py.
 
 ### The transit timetable in the api's memory (2026-12-24)
 
 The schedule (docs/OPERATIONS.md, "Transit schedule") changes every three days under a running api,
 so it cannot be loaded once in the master as the data above is. It is **packed** instead
 (`core.transit_pack`): one file in the container's temporary folder
-(`/tmp/routemaker-transit-<uid>/*.pack`), which each worker maps. The kernel keeps one copy of the
-pages in use for all of them, and can drop them when memory is short.
+(`/tmp/routemaker-transit-<uid>/*.pack`), named so that running workers find it, which each maps.
+The kernel keeps one copy of the pages in use for all of them, and can drop them when memory is
+short.
 
 - **Who packs.** The master, before the first fork (`transit.preload` in `SHARED_LOADS`), and keeps
   nothing. After that, the first worker to see a new schedule (`transit._packed`) packs it in that
@@ -5549,7 +5581,14 @@ connector's links (`mcp/routemaker_mcp.py` `plan_fragment`; a weight between hal
 rounded, and the notes say so). Since 2026-11-21 (the owner: "just have the same control popout for both") Go opens
 the same popup, so Go plans with these settings too, from a link or from Plan (`App.tsx` passes `popout` in both views).
 
-A third, "Sharp turns" (the owner: "I find sharp turns pretty fun, but I hate standing at lights"),
+Since 2027-01-01 one slider, "Turns at junctions", stands in place of "Fewer turns" and "Sharp turns"
+(Stephen: "the turns slider should be for all turn tolerance"): the seconds a plain turn counts as, 0 to
+60 in steps of 5 (`dials.ts` `turnSeconds`, `turns=N` in a link, `turn_cost_s` on `POST /api/route` and in
+the connector). The ranking scales everything else a turn costs with it (`presets.turn_scale`). The two
+older settings are no longer shown, but a link, file or saved ride that holds them plans with them until
+the slider is moved.
+
+An older one, "Sharp turns" (the owner: "I find sharp turns pretty fun, but I hate standing at lights"),
 sits under the waits slider: 0 to 5 from the ride type's own weight (`dials.ts`
 `SHARP_TURN_WEIGHTS`, `fitSharpTurnWeight`; Road Bike 3x, Tandem and Cargo 2x, others 1x, our defaults,
 unmeasured), so a rider can lower it below the ride type's own, to 0. It weighs the sharp and
@@ -6593,9 +6632,10 @@ and its header). What the panel shows is in `app/`, moved out unchanged:
   Avoid notice, `RouteSummary`, water along the route, Start ride's question),
   `RouteSummary` itself, `RouteActions` (the pinned Download GPX, Copy link, Share and
   Keep for offline) and the `Status` type.
-- `app/Sheets.tsx`: `LayersSheet`, `GpxSheet` and `SettingsSheet`, each in its `SheetFrame`
-  (since the UI-CLEANUP build also the Legend, Suggest, Review, Nearest, Find food and Ride
-  sheets; and `app/Go.tsx`, below).
+- `app/Sheets.tsx`: `LayersSheet`, `SettingsSheet` and `SuggestSheet`, each in its `SheetFrame`: a later part
+  (`app/later.tsx`), its code asked for as soon as the app shows. `app/PopupSheets.tsx`, in the first load, is
+  how App takes them, and has the other sheets (`GpxSheet`, My routes, Nearest, Find food, Edit route, Ride).
+  The route's chart (`ElevationChart.tsx`) is a later part too, and the ride summary comes with Ride mode's code.
 - `lib/layerSection.ts`: `LayerSection`, one Layers section (the owner, 2026-10-12): a row of
   its heading, one switch for the section (Off remembers which layers were on, in
   `routemaker.layerSections`; On brings them back, else all; some on says "Some on") and a
@@ -6685,7 +6725,7 @@ puts it, at most two presses away.
   Plan, Suggest, GPX and an admin's Review on top; a Go sheet's Back reads "Close".
 - **Go's ride type popup**, which Plan's Change button also opens, there with What each does (every type in
   words) in place of Settings (the owner, 2026-12-23 and 2026-12-24; `RideTypePopup.tsx`, loaded on first use with its
-  pictures and styles, in `app/Sheets.tsx` `RideSheet`): the commute types on one screen, More rides
+  pictures and styles, in `app/PopupSheets.tsx` `RideSheet`): the commute types on one screen, More rides
   (Favorites, Mine, Fun and training, Groups and work, search) and Settings (the Ride settings
   screen, with Go starts on). Plan's first view is the nine rides people plan ahead (`PLANNED_RIDES`, our default),
   More rides has the rest, and each tile's (i) opens its weights, a card with a
@@ -6784,7 +6824,9 @@ puts it, at most two presses away.
   stay short.
 - **Ghost bikes** (the owner, 2026-12-26: "Don't drop the ghost bikes, but they should be something other than
   siteseeing"; `lib/ghostBikes.ts`, `app/GhostBikesOverlay.ts`): `amenity-data/ghost-bikes.json`, fetched when the
-  map first reaches zoom 14, in every mode with no switch. The card's title is the person's name where it is known,
+  map first reaches zoom 16, a ride's own zoom, where they show with their names, in every mode with no switch (Stephen,
+  2026-12-31: "They are overpowering the map in many cases. Have them only show at the levels you'd see them labeled,
+  like you would on a ride."; the boundary stones too). The card's title is the person's name where it is known,
   then `a`, a short summary, and `l`, up to three news links (`u` address, `t` title, `p` publisher, `d` date), where
   the file has them; neither while riding, and never Ride here. The nearest two are in Go's tapped-spot list, for a
   screen reader and the keyboard.
@@ -6795,7 +6837,7 @@ puts it, at most two presses away.
   Never in Places to see. The lazy files take nothing from `places.ts` or `waterRestrooms.ts`: that would split App's
   chunk and add 4 KB to the first load.
 - **DC's boundary stones** (the owner, 2026-12-27: "Add all the DC boundary stones, with their own icon. People look
-  for these a lot."; `lib/boundaryStones.ts`, `app/BoundaryStonesOverlay.ts`): all 40 from zoom 12 (our default), in
+  for these a lot."; `lib/boundaryStones.ts`, `app/BoundaryStonesOverlay.ts`): all 40 from zoom 16, with their names, as the ghost bikes, in
   every mode with no switch. The list is kept by hand (docs/SOURCES.md). The card says what stands there, whether it is
   on private ground and where to look; NW 5, which nobody can reach or see, has no Ride here. The place
   search answers from the same list (`core/boundary_stones.py`), since
@@ -6861,7 +6903,7 @@ puts it, at most two presses away.
   climbs list), Stress and facilities (the four quick figures first), Directions, Junctions to
   watch, Other routes, Water and restrooms. Bikeshare's station lists are a "Choose a station"
   fold under Route.
-- **Sheets** (`app/Sheets.tsx`, `lib/sidebar.ts` `PanelView`): the bar is Plan, Layers,
+- **Sheets** (`app/Sheets.tsx`, `app/PopupSheets.tsx`, `lib/sidebar.ts` `PanelView`): the bar is Plan, Layers,
   Suggest, GPX and Settings. Layers holds the switches only, with a Legend button that opens
   the Legend sheet one step in; Suggest says how to suggest from the road panel and opens it
   at the map's center, with DC 311 and an admin's Review; Settings is My Go (Home, one line with
@@ -9214,7 +9256,7 @@ target, the graph and `refine.quiet_cost_per_m`):
   "Graded stress" table above; linear between its columns), 2.2 is
   `refine.QUIET_COST_FACTOR`, and the calm-rate term is the score's above 80. Avoid is LTS
   4 per metre plus its 1,800 s entry charge, as quiet metres at the ride's speed, where the
-  route enters it. On the no-trail graph LTS 4 costs what LTS 3 does (no grading). At the
+  route enters it; each meter of LTS 4.5 and of Avoid costs 5.66 over LTS 4's (`Pricing.lts45_extra`). On the no-trail graph LTS 4 costs what LTS 3 does (no grading). At the
   top of the slider the worth rule stands in: `1 + 5 x w` with no target, `1 + 10 x w`
   with one (`refine.WORTH_UP_TO_TARGET`, 435 "One rule": the answer is fitted to the
   target, so the price of the miles up to it stands) (1 / 2 / 3). At LTS 1-2 the facility class sets it: a path `(1.1 + 0.9u) / 2.2`,
@@ -9388,9 +9430,10 @@ or "Not allowed, military area", and "Room for: About 160 riders a minute" on th
 only); a line with nothing useful is left out, but bike access is always in Details and sources. A nearby
 station's pages follow, then a closed native `<details>` "Details and sources" with every
 section (a heading each, the figures a description list with the source in words), the
-way's OSM id and distance, and the credit; then one **More** button (2026-12-27, the owner:
-"Simplicity should be the default") that shows Add note, Save to Favorites and the action row (441m), links drawn
-as buttons: "Street View" (its privacy note its description) and "Edit in OSM"
+way's OSM id and distance, and the credit; then "Street View" (the owner, 2027-01-01: "It's used quite a lot"; its privacy note its title; both
+junction cards have it too, `streetViewLink`) beside one **More** button (2026-12-27, the owner:
+"Simplicity should be the default") that shows Add note, Save to Favorites and the action row (441m), with a link drawn
+as a button, "Edit in OSM"
 (`https://www.openstreetmap.org/edit?way=ID`, hidden without a way id, its note "Needs an
 OpenStreetMap account. Don't copy from Google Street View."). "Change LTS" is an instance
 admin's button behind More too (StressEditor.tsx; docs/OPERATIONS.md, "Change LTS"); a rider
@@ -9717,7 +9760,7 @@ docs/OPERATIONS.md, "Transit schedule". The design note is plans/v0.6.0-transit-
   one line instead ("No bikes on Metro today (July 4): park at Eastern Market."). Bikeshare +
   🚶🚆🚌 still rides Metro on foot.
 - **Bans by day, hour and direction.** A system's `bike.bans` in systems.json (`core.transit_bans`,
-  whose docstring has the keys; `tests/data/transit_bans.json` has nine agencies' real rules).
+  whose docstring has the keys; `tests/test_transit_bans.py` tries the agencies' real rules).
   Each trip is judged by its own times: "arriving" by when it reaches the first of the stations
   named, "leaving" by when it leaves the last. No system has bans yet.
 - **Departure in the app.**
@@ -10126,6 +10169,38 @@ restated as `routemaker.avoid_junctions.AVOID_JUNCTION_PENALTY_S` and held equal
 - **Bikeshare** (`core.bikeshare.plan`): the ride leg's `avoid_alternate` carries the plan's
   `bikeshare` (`alternate_block`: the same walks and docks, its own ride, total, ride step and
   summary) and the GBFS credit in its `attribution`, so it can be shown in place of the ride.
+
+### LTS 4.5's price over LTS 4
+
+The owner, 2026-12-31: "some intermediate, like 20 or so, with the penalty only on avoid. Right now,
+if there's a 4 and a 4.5 road, it will just pick the shorter one." So 4.5 costs more than LTS 4 by
+the meter and has no entry charge. The rules are in docs/stress/stress-number.md, section 3. The
+search's own info (`refine.refine`, `off_lts45`, not in the answer) says how many stretches of 4.5
+its route rode, how often the router was asked round them, and whether a way was taken.
+
+The detour limit ("Keep 20, limit the detour") is measured from one route for the whole plan
+(`refine.hold_lts45`), not from each pair weighed: pair by pair, a search could add a quarter at
+every step.
+
+Measured on beta's map of 2026-12-27, before the price and with it and the limit (six trips known
+to ride 4.5, `weekday_offpeak`; miles, minutes, then miles of LTS 3, 4 and 4.5). The seven that
+changed of 18:
+
+| Trip | Ride | Before | After |
+|---|---|---|---|
+| Elkton to Newark, DE | Everyday | 9.2 mi, 59 min; 0.78 / 0 / 0.29 | 10.2 mi, 64 min; 2.43 / 0 / 0 |
+| Newport News to Yorktown | Everyday | 17.9 mi, 117 min; 2.73 / 1.16 / 0.97 | 17.9 mi, 119 min; 3.43 / 1.16 / 0.29 |
+| Vineland to Millville | Road Bike | 7.7 mi, 37 min; 0.85 / 0 / 0.60 | 8.4 mi, 40 min; 0.57 / 0.66 / 0 |
+| Newport News to Yorktown | Road Bike | 16.3 mi, 81 min; 3.80 / 0.46 / 2.22, 2 red | 16.7 mi, 80 min; 5.71 / 0.74 / 1.52, 2 red |
+| Vineland to Millville | Direct | 6.4 mi, 38 min; 3.06 / 0 / 0.60 | 6.6 mi, 40 min; 2.85 / 1.21 / 0 |
+| Elkton to Newark, DE | Direct | 8.4 mi, 53 min; 0.83 / 0.09 / 0.66, 1 red | 9.2 mi, 55 min; 4.09 / 0.30 / 0, no red |
+| Virginia Beach to Norfolk | Direct | 22.3 mi, 142 min; 2.67 / 1.64 / 1.31, 2 red | 22.5 mi, 144 min; 2.88 / 1.71 / 1.16, 1 red |
+
+Eleven trips with no 4.5 kept their route on Everyday and Direct. Trailmaxxing kept all six too,
+measured before the limit, which does not touch it.
+
+With no limit, Easton to Cambridge on Everyday went from 20.5 to 36.0 mi to leave 5.1 mi of 4.5, and
+Newport News to Yorktown on Road Bike from 16.3 to 20.8 mi.
 
 ### The answer
 
@@ -10918,7 +10993,7 @@ stops on the server reads `q=` as well: the assistant's `open_link` and a kept s
 
 The owner, 2026-10-27: "have this app compatible with multiple languages", Spanish first; then,
 2026-10-28, all the languages on DC's Language ID poster. English and Spanish cover the whole app.
-The other 19 cover Go and Ride only, and Plan (and Review) stay in English ("planning requires
+The other 25 cover Go and Ride only, and Plan (and Review) stay in English ("planning requires
 nuances that can't be easily done by automatic translation"). PLAN.md, Owner amendments, has the
 decisions.
 
@@ -10937,19 +11012,19 @@ written. Miles come first in every language.
   the first time a rider uses it.
 - The language a page opens in (`startLanguage`): the rider's choice (Settings > Display >
   Language, kept on this device), else the phone's first language the app has, drafts included,
-  else English. A phone in one of the 19 draft languages opens Go and Ride in it with no Settings
+  else English. A phone in one of the draft languages opens Go and Ride in it with no Settings
   step (the owner, 2026-10-29: "It should show it when they open it ... It's best to make things
   easy"); Plan stays in English. Choosing a language reloads the page, because many labels are
   module constants built once at load.
-- Right to left (Arabic, Farsi, Pashto): `markPageLanguage` sets the page's `lang` and `dir`, and
+- Right to left (Arabic, Farsi, Pashto, Urdu): `markPageLanguage` sets the page's `lang` and `dir`, and
   `planLanguageAttributes` marks Plan's containers English and left to right, so they are not
   mirrored. Turn sentences keep left and right as written. A test checks that no catalog swaps
   them.
 - The server's sentences (the route description, hazards, work zones, steep grades, climbs,
   signal cards) come in the request's `lang` (`RouteIn.lang`). `routemaker.lang` has the same `t`,
-  with a list per language: `routemaker.lang_es` and `routemaker.lang_<code>` for the other 19
+  with a list per language: `routemaker.lang_es` and `routemaker.lang_<code>` for the other 25
   (2026-11-18, backlog 2026-11-12 languages item 6; Claude drafts like the app's). A language with
-  no server catalog is answered wholly in English (`speaking`). Transit steps in the 19 are still
+  no server catalog is answered wholly in English (`speaking`). Transit steps in the drafts are still
   worded by the app from the step's fields (`lib/rideTrip.ts stepText`). The app keeps a copy of
   the server's lists (`frontend/src/i18n/server/<code>.ts`, written by `scripts/translation_sheet.py
   sync`, fetched with the catalog) only to read those sentences back to English for the voice on a
@@ -10961,11 +11036,11 @@ written. Miles come first in every language.
 
 **The checks.** `frontend/src/lib/i18n.test.ts`: every phrase the code marks has its Spanish with
 the same `{places}`, every language has every Go and Ride phrase and turn sentence, and Plan is
-marked English for the 19. `frontend/src/lib/i18nLint.test.ts` parses every `.tsx` file and fails
+marked English for the drafts. `frontend/src/lib/i18nLint.test.ts` parses every `.tsx` file and fails
 on English that does not go through `t()`: JSX text, a string child, `aria-label`, `title`,
 `placeholder` or `alt`, or a string passed to `announce`, `setNotice` and the other sayers.
 Something that must stay as written (a brand, a symbol) goes on its `ALLOWED` list with a reason.
-On the server, `tests/test_lang.py` checks the Spanish list, and each of the other 19, against
+On the server, `tests/test_lang.py` checks the Spanish list, and each of the other 25, against
 every phrase the code passes.
 
 **A native speaker's fixes.** `scripts/translation_sheet.py export <code>` writes one CSV per
@@ -10977,8 +11052,15 @@ phrases in `frontend/src/i18n/checked/<code>.json` (the next export marks them) 
 `sync`. From Excel the sheet must be saved as "CSV UTF-8" (the import says so otherwise; a
 semicolon-separated save is read). Review the diff before committing; `tests/test_translation_sheet.py` covers the round trip.
 
+**Plan and the cards: English and Spanish only** (the owner, 2026-12-31, picked "Planner and road cards"). A phrase only
+Plan or a card shows goes through `tEs()` instead of `t()`, with its Spanish in `es.ts`; on the server through
+`lang.es()`, with its Spanish in `routemaker/lang_es_plan.py`. The other languages show the English and need no entry.
+The road and junction cards' answers are put in Spanish at the end (`core/cards_es.py`, asked for with `lang=es`), and
+the server's refusals where the app shows them (`lib/serverSaid.ts`), so what travels and is compared stays English.
+Raters' reasons for a level and agency notices stay as written.
+
 **Adding or changing a phrase.** Write the English through `t()`, add its Spanish to `es.ts`
-(and, for a server sentence, to `lang_es.py` and the other 19 `lang_<code>.py`, then run
+(and, for a server sentence, to `lang_es.py` and the other 25 `lang_<code>.py`, then run
 `scripts/translation_sheet.py sync`), then run the two front-end tests: for a Go or Ride
 phrase they name each catalog that still lacks it. Changing the English of a phrase orphans
 every translation of it, so change all the catalogs in the same commit.

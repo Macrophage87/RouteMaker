@@ -5,14 +5,14 @@ import { stopSignsLayer, useStopSigns, type StopSigns, type StopSignsProps } fro
 
 export { stoneSpotRows as rowsNear } from "../lib/boundaryStones.ts";
 
-/** Our default: they stand a mile apart, about 110 px here. */
-export const STONES_MIN_ZOOM = 12;
+/** With their names, at a ride's own zoom, as the ghost bikes (lib/ghostBikes.ts GHOST_BIKES_MIN_ZOOM; Stephen, 2026-12-31). */
+export const STONES_MIN_ZOOM = 16;
 
 const SIGNS: StopSigns = {
   layer: STONES_LAYER,
   px: STONE_PX,
   minZoom: STONES_MIN_ZOOM,
-  nameMinZoom: 14,
+  nameMinZoom: STONES_MIN_ZOOM,
   geoJson: stonesGeoJson,
   icons: ["stone", "gone"],
   draw: stoneIcon,

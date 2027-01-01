@@ -9,7 +9,7 @@
  * `facility_m`, `intersections`); nothing here asks for more.
  */
 import { formatDistance, formatDistanceOneUnit, formatDuration } from "./format.ts";
-import { t } from "./i18n.ts";
+import { t, tEs } from "./i18n.ts";
 import { junctionCounts } from "./intersectionMarkers.ts";
 import { wholePercents } from "./stressBar.ts";
 import type { RouteResponse } from "./api.ts";
@@ -39,7 +39,7 @@ export interface QuickFigure {
   value: string;
 }
 
-export const NOT_AVAILABLE = "Not available";
+export const NOT_AVAILABLE = tEs("Not available");
 
 function metres(by: Record<string, number | undefined> | undefined, key: string): number {
   const value = by?.[key];
@@ -75,10 +75,10 @@ export function heavyMetres(stress: RouteResponse["stress_m"] | undefined): numb
 export function junctionFigure(intersections: RouteResponse["intersections"] | undefined): string {
   if (intersections == null) return NOT_AVAILABLE;
   const counts = junctionCounts(intersections);
-  if (counts.total === 0) return "None";
+  if (counts.total === 0) return tEs("None");
   const parts: string[] = [];
-  if (counts.red > 0) parts.push(`${counts.red} very high`);
-  if (counts.orange > 0) parts.push(`${counts.orange} higher`);
+  if (counts.red > 0) parts.push(tEs("{count} very high", { count: counts.red }));
+  if (counts.orange > 0) parts.push(tEs("{count} higher", { count: counts.orange }));
   return parts.join(", ");
 }
 
@@ -141,7 +141,7 @@ export function surfaceGlanceParts(spans: RouteResponse["stress_spans"] | undefi
 export const SURFACE_UNKNOWN_SAID = 0.1;
 
 /**
- * Plan's Surface figure (English, as Plan is): "All paved", or "12.1 mi (19.5 km) paved, 1.2 mi (1.9 km) gravel, 0.3 mi
+ * Plan's Surface figure: "All paved", or "12.1 mi (19.5 km) paved, 1.2 mi (1.9 km) gravel, 0.3 mi
  * (0.5 km) dirt", with "; 2.0 mi (3.2 km) not known" where a tenth or more of the route has no surface tag. Untagged
  * sections count as paved below that, as the map draws them; unpaved under UNPAVED_SAID_M is not said.
  */
@@ -154,25 +154,27 @@ export function surfaceFigure(spans: RouteResponse["stress_spans"] | undefined):
   const sayUnknown = s.unknown >= PLAIN_MIN_M && s.unknown / all >= SURFACE_UNKNOWN_SAID;
   const unpavedSaid = rough >= UNPAVED_SAID_M;
   const paved = s.paved + (sayUnknown ? 0 : s.unknown) + (unpavedSaid ? 0 : rough);
-  const tail = sayUnknown ? `; ${formatDistance(s.unknown)} not known` : "";
+  const unknown = sayUnknown ? tEs("{distance} not known", { distance: formatDistance(s.unknown) }) : "";
+  const tail = unknown && `; ${unknown}`;
+  const pavedSaid = tEs("{distance} paved", { distance: formatDistance(paved) });
   if (!unpavedSaid) {
-    if (!sayUnknown) return "All paved";
-    return paved >= PLAIN_MIN_M ? `${formatDistance(paved)} paved${tail}` : `${formatDistance(s.unknown)} not known`;
+    if (!sayUnknown) return tEs("All paved");
+    return paved >= PLAIN_MIN_M ? `${pavedSaid}${tail}` : unknown;
   }
   const parts = [
-    paved >= PLAIN_MIN_M ? `${formatDistance(paved)} paved` : null,
-    s.gravel >= PLAIN_MIN_M ? `${formatDistance(s.gravel)} gravel` : null,
-    s.dirt >= PLAIN_MIN_M ? `${formatDistance(s.dirt)} dirt` : null,
-    s.unpaved >= PLAIN_MIN_M ? `${formatDistance(s.unpaved)} unpaved` : null,
+    paved >= PLAIN_MIN_M ? pavedSaid : null,
+    s.gravel >= PLAIN_MIN_M ? tEs("{distance} gravel", { distance: formatDistance(s.gravel) }) : null,
+    s.dirt >= PLAIN_MIN_M ? tEs("{distance} dirt", { distance: formatDistance(s.dirt) }) : null,
+    s.unpaved >= PLAIN_MIN_M ? tEs("{distance} unpaved", { distance: formatDistance(s.unpaved) }) : null,
   ].filter((part): part is string => part !== null);
-  return parts.length ? parts.join(", ") + tail : tail.slice(2);
+  return parts.length ? parts.join(", ") + tail : unknown;
 }
 
 /** "4 min", "Under 1 min" or "None": the time the route waits at signals and stop signs (`junction_delay_s`, inside the moving time). */
 export function waitFigure(seconds: number | null | undefined): string {
   if (typeof seconds !== "number" || !Number.isFinite(seconds)) return NOT_AVAILABLE;
-  if (seconds <= 0) return "None";
-  return seconds < 30 ? "Under 1 min" : formatDuration(seconds);
+  if (seconds <= 0) return tEs("None");
+  return seconds < 30 ? tEs("Under 1 min") : formatDuration(seconds);
 }
 
 /**
@@ -188,34 +190,34 @@ export function quickFigures(
   const heavy = heavyMetres(route.stress_m);
   const path = metres(route.facility_m, "path");
   return [
-    { key: "calm", label: "Paths and quiet streets", value: calm === null ? NOT_AVAILABLE : `${calm}%` },
+    { key: "calm", label: tEs("Paths and quiet streets"), value: calm === null ? NOT_AVAILABLE : `${calm}%` },
     {
       key: "heavy",
-      label: "Heavy traffic",
-      value: calm === null ? NOT_AVAILABLE : heavy > 0 ? formatDistance(heavy) : "None",
+      label: tEs("Heavy traffic"),
+      value: calm === null ? NOT_AVAILABLE : heavy > 0 ? formatDistance(heavy) : tEs("None"),
     },
-    { key: "junctions", label: "Stressful junctions", value: junctionFigure(route.intersections) },
+    { key: "junctions", label: tEs("Stressful junctions"), value: junctionFigure(route.intersections) },
     {
       key: "path",
-      label: "Off-road path",
-      value: route.facility_m === undefined ? NOT_AVAILABLE : path > 0 ? formatDistance(path) : "None",
+      label: tEs("Off-road path"),
+      value: route.facility_m === undefined ? NOT_AVAILABLE : path > 0 ? formatDistance(path) : tEs("None"),
     },
-    { key: "turns", label: "Turns", value: route.description == null ? NOT_AVAILABLE : turnTotal(route) > 0 ? String(turnTotal(route)) : "None" },
-    { key: "waits", label: "Waiting at lights and stops", value: waitFigure(route.junction_delay_s) },
+    { key: "turns", label: tEs("Turns"), value: route.description == null ? NOT_AVAILABLE : turnTotal(route) > 0 ? String(turnTotal(route)) : tEs("None") },
+    { key: "waits", label: tEs("Waiting at lights and stops"), value: waitFigure(route.junction_delay_s) },
     // Every route's surface (backlog 2026-11-12, Plan item 10: "Is this OK on my road bike?"), by kind where it has
     // unpaved riding; one line, "All paved" on most routes.
-    ...(route.stress_spans?.length ? [{ key: "surface" as const, label: "Surface", value: surfaceFigure(route.stress_spans) }] : []),
+    ...(route.stress_spans?.length ? [{ key: "surface" as const, label: tEs("Surface"), value: surfaceFigure(route.stress_spans) }] : []),
   ];
 }
 
 /** One share as a screen reader hears it: "LTS 1, comfortable for most people: 61 percent". */
 /** A tier's meaning where its own label would read badly after its name ("Avoid, legal, but best avoided"). */
-const SPOKEN_MEANING: Record<string, string> = { "5": "roads best avoided" };
+const SPOKEN_MEANING: Record<string, string> = { "5": tEs("roads best avoided") };
 
 function spokenShare(s: { key?: string; short: string; label?: string; percent: number }): string {
   const own = s.key !== undefined ? SPOKEN_MEANING[s.key] : undefined;
   const meaning = own ? `, ${own}` : s.label ? `, ${s.label.charAt(0).toLowerCase()}${s.label.slice(1)}` : "";
-  return `${s.short}${meaning}: ${s.percent} percent`;
+  return tEs("{share}: {percent} percent", { share: `${s.short}${meaning}`, percent: s.percent });
 }
 
 /**

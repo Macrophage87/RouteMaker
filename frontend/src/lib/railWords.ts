@@ -16,6 +16,12 @@ const SHORT: Partial<Record<Language, Readonly<Record<string, string>>>> = {
   ti: { "Share live": "ብቐጥታ" },
   tr: { Locate: "Konum", "Share live": "Canlı" },
   vi: { "Share live": "Trực tiếp", Detour: "Đi vòng" },
+  tl: { Locate: "Lokasyon" },
+  gu: { Locate: "સ્થાન" },
+  pl: { Locate: "Pozycja" },
+  ne: { Locate: "स्थान", Detour: "घुम्ती" },
+  it: { Detour: "Devia" },
+  ur: { Locate: "لوکیشن" },
 };
 
 export function railWord(english: string, lang: Language = language()): string {

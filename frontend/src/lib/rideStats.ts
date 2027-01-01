@@ -18,6 +18,7 @@
  */
 import { formatClimb, formatDistance, formatDuration, formatSpeed } from "./format.ts";
 import { haversineM, type LonLat } from "./geo.ts";
+import { tEs } from "./i18n.ts";
 import { POOR_FIX_M, isUnnamed, onHalfStep, pointAt, stretchAt, wayRidden, type RideFix, type RideModel, type RideState } from "./navigate.ts";
 import type { RouteProfile } from "./api.ts";
 import type { BarKey, BarMetres } from "./stressBar.ts";
@@ -199,12 +200,12 @@ export interface RideSummaryRow {
 export function summaryRows(stats: RideStats, now: number): RideSummaryRow[] {
   const elapsedS = Math.max(0, (now - stats.startedAt) / 1000);
   const movingS = stats.movingMs / 1000;
-  const rows: RideSummaryRow[] = [{ name: "Distance", value: formatDistance(stats.distanceM) }];
+  const rows: RideSummaryRow[] = [{ name: tEs("Distance"), value: formatDistance(stats.distanceM) }];
   if (movingS >= 30) {
-    rows.push({ name: "Moving time", value: formatDuration(movingS) });
-    rows.push({ name: "Average speed", value: formatSpeed((stats.distanceM / movingS) * 3.6) });
+    rows.push({ name: tEs("Moving time"), value: formatDuration(movingS) });
+    rows.push({ name: tEs("Average speed"), value: formatSpeed((stats.distanceM / movingS) * 3.6) });
   }
-  if (formatDuration(elapsedS) !== formatDuration(movingS) || movingS < 30) rows.push({ name: "Total time", value: formatDuration(elapsedS) });
-  if (Math.round(stats.climbM) >= 1) rows.push({ name: "Climbing", value: formatClimb(stats.climbM) });
+  if (formatDuration(elapsedS) !== formatDuration(movingS) || movingS < 30) rows.push({ name: tEs("Total time"), value: formatDuration(elapsedS) });
+  if (Math.round(stats.climbM) >= 1) rows.push({ name: tEs("Climbing"), value: formatClimb(stats.climbM) });
   return rows;
 }

@@ -13,6 +13,7 @@
  * The hint texts that name Map tools take the state (mapToolsWays) so they stay right when
  * the tools are not on the page.
  */
+import { tEs } from "./i18n.ts";
 
 /**
  * Where the choice is kept: "on" or "off", and only "on" means on. High contrast keeps its own, older key,
@@ -103,15 +104,15 @@ export function writeAccessMode(on: boolean, store: KeyValueStore | null = brows
  */
 export function mapToolsWays(on: boolean, go = false): { addPoint: string; roadAndAdd: string } {
   // Go names the button for what it does there (roadInfo.ts SET_END_AT_CENTRE_LABEL; lib/appMode.ts goTapSetsEnd).
-  const add = go ? "Set destination at map center" : "Add point at map center";
+  const add = go ? tEs("Set destination at map center") : tEs("Add point at map center");
   return on
     ? {
-        addPoint: `use "${add}" in Map tools`,
-        roadAndAdd: `open Map tools (by the map's zoom buttons) for Road info at map center and ${add}`,
+        addPoint: tEs('use "{add}" in Map tools', { add }),
+        roadAndAdd: tEs("open Map tools (by the map's zoom buttons) for Road info at map center and {add}", { add }),
       }
     : {
         // Shown only in the tips, whose own line (ACCESS_HELP) says where the switch is (the spec review's SF4).
-        addPoint: `turn on accessibility mode, then use "${add}" in Map tools`,
-        roadAndAdd: `turn on accessibility mode and open Map tools (by the map's zoom buttons) for Road info at map center and ${add}`,
+        addPoint: tEs('turn on accessibility mode, then use "{add}" in Map tools', { add }),
+        roadAndAdd: tEs("turn on accessibility mode and open Map tools (by the map's zoom buttons) for Road info at map center and {add}", { add }),
       };
 }

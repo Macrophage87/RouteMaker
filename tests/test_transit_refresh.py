@@ -1222,3 +1222,12 @@ def test_the_runbook_lists_every_timetable_host() -> None:
     listed = set(re.findall(r"`([a-z0-9.-]+\.[a-z]+)`", section[: section.index("\n- **")]))
     fetched = [s["feed"] for s in SYSTEMS if not s["feed"].get("by_hand")]
     assert {f["url"].split("/")[2] for f in fetched} <= listed
+
+
+def test_a_zip_that_holds_its_files_in_a_folder_is_read(tmp_path) -> None:
+    # The Staten Island Ferry's: "siferry-gtfs_2026.1/stops.txt".
+    zipped = tmp_path / "ferry.zip"
+    with zipfile.ZipFile(zipped, "w") as out:
+        out.writestr("siferry-gtfs_2026.1/stops.txt", "stop_id,stop_name\nsg,St. George\n")
+    with build.open_feed(zipped) as opened:
+        assert [r["stop_name"] for r in build._rows(opened, "stops.txt")] == ["St. George"]

@@ -126,7 +126,8 @@ class TestPlaces:
         assert described["bikeshare"] == list(areas.values())
         richmond = areas["rva"]
         assert described["rebalance"] == [
-            areas[i] for i in ("cabi", "pogoh", "indego") if i in areas
+            areas[i]
+            for i in ("cabi", "pogoh", "indego", "citibike", "wolfride", "bluebikes", "reddy")
         ]
         assert richmond[0] < -77.436 < richmond[2] and richmond[1] < 37.5407 < richmond[3]
 
@@ -136,9 +137,10 @@ class TestPlaces:
             return {o.id for o in micromobility.OPERATORS if list(o.area) in boxes}
 
         everything = {o.id for o in micromobility.OPERATORS if o.licensed}
-        winter = {"chestertown", "susquecycle", "wyoways", "meadville"}
+        winter = {"chestertown", "susquecycle", "wyoways", "meadville", "wolfride", "mover"}
+        winter |= {"valleybike", "minuteman", "port", "portland", "cdphp", "reddy"}
         assert offered(date(2027, 1, 15)) == everything - winter
-        assert offered(date(2027, 3, 15)) == everything - (winter - {"chestertown"})
+        assert offered(date(2027, 3, 15)) == everything - (winter - {"chestertown", "reddy"})
         assert offered(date(2027, 4, 1)) == everything
 
 

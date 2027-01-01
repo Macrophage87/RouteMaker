@@ -58,7 +58,7 @@ from django.utils import timezone
 
 from pipeline.schema import validate_schema_name
 from routemaker import agency_lts, bike_bans, sidewalks
-from routemaker.stress import NARROW_ROAD_RULE, NARROW_RURAL_ROAD_MPH
+from routemaker.stress import ESTIMATED_RULE, NARROW_ROAD_RULE, NARROW_RURAL_ROAD_MPH
 
 from . import audit, road_names, segment_info, stress_changes, stress_edits
 from .models import AuditLogEntry, Override, ReviewItem, ReviewRuling, StressSuggestion
@@ -1043,6 +1043,7 @@ def rating_sources(
     if (
         formula is None
         and not adjusted
+        and ESTIMATED_RULE not in str(row.get("rule") or "")
         and not str(row.get("rule") or "").startswith(agency_lts.AGENCY_RULE)
     ):
         formula = row.get("step")
@@ -2304,9 +2305,9 @@ def undo(actor, ruling_id: int, *, now: datetime | None = None) -> tuple[ReviewR
     return ruling, generation
 
 
-def _facts_of(schema: str, way: int) -> list[dict]:
-    """The road panel's own rows for a way as `schema` holds it: level and rule, speed, lanes
-    and count with their sources, facility."""
+def _facts_of(schema: str, way: int, level: bool = True) -> list[dict]:
+    """The road panel's own rows for a way as `schema` holds it: level and rule (unless `level`
+    is False), speed, lanes and count with their sources, facility."""
     if not _table_exists(schema):
         return []
     columns = _columns(schema)
@@ -2323,7 +2324,7 @@ def _facts_of(schema: str, way: int) -> list[dict]:
         return []
     row = dict(zip(names, found, strict=True))
     return (
-        segment_info.stress_rows(row)
+        (segment_info.stress_rows(row) if level else [])
         + segment_info.traffic_rows(row)
         + segment_info.riding_rows(row)
     )

@@ -12,7 +12,7 @@
  */
 import { Bullets } from "./bullets.ts";
 import { createElement as h, Fragment, useEffect, useId, useRef, useState, type MouseEvent, type ReactElement, type ReactNode } from "react";
-import { t } from "./i18n.ts";
+import { t, tEs } from "./i18n.ts";
 import { STRESS_ZOOMS } from "./mapStyle.ts";
 import { METRES_PER_MILE, formatDistance } from "./format.ts";
 import {
@@ -55,20 +55,21 @@ import {
 } from "../stressStyle.js";
 import { useHighStressLanes, useMapLevelFilter, useMtbTrails, useStressStyle } from "../useStressStyle.ts";
 import { isPlainClick, rememberPlanForPage, tabSession } from "./signIn.ts";
-import { STEP_WORDS } from "./stepWords.ts";
+import { STEP_WORDS, ratingWords } from "./stepWords.ts";
 
 /**
  * The one phrase for what the map shows zoomed out, wherever the legend says
  * it (review of round 1: it had three names for one thing). Since
  * OWNER-DECISIONS 375, 377 and 378 that is the long-distance ones only: the
  * paths on regional or national bike routes, the long named trails, and the
- * roads closed to cars at set times. It says which, because a rider who cannot
+ * roads closed to cars at set times; and, since 2026-12-31, the country roads (core/stress_tiles.py
+ * rural_roads). It says which, because a rider who cannot
  * see the map cannot tell a trail left out from a trail that is not there
  * (accessibility review SF3, spec review SF2 of ZOOMED-TRAILS).
  */
-export const ZOOMED_OUT =
-  "Zoomed out, only long-distance trails show: regional or national bike routes, long named trails, " +
-  "and roads closed to cars at set times.";
+export const ZOOMED_OUT = tEs(
+  "Zoomed out, only long-distance trails show: regional or national bike routes, long named trails, and roads closed to cars at set times. Country roads: from zoom 10 or 11.",
+);
 
 /**
  * The run a named paved trail needs to show at z11 and at z10, in miles
@@ -86,7 +87,7 @@ export const PAVED_RUN_MI = { 11: 2.5, 10: 5 };
  */
 export const MTB_LEGEND: { short: string; label: string } | null = MTB_TRAILS_ROUTABLE
   ? null
-  : { short: "Unrated", label: "Brown ring. Off-road ride types." };
+  : { short: tEs("Unrated"), label: tEs("Brown ring. Off-road ride types.") };
 
 type MtbLevel = (typeof MTB_LEVELS)[number];
 
@@ -97,10 +98,10 @@ type MtbLevel = (typeof MTB_LEVELS)[number];
  * 2026-12-16: "try using fewer words"): the scale, the pattern, who routes on it.
  */
 export function mtbLevelLegend(shape: MtbLevel): { short: string; label: string } {
-  const who = shape.level <= OFFROAD_MAX_LEVEL ? "Off-road ride types." : "Mountain Bike only.";
+  const who = shape.level <= OFFROAD_MAX_LEVEL ? tEs("Off-road ride types.") : tEs("Mountain Bike only.");
   return {
-    short: `Level ${shape.level} (${shape.name})`,
-    label: `${shape.scale}, ${shape.pattern}. ${who}`,
+    short: tEs("Level {level} ({color})", { level: shape.level, color: tEs(shape.name) }),
+    label: `${tEs(shape.scale)}, ${tEs(shape.pattern)}. ${who}`,
   };
 }
 
@@ -109,12 +110,14 @@ export const OFFROAD_MAX_LEVEL = 1;
 
 /** Where the paths and trails the long-distance rule leaves out come back (STRESS_ZOOMS.quiet). */
 export function everyTrailFrom(quiet: number): string {
-  return `Every other path and trail: from zoom ${quiet}. Mountain-bike trails: from zoom ${MTB_MIN_ZOOM} with their layer on, and at every zoom in Mountain Bike. Tap a trail marker to zoom in.`;
+  return tEs(
+    "Every other path and trail: from zoom {quiet}. Mountain-bike trails: from zoom {mtb} with their layer on, and at every zoom in Mountain Bike. Tap a trail marker to zoom in.",
+    { quiet, mtb: MTB_MIN_ZOOM },
+  );
 }
 
 /** A planned route is drawn whole at every zoom (OWNER-DECISIONS 391). */
-export const ROUTE_AT_EVERY_ZOOM =
-  "Your route shows its busy stretches and junction warnings at every zoom.";
+export const ROUTE_AT_EVERY_ZOOM = tEs("Your route shows its busy stretches and junction warnings at every zoom.");
 
 /**
  * Roads closed to cars (the owner, 2026-09-29: "One note: Car-free roads
@@ -122,15 +125,15 @@ export const ROUTE_AT_EVERY_ZOOM =
  * closed at set times, which follow the ride time chosen ("Path on weekends
  * only").
  */
-export const CAR_FREE_NOTE =
-  "Roads closed to cars show as traffic-free paths. Those closed at set times, such as Sligo Creek Parkway on weekends, " +
-  "do too when that ride time is chosen.";
+export const CAR_FREE_NOTE = tEs(
+  "Roads closed to cars show as traffic-free paths. Those closed at set times, such as Sligo Creek Parkway on weekends, do too when that ride time is chosen.",
+);
 
 /** The notice for the zoom the map is at, when the overlay is shown; null when there is none. */
 export function stressZoomNotice(zoom: number | null, shown: boolean): string | null {
   if (zoom === null || !shown) return null;
-  if (zoom < STRESS_ZOOMS.min) return "Zoom in to see traffic-free paths, trails and traffic stress.";
-  if (zoom < STRESS_ZOOMS.quiet) return `Zoom in for more trails, and traffic stress on every road. ${ZOOMED_OUT}`;
+  if (zoom < STRESS_ZOOMS.min) return tEs("Zoom in to see traffic-free paths, trails and traffic stress.");
+  if (zoom < STRESS_ZOOMS.quiet) return `${tEs("Zoom in for more trails, and traffic stress on every road.")} ${ZOOMED_OUT}`;
   return null;
 }
 
@@ -138,29 +141,38 @@ export function stressZoomNotice(zoom: number | null, shown: boolean): string | 
  * Sidewalks are left to the route (the owner, 2026-11-30: "Sidewalks should generally only be shown when routed on";
  * stressStyle.js hiddenSidewalk).
  */
-export const SIDEWALKS_NOTE = "Most sidewalks: only on a route that rides them, or as the only link between trails.";
+export const SIDEWALKS_NOTE = tEs("Most sidewalks: only on a route that rides them, or as the only link between trails.");
 
 /** The standing note on what is drawn at which zoom. */
 export function stressZoomHint(zoom: number | null): string {
   const { min, quiet } = STRESS_ZOOMS;
-  let text =
-    `${ZOOMED_OUT} Named paved trails: at zoom 11 if ${formatDistance(PAVED_RUN_MI[11] * METRES_PER_MILE)} or longer, farther out if ` +
-    `${formatDistance(PAVED_RUN_MI[10] * METRES_PER_MILE)}. Unpaved ones need a longer run, or a regional bike route. ` +
-    `Below zoom ${LONG_TRAILS_MAX_ZOOM}: only named trails and the main corridors. ${ROUTE_AT_EVERY_ZOOM} ${everyTrailFrom(quiet)} ` +
-    `Busy roads (LTS 3 and up), quiet streets and footways: from zoom ${quiet}, busy roads faint until zoom ${SOLID_MIN_ZOOM}. ` +
-    `In dense cities, zoom ${CITY_LADDER.major}: paths, protected lanes, popular corridors, long calm streets and their links. ` +
-    `In dense cities, zoom ${CITY_LADDER.lane}: streets with painted lanes. In dense cities, zoom ${CITY_LADDER.street}: every other street and path. ${SIDEWALKS_NOTE} ` +
-    `A busy road beside its bike lane or path: from zoom ${BESIDE_ROAD_MIN_ZOOM}, faint. Alleys: from zoom ${ALLEY_MIN_ZOOM}, faint. ` +
-    (accessibilityOn() ? "" : `Bike lane edges and surface marks: from zoom ${FAR_MAX_ZOOM}. `) +
-    `Not marked: expressways and other roads closed to bikes, and streets with no stress rating. ` +
-    `Not drawn: most roads inside cemeteries, parking lots, military bases, airports, secure sites and gated communities. ` +
-    `Below zoom ${min}: nothing.`;
-  if (zoom !== null) text += ` The map is at zoom ${Math.floor(zoom)}.`;
-  return text;
+  const parts = [
+    ZOOMED_OUT,
+    tEs("Named paved trails: at zoom 11 if {short} or longer, farther out if {long}. Unpaved ones need a longer run, or a regional bike route.", {
+      short: formatDistance(PAVED_RUN_MI[11] * METRES_PER_MILE),
+      long: formatDistance(PAVED_RUN_MI[10] * METRES_PER_MILE),
+    }),
+    tEs("Below zoom {zoom}: only named trails and the main corridors.", { zoom: LONG_TRAILS_MAX_ZOOM }),
+    ROUTE_AT_EVERY_ZOOM,
+    everyTrailFrom(quiet),
+    tEs("Other busy roads (LTS 3 and up), quiet streets and footways: from zoom {quiet}, busy roads faint until zoom {solid}.", { quiet, solid: SOLID_MIN_ZOOM }),
+    tEs("In dense cities, zoom {zoom}: paths, protected lanes, popular corridors, long calm streets and their links.", { zoom: CITY_LADDER.major }),
+    tEs("In dense cities, zoom {zoom}: streets with painted lanes.", { zoom: CITY_LADDER.lane }),
+    tEs("In dense cities, zoom {zoom}: every other street and path.", { zoom: CITY_LADDER.street }),
+    SIDEWALKS_NOTE,
+    tEs("A busy road beside its bike lane or path: from zoom {zoom}, faint.", { zoom: BESIDE_ROAD_MIN_ZOOM }),
+    tEs("Alleys: from zoom {zoom}, faint.", { zoom: ALLEY_MIN_ZOOM }),
+    accessibilityOn() ? "" : tEs("Bike lane edges and surface marks: from zoom {zoom}.", { zoom: FAR_MAX_ZOOM }),
+    tEs("Not marked: expressways and other roads closed to bikes, and streets with no stress rating."),
+    tEs("Not drawn: most roads inside cemeteries, parking lots, military bases, airports, secure sites and gated communities."),
+    tEs("Below zoom {zoom}: nothing.", { zoom: min }),
+    zoom === null ? "" : tEs("The map is at zoom {zoom}.", { zoom: Math.floor(zoom) }),
+  ];
+  return parts.filter(Boolean).join(" ");
 }
 
 /** The link text of the disclosure the sidebar's Map layers sheet puts the zoom explanations behind (OWNER-DECISIONS 312). */
-export const ZOOM_LEVELS_LINK = "What each zoom level shows";
+export const ZOOM_LEVELS_LINK = tEs("What each zoom level shows");
 
 export function StressZoomNotes({
   zoom,
@@ -191,8 +203,8 @@ export function StressZoomNotes({
 
 // ---- The legend itself (moved out of App.tsx so a test renders it) ----------
 
-/** The legend's first line: what "LTS" is, said once in plain words (the a11y review's N2), to 4.5 as its rows go (2026-10-30). Not translated, as the rows are not. */
-export const LTS_MEANS = "LTS: Level of Traffic Stress, 1 (calmest) to 4.5. Avoid: legal, best avoided.";
+/** The legend's first line: what "LTS" is, said once in plain words (the a11y review's N2), to 4.5 as its rows go (2026-10-30). */
+export const LTS_MEANS = tEs("LTS: Level of Traffic Stress, 1 (calmest) to 4.5. Avoid: legal, best avoided.");
 
 /**
  * The rider-facing page on how the ratings work (OWNER-DECISIONS 461: "Something that can be
@@ -204,7 +216,7 @@ export const STRESS_PAGE = "/about/stress.html";
  * The link's words, visible and its whole accessible name: no hidden part, which iOS VoiceOver
  * can read as a second swipe stop (the accessibility review's N8).
  */
-export const STRESS_PAGE_TEXT = "How stress ratings work";
+export const STRESS_PAGE_TEXT = tEs("How stress ratings work");
 
 /**
  * The hub of the rider-facing documentation (the owner, 2026-10-19: "a full set of documentation
@@ -243,27 +255,27 @@ export function StressPageLink({ className }: { className?: string }): ReactElem
  * (stress.html's Surface, using.html's Traffic stress; docs/generator/stress.py and using.py), and the road panel names a way's own surface.
  * The unpaved (dirt) row: dirt, grass or another natural surface, or a rutted track.
  */
-export const UNPAVED_LEGEND = "Brown; darker = busier";
+export const UNPAVED_LEGEND = tEs("Brown; darker = busier");
 
 /** The gravel row (the owner, 2026-10-21: "Maybe make natural surface trails brown and gravel grey?"; stressStyle.js GRAVEL_PALETTES). */
-export const GRAVEL_LEGEND = "Grey; darker = busier";
+export const GRAVEL_LEGEND = tEs("Grey; darker = busier");
 
 /**
  * The surface-unknown line's entry (OWNER-DECISIONS 376, A): what it is, in words. A park path or trail away from roads
  * with no surface in OpenStreetMap; one beside a road, or built for bicycles, shows as paved.
  */
-export const UNKNOWN_SURFACE_LEGEND = "Paved or unpaved";
+export const UNKNOWN_SURFACE_LEGEND = tEs("Paved or unpaved");
 
 /**
  * The bike-facility legend's line, with the lane switch's state: painted lanes on LTS 4 and above (Avoid too) are
  * hidden unless "Show bike lanes on high-stress roads" (HIGH_STRESS_LANES_LABEL) is on.
  */
 export function facilityLegendHint(showHighLanes: boolean): string {
-  return showHighLanes ? "" : "Painted lanes on LTS 4+ hidden unless switched on.";
+  return showHighLanes ? "" : tEs("Painted lanes on LTS 4+ hidden unless switched on.");
 }
 
 /** The None row's words: a street with sharrows counts as one with no bike facility. */
-export const NONE_FACILITY_LEGEND = "Mixed traffic, sharrows too";
+export const NONE_FACILITY_LEGEND = tEs("Mixed traffic, sharrows too");
 
 /** The swatch's drawing: its line runs from x 2 for LEGEND_SWATCH_PX. */
 const X1 = 2;
@@ -342,7 +354,7 @@ function SplitSwatch({ tier, widths }: { tier: Tier; widths: Widths }): ReactEle
 }
 
 /** What a half step's row says besides its words: the map shows it from street level only (below, as its level). */
-export const HALF_STEP_ZOOM_NOTE = `Half steps from zoom ${HALF_STEP_MIN_ZOOM}; further out, as the level below.`;
+export const HALF_STEP_ZOOM_NOTE = tEs("Half steps from zoom {zoom}; further out, as the level below.", { zoom: HALF_STEP_MIN_ZOOM });
 
 /**
  * The unpaved swatch (OWNER-DECISIONS 302): the brown ramp, light to dark, one
@@ -622,9 +634,9 @@ export const GO_KEY_HINT = t("Tap to fade or show; hold to show only that one");
 export const GO_KEY_SHOW_ALL = t("Show all");
 /** The toggles' keyboard way to show only one, in their accessible description. */
 export const GO_KEY_KEYS = t("Shift+Enter shows only this one");
-/** Plan's hint over its legend (Plan is in English). */
-export const PLAN_KEY_HINT = "Tap to fade; hold or Ctrl-click to show only one.";
-export const PLAN_KEY_KEYS = "Shift+Enter shows only this one.";
+/** Plan's hint over its legend. */
+export const PLAN_KEY_HINT = tEs("Tap to fade; hold or Ctrl-click to show only one.");
+export const PLAN_KEY_KEYS = tEs("Shift+Enter shows only this one.");
 
 /**
  * The id of a key's keyboard words, each of its toggles' accessible description (aria-describedby). The visible
@@ -661,7 +673,7 @@ function toggle(faded: ReturnType<typeof useMapLevelFilter>, group: Group, keys:
  * group (`name`, visually hidden), as a key can have several. It moves the focus to the group's first toggle, as it
  * goes itself once pressed.
  */
-function ShowAll({ groups, name, label = "Show all" }: { groups: readonly Group[]; name: string; label?: string }): ReactElement | null {
+function ShowAll({ groups, name, label = tEs("Show all") }: { groups: readonly Group[]; name: string; label?: string }): ReactElement | null {
   const state = useMapLevelFilter();
   if (!groups.some((group) => anyFaded(group, state))) return null;
   const reset = (event: MouseEvent<HTMLButtonElement>) => {
@@ -714,7 +726,7 @@ function mtbRows(faded: ReturnType<typeof useMapLevelFilter>, describedBy: strin
 }
 
 /** The mountain-bike key's box heading. */
-export const MTB_KEY_TITLE = "Mountain-bike difficulty";
+export const MTB_KEY_TITLE = tEs("Mountain-bike difficulty");
 
 /**
  * The mountain-bike trails' key, under their switch in Layers' Trails and terrain section, in every ride type
@@ -728,7 +740,7 @@ export function MtbTrailLegend(): ReactElement | null {
   const faded = useMapLevelFilter();
   const id = useId();
   if (!MTB_LEGEND || !on) return null;
-  // In Go's Layers too, so its one hint line is Go's own, translated (GO_KEY_HINT); Plan shows it in English.
+  // In Go's Layers too, so its one hint line is Go's own (GO_KEY_HINT).
   return h(
     "div",
     { className: "mtb-trail-legend" },
@@ -777,19 +789,19 @@ export function StressLegend({
     // the half step above it (2026-10-30: half steps in colours of their own), each a toggle of its own.
     legendGroup(
       id,
-      "Stress level",
+      tEs("Stress level"),
       "levels",
       tiers.flatMap((tier, i) => [
-        levelRow(tier.tier, h(TierSwatch, { tier, widths: widths.tiers[i] }), tier.short, tier.label),
-        ...(tier.tier < 5 ? [levelRow(tier.tier + 0.5, h(HalfStepSwatch, { tier, widths: widths.tiers[i] }), `LTS ${tier.tier + 0.5}`, STEP_WORDS[String(tier.tier + 0.5)], "half-step-row")] : []),
+        levelRow(tier.tier, h(TierSwatch, { tier, widths: widths.tiers[i] }), tier.short, ratingWords(tier.label)),
+        ...(tier.tier < 5 ? [levelRow(tier.tier + 0.5, h(HalfStepSwatch, { tier, widths: widths.tiers[i] }), `LTS ${tier.tier + 0.5}`, ratingWords(STEP_WORDS[String(tier.tier + 0.5)]), "half-step-row")] : []),
       ]),
       { after: h("p", { className: "hint" }, HALF_STEP_ZOOM_NOTE) },
     ),
-    legendGroup(id, "Surface", "surfaces", [
-      toggle(faded, "surfaces", "paved", lts1, "Paved", "Paved", describedBy),
-      toggle(faded, "surfaces", "gravel", h(UnpavedSwatch, { tiers, widths: widths.tiers[0], gravel: true }), "Gravel", GRAVEL_LEGEND, describedBy),
-      toggle(faded, "surfaces", "dirt", h(UnpavedSwatch, { tiers, widths: widths.tiers[0] }), "Dirt", UNPAVED_LEGEND, describedBy),
-      toggle(faded, "surfaces", "unknown", h(UnknownSurfaceSwatch, { tier: tiers[0], widths: widths.tiers[0] }), "Surface unknown", UNKNOWN_SURFACE_LEGEND, describedBy),
+    legendGroup(id, tEs("Surface"), "surfaces", [
+      toggle(faded, "surfaces", "paved", lts1, tEs("Paved"), tEs("Paved"), describedBy),
+      toggle(faded, "surfaces", "gravel", h(UnpavedSwatch, { tiers, widths: widths.tiers[0], gravel: true }), tEs("Gravel"), GRAVEL_LEGEND, describedBy),
+      toggle(faded, "surfaces", "dirt", h(UnpavedSwatch, { tiers, widths: widths.tiers[0] }), tEs("Dirt"), UNPAVED_LEGEND, describedBy),
+      toggle(faded, "surfaces", "unknown", h(UnknownSurfaceSwatch, { tier: tiers[0], widths: widths.tiers[0] }), tEs("Surface unknown"), UNKNOWN_SURFACE_LEGEND, describedBy),
       // The mountain-bike trails' rows (452a, 456) are in their own key, under their switch in Trails and terrain
       // (MtbTrailLegend), once in Layers.
     ]),
@@ -798,14 +810,14 @@ export function StressLegend({
     (facilities.size > 0 || faded.facilities.length > 0) &&
       legendGroup(
         id,
-        "Bike infrastructure",
+        tEs("Bike infrastructure"),
         "facilities",
         [
           ...FACILITIES.filter((facility) => facilities.has(facility.facility) || faded.facilities.includes(facility.facility)).map((facility) =>
-            toggle(faded, "facilities", facility.facility, h(FacilitySwatch, { facility, rails: widths.rails[facility.facility], casing: widths.facilityCasing, zoom }), facility.short, facility.label, describedBy),
+            toggle(faded, "facilities", facility.facility, h(FacilitySwatch, { facility, rails: widths.rails[facility.facility], casing: widths.facilityCasing, zoom }), tEs(facility.short), tEs(facility.label), describedBy),
           ),
           // Sharrows are no facility: said in the row, not a note of its own.
-          toggle(faded, "facilities", "none", lts1, "None", NONE_FACILITY_LEGEND, describedBy),
+          toggle(faded, "facilities", "none", lts1, tEs("None"), NONE_FACILITY_LEGEND, describedBy),
         ],
         { before: facilityLegendHint(showHighLanes) ? h("p", { className: "hint" }, facilityLegendHint(showHighLanes)) : undefined },
       ),
@@ -889,16 +901,19 @@ export function GoMapKey({ stations, stationColours, levels = true, zoom = null 
 }
 
 /** The map key's heading and its hint (the owner, 2026-10-19). */
-export const MTB_MAP_KEY_TITLE = "Mountain-bike trails";
-export const MTB_MAP_KEY_HINT = "Tap a trail for details";
+export const MTB_MAP_KEY_TITLE = tEs("Mountain-bike trails");
+export const MTB_MAP_KEY_HINT = tEs("Tap a trail for details");
 /** The yellow edge's words in both keys (stressStyle.js MTB_ATV_EDGE; the owner, 2026-12-26). */
-export const MTB_ATV_KEY = "Shared with ATVs";
+export const MTB_ATV_KEY = tEs("Shared with ATVs");
 
 /** The key's short names: the level and its colour, as the legend's rows and the road panel say it. */
 export function mtbMapKeyRows(): { key: string; name: string }[] {
   return [
-    { key: "unrated", name: "Unrated" },
-    ...MTB_LEVELS.map((l) => ({ key: String(l.level), name: `${l.level} ${l.name[0].toUpperCase()}${l.name.slice(1)}` })),
+    { key: "unrated", name: tEs("Unrated") },
+    ...MTB_LEVELS.map((l) => {
+      const color = tEs(l.name);
+      return { key: String(l.level), name: `${l.level} ${color[0].toUpperCase()}${color.slice(1)}` };
+    }),
     { key: "atv", name: MTB_ATV_KEY },
   ];
 }
@@ -917,7 +932,7 @@ export function MtbMapKey({ drawn }: { drawn: boolean }): ReactElement | null {
   const rows = mtbMapKeyRows();
   return h(
     "section",
-    { className: "mtb-map-key", "aria-label": MTB_MAP_KEY_TITLE + " key" },
+    { className: "mtb-map-key", "aria-label": tEs("Mountain-bike trails key") },
     h("p", { className: "mtb-map-key-title", "aria-hidden": "true" }, MTB_MAP_KEY_TITLE),
     h(
       "ul",

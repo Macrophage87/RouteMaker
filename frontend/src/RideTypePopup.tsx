@@ -10,7 +10,7 @@
  * plan ahead, the commute types a tap away under More rides (Stephen, 2026-12-28: "put the common planned riding types
  * front and center, but allow all of them"), and each tile has an (i) with what it weighs (RideTypeAbout).
  *
- * Loaded on first use (app/Sheets.tsx RideSheet, RideTypePicker.tsx), with its pictures and styles.
+ * Loaded on first use (app/PopupSheets.tsx RideSheet, RideTypePicker.tsx), with its pictures and styles.
  */
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Icon } from "./Icon.tsx";
@@ -20,11 +20,14 @@ import { FavoriteStar, toggleFromPicker, useFavoriteRides } from "./lib/favorite
 import { t } from "./lib/i18n.ts";
 import { forgetRemovedOwn, matchingOwn, ownSetup, removeOwn, requestCreate, undoRemoveOwn, useOwnRideTypes, useRemovedOwn, type OwnRideType } from "./lib/ownRideTypes.ts";
 import { PresetName } from "./lib/presetName.ts";
-import { onFoot, presetLabel, presetSaid, presetSummary, rideIdOf, rideOption, runs, type PresetId, type RideId } from "./lib/presets.ts";
+import { onFoot, partsOf, presetLabel, presetSaid, presetSummary, rideIdOf, rideOption, runs, RIDES, type PresetId, type RideId } from "./lib/presets.ts";
 import { offered, useRidePlaces } from "./lib/ridePlaces.ts";
 import { filterRideGroups, RideTypeSearch } from "./lib/rideTypeGroups.ts";
 import { canAddTrails, rideFactors, rideSpecials, rideWays, wayName, type Way } from "./lib/ridePriorities.ts";
 import { sign } from "./lib/stressLegend.ts";
+import type { GraphId } from "./lib/rideFigures.ts";
+import { RideTypeCompare, type CompareOption } from "./RideTypeCompare.tsx";
+import { adjustable, RideSettingGraph, SeekClimbs } from "./RideTypeGraph.tsx";
 import { InfoLines } from "./SettingRow.tsx";
 import { planScoped } from "./lib/planScope.ts";
 import { GoStartsOn, ownSummary, RideTypeCards, type GoDefault } from "./lib/rideTypeCards.ts";
@@ -60,6 +63,14 @@ const keyOf = (choice: Choice) => (choice.own ? `own:${choice.own.id}` : choice.
 
 /** A tile's name in words. */
 const saidOf = (choice: Choice) => (choice.own ? choice.own.name : choice.people ? CARRYINGS.find((load) => load.id === "people")!.label : (WITH_TRANSIT[choice.id]?.().said ?? presetSaid(choice.id)));
+
+/** Compare is for ride types with the same settings: not a walk's or a run's. */
+const comparable = (preset: PresetId) => !onFoot(preset) && !runs(preset);
+/** The rider's own ride types, then every other. */
+const compareOptions = (own: readonly OwnRideType[]): CompareOption[] =>
+  [...own.map((one): Choice => ({ own: one, id: ownSetup(one).preset })), ...RIDES.map(({ id }): Choice => ({ id })), { id: "cargo", people: true } as Choice]
+    .filter(({ id }) => comparable(partsOf(id).preset))
+    .map((choice) => ({ key: keyOf(choice), name: saidOf(choice), choice }));
 
 /** How many of `n` tiles sit two across, for no gap in the rows of three. */
 const halvesOf = (n: number) => (n % 3 === 0 ? 0 : n % 3 === 2 ? 2 : 4);
@@ -97,6 +108,8 @@ export interface RideTypePopupProps {
   plan?: PlanParts;
 }
 
+export type Deeper = GraphId | "compare";
+
 export interface PlanParts {
   /** What each ride type does shows, in place of the tiles. */
   info: boolean;
@@ -104,8 +117,14 @@ export interface PlanParts {
   /** The tile whose (i) is open: what it weighs shows, in place of the tiles. */
   asked: Choice | null;
   onAsk: (choice: Choice | null, said?: string) => void;
-  /** The ride type and dials that Use this would give. */
+  /** A setting's graph or Compare shows, in place of what it weighs. */
+  deeper: Deeper | null;
+  onDeeper: (deeper: Deeper, title: string) => void;
+  /** The ride type and dials that Use this would give: the one in use as the rider has it set, and what was moved over a graph. */
   setupOf: (choice: Choice) => { preset: PresetId; dials: Dials };
+  /** A setting of the ride type asked about, moved over its graph. */
+  onDials: (dials: Dials) => void;
+  onUse: (choice: Choice) => void;
   /** Change settings: picks it, and opens Ride settings on it. */
   onAdjust: (choice: Choice) => void;
   onPassengers: () => void;
@@ -215,19 +234,58 @@ export const RideTypePopup = planScoped(function RideTypePopup({ preset, dials, 
     </div>
   );
 
+  // Back from a graph or Compare: the focus to the button that opened it.
+  const deeper = plan?.deeper ?? null;
+  const lastDeeper = useRef<Deeper | null>(null);
+  useEffect(() => {
+    if (!deeper && asked && lastDeeper.current) document.getElementById(`ride-deeper-${lastDeeper.current}`)?.focus();
+    lastDeeper.current = deeper;
+  }, [deeper, asked]);
+
   if (plan?.asked) {
     const choice = plan.asked;
     const setup = plan.setupOf(choice);
+    if (deeper === "compare") {
+      const key = keyOf(choice);
+      return (
+        <div className="ride-popup">
+          <RideTypeCompare options={compareOptions(own)} start={[key, key !== inUse && comparable(preset) ? inUse : key === "road-bike" ? "default" : "road-bike"]} setupOf={plan.setupOf} onUse={plan.onUse} />
+        </div>
+      );
+    }
+    if (deeper) {
+      return (
+        <div className="ride-popup">
+          {deeper === "hills" && rideFactors(setup.preset, setup.dials).some((one) => one.climbs) ? (
+            <SeekClimbs dials={setup.dials} onDials={plan.onDials} />
+          ) : (
+            <RideSettingGraph key={deeper} graph={deeper} ride={{ name: saidOf(choice), ...setup }} onDials={plan.onDials} />
+          )}
+          {adjustable(deeper, setup.preset, setup.dials) && (
+            <div className="ride-about-foot">
+              <button type="button" className="ride-about-use" onClick={() => plan.onUse(choice)}>
+                {t("Use this")}
+              </button>
+            </div>
+          )}
+        </div>
+      );
+    }
     return (
       <div className="ride-popup">
-        <RideTypeAbout choice={choice} {...setup} />
+        <RideTypeAbout choice={choice} {...setup} onGraph={plan.onDeeper} />
         <div className="ride-about-foot">
-          <button type="button" className="ride-about-use" onClick={() => (choice.own ? onPickOwn(choice.own) : choice.people ? plan.onPassengers() : onPick(choice.id))}>
+          <button type="button" className="ride-about-use" onClick={() => plan.onUse(choice)}>
             {t("Use this")}
           </button>
           <button type="button" onClick={() => plan.onAsk(null)}>
             {t("Back")}
           </button>
+          {comparable(setup.preset) && (
+            <button type="button" id="ride-deeper-compare" className="ride-compare-open" onClick={() => plan.onDeeper("compare", t("Compare ride types"))}>
+              {t("Compare")}
+            </button>
+          )}
           {!onFoot(setup.preset) && (
             <button type="button" onClick={() => plan.onAdjust(choice)}>
               {t("Change settings")}
@@ -360,7 +418,7 @@ function WayIcon({ way }: { way: Way }) {
 }
 
 /** What a ride type weighs, a card per factor, and what it does besides (lib/ridePriorities.ts). */
-const RideTypeAbout = planScoped(function RideTypeAbout({ choice, preset, dials }: { choice: Choice; preset: PresetId; dials: Dials }) {
+const RideTypeAbout = planScoped(function RideTypeAbout({ choice, preset, dials, onGraph }: { choice: Choice; preset: PresetId; dials: Dials; onGraph: PlanParts["onDeeper"] }) {
   const factors = rideFactors(preset, dials);
   const specials = rideSpecials(preset, dials);
   const ways = rideWays(preset, dials);
@@ -386,14 +444,19 @@ const RideTypeAbout = planScoped(function RideTypeAbout({ choice, preset, dials 
       )}
       {factors.length > 0 && (
         <ul role="list" className="ride-factors" aria-label={t("What it weighs")}>
-          {factors.map(({ name, value, share, line, climbs }) => (
-            <li key={name} className={climbs && "ride-factor-climbs"}>
+          {factors.map(({ id, graph, name, value, share, line, climbs }) => (
+            <li key={name} className={climbs ? "ride-factor-climbs graphed" : graph && "graphed"}>
               <strong>{name}</strong>
               {value && <span className="ride-factor-value">{value}</span>}
               <span className="ride-factor-bar" aria-hidden="true">
                 <i style={{ width: `${share * 100}%` }} />
               </span>
               <span className="hint">{line}</span>
+              {(graph || climbs) && (
+                <button type="button" id={`ride-deeper-${id}`} className="info-tip" aria-label={t("About {about}", { about: name })} onClick={() => onGraph(id as GraphId, value && !adjustable(id as GraphId, preset, dials) ? `${name}: ${value}` : name)}>
+                  <Icon name="info" size={18} />
+                </button>
+              )}
             </li>
           ))}
         </ul>
