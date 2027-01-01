@@ -1559,7 +1559,8 @@ cold alone.</p>
 <figcaption>Ice prices by level, and how a rider's report fades (our defaults, unmeasured {c("rm_ice")}).</figcaption>
 </figure><h3>Levels</h3>
 <p>A plan is for ice when the ride's weather says ice or snow is possible, likely or expected, or riders reported
-snow or ice on the route today or yesterday {c("rm_ice")}. Then steep descents (past 5%) and bridges of 33 ft [10 m]
+snow or ice on the route today or yesterday {c("rm_ice")}. In Plan, a route of about 10 miles (16 km) or more asks
+before it starts, and is not planned again for ice found later unless you ask on the card. Then steep descents (past 5%) and bridges of 33 ft [10 m]
 or more cost more, a descent more the steeper it is, up to four times as much at 11% and beyond.</p>
 <div class="table-wrap" tabindex="0" role="region" aria-label="Ice levels">
 <table>

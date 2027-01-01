@@ -113,7 +113,7 @@ def test_the_only_published_port_is_the_apis_on_loopback(rendered: dict) -> None
 
 
 @needs_docker
-def test_the_resident_total_is_about_11_36_gib_and_the_peak_counts_the_one_shot() -> None:
+def test_the_resident_total_is_about_10_87_gib_and_the_peak_counts_the_one_shot() -> None:
     # With the two trail routers (the owner, 2026-10-20: "Both, raise limit to 7.1 GB") and the
     # worker at 512M for the pre-draw (2026-10-25, ceiling 7.35 GiB), and the api workers'
     # shared answer cache at 24M (audit S14; the owner, 2026-10-27, "about 16 MB"), and the
@@ -125,14 +125,15 @@ def test_the_resident_total_is_about_11_36_gib_and_the_peak_counts_the_one_shot(
     # to 9.9 GiB"): the standard router 1280M, Road Bike's 600M, memcached 64M; and the worker
     # at 768M under 10.15 GiB (the owner's choice 2026-12-23, "Raise ceiling to 10.15 GiB"), and
     # the standard router at 2560M under 11.4 GiB (his choice 2026-12-30), whose 1280M more is for
-    # its map file's pages and left out of the startup peak.
+    # its map file's pages and left out of the startup peak. Photon's 800M (1300M until v0.56.0)
+    # took 500M off.
     services = beta.render(offroad=True)["services"]
-    assert beta.resident_bytes(services) == 11628 * 1024**2  # compose.beta.yaml's header
+    assert beta.resident_bytes(services) == 11128 * 1024**2  # compose.beta.yaml's header
     assert (
-        beta.peak_bytes(services) == (11628 + 256) * 1024**2
+        beta.peak_bytes(services) == (11128 + 256) * 1024**2
     )  # plus migrate, the largest one-shot
     assert beta.map_room_bytes(services) == 1280 * 1024**2
-    assert round(11628 / 1024, 2) == 11.36 and round(11.3 - 10604 / 1024, 2) == 0.94
+    assert round(11128 / 1024, 2) == 10.87 and round(11.3 - 10104 / 1024, 2) == 1.43
     assert beta.resident_bytes(services) / 1024**3 <= beta.MAX_RESIDENT_GB
     assert not any(
         "resident total" in p or "startup peak" in p for p in beta.check({"services": services})
@@ -263,13 +264,31 @@ def test_photons_command_differs_from_the_base_only_in_the_jvm_flags() -> None:
     heap = re.compile(r"-Xm[sx][0-9]+[mg]")
     extra = " -XX:MaxDirectMemorySize=192m -XX:+ExitOnOutOfMemoryError"
     assert extra in mine[2]
-    assert heap.sub("-XmX", base[2]) == heap.sub("-XmX", mine[2].replace(extra, ""))
-    assert heap.findall(mine[2]) == ["-Xms512m", "-Xmx896m"]
+    mine_as_run = mine[2].replace("${BETA_PHOTON_HEAP:-384m}", "384m")
+    assert heap.sub("-XmX", base[2]) == heap.sub("-XmX", mine_as_run.replace(extra, ""))
+    assert heap.findall(mine_as_run) == ["-Xms128m", "-Xmx384m"]
 
 
 def test_photons_heap_direct_buffers_and_native_rest_fit_its_cap() -> None:
-    cap_mb = beta.parse_bytes(OVERLAY["services"]["photon"]["memswap_limit"]) / 1024**2
-    assert 896 + 192 + beta.PHOTON_OTHER_NATIVE_MB <= cap_mb == 1300
+    assert OVERLAY["services"]["photon"]["memswap_limit"] == "${BETA_PHOTON_MEMORY:-800M}"
+    assert 384 + 192 + beta.PHOTON_OTHER_NATIVE_MB <= 800
+
+
+@needs_docker
+@pytest.mark.parametrize(
+    ("heap", "memory", "ok"), [("896m", "1300M", True), ("896m", "800M", False)]
+)
+def test_photons_heap_is_raised_in_dot_env_and_the_gate_checks_it(
+    monkeypatch: pytest.MonkeyPatch, heap: str, memory: str, ok: bool
+) -> None:
+    """A larger area's index may want more: both lines in .env, no release."""
+    monkeypatch.setitem(beta.DUMMY_ENV, "BETA_PHOTON_HEAP", heap)
+    monkeypatch.setitem(beta.DUMMY_ENV, "BETA_PHOTON_MEMORY", memory)
+    found = beta.check(beta.render(offroad=True))
+    assert beta.parse_bytes(beta.render()["services"]["photon"]["memswap_limit"]) == (
+        beta.parse_bytes(memory)
+    )
+    assert (not any(p.startswith("photon:") for p in found)) is ok, found
 
 
 def test_every_overridden_service_exists_in_the_base() -> None:
@@ -531,7 +550,7 @@ def test_the_memory_constants_are_the_reviewed_figures() -> None:
     assert beta.HOST_AVAILABLE_GB == 11.3
     # The owner's choice 2026-12-23, "Raise ceiling to 10.15 GiB" (9.9 GiB from 2026-12-13), for
     # the worker at 768M; then 11.4 GiB, his choice 2026-12-30, for the standard router at 2560M:
-    # 11628 MiB = 11.355 GiB resident.
+    # 11628 MiB = 11.355 GiB resident then, 11128 since Photon's cap came down (v0.56.0).
     assert beta.MAX_RESIDENT_GB == 11.4
     assert beta.STANDARD_WITHOUT_MAP_ROOM_MB == 1280
     assert beta.PEAK_MARGIN_GB == 0.39
@@ -3002,7 +3021,7 @@ def test_the_runbook_records_the_servers_facts_and_checks_them_read_only() -> No
     a variable and its address is checked live, never written down."""
     step1 = RUNBOOK[RUNBOOK.index("## 1. Prerequisites") : RUNBOOK.index("## 2. Get the code")]
     assert "export RM_SSH_HOST=<" in RUNBOOK[: RUNBOOK.index("## 1. Prerequisites")]
-    for fact in ('ssh "$RM_SSH_HOST"', "`nofail`", "root disk", "11004 MiB", "x86_64"):
+    for fact in ('ssh "$RM_SSH_HOST"', "`nofail`", "root disk", "10504 MiB", "x86_64"):
         assert fact in step1, fact
     assert "https://api.ipify.org" in step1 and "getent ahostsv4 beta.example.org" in step1
     assert '[ -n "$dns" ] && [ -n "$me" ] && [ "$dns" = "$me" ]' in step1  # re-check ops SF-A
@@ -3371,9 +3390,9 @@ def test_the_certificate_paths_and_the_checkout_come_from_the_vars_file() -> Non
 
 
 def test_the_runbook_states_the_budget_in_both_units() -> None:
-    """Re-check 2 ops NIT-5: 11628 MiB is 11.36 GiB, and the two are written together."""
-    assert round(11628 / 1024, 2) == 11.36 and round(10604 / 1024, 2) == 10.36
-    assert "11628 MiB = 11.36 GiB" in RUNBOOK and "10604 MiB = 10.36 GiB" in RUNBOOK
+    """Re-check 2 ops NIT-5: 11128 MiB is 10.87 GiB, and the two are written together."""
+    assert round(11128 / 1024, 2) == 10.87 and round(10104 / 1024, 2) == 9.87
+    assert "11128 MiB = 10.87 GiB" in RUNBOOK and "10104 MiB = 9.87 GiB" in RUNBOOK
 
 
 @needs_sh
