@@ -291,7 +291,7 @@ export const SERVER: Readonly<Record<string, string>> = {
   "E-bikes up to 55 lb (25 kg) only.": "শুধু 55 lb (25 kg) পর্যন্ত ই-বাইক।",
   "E-bikes up to 750 W and 28 mph (45 km/h), UL-listed battery only.": "শুধু 750 W ও 28 mph (45 km/h) পর্যন্ত ই-বাইক, UL-অনুমোদিত ব্যাটারিসহ।",
   "Call first about an e-bike.": "ই-বাইকের জন্য আগে ফোন করুন।",
-  "E-bikes cost $35.": "ই-বাইকের ভাড়া $35।",
+  "E-bikes cost $35.": "ই-বাইক নিতে $35 লাগে।",
   "E-bikes only if they fit the rack.": "শুধু র‍্যাকে আঁটে এমন ই-বাইক।",
   "E-bikes only if they fit the rack without a strap.": "শুধু ফিতা ছাড়াই র‍্যাকে আঁটে এমন ই-বাইক।",
   "E-bikes ride powered off, battery secured.": "ই-বাইক বন্ধ রাখুন, ব্যাটারি ভালোভাবে আটকানো থাকতে হবে।",

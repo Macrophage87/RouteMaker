@@ -291,7 +291,7 @@ export const SERVER: Readonly<Record<string, string>> = {
   "E-bikes up to 55 lb (25 kg) only.": "یوازې تر 55 lb (25 kg) پورې برېښنايي بایسکل.",
   "E-bikes up to 750 W and 28 mph (45 km/h), UL-listed battery only.": "یوازې تر 750 W او 28 mph (45 km/h) پورې برېښنايي بایسکل، د UL تصدیق شوې بټرۍ سره.",
   "Call first about an e-bike.": "د برېښنايي بایسکل لپاره لومړی زنګ ووهئ.",
-  "E-bikes cost $35.": "د برېښنايي بایسکل بیه $35 ده.",
+  "E-bikes cost $35.": "د برېښنايي بایسکل د وړلو فیس $35 دی.",
   "E-bikes only if they fit the rack.": "برېښنايي بایسکل یوازې که په ریک کې ځای شي.",
   "E-bikes only if they fit the rack without a strap.": "برېښنايي بایسکل یوازې که پرته له تسمې په ریک کې ځای شي.",
   "E-bikes ride powered off, battery secured.": "برېښنايي بایسکل باید بند وي او بټرۍ یې ټینګه وي.",
