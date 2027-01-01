@@ -537,13 +537,13 @@ export function surfaceView(preset: PresetId, dials: Dials): SurfaceView | null 
 }
 
 /** Mountain Bike's hardest trail, on Plan's main page (DialsPanel.tsx RideTypeSettings). */
-export const HARDEST_TRAIL_LABEL = (): string => t("Hardest trail level");
+export const HARDEST_TRAIL_LABEL = (): string => t("Hardest trail");
 /** The (i) button's subject, in English: InfoButton words it in the page's language. */
-export const HARDEST_TRAIL_ABOUT = "hardest trail level";
+export const HARDEST_TRAIL_ABOUT = "hardest trail";
 
 /**
  * Surface's trail choices by their level alone ("Level 2 (blue)"), which fits a phone's line. A ride set to no trails
- * in Ride settings (Paved only, or Keep to roads) keeps that as the choice shown.
+ * in Ride settings' Surface (Paved only) keeps that as the choice shown.
  */
 export function hardestTrailView(surface: SurfaceView | null): SurfaceView | null {
   if (!surface) return null;

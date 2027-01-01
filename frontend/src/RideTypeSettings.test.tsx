@@ -46,7 +46,7 @@ test("a target the planner cannot take is said in words under the field, and not
 test("Mountain Bike's hardest trail is on the page; lowering it says what it did to the preferred level", async () => {
   const { seen, onPage } = await plan("mountain-bike");
   const select = onPage<HTMLSelectElement>("select")[0];
-  assert.equal(select.labels?.[0]?.querySelector(".setting-name")?.textContent, "Hardest trail level");
+  assert.equal(select.labels?.[0]?.querySelector(".setting-name")?.textContent, "Hardest trail");
   assert.deepEqual([...select.options].map((option) => option.textContent), ["Level 1 (green)", "Level 2 (blue)", "Level 3 (black)", "Level 4 (red)"]);
   assert.equal(select.selectedOptions[0].textContent, "Level 2 (blue)");
   await choose(select, "mtb-4");
@@ -56,10 +56,18 @@ test("Mountain Bike's hardest trail is on the page; lowering it says what it did
   assert.match(onPage('[role="status"]')[0].textContent ?? "", /^Preferred trail level lowered to level 1/);
 });
 
-test("Mountain Bike kept off trails in Ride settings says so, not a trail level", async () => {
-  const { onPage } = await plan("mountain-bike", { ...startDials("mountain-bike"), trailsOff: true });
+test("Mountain Bike set to Paved only says so, and a trail level can be picked again", async () => {
+  const { seen, onPage } = await plan("mountain-bike", { ...startDials("mountain-bike"), paved: true, mtbLevel: 0 });
   const select = onPage<HTMLSelectElement>("select")[0];
-  assert.deepEqual([...select.options].map((option) => option.textContent), ["Paved and gravel"]);
+  assert.equal(select.selectedOptions[0].textContent, "Paved only");
+  await choose(select, "mtb-3");
+  assert.equal(seen.dials.mtbLevel, 3);
+  assert.equal(seen.dials.paved, undefined);
+});
+
+test("a target set is still on the Ride settings line while its field is not shown", async () => {
+  const { screen } = await plan("trailmaxxing", { ...startDials("trailmaxxing"), targetDistanceM: 32187 }, { hideTarget: true });
+  assert.match(screen.button(/^Ride settings/).textContent ?? "", /about 20\.0 mi/);
 });
 
 test("Mass Ride shows its size", async () => {
@@ -92,4 +100,9 @@ test("Ride settings still holds them: Traffic, Hills, When, then the target dist
   const order = [/^Traffic/, /^Hills/, /^When/, /^Target distance/].map((name) => names.findIndex((text) => name.test(text)));
   assert.ok(order[0] >= 0);
   assert.deepEqual(order, [...order].sort((a, b) => a - b));
+});
+
+test("Mountain Bike on roads only has no trail to choose", async () => {
+  const { onPage } = await plan("mountain-bike", { ...startDials("mountain-bike"), trailsOff: true });
+  assert.equal(onPage(".ride-type-settings").length, 0);
 });

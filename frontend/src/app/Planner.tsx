@@ -11,13 +11,13 @@ import type { RouteResponse } from "../lib/api.ts";
 import type { LonLat } from "../lib/geo.ts";
 import { maxPointsFor } from "../lib/tripStops.ts";
 import { YOUR_LOCATION } from "../lib/appMode.ts";
-import { presetLabel, rideIdOf, type PresetId } from "../lib/presets.ts";
+import { presetLabel, rideIdOf, runs, type PresetId } from "../lib/presets.ts";
 import { DialsPanel, RideTypeSettings } from "../DialsPanel.tsx";
 import { loopWay, loopWays, withLoopWay, type LoopView } from "../lib/loop.ts";
 import { BEST_ORDER_LABEL } from "../lib/stopOrder.ts";
 import { editingTips, emptyPlanHint, loneStartHint } from "../lib/pointText.ts";
 import { RideTypePicker } from "../RideTypePicker.tsx";
-import type { Dials } from "../lib/dials.ts";
+import { offersTargetDistance, type Dials } from "../lib/dials.ts";
 import { isMassRide } from "../lib/massCapacity.ts";
 import { MASS_DC_ONLY } from "../lib/dcBoundary.ts";
 import { PointsList } from "../lib/pointsList.ts";
@@ -608,7 +608,7 @@ export const RideSection = planScoped(function RideSection(props: RideSectionPro
   // The ride type's own settings, under its button; not on the folded ride card, whose parts are one row.
   const upFront = typeCard && !card;
   // Shown there, the target distance is not said again as a chip.
-  const said = upFront ? { ...dials, targetDistanceM: undefined } : dials;
+  const said = upFront && !hideTarget && (runs(preset) || offersTargetDistance(preset, dials.stress)) ? { ...dials, targetDistanceM: undefined } : dials;
   const typePart = (
     <>
       {presetsSection}

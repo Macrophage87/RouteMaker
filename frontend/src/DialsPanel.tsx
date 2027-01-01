@@ -422,7 +422,8 @@ export const RideTypeSettings = planScoped(function RideTypeSettings({ preset, d
   const [clampSaid, setClamp] = useMtbClamp(preset, dials);
   const view = panelView(preset, dials, withRideSize(dials, riders));
   const target = hideTarget ? null : view.target;
-  const mtb = isMtb(preset);
+  // With Keep to roads on there is no trail to choose; the Ride settings line says "roads only".
+  const mtb = isMtb(preset) && !dials.trailsOff;
   if (!target && !mtb && !view.rideSize && !view.assistToggle) return null;
   return (
     <Compact.Provider value>
@@ -462,6 +463,7 @@ const AssistToggle = planScoped(function AssistToggle({ dials, onCommit }: Pick<
 const TargetDial = planScoped(function TargetDial({ preset, dials, view, onCommit, line }: Pick<Props, "preset" | "dials" | "onCommit"> & { view: TargetView; line?: boolean }) {
   return (
     <NumberDial
+      key={preset}
       label={view.label}
       value={view.value}
       rule={view.rule}
