@@ -4840,8 +4840,10 @@ Huntington).
 
 ## Joined areas: Pennsylvania to Maine
 
-Five areas (the owner, 2026-12-24), each off until its first map is built, turned on in this
-order, each with every one before it. The second and third share a build (the owner, 2026-12-27):
+Five areas (the owner, 2026-12-24), each off until its first map is built. The first is on
+(v0.53.0). **The other four go on together, in one build** (the owner, 2026-12-31: "Enable all of
+the areas, the plan is to do it all"). The numbers are the order their outlines were cut in; the
+preflight refuses an area without every one before it:
 
 1. `pennsylvania-south-jersey` (PA, NJ): Pennsylvania but Pittsburgh's nine counties and the
    next area's, and South Jersey.
@@ -4851,9 +4853,7 @@ order, each with every one before it. The second and third share a build (the ow
 4. `new-england` (CT, RI, MA, VT, NH, ME, NY): with Orange, Dutchess and Columbia Counties NY.
 5. `upstate-new-york` (NY): the rest of New York.
 
-They follow the three areas above, by name:
-`RM_COVERAGE_AREAS=dc-baltimore,virginia,western-md-pittsburgh,virginia-rest,west-virginia,maryland-delaware,pennsylvania-south-jersey`
-and so on. Each is whole counties, by `docs/chunked-build/pieces.json`; together with today's areas
+Each is whole counties, by `docs/chunked-build/pieces.json`; together with today's areas
 they leave no county out from the North Carolina line to Maine. The outlines are drawn by
 `scripts/areas/draw_north_outlines.py`, which stops them at the Canadian line. The boxes' corners
 still show Canada on the base map, with no roads to ride.
@@ -4861,7 +4861,49 @@ still show Canada on the base map, with no roads to ride.
 Each has its 311 sites and trail land managers; docs/SOURCES.md lists the 311 pages to open by hand
 first. `pennsylvania-south-jersey` has its closure pages and ghost bikes too (v0.53.0): allow the pages'
 hosts for the worker (docs/BETA-RUNBOOK.md, "Outbound hosts"). The closure agent's first day there
-may hold some closures over `NEW_PER_DAY` (12) to the next, and alert that it did. Still needed before the first goes on: its agency road layers and counts (below), and its place files.
+may hold some closures over `NEW_PER_DAY` (12) to the next, and alert that it did.
+
+#### The build that adds the last four
+
+**The areas,** for the build (`--areas`) and, once its map is in, for `RM_COVERAGE_AREAS`:
+
+```
+dc-baltimore,virginia,western-md-pittsburgh,virginia-rest,west-virginia,maryland-delaware,pennsylvania-south-jersey,northern-pennsylvania,new-york-city,new-england,upstate-new-york,southwest-florida
+```
+
+**The app ships first.** A release that knows the four shows, routes and searches nothing in them while
+`RM_COVERAGE_AREAS` leaves them out. Don't add them to any `.env` by hand before their map is in. On
+the beta the swap writes them itself, and `rollback-map` takes them back ("A map with a new area",
+under "The beta server from the same run"). At home, set them just before `import-result.sh --swap`.
+
+Before the build:
+
+1. Road layers, counts and signals of all nine states ("Road data, Virginia to Maine", below).
+2. Urban areas, with `docker compose exec -T -e RM_COVERAGE_AREAS=<the areas above> rebuild ...`, so
+   `.env` stays as it is ("Install the urban areas once, and again whenever the coverage grows").
+3. Transit and bikeshare, ghost bikes, 311 sites, and New York's wilderness (above): each has its
+   steps under "When the map grows to a new area".
+
+The build: "A map too large for this PC", with the areas above as `--areas`, and `--rate-areas
+northern-pennsylvania,new-york-city,new-england,upstate-new-york`. Add `--beta --basemap --contours`, and,
+each only after the owner's yes to its download, `--photon` and `--census`. The beta refuses the map
+while it has no base map of the new areas. The topo lines took over 3 hours for the older areas; the export waits 6
+(`CLOUD_EXTRAS_WAIT_S`) and then goes on without them.
+
+After the build:
+
+1. Commit its after-build files (places, climbs, intervals, water, food) with the map's data pull request.
+2. Swap on the beta. Allow the new timetables' and pages' hosts (docs/BETA-RUNBOOK.md, "Outbound
+   hosts"), then run `refresh_transit_schedule`.
+3. Only then, in the next release: raise `MAP_RELEASE`, give the four their level in `AREAS`
+   (`docs/generator/coverage.py`; "planned" until then), and reword `COVERS_LINE`, `CITIES_OUTSIDE` and the
+   other places that say what the map covers ("When the map grows to a new area"). These words are
+   in the release, not read from the server, so they must never ship ahead of the map.
+
+**Speeds in New York, Connecticut and Vermont.** Their law sets no lower figure for a town street,
+so one with no posted limit reads our default, not law: 25 residential, 30 minor, 35 major
+(`state_law.NO_TOWN_LAW_URBAN_MPH`; New York City reads its own 25). It was the coordinator's
+choice, 2026-12-24, not the owner's.
 
 **SEPTA comes on with `pennsylvania-south-jersey`** (v0.53.0; "Transit schedule", above). Allow
 `www3.septa.org` for the api and the worker, turn the area on, then run
@@ -5107,7 +5149,7 @@ fails is a rule that still has only the older areas in mind.
 Check that each state's traffic count file reaches the new area ("Traffic counts must cover the
 whole map").
 
-When the area goes on, take its cities out of `CITIES_OUTSIDE` in `frontend/src/lib/geocode.ts` and
+Once the area's map is in, and not before, take its cities out of `CITIES_OUTSIDE` in `frontend/src/lib/geocode.ts` and
 reword `COVERS_LINE` beside it, or a search there says the map doesn't reach them. The same words are
 in `docs/generator/`, README.md, `mcp/`, `frontend/index.html`, the web manifest, `app/Planner.tsx`,
 `core/share_preview.py` and the share card (`scripts/make_share_images.py`).
