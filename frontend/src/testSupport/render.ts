@@ -34,6 +34,11 @@ export function onComputer(yes = true): void {
 }
 const media = window.matchMedia.bind(window);
 window.matchMedia = ((query: string) => (query === "(pointer: coarse)" ? { media: query, matches: finger, addEventListener() {}, removeEventListener() {} } : media(query))) as typeof window.matchMedia;
+// A closed <dialog> has no box, as in a browser: happy-dom gives it one, so one whose code came late read as shown.
+const rects = window.HTMLDialogElement.prototype.getClientRects;
+window.HTMLDialogElement.prototype.getClientRects = function (this: InstanceType<typeof window.HTMLDialogElement>) {
+  return this.open ? rects.call(this) : ([] as unknown as ReturnType<typeof rects>);
+};
 // The DOM's own events, not Node's, so a component's `new Event(...)` dispatches on happy-dom's nodes.
 for (const key of ["Event", "CustomEvent", "KeyboardEvent", "MouseEvent", "FocusEvent", "InputEvent", "PointerEvent", "window", "document", "navigator", "localStorage", "sessionStorage", "location", "getComputedStyle", "requestAnimationFrame", "cancelAnimationFrame", "matchMedia"]) {
   const value = key === "window" ? window : (window as unknown as Record<string, unknown>)[key];

@@ -8,7 +8,7 @@ import type { Nearby, NearestPlace } from "./nearest.ts";
 import { howFar } from "./nearest.ts";
 import { kindText, sightHowFar, type SightPlace, type SightResult } from "./places.ts";
 import { repairDetails, repairHowFar, repairTitle, type RepairNearby, type RepairPlace } from "./repair.ts";
-import { t } from "./i18n.ts";
+import { t, tEs } from "./i18n.ts";
 import { openNowText, sightLinks, type StopCardWords } from "./stopCard.ts";
 import { WATER_CAUTION } from "./waterRestrooms.ts";
 
@@ -42,7 +42,7 @@ export function sightWords(place: SightPlace, at: Date, result?: SightResult): S
   const hours = hoursLine(place.hours, at, "");
   const how = result ? sightHowFar(result) : "";
   // "+0.4 mi (0.6 km)" alone is a detour off the route (lib/places.ts sightHowFar).
-  const far = how.startsWith("+") ? `${how} detour.` : sentence(how);
+  const far = how.startsWith("+") ? tEs("{far} detour.", { far: how }) : sentence(how);
   return sightFacts(place, [...(hours ? [hours] : []), ...(far ? [far] : [])]);
 }
 

@@ -728,6 +728,7 @@ def test_the_fixture_fingerprints_load_by_kind_and_way() -> None:
         # already fingerprinted by earlier files
         + 105  # Virginia roads re-rated on their own count (#2079, #2083, loaded 2026-12-27): 105
         # ways no earlier file fingerprints
+        + 37  # new DC bike lanes, rated for the first time (#2200, #2213, 2026-12-31)
     )
     assert ("access", 50426889) in found and ("stress", 1562097556) in found
 

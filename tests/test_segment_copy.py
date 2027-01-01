@@ -24,12 +24,12 @@ pytestmark = pytest.mark.django_db(transaction=True)
 
 # The INSERT the writer used before COPY, with one placeholder for each column added since
 # (`walkers`, `road_lanes_fewer`, `volume_check`, `ddot_bus_lane`, `trail_blaze`,
-# `volume_estimate`, `bike_space`, last).
+# `volume_estimate`, `bike_space`, `estimate_miss`, last).
 LEGACY_TEMPLATE = (
     "(%s,%s,ST_GeomFromText(%s,4326),%s,%s,%s::jsonb,%s,%s,%s,%s,%s,%s,%s,%s,%s,"
     "%s::text[],%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s,%s,%s,%s,"
     "%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s,%s,%s,%s,%s::jsonb,%s,%s,%s,%s,%s,%s,%s,%s::jsonb,%s,%s::jsonb,"
-    "%s)"
+    "%s,%s)"
 )
 
 

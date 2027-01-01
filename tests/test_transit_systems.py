@@ -310,13 +310,16 @@ def test_nj_transits_files_are_saved_by_hand_and_nothing_names_the_host_they_are
     systems = {s["id"]: s for s in json.loads(SYSTEMS.read_text())["systems"]}
     njt = {sid: s for sid, s in systems.items() if s["operator"] == "NJ TRANSIT"}
 
-    assert set(njt) == {"njt-rail", "njt-atlantic-city-line", "njt-river-line", "njt-bus"}
+    # Its rail feed has no light rail, so those stay on the timetable.
+    north = {"njt-hudson-bergen-light-rail", "njt-newark-light-rail"}
+    light_rail = {"njt-river-line", *north}
+    assert set(njt) == {"njt-rail", "njt-atlantic-city-line", "njt-bus", *light_rail}
     for sid, s in njt.items():
         assert s["feed"]["by_hand"] is True, sid
-        # Live with the owner's account, but for the River LINE: the rail feed has no light rail.
-        login = {"njt-bus": "njt-bus", "njt-river-line": None}.get(sid, "njt-rail")
+        # Live with the owner's account.
+        login = None if sid in light_rail else "njt-bus" if sid == "njt-bus" else "njt-rail"
         assert s.get("live", {}).get("login") == login, sid
-        assert s["area"] == "pennsylvania-south-jersey", sid
+        assert s["area"] == ("new-york-city" if sid in north else "pennsylvania-south-jersey"), sid
         # Its terms: obtained from it, never implied real time, accurate, licensed or served by it.
         assert s["credit"] == "Timetable obtained from NJ TRANSIT; may not be real time", sid
     # Its robots.txt asks every program to stay away (docs/SOURCES.md): no code has the address.
@@ -454,6 +457,86 @@ FEED_LINES = {
     },
     "njt-atlantic-city-line": {"Atlantic City Rail Line": "075AAA"},
     "njt-river-line": {"River LINE": "00008B"},
+    # New York and New England, from their feeds (2026-12-31).
+    "nyc-subway": {
+        **dict.fromkeys(("1", "2", "3"), "D82233"),
+        **dict.fromkeys(("4", "5", "6"), "009952"),
+        "7": "9A38A1",
+        **dict.fromkeys(("A", "C", "E"), "0062CF"),
+        **dict.fromkeys(("B", "D", "F", "M"), "EB6800"),
+        "G": "799534",
+        **dict.fromkeys(("J", "Z"), "8E5C33"),
+        **dict.fromkeys(("L", "S"), "7C858C"),
+        **dict.fromkeys(("N", "Q", "R", "W"), "F6BC26"),
+    },
+    "path": {
+        "Hoboken - 33rd Street": "4D92FB",
+        "Hoboken - World Trade Center": "65C100",
+        **dict.fromkeys(
+            ("Journal Square - 33rd Street", "Journal Square - 33rd Street via Hoboken"), "FF9900"
+        ),
+        "Newark - World Trade Center": "D93A30",
+    },
+    "staten-island-railway": {"Staten Island Railway": "08179C"},
+    "lirr": {
+        "Babylon Branch": "00985F",
+        "City Terminal Zone": "4D5357",
+        "Far Rockaway Branch": "6E3219",
+        **dict.fromkeys(("Greenport Service", "Ronkonkoma Branch"), "A626AA"),
+        "Hempstead Branch": "CE8E00",
+        "Long Beach Branch": "FF6319",
+        "Montauk Branch": "00B2A9",
+        "Oyster Bay Branch": "00AF3F",
+        "Port Jefferson Branch": "006EC7",
+        "Port Washington Branch": "C60C30",
+        "West Hempstead Branch": "00A1DE",
+    },
+    "metro-north": {
+        **dict.fromkeys(
+            ("Danbury Branch", "New Canaan Branch", "New Haven Line", "Waterbury Branch"), "EE0034"
+        ),
+        "Harlem Line": "0039A6",
+        "Hudson Line": "009B3A",
+    },
+    "njt-hudson-bergen-light-rail": {"Hudson-Bergen Light Rail": "008080"},
+    "njt-newark-light-rail": {"Newark Light Rail": "009AD1"},
+    "airtrain-jfk": {
+        "Airport Terminals Loop": "F8E71C",
+        "Howard Beach Train": "1BC313",
+        "Jamaica Train": "D0021B",
+    },
+    "roosevelt-island-tram": {"Roosevelt Island Aerial Tramway": "4CD975"},
+    "mbta-subway": {
+        "Blue Line": "003DA5",
+        "Orange Line": "ED8B00",
+        "Red Line": "DA291C",
+    },
+    "mbta-commuter-rail": {
+        **dict.fromkeys(
+            (
+                "Fairmount Line",
+                "Fall River/New Bedford Line",
+                "Fitchburg Line",
+                "Framingham/Worcester Line",
+                "Franklin/Foxboro Line",
+                "Greenbush Line",
+                "Haverhill Line",
+                "Kingston Line",
+                "Lowell Line",
+                "Needham Line",
+                "Newburyport/Rockport Line",
+                "Providence/Stoughton Line",
+            ),
+            "80276C",
+        ),
+    },
+    "hartford-line": {"Hartford Line": "FFFFFF"},
+    "shore-line-east": {"Shore Line East": "CAE4F1"},
+    "mbta-green-line": {
+        **dict.fromkeys(("Green Line B", "Green Line C", "Green Line D", "Green Line E"), "00843D"),
+        "Mattapan Line": "DA291C",
+    },
+    "nfta-metro-rail": {"Metro Rail": "005792"},
 }
 
 
@@ -461,7 +544,9 @@ def test_every_rail_line_has_a_colour(monkeypatch) -> None:
     # The owner, 2026-12-20: "Each line should have a color". A rail system added later is
     # checked here too: its feed's lines go in FEED_LINES, with systems.json colours where none.
     systems = json.loads(SYSTEMS.read_text())["systems"]
-    rail = [s for s in systems if s["mode"] != "bus" and s["id"] not in build._MAP_DRAWN]
+    rail = [
+        s for s in systems if s["mode"] not in ("bus", "ferry") and s["id"] not in build._MAP_DRAWN
+    ]
     assert sorted(s["id"] for s in rail) == sorted(FEED_LINES)
     every: dict[str, str] = {}
     for config in rail:
@@ -547,6 +632,13 @@ def test_a_system_outside_the_first_areas_names_the_area_it_waits_for() -> None:
     assert {systems[sid] for sid in here} == {None}
     waiting = {"patco", "chescobus", "barta", "emta-erie"}
     assert {systems[sid] for sid in waiting} == {"pennsylvania-south-jersey"}
+    later = {
+        "lanta": "northern-pennsylvania",
+        "lirr": "new-york-city",
+        "mbta-subway": "new-england",
+        "nfta-metro-rail": "upstate-new-york",
+    }
+    assert {sid: systems[sid] for sid in later} == later
 
 
 def test_placeholder_and_map_drawn_colours_are_left_out(monkeypatch) -> None:

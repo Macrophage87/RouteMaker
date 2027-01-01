@@ -40,7 +40,7 @@ export function rideAfterImport(
   // loop the page had on before is not carried as the dialog carries it, nor its Leave at.
   const dials = plan.dials
     ? fitDials(plan.preset, { when: now.dials.when, ...plan.dials })
-    : choose(plan.preset, null, { ...now.dials, loop: false, outAndBack: false, startAt: undefined });
+    : choose(plan.preset, null, { ...now.dials, loop: false, outAndBack: false, startAt: undefined }, now.preset);
   return { preset: plan.preset, dials };
 }
 

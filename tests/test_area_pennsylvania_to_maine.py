@@ -1,5 +1,6 @@
-"""Pennsylvania to Maine in five areas, each an area that is off until its map is built, turned
-on in PARTS' order. Drawn by scripts/areas/draw_north_outlines.py."""
+"""Pennsylvania to Maine in five areas, each off until its map is built: the first is on, and the
+other four go on together, in one build (the owner, 2026-12-31). Drawn by
+scripts/areas/draw_north_outlines.py."""
 
 from __future__ import annotations
 
@@ -10,7 +11,9 @@ from shapely.ops import unary_union
 from test_area_virginia_wv_delmarva import HOME, _joined, area_file, outline_of
 from test_area_virginia_wv_delmarva import JOINED as EARLIER
 
+from core import closure_agent, transit
 from core.api import RouteIn, coverage_geometry
+from core.stress_changes import county_name
 from pipeline import preflight, source
 from routemaker import coverage, state_law
 
@@ -98,7 +101,7 @@ def test_each_place_is_in_its_areas_outline_alone_and_no_canadian_town_is_in_any
         assert not any(o.contains(Point(*place)) for o in outlines.values()), label
 
 
-def test_each_part_goes_on_alone_after_the_ones_before_it() -> None:
+def test_each_part_fits_the_ones_before_it() -> None:
     """No overlap (the clip is even-odd), a shared edge with the ground before it, no hole in
     the boxes the app draws, and an outline inside the boxes, as the preflight asks."""
     names = list(EARLIER)
@@ -169,6 +172,31 @@ def test_the_parts_are_served_only_by_name(settings) -> None:
     for part, places in INSIDE.items():
         for label, place in places.items():
             assert coverage.joined_area_of(*place) == part, label
+
+
+def test_a_release_before_the_new_map_shows_none_of_the_four(settings) -> None:
+    """The app can ship first: RM_COVERAGE_AREAS, which the map's install changes, is what turns
+    them on."""
+    _joined(settings, (*EARLIER, PARTS[0]))
+    for part in PARTS[1:]:
+        for label, place in INSIDE[part].items():
+            assert not coverage.inside(*place), label
+            with pytest.raises(ValidationError, match="outside the area this map covers"):
+                RouteIn(points=[[-75.1636, 39.9526], list(place)], preset="default")
+        assert settings.JOINED_AREA_LABELS[part] not in coverage.area_names()
+    off = {sid for sid, area in transit._areas_of().items() if area in PARTS[1:]}
+    assert off <= transit.off_map()
+    assert not [
+        s.key for s in closure_agent.SOURCES if s.map_area in PARTS[1:] and closure_agent.served(s)
+    ]
+
+
+def test_counties_of_one_name_keep_their_states_apart() -> None:
+    """The change report's counties: Orange is in New York, Vermont and Virginia."""
+    named = [
+        county_name({"NAMELSAD": "Orange County", "STATEFP": fips}) for fips in ("36", "50", "51")
+    ]
+    assert named == ["Orange County, NY", "Orange County, VT", "Orange County, VA"]
 
 
 def test_the_wilderness_file_covers_the_parts(settings) -> None:

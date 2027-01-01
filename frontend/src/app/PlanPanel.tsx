@@ -1,6 +1,6 @@
 /**
- * Plan mode's plan panel (v0.7.0, "Plan mode: write the plan first, then route"; lib/planFirst.ts): the progress bar
- * with its step, the seconds and Cancel while routing; the one-line summary of what an update changed; and Reset.
+ * Plan mode's plan panel (v0.7.0, "Plan mode: write the plan first, then route"; lib/planFirst.ts): the popup with the
+ * steps and Cancel while routing (PlanSteps.tsx); the one-line summary of what an update changed; and Reset.
  *
  * Plan streamline (Stephen 2026-10-17): the plan in plain sentences is no longer shown, since the points and the
  * ride chips above say the same; it is the panel's description, so a screen reader still hears the plan whole.
@@ -9,9 +9,10 @@
  * no longer here too; Enter or Ctrl+Enter from the panel still routes. Clear is the bar's trash, so Reset is the
  * panel's one button, shown with the plan changed; a route up to date shows no row, and says so out of sight.
  */
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useId, useState, type KeyboardEvent } from "react";
 import { t } from "../lib/i18n.ts";
 import { FINDING_LOCATION } from "../lib/geolocation.ts";
+import { PlanSteps, type PlanRouting } from "./PlanSteps.tsx";
 import { RESET_LABEL, planRowShown, type Phrase } from "../lib/planFirst.ts";
 
 export interface PlanPanelProps {
@@ -19,8 +20,8 @@ export interface PlanPanelProps {
   /** The Route button's label, and why it does nothing now (null: it routes). The button is Plan's bar's. */
   button: { label: string; unavailable: string | null };
   onRoute: () => void;
-  /** While routing: the step in words, the share of the steps done (undefined: not known) and the seconds elapsed; null otherwise. */
-  routing: { step: string; done?: number; elapsed: string } | null;
+  /** While routing: what the popup shows; null otherwise. */
+  routing: PlanRouting | null;
   onCancel: () => void;
   /** What the last update changed, until the next change or its close; null otherwise. */
   change: string | null;
@@ -59,14 +60,6 @@ export function PlanPanel(props: PlanPanelProps) {
   const routeWhy = useId();
   const resetWhy = useId();
   const busyId = useId();
-  const cancelRef = useRef<HTMLButtonElement | null>(null);
-  const panelRef = useRef<HTMLElement | null>(null);
-  // Routing started from the panel (Enter): the focus goes to Cancel, and back to the panel when it ends.
-  const panelHadFocus = useRef(false);
-  useEffect(() => {
-    if (routing && panelHadFocus.current) cancelRef.current?.focus();
-    else if (!routing && panelHadFocus.current && document.activeElement === document.body) panelRef.current?.focus();
-  }, [routing !== null]);
   const route = () => {
     if (routing) return;
     // Enter with nothing to route ("The route shown is up to date."): said on the status line, not met with silence.
@@ -82,22 +75,17 @@ export function PlanPanel(props: PlanPanelProps) {
     if (event.key !== "Enter") return;
     if (!(event.ctrlKey || event.metaKey) && event.target !== event.currentTarget) return;
     event.preventDefault();
-    panelHadFocus.current = true;
     route();
   };
   const rowShown = planRowShown({ routing: routing !== null, locate: !!locate, unavailable: button.unavailable });
   return (
     <section
-      ref={panelRef}
-      className={routing || rowShown || change ? "plan-panel" : "plan-panel plan-panel-quiet"}
+      className={rowShown || change ? "plan-panel" : "plan-panel plan-panel-quiet"}
       aria-labelledby="plan-panel-heading"
       aria-describedby={whySaid ? `${planId} ${routeWhy}` : planId}
       aria-keyshortcuts="Control+Enter Meta+Enter"
       tabIndex={-1}
       onKeyDown={onKeyDown}
-      onBlur={(event) => {
-        if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget as Node)) panelHadFocus.current = false;
-      }}
     >
       <h2 id="plan-panel-heading" className="visually-hidden">
         {t("Your plan")}
@@ -112,17 +100,8 @@ export function PlanPanel(props: PlanPanelProps) {
           {stateSaid}
         </p>
       )}
-      {routing ? (
-        <div className="plan-routing" role="group" aria-label={t("Routing")}>
-          <progress className="planning" value={routing.done} aria-label={t("Planning route: {step}", { step: routing.step })} />
-          <span className="plan-step">
-            {routing.step}… <span className="plan-elapsed">{routing.elapsed}</span>
-          </span>
-          <button type="button" ref={cancelRef} className="secondary" onClick={onCancel}>
-            {t("Cancel")}
-          </button>
-        </div>
-      ) : rowShown ? (
+      <PlanSteps routing={routing} onCancel={onCancel} />
+      {rowShown ? (
         <div className="plan-route">
           {locate && (
             // aria-disabled, not disabled, as Use my location is (PlaceSearch.tsx): it stays in the Tab order with its

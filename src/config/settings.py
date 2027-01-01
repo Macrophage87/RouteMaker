@@ -309,7 +309,8 @@ COVERAGE_AREA_LABELS = {
 # of 38.2 Virginia's west edge is -79.49, and West Virginia inside that rectangle joins the
 # western Maryland area. 2026-12-22: the rest of Virginia (its own area, as Virginia is served
 # already), West Virginia and the rest of Maryland with Delaware; see docs/OPERATIONS.md. Then
-# Pennsylvania to Maine (the owner, 2026-12-24), turned on in the order listed.
+# Pennsylvania to Maine (the owner, 2026-12-24): the last four go on together, in one build
+# (2026-12-31). The order listed is the order their outlines were cut in.
 JOINED_AREAS_DIR = BASE_DIR / "src" / "config" / "areas"
 KNOWN_JOINED_AREAS = (
     "virginia",
@@ -575,6 +576,11 @@ MTA_BUS_API_KEY = os.environ.get("MTA_BUS_API_KEY", "").strip()
 NJTRANSIT_USERNAME = os.environ.get("NJTRANSIT_USERNAME", "").strip()
 NJTRANSIT_PASSWORD = os.environ.get("NJTRANSIT_PASSWORD", "").strip()
 MAPILLARY_ACCESS_TOKEN = os.environ.get("MAPILLARY_ACCESS_TOKEN", "").strip()
+# Bikeshares' live feeds that need a key (core.micromobility.feed_url), by operator id, each whole
+# with its key, spaces between: "cdphp=https://... ithaca=https://...". Empty: docks, no counts.
+BIKESHARE_FEEDS = dict(
+    entry.split("=", 1) for entry in os.environ.get("BIKESHARE_FEEDS", "").split() if "=" in entry
+)
 # The Census Bureau's ACS API key (free), for the connector's who_lives_along (the advocacy
 # toolkit, 2026-12-04; mcp/routemaker_mcp.py reads it from the environment, as on a rider's own
 # computer). Server-side only. Empty: that tool says the server has no key.

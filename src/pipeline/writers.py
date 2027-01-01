@@ -48,7 +48,7 @@ SEGMENT_COLUMNS = (
     "scenic, hazard, "
     "facility_shown, trail_tags, stress_computed_half, button_operated, "
     "pavement_pci, pavement_surveyed, walkers, road_lanes_fewer, volume_check, ddot_bus_lane, "
-    "trail_blaze, volume_estimate, bike_space"
+    "trail_blaze, volume_estimate, bike_space, estimate_miss"
 )
 
 
@@ -203,6 +203,7 @@ def _segment_values(row: dict) -> tuple:
         row.get("trail_blaze"),
         _json_or_none(row.get("volume_estimate")),
         row.get("bike_space"),
+        getattr(row["stress"], "estimate_miss", None),
     )
 
 
@@ -241,6 +242,7 @@ def _ratings_json(stress: StressResult) -> str | None:
 
     from routemaker.agency_lts import (
         FORMULA_USED,
+        MODEL_USED,
         PAINTED_LANE_REASON,
         PAINTED_LANE_USED,
         adjustment_source,
@@ -248,7 +250,7 @@ def _ratings_json(stress: StressResult) -> str | None:
         set_aside,
         source_name,
     )
-    from routemaker.stress import RURAL_FLOOR_RULE, SERVICE_ROAD_RULE
+    from routemaker.stress import ESTIMATED_RULE, RURAL_FLOOR_RULE, SERVICE_ROAD_RULE
 
     ratings = getattr(stress, "agency_ratings", ())
     if not ratings:
@@ -264,6 +266,8 @@ def _ratings_json(stress: StressResult) -> str | None:
         }
     elif RURAL_FLOOR_RULE in (stress.rule or ""):
         used = "rural floor"
+    elif ESTIMATED_RULE in (stress.rule or ""):
+        used = MODEL_USED
     elif SERVICE_ROAD_RULE in (stress.rule or ""):
         used = "service road"
     elif PAINTED_LANE_REASON in (stress.rule or ""):

@@ -259,3 +259,85 @@ def test_without_both_settings_it_does_nothing(beta: Beta, line: str) -> None:
     beta.backup(timedelta(hours=1))
     assert beta.run().returncode == 0
     assert not (beta.tmp / "aws.log").exists() and beta.error() == ""
+
+
+def nights(beta: Beta, count: int = 7) -> list[str]:
+    """That many nightly backups on the server, newest first, and the older ones in S3 too."""
+    names = [beta.backup(timedelta(days=n, hours=1)) for n in range(count)]
+    for name in names[1:6]:  # S3 keeps six days
+        (beta.bucket / name).write_text("encrypted bytes")
+    return names
+
+
+def on_the_server(beta: Beta) -> set[str]:
+    return {path.name for path in beta.backups.iterdir()}
+
+
+def test_every_backup_stays_on_the_server_by_default(beta: Beta) -> None:
+    names = nights(beta)
+    for setting in ({}, {"RM_BACKUP_LOCAL_KEEP": "7"}):
+        done = beta.run(**setting)
+        assert done.returncode == 0, done.stderr
+        assert on_the_server(beta) == set(names) and "on the server" not in done.stdout
+
+
+def test_fewer_stay_on_the_server_once_s3_has_the_rest(beta: Beta) -> None:
+    names = nights(beta)
+    plain = beta.backups / "pre-update-20261228T010000Z.dump"
+    plain.write_text("plain")
+    done = beta.run(RM_BACKUP_LOCAL_KEEP="3")
+    assert done.returncode == 0, done.stderr
+    # The seventh is past S3's six days: not confirmed there, so it waits for its own age limit.
+    assert on_the_server(beta) == {*names[:3], names[6], plain.name}
+    assert f"{names[6]} is not in S3; it stays" in done.stdout
+    assert beta.in_s3() == set(names[:6])
+    assert beta.run(RM_BACKUP_LOCAL_KEEP="3").returncode == 0
+    assert on_the_server(beta) == {*names[:3], names[6], plain.name}
+
+
+def test_a_backup_s3_does_not_hold_whole_stays_on_the_server(beta: Beta) -> None:
+    names = nights(beta, 6)
+    (beta.bucket / names[4]).write_text("cut off")
+    (beta.bucket / names[5]).unlink()
+    assert beta.run(RM_BACKUP_LOCAL_KEEP="3").returncode == 0
+    assert on_the_server(beta) == {*names[:3], names[4], names[5]}
+
+
+def test_a_copy_this_pass_deletes_from_s3_is_not_counted_as_there(beta: Beta) -> None:
+    names = nights(beta, 7)
+    (beta.bucket / names[6]).write_text("encrypted bytes")  # over six days: pruned this pass
+    done = beta.run(RM_BACKUP_LOCAL_KEEP="3")
+    assert done.returncode == 0 and f"deleted {names[6]} (over 6 days old)" in done.stdout
+    assert names[6] in on_the_server(beta)
+
+
+def test_no_backup_goes_while_the_s3_copies_are_old(beta: Beta) -> None:
+    names = [beta.backup(timedelta(days=n, hours=14)) for n in range(1, 6)]
+    for name in names:
+        (beta.bucket / name).write_text("encrypted bytes")
+    done = beta.run(RM_BACKUP_LOCAL_KEEP="3")
+    assert done.returncode == 0 and "over 36 hours old" in done.stdout
+    assert on_the_server(beta) == set(names)
+
+
+def test_no_backup_goes_when_s3_is_off_or_the_pass_fails(beta: Beta) -> None:
+    names = nights(beta)
+    off = beta.vars.read_text()
+    beta.vars.write_text(off.replace("RM_BACKUP_BUCKET=a-bucket", "RM_BACKUP_BUCKET="))
+    assert beta.run(RM_BACKUP_LOCAL_KEEP="3").returncode == 0
+    assert on_the_server(beta) == set(names)
+    beta.vars.write_text(off)
+    for operation in ("list-objects-v2", "put-object"):
+        refuse = beta.tmp / f"refuse-{operation}"
+        refuse.touch()
+        assert beta.run(RM_BACKUP_LOCAL_KEEP="3").returncode == 1
+        refuse.unlink()
+        assert on_the_server(beta) == set(names)
+
+
+@pytest.mark.parametrize("odd", ["0", "2", "8", "three", "3; rm"])
+def test_an_odd_number_to_keep_deletes_nothing_and_is_reported(beta: Beta, odd: str) -> None:
+    names = nights(beta)
+    assert beta.run(RM_BACKUP_LOCAL_KEEP=odd).returncode == 1
+    assert "from 3 to 7" in beta.error()
+    assert on_the_server(beta) == set(names) and (beta.state / "s3-backup").exists()

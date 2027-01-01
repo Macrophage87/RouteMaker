@@ -14,7 +14,7 @@ import { FEET_PER_METRE, METRES_PER_MILE, both, formatAxisDistance, formatClimb,
 import { metricFirst } from "./units.ts";
 import { formatClimbSpoken } from "./spokenFigures.ts";
 import { haversineM, type LonLat } from "./geo.ts";
-import { t } from "./i18n.ts";
+import { t, tEs } from "./i18n.ts";
 import {
   NARROWEST_BOTH,
   NARROWEST_FLAT,
@@ -75,8 +75,8 @@ export const GRADE_BAND_STEEP = 5;
 export const GRADE_BAND_STEEPER = 8;
 
 export const GRADE_BANDS: readonly GradeBand[] = [
-  { band: 1, label: "Grade 5% to 8%", pattern: "dots" },
-  { band: 2, label: "Grade 8% or more", pattern: "hatch" },
+  { band: 1, label: tEs("Grade 5% to 8%"), pattern: "dots" },
+  { band: 2, label: tEs("Grade 8% or more"), pattern: "hatch" },
 ];
 
 /** 0 under 5%, 1 for 5-8%, 2 for 8% or more, by the size of the grade either way (routemaker.profile.band_of). */
@@ -97,9 +97,9 @@ export interface FlowBand {
   to: number | null;
   /** The 327 spectral colour. */
   color: string;
-  /** The one word the announcement and the legend use. */
+  /** The one word the announcement and the legend use, in English (flow.BAND_WORDS): worded where shown (`flowWord`). */
   word: string;
-  /** The legend's words. */
+  /** The legend's words, in English: worded where shown. */
   label: string;
   /** The pattern the fill carries as well as its colour (332). */
   pattern: "crosshatch" | "diagonal" | "dots" | "horizontal";
@@ -156,6 +156,9 @@ export function flowBand(riders: number): FlowBand {
   return found;
 }
 
+/** A figure's band word, in the language in force. */
+const flowWord = (riders: number): string => tEs(flowBand(riders).word);
+
 // ---- Distance and the figures' words -------------------------------------------------------------
 
 /** Miles to one place: "4.2"; kilometres in metric mode (lib/units.ts). */
@@ -165,12 +168,20 @@ export function miles(metres: number): string {
 
 /** "mile 4.2" ("km 6.8" in metric mode), a place along the route inside a sentence. */
 export function milePlace(metres: number): string {
-  return `${metricFirst() ? "km" : "mile"} ${miles(metres)}`;
+  const n = miles(metres);
+  return metricFirst() ? tEs("km {n}", { n }) : tEs("mile {n}", { n });
+}
+
+/** Several places: "miles 1.0, 2.4 and 3.1" ("km 1.6, ..." in metric mode); one as milePlace says it. `at` from `miles`. */
+function milePlaces(at: readonly string[]): string {
+  if (at.length === 1) return metricFirst() ? tEs("km {n}", { n: at[0] }) : tEs("mile {n}", { n: at[0] });
+  const list = listWords(at);
+  return metricFirst() ? tEs("km {list}", { list }) : tEs("miles {list}", { list });
 }
 
 /** "Mile 4.2" ("Km 6.8" in metric mode), as the announcement says it. */
 export function mileWord(metres: number): string {
-  return `${metricFirst() ? "Km" : "Mile"} ${miles(metres)}`;
+  return metricFirst() ? `Km ${miles(metres)}` : tEs("Mile {n}", { n: miles(metres) });
 }
 
 /** A position on the distance axis, miles first: "4 mi (6.4 km)". */
@@ -187,8 +198,8 @@ export function elevationWords(metres: number): string {
 export function gradeWords(gradePct: number | null | undefined): string | null {
   if (gradePct === null || gradePct === undefined || !Number.isFinite(gradePct)) return null;
   const size = Math.round(Math.abs(gradePct));
-  if (size === 0) return "level";
-  return gradePct < 0 ? `grade ${size}% downhill` : `grade ${size}%`;
+  if (size === 0) return tEs("level");
+  return gradePct < 0 ? tEs("grade {size}% downhill", { size }) : tEs("grade {size}%", { size });
 }
 
 /** The stress tier at a position as it is said: "LTS 2", "Avoid", or null where not rated. */
@@ -221,12 +232,12 @@ export function sectionWords(span: Pick<StressSpan, "tier" | "facility"> & Parti
   const path = span.facility === "path" && span.tier !== 5;
   if (span.unpaved === true) {
     // Gravel (grey) and dirt (brown) as the map draws them (2026-10-21); "unpaved" where the route does not say.
-    const surface = span.rough === false ? "gravel" : span.rough === true ? "dirt" : "unpaved";
-    if (path) return `${surface} traffic-free path`;
+    if (path) return span.rough === false ? tEs("gravel traffic-free path") : span.rough === true ? tEs("dirt traffic-free path") : tEs("unpaved traffic-free path");
+    const surface = span.rough === false ? tEs("gravel") : span.rough === true ? tEs("dirt") : tEs("unpaved");
     const tier = tierWords(span.tier);
     return tier ? `${surface}, ${tier}` : null;
   }
-  if (path) return "traffic-free path";
+  if (path) return tEs("traffic-free path");
   // A paved half step is said as it is drawn, in its own class (2026-10-30): "LTS 3.5".
   if (span.half === true && span.tier !== null && span.tier < 5) return `LTS ${span.tier + 0.5}`;
   return tierWords(span.tier);
@@ -377,12 +388,16 @@ export function needSentence(profile: RouteProfile, need: RideNeed): string | nu
   const below = belowNeed(profile, need);
   if (below.known <= 0) return null;
   // That the hold is a proposal is said in How these are worked out (HOLD_PROPOSAL), with the rest of the method.
-  const line = `Dashed line: ${need.riders.toLocaleString("en-US")} riders need about ${need.perMin} riders per minute to pass a junction within ${RIDE_HOLD_MINUTES} minutes.`;
-  if (below.metres <= 0) return `${line} No part of the route with a figure is below it.`;
+  const line = tEs("Dashed line: {riders} riders need about {rate} riders per minute to pass a junction within {minutes} minutes.", {
+    riders: need.riders.toLocaleString("en-US"),
+    rate: need.perMin,
+    minutes: RIDE_HOLD_MINUTES,
+  });
+  if (below.metres <= 0) return `${line} ${tEs("No part of the route with a figure is below it.")}`;
+  if (below.metres >= below.known) return `${line} ${tEs("All of the route with a figure is below it.")}`;
   const share = Math.round((below.metres / below.known) * 100);
-  const all = below.metres >= below.known;
-  const part = all ? "All of the route with a figure is below it" : `${formatDistance(below.metres)} of the route${share > 0 ? `, ${share}% of what has a figure,` : ""} is below it, from ${milePlace(below.first ?? 0)}`;
-  return `${line} ${part}.`;
+  const vars = { distance: formatDistance(below.metres), share, place: milePlace(below.first ?? 0) };
+  return `${line} ${share > 0 ? tEs("{distance} of the route, {share}% of what has a figure, is below it, from {place}.", vars) : tEs("{distance} of the route is below it, from {place}.", { distance: vars.distance, place: vars.place })}`;
 }
 
 export function linear(d0: number, d1: number, r0: number, r1: number): (v: number) => number {
@@ -742,14 +757,14 @@ export function nextCrossing(crossings: readonly ProfileCrossing[] | null | unde
 }
 
 export function crossingName(crossing: ProfileCrossing): string {
-  return crossing.street && crossing.street.trim() ? crossing.street : "an unnamed street";
+  return crossing.street && crossing.street.trim() ? crossing.street : tEs("an unnamed street");
 }
 
 /** "2 corkers needed", "1 corker needed", "no corkers needed" (PLAN 139: `corkersFor`). */
 export function corkerWords(crossing: ProfileCrossing): string {
-  if (!crossing.corkers_needed) return "no corkers needed";
-  const n = corkersFor(crossing);
-  return `${n} ${n === 1 ? "corker" : "corkers"} needed`;
+  if (!crossing.corkers_needed) return tEs("no corkers needed");
+  const count = corkersFor(crossing);
+  return count === 1 ? tEs("1 corker needed") : tEs("{count} corkers needed", { count });
 }
 
 export interface Reading {
@@ -778,28 +793,22 @@ export function climbAt(profile: RouteProfile, metres: number): ProfileClimb | n
  * where there is none: an unknown is never "about 0 ... (bottleneck)".
  */
 export function ridersWords(profile: RouteProfile, riders: number | null, metres: number, gradePct: number | null, need?: RideNeed | null): string {
-  if (inRanges(profile.outside_dc, metres)) return "outside DC, no riders-per-minute figure yet";
-  if (inRanges(profile.avoid, metres)) return "marked Avoid, no capacity given";
-  if (riders === null || !Number.isFinite(riders)) return "riders per minute not known";
-  const reasons = [flowBand(riders).word];
+  if (inRanges(profile.outside_dc, metres)) return tEs("outside DC, no riders-per-minute figure yet");
+  if (inRanges(profile.avoid, metres)) return tEs("marked Avoid, no capacity given");
+  if (riders === null || !Number.isFinite(riders)) return tEs("riders per minute not known");
+  const reasons = [flowWord(riders)];
   const climb = climbAt(profile, metres);
-  if (climb && gradePct !== null && gradePct > 1 && (climb.capacity_drop_pct ?? 0) > 0) reasons.push("slowed by the climb");
-  else if (gradePct !== null && gradePct < -4) reasons.push("spaced out for the descent");
+  if (climb && gradePct !== null && gradePct > 1 && (climb.capacity_drop_pct ?? 0) > 0) reasons.push(tEs("slowed by the climb"));
+  else if (gradePct !== null && gradePct < -4) reasons.push(tEs("spaced out for the descent"));
   // The ride size's requirement (128): said only where the figure falls below it.
-  if (need && riders < need.perMin) reasons.push(`below the proposed ${need.perMin} needed for ${need.riders.toLocaleString("en-US")} riders`);
-  return `about ${riders} riders per minute (${reasons.join(", ")})`;
+  if (need && riders < need.perMin) reasons.push(tEs("below the proposed {rate} needed for {size} riders", { rate: need.perMin, size: need.riders.toLocaleString("en-US") }));
+  return tEs("about {riders} riders per minute ({reasons})", { riders, reasons: reasons.join(", ") });
 }
 
 /** Whether the major intersections are the flagged ones only (`crossings_complete: false`: finding the busy-road ones failed), so the list may be incomplete (correctness re-review R3). */
 export function crossingsPartial(profile: RouteProfile): boolean {
   return profile.crossings !== null && profile.crossings !== undefined && profile.crossings_complete === false;
 }
-
-/**
- * What the junctions in a partial list are, in the key's words ("Higher stress junction", "Very high
- * stress junction"), not "flagged" (r3 accessibility, N2).
- */
-export const PARTIAL_JUNCTIONS = "higher or very high stress junction";
 
 /**
  * The intersections clause (333, 396): the next major intersection and whether corkers are needed;
@@ -813,18 +822,23 @@ export const PARTIAL_JUNCTIONS = "higher or very high stress junction";
  */
 export function crossingClause(profile: RouteProfile, metres: number): string {
   const crossings = profile.crossings;
-  if (crossings === null || crossings === undefined) return " Intersections not checked.";
+  if (crossings === null || crossings === undefined) return ` ${tEs("Intersections not checked.")}`;
   const next = nextCrossing(crossings, metres);
   const unchecked = profile.unchecked ?? [];
   const partial = crossingsPartial(profile);
   if (next) {
     const gap = unchecked.some((r) => r.to_m > metres && r.from_m < next.m);
-    return ` Next${partial ? ` ${PARTIAL_JUNCTIONS}` : ""}: ${crossingName(next)} at ${milePlace(next.m)}, ${corkerWords(next)}.${gap ? " Part of the way to it was not checked for intersections." : ""}`;
+    const vars = { street: crossingName(next), place: milePlace(next.m), corkers: corkerWords(next) };
+    // In a partial list the junction is named as the key names it, "higher or very high stress", not "flagged" (r3 accessibility, N2).
+    const said = partial ? tEs("Next higher or very high stress junction: {street} at {place}, {corkers}.", vars) : tEs("Next: {street} at {place}, {corkers}.", vars);
+    return ` ${said}${gap ? ` ${tEs("Part of the way to it was not checked for intersections.")}` : ""}`;
   }
   const gapAhead = unchecked.some((r) => r.to_m > metres);
-  if (partial) return ` No ${PARTIAL_JUNCTIONS}s ahead${gapAhead ? "; part of the way ahead was not checked for intersections" : ""}.`;
-  if (gapAhead) return " Part of the way ahead was not checked for intersections.";
-  return crossings.length > 0 ? " No major intersections ahead." : "";
+  if (partial) {
+    return ` ${gapAhead ? tEs("No higher or very high stress junctions ahead; part of the way ahead was not checked for intersections.") : tEs("No higher or very high stress junctions ahead.")}`;
+  }
+  if (gapAhead) return ` ${tEs("Part of the way ahead was not checked for intersections.")}`;
+  return crossings.length > 0 ? ` ${tEs("No major intersections ahead.")}` : "";
 }
 
 /**
@@ -849,12 +863,12 @@ export function readingAt(route: RouteResponse, profile: RouteProfile, metres: n
     text = `${mileWord(m)}: ${parts.join(", ")}.${crossingClause(profile, m)}`;
   } else {
     // The units in words, as the slider's value is read (the a11y review's a11y-6).
-    if (elevationM !== null) parts.push(`elevation ${formatClimbSpoken(elevationM)}`);
+    if (elevationM !== null) parts.push(tEs("elevation {height}", { height: formatClimbSpoken(elevationM) }));
     if (grade) parts.push(grade);
-    parts.push(sectionWords(span) ?? "stress not rated");
+    parts.push(sectionWords(span) ?? tEs("stress not rated"));
     const calm = usableCalm(profile);
     const rolling = calm ? calmWords(calm, calm.ratio[index], m) : null;
-    text = `${mileWord(m)}: ${parts.join(", ")}.${rolling ? ` Mile around: ${rolling}.` : ""}${calm ? nextJunctionClause(calm, m) : ""}`;
+    text = `${mileWord(m)}: ${parts.join(", ")}.${rolling ? ` ${tEs("Mile around: {rolling}.", { rolling })}` : ""}${calm ? nextJunctionClause(calm, m) : ""}`;
   }
   return { index, m, elevationM, gradePct, tier, riders, text, calm: usableCalm(profile)?.ratio[index] ?? null };
 }
@@ -872,7 +886,7 @@ export function steepest(profile: RouteProfile): { gradePct: number; m: number }
 
 function listWords(items: readonly string[]): string {
   if (items.length <= 1) return items.join("");
-  return `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+  return tEs("{list} and {last}", { list: items.slice(0, -1).join(", "), last: items[items.length - 1] });
 }
 
 /** Where the route is LTS 3 or worse: the start miles of the first few such sections. */
@@ -926,11 +940,11 @@ export function climbStress(climb: Pick<ProfileClimb, "from_m" | "to_m" | "tier"
     return best === null || score(s) > score(best) ? s : best;
   }, null);
   const words = worst ? sectionWords(worst) : tierWords(climb.tier);
-  return words ? words.charAt(0).toUpperCase() + words.slice(1) : "Not rated";
+  return words ? words.charAt(0).toUpperCase() + words.slice(1) : tEs("Not rated");
 }
 
 /** "about 55 riders per minute (bottleneck)". */
-const aboutFigure = (rpm: number): string => `about ${Math.round(rpm)} riders per minute (${flowBand(rpm).word})`;
+const aboutFigure = (rpm: number): string => tEs("about {riders} riders per minute ({reasons})", { riders: Math.round(rpm), reasons: flowWord(rpm) });
 
 /**
  * The chart summary's capacity sentences (OWNER-DECISIONS 424, "Show both."): the narrowest point on the
@@ -945,15 +959,15 @@ export function capacitySentences(pair: CapacityPair): string[] {
     const figures =
       Math.round(flat.rpm) === Math.round(hills.rpm)
         ? aboutFigure(flat.rpm)
-        : `${aboutFigure(flat.rpm)} on the flat, ${aboutFigure(hills.rpm)} with the hills`;
-    const label = Math.round(flat.rpm) === Math.round(hills.rpm) ? capitalise(NARROWEST_BOTH) : "Narrowest";
-    out.push(`${label}: ${figures}, at ${milePlace(flat.atM)}.`);
+        : tEs("{flat} on the flat, {hills} with the hills", { flat: aboutFigure(flat.rpm), hills: aboutFigure(hills.rpm) });
+    const label = Math.round(flat.rpm) === Math.round(hills.rpm) ? capitalise(NARROWEST_BOTH) : tEs("Narrowest");
+    out.push(tEs("{label}: {figures}, at {place}.", { label, figures, place: milePlace(flat.atM) }));
   } else {
-    if (flat) out.push(`${capitalise(NARROWEST_FLAT)}: ${aboutFigure(flat.rpm)}, at ${milePlace(flat.atM)}.`);
-    if (hills) out.push(`${capitalise(NARROWEST_HILLS)}: ${aboutFigure(hills.rpm)}, at ${milePlace(hills.atM)}.`);
+    if (flat) out.push(tEs("{label}: {figures}, at {place}.", { label: capitalise(NARROWEST_FLAT), figures: aboutFigure(flat.rpm), place: milePlace(flat.atM) }));
+    if (hills) out.push(tEs("{label}: {figures}, at {place}.", { label: capitalise(NARROWEST_HILLS), figures: aboutFigure(hills.rpm), place: milePlace(hills.atM) }));
   }
   const typical = typicalLines(pair);
-  if (typical.length > 0) out.push(`${typical.map((line, i) => `${i === 0 ? capitalise(line.label) : line.label}: about ${line.text}`).join("; ")}.`);
+  if (typical.length > 0) out.push(`${typical.map((line, i) => tEs("{label}: about {figure}", { label: i === 0 ? capitalise(line.label) : line.label, figure: line.text })).join("; ")}.`);
   return out;
 }
 
@@ -963,15 +977,16 @@ export function elevationSentences(route: Pick<RouteResponse, "distance_m">, pro
   const heights = profile.elevation_m.filter((e): e is number => e !== null);
   const lo = Math.min(...heights);
   const hi = Math.max(...heights);
-  const sentences = [`Elevation: ${elevationWords(lo)} to ${elevationWords(hi)}, over ${formatDistance(total)}.`];
+  const sentences = [tEs("Elevation: {low} to {high}, over {distance}.", { low: elevationWords(lo), high: elevationWords(hi), distance: formatDistance(total) })];
   const steep = steepest(profile);
   if (steep && Math.abs(steep.gradePct) >= 1) {
-    sentences.push(`Steepest: ${Math.round(Math.abs(steep.gradePct))}% ${steep.gradePct < 0 ? "downhill" : "uphill"} at ${milePlace(steep.m)}.`);
+    const vars = { grade: Math.round(Math.abs(steep.gradePct)), place: milePlace(steep.m) };
+    sentences.push(steep.gradePct < 0 ? tEs("Steepest: {grade}% downhill at {place}.", vars) : tEs("Steepest: {grade}% uphill at {place}.", vars));
   } else {
-    sentences.push("The route is close to level.");
+    sentences.push(tEs("The route is close to level."));
   }
   const climbs = profile.climbs.length;
-  sentences.push(climbs === 0 ? "No sustained climbs." : `${climbs} sustained ${climbs === 1 ? "climb" : "climbs"}, listed in the table.`);
+  sentences.push(climbs === 0 ? tEs("No sustained climbs.") : climbs === 1 ? tEs("1 sustained climb, listed in the table.") : tEs("{count} sustained climbs, listed in the table.", { count: climbs }));
   return sentences;
 }
 
@@ -982,8 +997,14 @@ export function ridersSentences(route: Pick<RouteResponse, "stress_spans">, prof
   if ((profile.outside_dc ?? []).length > 0) sentences.push(OUTSIDE_DC_FIGURES);
   const avoid = profile.avoid ?? [];
   if (avoid.length > 0) {
-    const at = listWords(avoid.slice(0, 3).map((r) => miles(r.from_m)));
-    sentences.push(`${avoid.length === 1 ? "One stretch is" : `${avoid.length} stretches are`} marked Avoid, no capacity given, from ${metricFirst() ? "km" : `mile${avoid.length === 1 ? "" : "s"}`} ${at}${avoid.length > 3 ? " and more" : ""}.`);
+    const vars = { count: avoid.length, places: milePlaces(avoid.slice(0, 3).map((r) => miles(r.from_m))) };
+    sentences.push(
+      avoid.length === 1
+        ? tEs("One stretch is marked Avoid, no capacity given, from {places}.", { places: vars.places })
+        : avoid.length > 3
+          ? tEs("{count} stretches are marked Avoid, no capacity given, from {places} and more.", vars)
+          : tEs("{count} stretches are marked Avoid, no capacity given, from {places}.", vars),
+    );
   }
   return sentences;
 }
@@ -991,18 +1012,26 @@ export function ridersSentences(route: Pick<RouteResponse, "stress_spans">, prof
 /** A Mass Ride's intersection sentences (333, 396): how many major intersections and how many need corkers, said as partial, or not checked, where they are. */
 export function crossingSentences(profile: RouteProfile): string[] {
   const crossings = profile.crossings;
-  if (crossings === null || crossings === undefined) return ["Major intersections were not checked for this route."];
+  if (crossings === null || crossings === undefined) return [tEs("Major intersections were not checked for this route.")];
   const needing = crossings.filter((c) => c.corkers_needed).length;
+  const count = crossings.length;
+  const none = needing === 0;
+  const found =
+    count === 0 ? tEs("none found") : none ? tEs("{count} found, none needing corkers", { count }) : tEs("{count} found, {needing} needing corkers", { count, needing });
   const sentences = [
     crossingsPartial(profile)
-      ? `Only the ${PARTIAL_JUNCTIONS}s were found, so the list may be incomplete: ${
-          crossings.length === 0 ? "none found" : `${crossings.length} found, ${needing === 0 ? "none needing corkers" : `${needing} needing corkers`}`
-        }.`
-      : crossings.length === 0
-        ? "No major intersections."
-        : `${crossings.length} major ${crossings.length === 1 ? "intersection" : "intersections"}, ${needing === 0 ? "none needing corkers" : `${needing} needing corkers`}.`,
+      ? tEs("Only the higher or very high stress junctions were found, so the list may be incomplete: {found}.", { found })
+      : count === 0
+        ? tEs("No major intersections.")
+        : count === 1
+          ? none
+            ? tEs("1 major intersection, none needing corkers.")
+            : tEs("1 major intersection, {needing} needing corkers.", { needing })
+          : none
+            ? tEs("{count} major intersections, none needing corkers.", { count })
+            : tEs("{count} major intersections, {needing} needing corkers.", { count, needing }),
   ];
-  if ((profile.unchecked ?? []).length > 0) sentences.push("Part of the route could not be traced, so its width and intersections are not known.");
+  if ((profile.unchecked ?? []).length > 0) sentences.push(tEs("Part of the route could not be traced, so its width and intersections are not known."));
   return sentences;
 }
 
@@ -1018,10 +1047,17 @@ export function summaryText(route: RouteResponse, profile: RouteProfile, kind: C
     sentences.push(...ridersSentences(route, profile), ...crossingSentences(profile));
   } else {
     const shares = stressShares(route.stress_spans, total);
-    if (shares) sentences.push(`Traffic stress along it: ${shares}.`);
+    if (shares) sentences.push(tEs("Traffic stress along it: {shares}.", { shares }));
     const { places, more } = busyPlaces(route.stress_spans);
     if (places.length > 0) {
-      sentences.push(`LTS 3 or worse starts at ${metricFirst() ? "km" : `mile${places.length === 1 ? "" : "s"}`} ${listWords(places)}${more > 0 ? `, and ${more} more ${more === 1 ? "place" : "places"}` : ""}.`);
+      const vars = { places: milePlaces(places) };
+      sentences.push(
+        more === 0
+          ? tEs("LTS 3 or worse starts at {places}.", vars)
+          : more === 1
+            ? tEs("LTS 3 or worse starts at {places}, and 1 more place.", vars)
+            : tEs("LTS 3 or worse starts at {places}, and {count} more places.", { ...vars, count: more }),
+      );
     }
     const calm = usableCalm(profile);
     if (calm) sentences.push(...calmSentences(profile, calm));
@@ -1053,8 +1089,10 @@ export function climbRows(profile: RouteProfile, kind: ChartKind, spans?: readon
       kind !== "mass"
         ? null
         : c.capacity_drop_pct === null || c.capacity_drop_pct === undefined
-          ? "Not known"
-          : `${c.capacity_drop_pct}% fewer riders${c.min_riders_per_min != null ? `, down to ${c.min_riders_per_min} a minute` : ""}`,
+          ? tEs("Not known")
+          : c.min_riders_per_min != null
+            ? tEs("{pct}% fewer riders, down to {rate} a minute", { pct: c.capacity_drop_pct, rate: c.min_riders_per_min })
+            : tEs("{pct}% fewer riders", { pct: c.capacity_drop_pct }),
   }));
 }
 
@@ -1068,11 +1106,11 @@ export interface CrossingRow {
 }
 
 const CONTROL_WORDS: Readonly<Record<ProfileCrossing["control"], string>> = {
-  signal: "traffic signal",
-  stop: "stop sign",
-  all_stop: "all-way stop",
-  cross_stop: "cross traffic stops",
-  none: "no signal or sign",
+  signal: tEs("traffic signal"),
+  stop: tEs("stop sign"),
+  all_stop: tEs("all-way stop"),
+  cross_stop: tEs("cross traffic stops"),
+  none: tEs("no signal or sign"),
 };
 
 /**
@@ -1081,13 +1119,16 @@ const CONTROL_WORDS: Readonly<Record<ProfileCrossing["control"], string>> = {
  * marker for: "Crosses a busy road (LTS 3), cross traffic stops (dot)".
  */
 export function crossingMarkerWords(crossing: ProfileCrossing): string {
-  if (crossing.severity === "red") return "Very high stress (hollow diamond)";
-  if (crossing.severity === "orange") return "Higher stress (hollow triangle)";
-  const what = crossing.kind === "joining" ? "Joins a busy road" : "Crosses a busy road";
+  if (crossing.severity === "red") return tEs("Very high stress (hollow diamond)");
+  if (crossing.severity === "orange") return tEs("Higher stress (hollow triangle)");
   // A half step is said as the route's spans say it (2026-10-30): "LTS 3.5".
-  const t = crossing.crossed_tier;
-  const tier = crossing.crossed_half === true && t !== null && t < 5 ? `LTS ${t + 0.5}` : tierWords(t);
-  return `${what}${tier ? ` (${tier})` : ""}, ${CONTROL_WORDS[crossing.control] ?? "control not known"} (dot)`;
+  const at = crossing.crossed_tier;
+  const tier = crossing.crossed_half === true && at !== null && at < 5 ? `LTS ${at + 0.5}` : tierWords(at);
+  const control = CONTROL_WORDS[crossing.control] ?? tEs("control not known");
+  if (crossing.kind === "joining") {
+    return tier ? tEs("Joins a busy road ({tier}), {control} (dot)", { tier, control }) : tEs("Joins a busy road, {control} (dot)", { control });
+  }
+  return tier ? tEs("Crosses a busy road ({tier}), {control} (dot)", { tier, control }) : tEs("Crosses a busy road, {control} (dot)", { control });
 }
 
 export interface BottleneckRow {
@@ -1112,8 +1153,8 @@ export function bottleneckRows(profile: RouteProfile): BottleneckRow[] {
   let lowest = Infinity;
   const close = () => {
     if (from !== null) {
-      const length = to - from > 0 ? formatDistance(to - from) : `under ${formatDistance(profile.interval_m || 30)}`;
-      rows.push({ start: mileWord(from), length, lowest: `About ${lowest} a minute` });
+      const length = to - from > 0 ? formatDistance(to - from) : tEs("under {distance}", { distance: formatDistance(profile.interval_m || 30) });
+      rows.push({ start: mileWord(from), length, lowest: tEs("About {rate} a minute", { rate: lowest }) });
     }
     from = null;
     lowest = Infinity;
@@ -1135,8 +1176,8 @@ export function bottleneckRows(profile: RouteProfile): BottleneckRow[] {
 /** The intersections table's caption: it says when the list may be incomplete (correctness re-review R3). */
 export function crossingCaption(profile: RouteProfile): string {
   return crossingsPartial(profile)
-    ? `Major intersections, in the order ridden: only the ${PARTIAL_JUNCTIONS}s were found, so the list may be incomplete`
-    : "Major intersections, in the order ridden";
+    ? tEs("Major intersections, in the order ridden: only the higher or very high stress junctions were found, so the list may be incomplete")
+    : tEs("Major intersections, in the order ridden");
 }
 
 /** The intersections table's rows; with the corker load, each row also says the load at that junction (`load`, the Corker load chart in words). */
@@ -1145,7 +1186,7 @@ export function crossingRows(profile: RouteProfile, load?: CorkerLoad | null): C
     mile: mileWord(c.m),
     street: crossingName(c),
     marker: crossingMarkerWords(c),
-    corkers: c.corkers_needed ? `${corkersFor(c)} needed: ${corkerBasisWords(c)}` : "No corkers needed",
+    corkers: c.corkers_needed ? tEs("{count} needed: {basis}", { count: corkersFor(c), basis: corkerBasisWords(c) }) : tEs("No corkers needed"),
     ...(load ? { load: corkerCell(corkerAt(load, c.m)) } : {}),
   }));
 }
@@ -1213,7 +1254,7 @@ export function bottleneckMark(profile: RouteProfile, x: (m: number) => number, 
   const flow = profile.flow;
   if (!flow || flow.narrowest_m === null || flow.narrowest_riders_per_min === null) return null;
   const at = x(flow.narrowest_m);
-  const label = `Narrowest ${flow.narrowest_riders_per_min}`;
+  const label = tEs("Narrowest {rate}", { rate: flow.narrowest_riders_per_min });
   const w = labelWidth(label);
   const anchor = at - w / 2 < left ? "start" : at + w / 2 > right ? "end" : "middle";
   return { x: at, y: y(flow.narrowest_riders_per_min), label, anchor };
@@ -1287,9 +1328,9 @@ export interface CalmBand {
 }
 
 export const CALM_BANDS: readonly CalmBand[] = [
-  { index: 0, tier: 2, word: "LTS 1 to 2 level", label: "Low stress (LTS 1 to 2 level)" },
-  { index: 1, tier: 3, word: "LTS 3 level", label: "LTS 3 level" },
-  { index: 2, tier: 4, word: "LTS 4 level", label: "LTS 4 level or higher" },
+  { index: 0, tier: 2, word: tEs("LTS 1 to 2 level"), label: tEs("Low stress (LTS 1 to 2 level)") },
+  { index: 1, tier: 3, word: tEs("LTS 3 level"), label: capitalise(tEs("LTS 3 level")) },
+  { index: 2, tier: 4, word: tEs("LTS 4 level"), label: tEs("LTS 4 level or higher") },
 ];
 
 export function usableCalm(profile: RouteProfile): ProfileCalm | null {
@@ -1415,11 +1456,9 @@ export function avoidNear(calm: ProfileCalm, metres: number): boolean {
 export function calmWords(calm: ProfileCalm, ratio: number | null | undefined, metres: number): string | null {
   if (ratio === null || ratio === undefined || !Number.isFinite(ratio)) return null;
   const words = [`${calmFigure(ratio)} ${calmPer()}`, calmBand(ratio, calm.bands).word];
-  if (avoidNear(calm, metres)) words.push("Avoid nearby");
+  if (avoidNear(calm, metres)) words.push(tEs("Avoid nearby"));
   return words.join(", ");
 }
-
-const SEVERITY_WORDS: Readonly<Record<"orange" | "red", string>> = { orange: "higher stress", red: "very high stress" };
 
 /**
  * The next flagged junction ahead, said as the key names it, so the chart's triangles and diamonds have
@@ -1427,7 +1466,9 @@ const SEVERITY_WORDS: Readonly<Record<"orange" | "red", string>> = { orange: "hi
  */
 export function nextJunctionClause(calm: ProfileCalm, metres: number): string {
   const next = calm.points.find((p) => p.kind === "junction" && p.severity !== null && p.m >= metres);
-  return next && next.severity ? ` Next junction to watch: ${SEVERITY_WORDS[next.severity]}, ${milePlace(next.m)}.` : "";
+  if (!next) return "";
+  const place = milePlace(next.m);
+  return ` ${next.severity === "red" ? tEs("Next junction to watch: very high stress, {place}.", { place }) : tEs("Next junction to watch: higher stress, {place}.", { place })}`;
 }
 
 /** The highest window: its value and where (the first, where several tie). */
@@ -1462,22 +1503,23 @@ export function calmSentences(profile: RouteProfile, calm: ProfileCalm): string[
   const rated = calm.rated_m;
   if (rated > 0) {
     const average = calm.total_calm_m / rated;
+    const vars = { calm: calmDistance(calm.total_calm_m), distance: formatDistance(rated), figure: calmFigure(average) };
     out.push(
-      `Rolling stress: ${calmDistance(calm.total_calm_m)} over ${formatDistance(rated)} rated, ${calmFigure(average)} ${metricFirst() ? "calm km per km (calm miles per mile)" : "calm miles per mile (calm km per km)"} on average; about 1 is all quiet streets.`,
+      metricFirst()
+        ? tEs("Rolling stress: {calm} over {distance} rated, {figure} calm km per km (calm miles per mile) on average; about 1 is all quiet streets.", vars)
+        : tEs("Rolling stress: {calm} over {distance} rated, {figure} calm miles per mile (calm km per km) on average; about 1 is all quiet streets.", vars),
     );
   }
   const peak = calmPeak(profile, calm);
   if (peak) {
     const { orange, red } = junctionsNear(calm, peak.m);
     const junctions: string[] = [];
-    if (red > 0) junctions.push(`${red} very high stress ${red === 1 ? "junction" : "junctions"}`);
-    if (orange > 0) junctions.push(`${orange} higher stress ${orange === 1 ? "junction" : "junctions"}`);
-    const avoid = avoidNear(calm, peak.m) ? ", Avoid nearby" : "";
-    out.push(
-      `The most stressful mile is around ${milePlace(peak.m)}: ${calmFigure(peak.ratio)} ${calmPer()}, ${calmBand(peak.ratio, calm.bands).word}${avoid}${junctions.length ? `, with ${listWords(junctions)}` : ""}.`,
-    );
+    if (red > 0) junctions.push(red === 1 ? tEs("1 very high stress junction") : tEs("{count} very high stress junctions", { count: red }));
+    if (orange > 0) junctions.push(orange === 1 ? tEs("1 higher stress junction") : tEs("{count} higher stress junctions", { count: orange }));
+    const facts = [calmWords(calm, peak.ratio, peak.m), ...(junctions.length ? [tEs("with {junctions}", { junctions: listWords(junctions) })] : [])].join(", ");
+    out.push(tEs("The most stressful mile is around {place}: {facts}.", { place: milePlace(peak.m), facts }));
   }
-  if (!calm.junctions_counted) out.push("Junctions could not be read for this route, so they are not counted.");
+  if (!calm.junctions_counted) out.push(tEs("Junctions could not be read for this route, so they are not counted."));
   return out;
 }
 
@@ -1488,20 +1530,20 @@ export function calmSentences(profile: RouteProfile, calm: ProfileCalm): string[
  */
 export function calmSource(calm: ProfileCalm): string {
   return calm.estimate
-    ? "Rolling stress: an estimate of what the routing charges for each road and junction, as quiet-street miles, over the mile around each point; some roads are priced by their stress level, as the router did not give their speed and lanes (stress ratings: RouteMaker, from OpenStreetMap)."
-    : "Rolling stress: what the routing charges for each road, by its own speed, lanes and bike lane, and for each junction, as quiet-street miles, over the mile around each point (stress ratings: RouteMaker, from OpenStreetMap).";
+    ? tEs("Rolling stress: an estimate of what the routing charges for each road and junction, as quiet-street miles, over the mile around each point; some roads are priced by their stress level, as the router did not give their speed and lanes (stress ratings: RouteMaker, from OpenStreetMap).")
+    : tEs("Rolling stress: what the routing charges for each road, by its own speed, lanes and bike lane, and for each junction, as quiet-street miles, over the mile around each point (stress ratings: RouteMaker, from OpenStreetMap).");
 }
 
 /** The rolling-stress ratio's unit: calm miles per mile, or in metric mode calm km per km (the same figure). */
 export function calmPer(): string {
-  return metricFirst() ? "calm km per km" : "calm miles per mile";
+  return metricFirst() ? tEs("calm km per km") : tEs("calm miles per mile");
 }
 
 /** Calm miles, km in brackets: "7.4 calm mi (11.9 calm km)". */
 export function calmDistance(metres: number): string {
   const mi = metres / METRES_PER_MILE;
   const km = metres / 1000;
-  return both(`${mi.toFixed(1)} calm mi`, `${km.toFixed(1)} calm km`);
+  return both(tEs("{n} calm mi", { n: mi.toFixed(1) }), tEs("{n} calm km", { n: km.toFixed(1) }));
 }
 
 export interface CalmRow {
@@ -1529,14 +1571,14 @@ export function calmRows(profile: RouteProfile, calm: ProfileCalm, totalM: numbe
     const since = calm.points.filter((p) => p.kind === "junction" && p.severity !== null && p.m > from && p.m <= m);
     const red = since.filter((p) => p.severity === "red").length;
     const orange = since.filter((p) => p.severity === "orange").length;
-    const junctions = [red ? `${red} very high stress` : "", orange ? `${orange} higher stress` : ""].filter(Boolean).join(", ") || "None";
+    const junctions = [red ? tEs("{count} very high stress", { count: red }) : "", orange ? tEs("{count} higher stress", { count: orange }) : ""].filter(Boolean).join(", ") || tEs("None");
     const i = nearestIndex(profile.m, m);
     const r = calm.ratio[i];
     const known = r !== null && r !== undefined && Number.isFinite(r);
     return {
       at: mileWord(m),
-      value: known ? calmFigure(r) : "Not rated",
-      reads: known ? capitalise(calmBand(r, calm.bands).word) + (avoidNear(calm, m) ? ", Avoid nearby" : "") : "Not rated",
+      value: known ? calmFigure(r) : tEs("Not rated"),
+      reads: known ? capitalise(calmBand(r, calm.bands).word) + (avoidNear(calm, m) ? `, ${tEs("Avoid nearby")}` : "") : tEs("Not rated"),
       junctions,
     };
   });
@@ -1609,17 +1651,17 @@ export function corkerBasisWords(crossing: CorkerBasis): string {
   const one = approachesOf(crossing) === 1;
   const approaches =
     crossing.divided === true
-      ? "2 approaches, divided road"
+      ? tEs("2 approaches, divided road")
       : crossing.oneway === true
-        ? "1 approach, one-way"
+        ? tEs("1 approach, one-way")
         : crossing.oneway === false
-          ? "2 approaches"
-          : "2 approaches, one-way not known";
-  const each = one ? "" : " each";
-  if (crossing.control === "signal") return `${approaches}; 1${each} at the signal`;
+          ? tEs("2 approaches")
+          : tEs("2 approaches, one-way not known");
+  if (crossing.control === "signal") return one ? tEs("{approaches}; 1 at the signal", { approaches }) : tEs("{approaches}; 1 each at the signal", { approaches });
   const lanes = approachLanesOf(crossing);
-  if (lanes === null) return `${approaches}; lanes not known, 1${each}`;
-  return `${approaches}; ${lanes} ${lanes === 1 ? "lane" : "lanes"}${each}`;
+  if (lanes === null) return one ? tEs("{approaches}; lanes not known, 1", { approaches }) : tEs("{approaches}; lanes not known, 1 each", { approaches });
+  if (lanes === 1) return one ? tEs("{approaches}; 1 lane", { approaches }) : tEs("{approaches}; 1 lane each", { approaches });
+  return one ? tEs("{approaches}; {lanes} lanes", { approaches, lanes }) : tEs("{approaches}; {lanes} lanes each", { approaches, lanes });
 }
 
 /** A group's length, metres: riders over the flow a second, times the cruising pace (PLAN 128). */
@@ -1801,21 +1843,24 @@ export function corkerAt(load: CorkerLoad, metres: number): CorkerStep {
   return load.steps[0];
 }
 
+const junctionCount = (count: number): string => (count === 1 ? tEs("1 junction") : tEs("{count} junctions", { count }));
+
 /** "4 corkers holding 2 junctions", "1 corker holding 1 junction". */
 export function heldWords(step: Pick<CorkerStep, "corkers" | "junctions">): string {
-  if (step.corkers === 0) return "no corkers held";
-  return `${step.corkers} ${step.corkers === 1 ? "corker" : "corkers"} holding ${step.junctions} ${step.junctions === 1 ? "junction" : "junctions"}`;
+  if (step.corkers === 0) return tEs("no corkers held");
+  const corkers = step.corkers === 1 ? tEs("1 corker") : tEs("{count} corkers", { count: step.corkers });
+  return tEs("{corkers} holding {junctions}", { corkers, junctions: junctionCount(step.junctions) });
 }
 
 /** "500 riders, group about 1,560 ft (475 m) long". */
 export function groupWords(riders: number, lengthM: number): string {
-  return `${riders.toLocaleString("en-US")} riders, group about ${formatGroupLength(lengthM)} long`;
+  return tEs("{size} riders, group about {length} long", { size: riders.toLocaleString("en-US"), length: formatGroupLength(lengthM) });
 }
 
 /** The intersections table's cell: the corkers held at once as the head reaches the junction ("4 at 2 junctions"), or "None". */
 export function corkerCell(step: CorkerStep): string {
-  if (step.corkers === 0) return "None";
-  return `${step.corkers} at ${step.junctions} ${step.junctions === 1 ? "junction" : "junctions"}`;
+  if (step.corkers === 0) return tEs("None");
+  return tEs("{corkers} at {junctions}", { corkers: step.corkers, junctions: junctionCount(step.junctions) });
 }
 
 /** The chart's top, corkers: the peak rounded up to an even number, and at least 4. */
@@ -1848,8 +1893,8 @@ export function corkerArea(load: CorkerLoad, x: (m: number) => number, y: (corke
 /** Why there is no corker load: the intersections were not checked, or the answer gives no group length. */
 export function corkerMissing(profile: Pick<RouteProfile, "crossings">): string {
   return profile.crossings === null || profile.crossings === undefined
-    ? "intersections not checked, so the corkers needed are not known"
-    : "the group's length is not known for this answer, so the corkers needed are not known";
+    ? tEs("intersections not checked, so the corkers needed are not known")
+    : tEs("the group's length is not known for this answer, so the corkers needed are not known");
 }
 
 /**
@@ -1862,57 +1907,78 @@ export function corkerReading(profile: RouteProfile, load: CorkerLoad | null, me
   if (!load) return `${mileWord(m)}: ${corkerMissing(profile)}.`;
   const step = corkerAt(load, m);
   const tail = tailAt(load.road, m);
-  const gap = uncheckedWithin(load, tail, m) ? " Part of the group's stretch was not checked for intersections." : "";
+  const gap = uncheckedWithin(load, tail, m) ? ` ${tEs("Part of the group's stretch was not checked for intersections.")}` : "";
   // Only the flagged junctions found (crossings_complete: false): the count at a point may be low too.
-  const held = step.corkers === 0 ? (load.partial ? "no corkers held at the junctions found" : heldWords(step)) : `${load.partial ? "at least " : ""}${heldWords(step)} at once`;
+  const words = heldWords(step);
+  const held =
+    step.corkers === 0
+      ? load.partial
+        ? tEs("no corkers held at the junctions found")
+        : words
+      : load.partial
+        ? tEs("at least {held} at once", { held: words })
+        : tEs("{held} at once", { held: words });
   const partial = load.partial ? `; ${PARTIAL_READING}` : "";
   return `${mileWord(m)}: ${held} (${groupWords(load.riders, m - tail)}${partial}).${gap}${crossingClause(profile, m)}`;
 }
 
 /** The partial list's caveat in a corker reading and the chart's key. */
-export const PARTIAL_READING = "only flagged junctions were found";
+export const PARTIAL_READING = tEs("only flagged junctions were found");
 
 /** Why the count may be low, as a clause. */
 function lowReason(load: Pick<CorkerLoad, "partial" | "unchecked">): string {
-  if (load.partial) return `only the ${PARTIAL_JUNCTIONS}s were found`;
-  return "part of the route was not checked for intersections";
+  if (load.partial) return tEs("only the higher or very high stress junctions were found");
+  return tEs("part of the route was not checked for intersections");
 }
 
 /** The ride's corkers, as the summary and the route's figures say it: "about 8", "at least about 8". */
 export function corkerHeadline(load: CorkerLoad): string {
-  return `${corkersMayBeLow(load) ? "at least about" : "about"} ${load.headline}`;
+  return corkersMayBeLow(load) ? tEs("at least about {count}", { count: load.headline }) : tEs("about {count}", { count: load.headline });
 }
 
 /** The Corker load chart's summary sentences: the intersections, the group, the most held at once, the ride's headline, and how it is counted. */
 export function corkerSentences(profile: RouteProfile, load: CorkerLoad | null): string[] {
   if (!load) {
-    if (profile.crossings === null || profile.crossings === undefined) return ["Corkers needed: not known. Major intersections were not checked."];
-    return [...crossingSentences(profile), "The group's length is not known for this answer, so the corker load is not drawn."];
+    if (profile.crossings === null || profile.crossings === undefined) return [tEs("Corkers needed: not known. Major intersections were not checked.")];
+    return [...crossingSentences(profile), tEs("The group's length is not known for this answer, so the corker load is not drawn.")];
   }
   const sentences = crossingSentences(profile);
   const routeM = load.steps[load.steps.length - 1].to_m;
   // A group longer than the route (re-check NIT): its tail passes no junction before the head reaches the end.
-  const longer = routeM > 0 && load.road.typicalLengthM >= routeM ? `, longer than the route itself (${formatDistance(routeM)}), so every junction it reaches stays held to the end` : "";
-  sentences.push(`At ${load.riders.toLocaleString("en-US")} riders the group is about ${formatGroupLength(load.road.typicalLengthM)} long at cruise, on this route's typical width${longer}.`);
+  const longer = routeM > 0 && load.road.typicalLengthM >= routeM;
+  const group = { size: load.riders.toLocaleString("en-US"), length: formatGroupLength(load.road.typicalLengthM) };
+  sentences.push(
+    longer
+      ? tEs(
+          "At {size} riders the group is about {length} long at cruise, on this route's typical width, longer than the route itself ({route}), so every junction it reaches stays held to the end.",
+          { ...group, route: formatDistance(routeM) },
+        )
+      : tEs("At {size} riders the group is about {length} long at cruise, on this route's typical width.", group),
+  );
   const peak = load.peak;
   if (!peak) {
     // Never "none along the whole route" where some of it was not looked at (the review's summary finding).
     sentences.push(
       load.partial
-        ? `None of the junctions found needs corkers, but ${lowReason(load)}, so some may.`
+        ? tEs("None of the junctions found needs corkers, but {reason}, so some may.", { reason: lowReason(load) })
         : load.unchecked.length > 0
-          ? "No junction needing corkers was found where the route was checked."
-          : "No junction needs corkers, so no corkers are needed.",
+          ? tEs("No junction needing corkers was found where the route was checked.")
+          : tEs("No junction needs corkers, so no corkers are needed."),
     );
   } else {
     const from = miles(peak.from_m);
     const to = miles(peak.to_m);
-    const where = from === to ? `with the head around ${milePlace(peak.from_m)}` : `with the head from ${milePlace(peak.from_m)} to ${to}`;
+    const where = from === to ? tEs("with the head around {place}", { place: milePlace(peak.from_m) }) : tEs("with the head from {place} to {end}", { place: milePlace(peak.from_m), end: to });
     const more = load.steps.filter((s) => s !== peak && s.to_m > s.from_m && s.corkers === peak.corkers).length;
-    const also = more === 0 ? "" : `, and at ${more} more ${more === 1 ? "place" : "places"}`;
-    sentences.push(`The most held at once is ${heldWords(peak)}, ${where}${also}.`);
-    const low = corkersMayBeLow(load) ? `; the count may be low, as ${lowReason(load)}` : "";
-    sentences.push(`${capitalise(corkerHeadline(load))} corkers for the ride: ${ROTATION_FACTOR} times the most held at once, so they can leapfrog ahead${low}.`);
+    const also = more === 0 ? "" : more === 1 ? tEs(", and at 1 more place") : tEs(", and at {count} more places", { count: more });
+    sentences.push(tEs("The most held at once is {held}, {where}{also}.", { held: heldWords(peak), where, also }));
+    // The ride's figure stays last: massLeads leads with it.
+    const vars = { count: load.headline, factor: ROTATION_FACTOR };
+    sentences.push(
+      corkersMayBeLow(load)
+        ? tEs("At least about {count} corkers for the ride: {factor} times the most held at once, so they can leapfrog ahead; the count may be low, as {reason}.", { ...vars, reason: lowReason(load) })
+        : tEs("About {count} corkers for the ride: {factor} times the most held at once, so they can leapfrog ahead.", vars),
+    );
   }
   return sentences;
 }
@@ -1927,14 +1993,14 @@ export const HOLD_PROPOSAL = t("The {minutes}-minute hold is a proposal, not yet
 export function elevationReading(profile: RouteProfile, metres: number): string {
   const index = nearestIndex(profile.m, metres);
   const e = profile.elevation_m[index];
-  const parts = [e === null || e === undefined ? "elevation not known" : `elevation ${formatClimbSpoken(e)}`];
+  const parts = [e === null || e === undefined ? tEs("elevation not known") : tEs("elevation {height}", { height: formatClimbSpoken(e) })];
   const grade = gradeWords(profile.grade_pct[index]);
   if (grade) parts.push(grade);
   return `${mileWord(profile.m[index])}: ${parts.join(", ")}.`;
 }
 
 /** The riders chart's sentence for a stretch that could not be traced. */
-export const UNTRACED_WIDTH = "Part of the route could not be traced, so its width is not known.";
+export const UNTRACED_WIDTH = tEs("Part of the route could not be traced, so its width is not known.");
 
 /** Each of a Mass Ride's three charts' summaries as sentences, in order; with a ride size, the riders summary says its requirement (128). */
 export function massSummarySentences(route: RouteResponse, profile: RouteProfile, load: CorkerLoad | null, rideSize?: number): Record<MassChartKey, string[]> {
@@ -1944,7 +2010,7 @@ export function massSummarySentences(route: RouteResponse, profile: RouteProfile
   if (needWords) riders.push(needWords);
   return {
     // The riders chart's own summary keeps the untraced stretch, said in summaryText with the intersections.
-    riders: [...(riders.length > 0 ? riders : ["Riders per minute are not known for this route."]), ...((profile.unchecked ?? []).length > 0 ? [UNTRACED_WIDTH] : [])],
+    riders: [...(riders.length > 0 ? riders : [tEs("Riders per minute are not known for this route.")]), ...((profile.unchecked ?? []).length > 0 ? [UNTRACED_WIDTH] : [])],
     corkers: corkerSentences(profile, load),
     elevation: elevationSentences(route, profile),
   };
@@ -1965,8 +2031,7 @@ export function massLeads(route: RouteResponse, profile: RouteProfile, load: Cor
   const parts = massSummarySentences(route, profile, load, rideSize);
   const split = (sentences: string[], at: number) => ({ lead: sentences[at] ?? "", more: sentences.filter((_, i) => i !== at).join(" ") });
   // The corkers' lead is the ride's figure ("About 8 corkers for the ride: ...") where there is one.
-  const headline = parts.corkers.findIndex((s) => / corkers for the ride: /.test(s));
-  return { riders: split(parts.riders, 0), corkers: split(parts.corkers, headline >= 0 ? headline : 0), elevation: split(parts.elevation, 0) };
+  return { riders: split(parts.riders, 0), corkers: split(parts.corkers, load?.peak ? parts.corkers.length - 1 : 0), elevation: split(parts.elevation, 0) };
 }
 
 /** Each of a Mass Ride's three sliders' value text at a position. */

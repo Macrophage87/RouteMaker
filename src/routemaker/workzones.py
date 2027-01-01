@@ -41,6 +41,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, time, timedelta
 
+from routemaker import lang
 from routemaker.lang import spanish, t
 
 CLOSED, UNKNOWN, PENALTY = "closed", "unknown", "penalty"
@@ -520,6 +521,30 @@ def active(zone: Zone, at: datetime) -> bool:
     if first < last:
         return first <= now_min < last
     return now_min >= first or now_min < last
+
+
+def soon(zone: Zone, now: datetime) -> str | None:
+    """ "today 9 pm" or "tomorrow 6:30 am" where a closure not in force now next starts then, in
+    the region's time; "tomorrow" alone from midnight, as whole days are given. None for any
+    other. The owner, 2026-12-31: "a different icon and color for a closure that would be either
+    later that day or the next one", "Put clearly on the map when that closure would start". A
+    daily one's hours count, so tonight's of a week of nights is "today 9 pm"."""
+    if active(zone, now):
+        return None
+    today = _local(now).date()
+    for word, day in (("today", today), ("tomorrow", today + timedelta(days=1))):
+        opens = zone.start
+        if zone.daily is not None:
+            opens = datetime.combine(day, time(*zone.daily[:2]), _local(now).tzinfo)
+            if zone.start is not None:
+                opens = max(opens, zone.start)
+        if opens is None:
+            return None
+        if opens > now and _local(opens).date() == day and active(zone, opens):
+            hour = _local(opens).time() != time(0)
+            said = lang.es("today") if word == "today" else lang.es("tomorrow")
+            return f"{said} {clock_text(opens)}" if hour else said
+    return None
 
 
 # --- Geometry on a local plane -------------------------------------------------
@@ -1773,6 +1798,8 @@ def source_name(zone: Zone) -> str:
         host = (urlsplit(zone.url).hostname or "").removeprefix("www.")
         if host:
             return host
+    if zone.source == "reviewer":
+        return lang.es("Confirmed by a RouteMaker reviewer")
     return SOURCES.get(zone.source, zone.source)
 
 
@@ -1809,6 +1836,7 @@ CLOSURE_SOURCES = DC_SOURCES | {"reviewer", "purple_line", "fcpa", "park_alert"}
 
 _MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 _DAYS = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+_DAYS_ES = ("lun", "mar", "mié", "jue", "vie", "sáb", "dom")
 _MONTHS_ES = ("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sept", "oct", "nov", "dic")
 
 
@@ -1822,9 +1850,9 @@ def clock_text(moment: datetime) -> str:
     """'4:30 am', '1 pm', 'noon', in the region's time."""
     local = _local(moment)
     if local.hour == 12 and local.minute == 0:
-        return "noon"
+        return lang.es("noon")
     if local.hour == 0 and local.minute == 0:
-        return "midnight"
+        return lang.es("midnight")
     hour = local.hour % 12 or 12
     half = "am" if local.hour < 12 else "pm"
     return f"{hour}:{local.minute:02d} {half}" if local.minute else f"{hour} {half}"
@@ -1833,21 +1861,19 @@ def clock_text(moment: datetime) -> str:
 def date_text(moment: datetime, now: datetime | None = None) -> str:
     """'Oct 20', in the region's time; 'Aug 31, 2027' when that is not `now`'s year, so a
     closure through next summer, or a notice posted years ago, does not read as this
-    year's (P11). With no `now`, no year."""
+    year's (P11). With no `now`, no year. In Spanish '20 de oct', '31 de ago de 2027'."""
     local = _local(moment)
+    other_year = now is not None and _local(now).year != local.year
+    if spanish():
+        text = f"{local.day} de {_MONTHS_ES[local.month - 1]}"
+        return f"{text} de {local.year}" if other_year else text
     text = f"{_MONTHS[local.month - 1]} {local.day}"
-    if now is not None and _local(now).year != local.year:
-        return f"{text}, {local.year}"
-    return text
+    return f"{text}, {local.year}" if other_year else text
 
 
 def cited_date(moment: datetime) -> str:
-    """A citation's date in the route's language: 'Oct 20', or '20 de oct' in Spanish.
-    Only the citation is worded in Spanish; the cards' when-words stay English."""
-    if not spanish():
-        return date_text(moment)
-    local = _local(moment)
-    return f"{local.day} de {_MONTHS_ES[local.month - 1]}"
+    """A citation's date, with no year: 'Oct 20', or '20 de oct' in Spanish."""
+    return date_text(moment)
 
 
 # The sources whose windows are whole days: a reviewer's, a DDOT project advisory's
@@ -1870,34 +1896,37 @@ def last_day(source: str, end: datetime) -> datetime | None:
 
 
 def day_text(moment: datetime, now: datetime | None) -> str:
-    """'today', 'tomorrow', or 'Sat, Oct 17', in the region's time."""
+    """'today', 'tomorrow', or 'Sat, Oct 17', in the region's time; in Spanish with its article,
+    'el sáb 17 de oct', so one sentence takes any of them."""
     local = _local(moment)
     if now is not None:
         today = _local(now).date()
         if local.date() == today:
-            return "today"
+            return lang.es("today")
         if (local.date() - today).days == 1:
-            return "tomorrow"
+            return lang.es("tomorrow")
+    if spanish():
+        return f"el {_DAYS_ES[local.weekday()]} {date_text(moment, now)}"
     return f"{_DAYS[local.weekday()]}, {date_text(moment, now)}"
 
 
 def when_text(zone: Zone, now: datetime | None, future: bool, possible: bool = False) -> str:
     """When the closure applies, as the card says it: "Closed today 4:30 am to 1:30 pm",
     "Permit: road closed until Oct 20", "Closed from today 9 am; no end given"."""
-    verb = "Bike lane blocked" if zone.kind == LANE else "Closed"
+    verb = lang.es("Bike lane blocked") if zone.kind == LANE else lang.es("Closed")
     if zone.kind == PENALTY:
         # Rideable (v0.12.0, the map with no route): construction, not a closure.
-        verb = "Construction"
+        verb = lang.es("Construction")
     if zone.source == "dc":
-        verb = "Permit: bike lane blocked" if zone.kind == LANE else "Permit: road closed"
+        verb = lang.es("Permit: bike lane blocked" if zone.kind == LANE else "Permit: road closed")
     if possible:
         # v0.9.1: a permit flagged only says what it allows, never that the road is closed.
-        verb = (
+        verb = lang.es(
             "Permit allows blocking the bike lane" if zone.kind == LANE else "Permit allows closing"
         )
         if zone.source != "dc":
             # v0.17.0: planned work (`routemaker.planned_work`) may close it some day.
-            verb = "Planned work may close it some day"
+            verb = lang.es("Planned work may close it some day")
     start, end = zone.start, zone.end
     if zone.daily is not None and start is not None and end is not None:
         # Each day's hours, then the days (hunt K6): "Closed 9 pm to 5 am each day, Nov 14 to
@@ -1906,39 +1935,86 @@ def when_text(zone: Zone, now: datetime | None, future: bool, possible: bool = F
 
         first = datetime(2000, 1, 1, zone.daily[0], zone.daily[1], tzinfo=ZONE)
         last = datetime(2000, 1, 1, zone.daily[2], zone.daily[3], tzinfo=ZONE)
-        hours = f"{clock_text(first)} to {clock_text(last)} each day"
         # A nightly window's last night starts the day before its end.
         final = end - timedelta(days=1) if last <= first else end
-        return f"{verb} {hours}, {date_text(start, now)} to {date_text(final, now)}"
+        return lang.es(
+            "{verb} {opens} to {closes} each day, {date} to {last}",
+            verb=verb,
+            opens=clock_text(first),
+            closes=clock_text(last),
+            date=date_text(start, now),
+            last=date_text(final, now),
+        )
     if end is None:
-        lead = f"{verb} from {day_text(start, now)} {clock_text(start)}" if start else verb
+        lead = verb
+        if start:
+            lead = lang.es(
+                "{verb} from {day} {time}",
+                verb=verb,
+                day=day_text(start, now),
+                time=clock_text(start),
+            )
         if zone.source == "reviewer":
-            return f"{lead} until a reviewer ends it"
+            return lang.es("{lead} until a reviewer ends it", lead=lead)
         if future:
-            return f"{lead}; no end given, may still apply on your ride day"
-        return f"{lead}; no end given"
+            return lang.es("{lead}; no end given, may still apply on your ride day", lead=lead)
+        return lang.es("{lead}; no end given", lead=lead)
     last = last_day(zone.source, end)
+    ahead = start is not None and now is not None and start > now
     if last is not None and zone.open_ended:
-        if start is not None and now is not None and start > now:
-            return f"{verb} from {date_text(start, now)}, at least through {date_text(last, now)}"
-        return f"{verb} at least through {date_text(last, now)}"
+        if ahead:
+            return lang.es(
+                "{verb} from {date}, at least through {last}",
+                verb=verb,
+                date=date_text(start, now),
+                last=date_text(last, now),
+            )
+        return lang.es("{verb} at least through {last}", verb=verb, last=date_text(last, now))
     if last is not None:
         # Whole days: a one-day closure is not "midnight to midnight".
-        if start is not None and now is not None and start > now:
+        if ahead:
             if _local(start).date() == _local(last).date():
                 return f"{verb} {day_text(start, now)}"
-            return f"{verb} from {date_text(start, now)} through {date_text(last, now)}"
-        return f"{verb} through {date_text(last, now)}"
-    if start is not None and _local(start).date() == _local(end).date():
-        return f"{verb} {day_text(start, now)} {clock_text(start)} to {clock_text(end)}"
-    if start is not None and (end - start).total_seconds() < 36 * 3600:
-        return (
-            f"{verb} {day_text(start, now)} {clock_text(start)} to "
-            f"{day_text(end, now)} {clock_text(end)}"
+            return lang.es(
+                "{verb} from {date} through {last}",
+                verb=verb,
+                date=date_text(start, now),
+                last=date_text(last, now),
+            )
+        if start is not None and _local(start).date() == _local(last).date() and not possible:
+            # A one-day event on its day: "Closed today", not "through" a date (2026-12-31).
+            return f"{verb} {day_text(start, now)}"
+        return lang.es("{verb} through {last}", verb=verb, last=date_text(last, now))
+    if start is not None and (
+        _local(start).date() == _local(end).date() or (end - start).total_seconds() < 36 * 3600
+    ):
+        return f"{verb} {hours_text(start, end, now)}"
+    if ahead:
+        return lang.es(
+            "{verb} from {date} until {last}",
+            verb=verb,
+            date=date_text(start, now),
+            last=date_text(end, now),
         )
-    if start is not None and now is not None and start > now:
-        return f"{verb} from {date_text(start, now)} until {date_text(end, now)}"
-    return f"{verb} until {date_text(end, now)}"
+    return lang.es("{verb} until {last}", verb=verb, last=date_text(end, now))
+
+
+def hours_text(start: datetime, end: datetime, now: datetime | None) -> str:
+    """'today 4:30 am to 1:30 pm', or 'today 9 pm to tomorrow 5 am' where it ends another day."""
+    if _local(start).date() == _local(end).date():
+        return lang.es(
+            "{day} {opens} to {closes}",
+            day=day_text(start, now),
+            opens=clock_text(start),
+            closes=clock_text(end),
+        )
+    return lang.es(
+        "{day} {opens} to {last} {closes}",
+        day=day_text(start, now),
+        opens=clock_text(start),
+        last=day_text(end, now),
+        closes=clock_text(end),
+    )
 
 
 # The sources the card dates by when they published it.
@@ -1959,8 +2035,8 @@ def source_text(zone: Zone, now: datetime | None = None) -> str:
 def minutes_text(seconds: float) -> str:
     minutes = round(seconds / 60)
     if minutes < 1:
-        return "under a minute"
-    return f"about {minutes} min"
+        return lang.es("under a minute")
+    return lang.es("about {minutes} min", minutes=minutes)
 
 
 ON_ROUTE, ROUTED_ROUND, BYPASSED, MAY_APPLY, NO_EFFECT, POSSIBLE = (
@@ -1978,29 +2054,34 @@ def effect_text(zone: Zone, effect: str, delay_s: float | None, on_foot: bool = 
     route is a run or a walk (`for_plan`)."""
     if effect == ROUTED_ROUND:
         if delay_s is None:
-            return "Your route goes round it."
-        return f"Detour adds {minutes_text(delay_s)}"
+            return lang.es("Your route goes round it.")
+        return lang.es("Detour adds {time}", time=minutes_text(delay_s))
     if effect == BYPASSED:
-        said = "You chose to route through it."
-        if delay_s is not None:
-            said += f" Going round adds {minutes_text(delay_s)}."
-        return said
+        said = lang.es("You chose to route through it.")
+        if delay_s is None:
+            return said
+        more = lang.es("Going round adds {time}.", time=minutes_text(delay_s))
+        return f"{said} {more}"
     if effect == POSSIBLE:
-        return "It may be open. Your route was not changed."
+        return lang.es("It may be open. Your route was not changed.")
     if effect == MAY_APPLY:
-        return "On your route. May still apply on your ride day. The route was not changed."
+        return lang.es(
+            "On your route. May still apply on your ride day. The route was not changed."
+        )
     if effect == ON_ROUTE:
         if zone.kind == LANE:
-            return "On your route: bike lane blocked, road open."
+            return lang.es("On your route: bike lane blocked, road open.")
         if zone.kind == UNKNOWN:
-            return "On your route: every lane closed. The agency does not say if bikes can pass."
+            return lang.es(
+                "On your route: every lane closed. The agency does not say if bikes can pass."
+            )
         if on_foot and zone.on_foot is not True:
-            return (
+            return lang.es(
                 "On your route: closed to traffic; the source does not say whether people on"
                 " foot can pass."
             )
-        return "On your route: no way round found. Walk through or choose another way."
-    return "No effect on your route"
+        return lang.es("On your route: no way round found. Walk through or choose another way.")
+    return lang.es("No effect on your route")
 
 
 def severity(zone: Zone) -> str:

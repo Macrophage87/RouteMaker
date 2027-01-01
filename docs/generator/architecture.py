@@ -1,7 +1,7 @@
 """Architecture: the app, the router, the weekly map build and the services behind them.
 """
 
-from common import Refs, page
+from common import Refs, next_map, page
 from figures import architecture as fig
 
 REFS = Refs([
@@ -214,7 +214,7 @@ the stress tiles.</li>
 <li><strong>Database:</strong> PostgreSQL 16 with PostGIS 3.4 {c("postgis_mvt")}: every rated road segment, accounts,
 saved routes, closures and the job queue.</li>
 <li><strong>Background worker:</strong> Procrastinate {c("procrastinate")}, a job queue kept in the same database, for
-closures, feeds, alerts on saved routes and backups (4 jobs at once; the rebuild has a worker of its own, one job
+closures, feeds, alerts on saved routes, nightly re-rating and backups (4 jobs at once; the rebuild has a worker of its own, one job
 at a time).</li>
 <li><strong>Place search:</strong> a self-hosted Photon {c("photon")} (2.4.0) index of the region, so searches never
 leave the server.</li>
@@ -336,7 +336,7 @@ back.</p>
 area with Osmium {c("osmium")}, and converts USGS elevation {c("usgs_3dep")} into the height files Valhalla
 reads. It then rates every road (see <a href="/about/stress.html#which-rating">Which rating
 wins</a>), writes the levels into the map data with a Lua script that Valhalla's graph builder runs, and
-builds each router graph.</p>
+builds each router graph.{next_map("0.56.0", " From the next map update, most streets and side paths no rater has read take our trained model's estimate.", " Most streets and side paths no rater has read take our trained model's estimate.")}</p>
 <ul>
 <li><strong>When.</strong> Scheduled, it runs each Tuesday at 08:00 UTC (our default). The schedule can be paused
 and the rebuild run by hand instead, for example on a rented cloud machine, with the finished map copied in. While
@@ -534,7 +534,9 @@ LIVE = f"""<h2 id="live">Live data</h2>
 <tr><th scope="row">Fairfax County Park Authority park alerts {c("fcpa_alerts")}</th><td>Every hour, by the scheduled agent in the next row</td><td>Trail and bridge closures in Fairfax County's parks</td></tr>
 <tr><th scope="row">About 110 park, trail, city and county alert pages {c("rm_closure_agent")}</th><td>Every
 hour, day and night, a scheduled agent reads every item and closes on the live site the stretches it can place, a
-day at a time, extended while the alert stays and ended when it goes; what it cannot place goes to a reviewer. A page
+day at a time, extended while the alert stays and ended when it goes; what it cannot place is posted to the
+project's Discord for a person to check. It also reads closure notices the site's owner posts or forwards there, and the
+pages they link to. A page
 is read only while its area is served.</td><td>Trail and park closures, from NOVA Parks, the C&amp;O Canal and
 Montgomery Parks to the Great Allegheny Passage and Southwest Florida's parks</td></tr>
 <tr><th scope="row">DC plow routes (DPW) and block conditions (DDOT)</th><td>Every 10 minutes, only when
@@ -605,7 +607,7 @@ Bikeshare, transit, Walk and Run not at all</td><td>Owner's choice</td></tr>
 Permanently or a date</td><td>Owner's choice</td></tr>
 <tr><th scope="row">Saved routes and settings</th><td>Database</td><td>Until you delete them or your account</td><td>Your choice</td></tr>
 <tr><th scope="row">Snow and ice reports</th><td>Database, no account</td><td>730 days</td><td>Our default</td></tr>
-<tr><th scope="row">Nightly backups</th><td>Server, the operator's computer and Amazon S3, encrypted</td><td>Newest 7; 6 days in S3</td><td>Our default</td></tr>
+<tr><th scope="row">Nightly backups</th><td>Server, the operator's computer and Amazon S3, encrypted</td><td>At most the newest 7; 6 days in S3</td><td>Our default</td></tr>
 <tr><th scope="row">Copies taken just before an update</th><td>Server, not encrypted</td><td>At most 6.5 days</td><td>Our default</td></tr>
 </tbody>
 </table>
@@ -635,6 +637,8 @@ account number once, and end the connection when you disconnect or delete your a
 removes from Wahoo up to 100 routes RouteMaker sent there.</li>
 <li><strong>Street photos</strong> from Mapillary are fetched through the server by a box around the road, so
 Mapillary sees the server, not you.</li>
+<li><strong>Anthropic's Claude</strong> reads closure pages and forwarded closure notices each hour. Each night it rates
+up to 150 roads, reading riders' survey answers on them, with no account.</li>
 </ul>
 <h3 id="apps-pages">Featured routes, Network and advocacy, sharing</h3>
 <ul>
@@ -705,8 +709,8 @@ to do everything. Thousands of automated tests guard each release.</p>
 <li><strong>Accessibility</strong> is a requirement, not an extra: WCAG 2.2 AA {c("wcag22")} for everything outside the
 map canvas, nothing shown by color alone, and a non-map way to do every route-shaping action. Screen-reader users and
 blind stokers on tandems are part of the intended audience. Accessibility mode adds keyboard map tools.</li>
-<li><strong>Tests</strong> (counted on this release's code): about 16,400 Python tests, run against a real PostGIS
-database, and about 6,700 front-end tests in some 600 files, run in Node. A browser check drives the app in Chromium
+<li><strong>Tests</strong> (counted on this release's code): about 16,800 Python tests, run against a real PostGIS
+database, and about 6,800 front-end tests in some 630 files, run in Node. A browser check drives the app in Chromium
 (through Playwright, offline, with the API mocked) for focus order, contrast and screen-reader names.</li>
 <li><strong>Route quality.</strong> A route scorecard plans the same 38 trips between public landmarks at each
 release and each map rebuild, scores them and compares them with the last run {c("rm_scorecard")}. It reports;

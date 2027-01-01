@@ -10,7 +10,7 @@
  * send the plan back and forth. So within WINTER_HOLD_MS a level only rises, and it is held for the area the plan
  * starts in, so a plan somewhere warm the same afternoon is not adjusted. OUR DEFAULT: three hours, a one-degree area.
  */
-import type { LonLat } from "./geo.ts";
+import { pathLengthM, type LonLat } from "./geo.ts";
 import type { WinterLevel } from "./rideWeather.ts";
 
 export const WINTER_HOLD_MS = 3 * 3600 * 1000;
@@ -70,4 +70,24 @@ export function savedNeedsIce(ice: { level: IceLevel; applied?: boolean } | null
  */
 export function fileNeedsIce(route: { follows_file?: boolean } | null | undefined, level: IceLevel | undefined): boolean {
   return level !== undefined && route?.follows_file === true;
+}
+
+/**
+ * A plan at least this long, in a straight line through its points, asks about ice before it starts (IceFirstDialog.tsx):
+ * about 10 miles. A shorter one is soon planned again. Our default, unmeasured.
+ */
+export const ICE_FIRST_M = 16_000;
+
+/** A long plan waits this long for the weather, then goes ahead (our default, unmeasured). */
+export const ICE_FIRST_WAIT_MS = 4_000;
+
+/** What `ask` answers within `ms`; null where it fails or is late. */
+export function soonOrNull<T>(ask: Promise<T>, ms: number): Promise<T | null> {
+  return Promise.race([ask.catch(() => null), new Promise<null>((done) => setTimeout(done, ms, null))]);
+}
+
+/** The line to read the weather along before a plan starts, back to the start on a loop; null where the plan is short. */
+export function iceFirstLine(points: readonly LonLat[], loop: boolean): LonLat[] | null {
+  const line = loop && points.length > 1 ? [...points, points[0]] : [...points];
+  return pathLengthM(line) >= ICE_FIRST_M ? line : null;
 }

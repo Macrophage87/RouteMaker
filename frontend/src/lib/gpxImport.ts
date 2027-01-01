@@ -3,11 +3,19 @@
  * where someone rides. Opened on the map, its line goes to the closure check and the planner; the file itself goes only
  * when it is saved or shared (lib/gpxAdd.ts, App's Save route and Share).
  */
+import { tEs } from "./i18n.ts";
 import { MAX_GPX_BYTES } from "./gpx.ts";
 import { servedRings } from "./geo.ts";
 import type { ImportedPlan } from "./gpxPlan.ts";
+import type { Phrase } from "./gpxParse.ts";
 
-export type ImportOutcome = { ok: true; plan: ImportedPlan } | { ok: false; message: string };
+export type ImportOutcome = { ok: true; plan: ImportedPlan } | { ok: false; message: string; phrases?: readonly Phrase[] };
+
+/** An outcome in the page's language: the reader's sentences, which come in English with their places apart (gpxRead.ts). */
+function worded(outcome: ImportOutcome): ImportOutcome {
+  if (outcome.ok || !outcome.phrases) return outcome;
+  return { ok: false, message: outcome.phrases.map(({ english, vars }) => tEs(english, vars)).join(" ") };
+}
 
 /** The file picker's filter, where it is used. */
 export const GPX_ACCEPT = ".gpx,application/gpx+xml";
@@ -35,9 +43,9 @@ export async function readGpx(file: Blob): Promise<ImportOutcome> {
   try {
     reader = await import("./gpxRead.ts");
   } catch {
-    return { ok: false, message: "The file could not be opened. Reload the page and try again." };
+    return { ok: false, message: tEs("The file could not be opened. Reload the page and try again.") };
   }
-  return reader.readGpx(file);
+  return worded(await reader.readGpx(file));
 }
 
 type WorkerLike = {
@@ -58,7 +66,7 @@ export interface ImportJob {
  * worker can be made or the worker fails.
  */
 export async function importGpx(file: Blob, makeWorker: (() => WorkerLike) | null): Promise<ImportOutcome> {
-  if (file.size > MAX_GPX_BYTES) return { ok: false, message: "The file is larger than 20 MB." };
+  if (file.size > MAX_GPX_BYTES) return { ok: false, message: tEs("The file is larger than 20 MB.") };
   let worker: WorkerLike | null = null;
   try {
     worker = makeWorker ? makeWorker() : null;
@@ -73,7 +81,7 @@ export async function importGpx(file: Blob, makeWorker: (() => WorkerLike) | nul
     running.postMessage({ file, areas: servedRings() });
   });
   running.terminate();
-  return answer ?? readGpx(file);
+  return answer ? worded(answer) : readGpx(file);
 }
 
 /** The browser's worker for this module's import, as Vite bundles it. */

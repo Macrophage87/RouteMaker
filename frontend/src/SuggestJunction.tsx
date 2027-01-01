@@ -12,7 +12,7 @@
  * to it; Cancel and Escape close it and the panel returns the focus to its button.
  */
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
-import { t } from "./lib/i18n.ts";
+import { t, tEs } from "./lib/i18n.ts";
 import { countText, csrfFromCookie } from "./lib/stressEditor.ts";
 import {
   DIRECTION_WORDS,
@@ -134,7 +134,7 @@ export function SuggestJunction({ origin, junction, shown, onClose }: Props) {
             {JUNCTION_LEVELS.map((choice) => (
               <label key={choice.level} className="suggest-junction-choice">
                 <input type="radio" name={id("level-choice")} checked={level === choice.level} onChange={() => setLevel(choice.level)} />
-                {choice.words}
+                {tEs(choice.words)}
               </label>
             ))}
           </fieldset>
@@ -154,7 +154,7 @@ export function SuggestJunction({ origin, junction, shown, onClose }: Props) {
             {(["more", "less"] as const).map((choice) => (
               <label key={choice} className="suggest-junction-choice">
                 <input type="radio" name={id("direction-choice")} checked={direction === choice} onChange={() => setDirection(choice)} />
-                {DIRECTION_WORDS[choice]}
+                {tEs(DIRECTION_WORDS[choice])}
               </label>
             ))}
           </fieldset>
