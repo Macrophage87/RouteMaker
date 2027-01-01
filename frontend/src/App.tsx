@@ -4776,7 +4776,7 @@ export function App() {
   // `nav`: the sheet to open; Broadcast passes broadcastNav, which copies the link where there is no sheet.
   // `secret`: as for sharedLinkNow.
   // Answers `box` too: the link to show for copying, where routeNav could neither share nor copy it ("" otherwise).
-  // `quiet`: what it says goes to the caller only, not to Save & load's line (Share on Save's own line, shareAfterSave).
+  // `quiet`: what it says goes to the caller only, not to Save & load's line (Plan's Save and Share, on Save's own line).
   const shareRoute = async (ride = false, nav: ShareNavigator | undefined = shareNav, secret = groupSecret, quiet = false): Promise<{ led: boolean; said: string; box: string }> => {
     const ownRide = rideOwnShare();
     const sharedRoute = ownRide?.route ?? shown;
@@ -5121,7 +5121,7 @@ export function App() {
     fixedLine.current = null;
   };
   // A full account's question (FullAccountDialog): the save waiting on it, sent again with make_room on Delete.
-  const [roomAsk, setRoomAsk] = useState<{ propose: RoomProposal; body: SaveBody; name: string } | null>(null);
+  const [roomAsk, setRoomAsk] = useState<{ propose: RoomProposal; body: SaveBody; name: string; onSaved?: () => void } | null>(null);
   // After a save (here, or after a full account's Delete): the route on screen is that saved route in Plan, and saved
   // fixed, a ride on the line shown stays on it; saved by its via points, it is re-routed as before.
   const savedNow = (route: SavedSummary, tags?: string[], fixed?: boolean) => {
@@ -5130,7 +5130,7 @@ export function App() {
     if (isFixed !== undefined) fixedLine.current = isFixed ? (shown?.geometry.coordinates ?? null) : null;
     if (shown) keepRideMaps(shown.geometry.coordinates as LonLat[]);
   };
-  const saveCurrent = async (name: string, tags?: string[], fixed?: boolean): Promise<string> => {
+  const saveCurrent = async (name: string, tags?: string[], fixed?: boolean, onSaved?: () => void): Promise<string> => {
     const verbatim = imported?.verbatim;
     const body =
       verbatim && !importEdited
@@ -5150,13 +5150,14 @@ export function App() {
     const sent = { ...body, ...(tags ? { tags } : {}), ...(fixed !== undefined ? { fixed } : {}), ...(draft ? { from_draft: draft.id } : {}) };
     const outcome = await saveAsVersion(origin, sent, of);
     if (!outcome.ok && outcome.propose) {
-      setRoomAsk({ propose: outcome.propose, body: sent, name });
-      return FULL_HEADING();
+      setRoomAsk({ propose: outcome.propose, body: sent, name, onSaved });
+      return onSaved ? `${FULL_HEADING()}.` : FULL_HEADING();
     }
     if (!outcome.ok) return outcome.message || SAVE_FAILED();
     if (draft && draftOpen.current === draft) draftOpen.current = null;
     setMyRoutesVersion((v) => v + 1);
     savedNow(outcome.route, tags, fixed);
+    onSaved?.();
     // No `versioned`: a plain save (or the route was gone, and this one is new).
     if (outcome.versioned === undefined) return savedLine(name, outcome.route);
     return outcome.versioned === false ? UNCHANGED_SAID(outcome.route.name, body.source) : VERSION_SAID(outcome.route.name);
@@ -9090,6 +9091,7 @@ export function App() {
             if (openSavedRoute.current?.id === asked.propose.id) openSavedRoute.current = null;
             savedNow(outcome.route, asked.body.tags, asked.body.fixed);
             announce(savedLine(asked.name, outcome.route));
+            asked.onSaved?.();
           });
         }}
       />
@@ -9240,6 +9242,12 @@ export function App() {
               defaultTags={saveProps?.defaultTags}
               defaultFixed={saveProps?.defaultFixed}
               bar
+              saveAnd={{
+                share: (say) => sameRideFirst((secret) => void shareRoute(false, routeNav, secret, true).then(({ said, box }) => say(said, box))),
+                shareNote: linkNote,
+                garmin: (say) => sendToGarminRoute((made) => say(typeof made === "string" ? made : made.line)),
+                wahoo: (say) => sendToWahooRoute((made) => say(typeof made === "string" ? made : made.line)),
+              }}
               // Signed out, Save keeps the route on this device, with Sign in to sync beside what it says; no Download
               // GPX here, the route row's GPX is one press away (intuitiveness review, 2026-11-21).
               keepHere={!me.signed_in && keepShown ? keepForOffline : null}
