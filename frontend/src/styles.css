@@ -11424,12 +11424,12 @@ summary.closure-notices-heading {
 /* Each a solid color of its own, apart from Save's blue (the owner, 2027-01-01: "Add some colors. The white boxes get
    missed."). Words on them 7:1 or more in both themes. */
 .save-route-and {
-  --and-share: #7e22ce;
+  --and-share: #86198f;
   --and-garmin: #115e59;
   --and-wahoo: #9a3412;
 }
 .theme-dark .save-route-and {
-  --and-share: #d8b4fe;
+  --and-share: #f0abfc;
   --and-garmin: #5eead4;
   --and-wahoo: #fdba74;
 }
