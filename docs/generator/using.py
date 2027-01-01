@@ -212,7 +212,7 @@ Bikeshare may add one that leaves the bike at your destination, outside a dock, 
 plan it. Walking being quicker, bike counts that may be out of date and a long walk are said above the options.</li>
 <li><strong>Ride types:</strong> <strong>Ride type</strong> in Go opens the everyday types and your starred ones on one
 screen; tap one to use it. <strong>More rides</strong> has the rest, search and the stars. <strong>Settings</strong> has the
-sliders and <strong>Go starts on</strong>. Plan opens on common planned rides, such as Road Bike and Gravel; <strong>More rides</strong> has the rest. In Plan, a tile's (i) shows what it rides on, its weights for traffic, hills, pavement, turns and waits, and what else it does, and <strong>Change settings</strong> adjusts them; the (i) on a weight graphs what it costs at your settings and says where the numbers come from (this needs a connection); <strong>Compare</strong>, on a computer, sets two ride types side by side; <strong>What each does</strong> lists every type. An e-bike has tiles of its own: E-bike, Bikeshare e-bike and, with transit, My e-bike and Bikeshare e-bike; in Go, Rebalance e-bike is under More rides. Bikeshare and transit types show only when you start near bikeshare or transit.
+sliders and <strong>Go starts on</strong>. Plan opens on common planned rides, such as Road Bike and Gravel; <strong>More rides</strong> has the rest. In Plan, a tile's (i) shows what it rides on, its weights for traffic, hills, pavement, turns and waits, and what else it does, and <strong>Change settings</strong> adjusts them; the (i) on a weight graphs what it costs, lets you move most of them and see the graph change, and says where the numbers come from (this needs a connection); <strong>Compare</strong>, on a computer, sets two ride types side by side; <strong>What each does</strong> lists every type. An e-bike has tiles of its own: E-bike, Bikeshare e-bike and, with transit, My e-bike and Bikeshare e-bike; in Go, Rebalance e-bike is under More rides. Bikeshare and transit types show only when you start near bikeshare or transit.
 The route's climb figure opens the ride settings at the Hills slider. After
 a change, a short line says what it did to the route, such as "Re-planned: flatter, 3 min less."</li>
 <li><strong>Shared places:</strong> a location shared from another app (a map pin or a link) opens in
@@ -366,7 +366,7 @@ finds none. This can take half a minute. The best is planned at once; pick anoth
 to plan that one. Undo goes back to the start alone. The planned loop is an ordinary route with via points, so
 it saves, shares and exports like any other. Plan only (owner's choice). The start, the distance and your
 settings are sent to plan it; the server keeps nothing, and this device remembers the last distance. Not on Mass
-Ride, Bikeshare, transit ride types or Run. While this box shows, Ride settings' Target distance is hidden.</li>
+Ride, Bikeshare, transit ride types or Run. While this box shows, Target distance is hidden.</li>
 <li>While you plan, bold lines with arrows join your points in the order you'll ride them. A loop also
 shows its way back to the start. Drag a line to add a via point in that leg, the same as on a planned
 route.</li>
@@ -388,7 +388,8 @@ router won't take; turning it on during a loop turns the loop off, and "Loop off
 <h3>How it rides</h3>
 <ul>
 <li><strong>Ride type</strong> and its <strong>traffic</strong> and <strong>hills</strong> sliders:
-<a href="/about/ride-types.html">Ride types</a>. In Plan, <strong>Adjust</strong> on the Ride settings line (on a phone with a route, the button such as "Now, hills 6%"), and in Go <strong>Settings</strong> under <strong>Ride type</strong>, open
+<a href="/about/ride-types.html">Ride types</a>. In Plan, a ride type's own settings, such as target distance or hardest trail, show under it; on a phone
+with a route, they are in Ride settings. In Plan, <strong>Adjust</strong> on the Ride settings line (on a phone with a route, the button such as "Now, hills 6%"), and in Go <strong>Settings</strong> under <strong>Ride type</strong>, open
 every ride setting on a screen of its own, titled with the ride type: on a computer a full-height panel beside the
 sidebar, with the map and Route still in reach; on a phone the whole screen. Traffic, Hills, Surface and When come
 first; Riding speed, Waiting at lights and stops, Sharp turns, Fewer turns, Keep to roads and Share ride settings are
@@ -512,7 +513,7 @@ about half an hour before sunrise and after sunset in the DC area.
 </p>
 <p>On a screen at least 1200 px wide, the route's results (its totals, GPX, Share, Compare and these folds)
 sit in their own card on the right of the map, and the planner on the left keeps the points, the ride type,
-its settings and the Route button. </p>
+its settings and the Route button. The card stays while Layers, Reports, Save &amp; load or Settings is open.</p>
 <p>On the map, the route line carries the name of each street or path it follows, in Plan, Go and
 rides. A white dot marks every mile along it (every kilometer in metric), and every fifth is a larger dot with its
 number, counted as the turn list counts; the dots show as you zoom in, the numbered ones sooner. Small arrows show
@@ -543,7 +544,8 @@ and its summary with no place on it but the route's own name, if it has one, and
 <p id="winter"><strong>Snow and ice.</strong> On a day with possible ice or snow, the route steers round steep
 descents, bridges and riders' reports, and a card before Start says so: <strong>Route adjusted for possible ice or
 snow</strong>, how strongly (very light to strong) and up to three reasons, such as "Snow in the last 24
-hours: 0.4 in". <strong>Full</strong>, <strong>Reduced</strong> (half as strong) or <strong>Off</strong> plans again. On a saved route, a fixed route or an opened GPX file, the card says
+hours: 0.4 in". <strong>Full</strong>, <strong>Reduced</strong> (half as strong) or <strong>Off</strong> plans again. In Plan, a route
+of about 10 miles (16 km) or more asks first. On a saved route, a fixed route, an opened GPX file, or a long route in Plan not adjusted, the card says
 <strong>Possible ice or snow: route not adjusted</strong>, with Off pressed. Full or Reduced plans it again through
 its own points, and Off brings back the route as loaded. Not on a shared group ride or during a ride. </p>
 <p>In Ride,
@@ -1114,7 +1116,8 @@ the map: big parks such as Rock Creek Park from further out, cemeteries, smaller
 bars bikes there, except on the few routes a national park opens, such as Old Ingraham Highway in the Everglades. New
 York State bars them in its Adirondack and Catskill wilderness too.{WILDERNESS_ROUTES}</li>
 <li><strong>Ferries</strong> are dashed lines, marked "No bikes" where OpenStreetMap says so. Routes use only some.
-{next_map("0.54.0", "From the next map update, routes", "Routes")} may walk your bike along a dock's footpath. Check the schedule.</li>
+{next_map("0.54.0", "From the next map update, routes", "Routes")} may walk your bike along a dock's footpath. Tap one for its
+landings, its website and, where bikes may board, <strong>Add to route</strong>. Check the schedule.</li>
 <li><strong>Gray land</strong> has no routes.</li>
 <li><strong>Ghost bikes</strong>: white bikes, close in, where cyclists were killed. An outline means the bike may be
 gone. Tap for the name, a few words and any news; during a ride, only the name.</li>
@@ -1174,10 +1177,11 @@ mark for each fact from a record and a hollow one for each estimate (our default
 <li><strong>Details and sources</strong> has the rest: whether bikes are allowed, shoulder, bike lane width and parking beside the lane. Paths and
 trails have no facts.</li>
 <li><strong>Photo:</strong> the newest Mapillary one facing along the road, where there is one {c("mapillary_api")}.</li>
+<li><strong>Street View</strong> opens in a new tab; only then does Google get the spot. Also on junction cards.</li>
 <li><strong>More</strong> has the rest:
 <ul>
 <li><strong>Add note</strong> in Plan and, signed in, <strong>Save to Favorites</strong>. Home is set from the Home sheet.</li>
-<li><strong>Street View</strong>, and <strong>Edit in OSM</strong> to fix OpenStreetMap, the map itself {c("osm")}.</li>
+<li><strong>Edit in OSM</strong> to fix OpenStreetMap, the map itself {c("osm")}.</li>
 <li><strong>Suggest a change</strong> to a road's level, <strong>Suggest a junction change</strong>, or <strong>Mark a hazard</strong> on a Mass Ride.</li>
 <li><strong>Log for 311</strong>.</li>
 </ul></li>
@@ -1204,7 +1208,8 @@ route</strong> beside it once you've picked a line, if there is more than one (o
 signed in, Save, in Plan and in Go, keeps the route on this device, as Keep for offline does, and says so with
 <strong>Sign in to sync</strong> beside it. A route someone sent you by link can be saved the same way. Plan's Save form has an optional
 <strong>Tags</strong> field (commas between tags; up to 8 a route, of up to 30 characters each), which offers the tags you
-already use. Only Plan's Save has a <strong>Fixed route</strong> box, unticked unless you tick it (our default).
+already use. Under it, <strong>Save and</strong> saves and shares the link, or sends the route to Garmin, or to Wahoo
+once connected, in one press. Only Plan's Save has a <strong>Fixed route</strong> box, unticked unless you tick it (our default).
 A fixed route keeps its exact line unless you press Reroute: off it, Ride shows the way back, and only a closure on
 its line offers Update route. Each saved route records when it was last opened. </li>
 <li><strong>When My routes is full:</strong> at 200 routes a save first deletes the route archived

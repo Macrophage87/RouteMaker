@@ -35,6 +35,11 @@
 # Everything else (ps, logs, exec, run, build, pull, stop, restart, config, down) passes
 # through. As a backstop, compose.beta.yaml also caps caddy and rebuild tiny.
 #
+# The routers' shared limit: compose.beta.routers.yaml (larger router caps inside one 5 GiB limit) is
+# added only while router-limit.sh beside this script finds that limit in force on this host. Any
+# other answer, or no answer, is compose.beta.yaml alone: each router on its own smaller cap. `up`
+# and `create` say so when the limit was set up and is not in force.
+#
 # Compose itself runs under `env -i` with PATH, HOME, DOCKER_HOST and DOCKER_CONFIG only: the
 # same four variables scripts/check_beta_compose.py --env-file renders with, so what the gate
 # checked is what `up` gets. A shell variable beats .env in compose's substitution, so without
@@ -229,9 +234,20 @@ case "$sub" in
 		;;
 esac
 
+# One memory limit for the routers together, only where it is really enforced (the header).
+limit=""
+if [ -r compose.beta.routers.yaml ] && limit=$("$here/router-limit.sh" check 2>/dev/null); then
+	set -- -f compose.beta.routers.yaml --env-file "$env_file" "$@"
+else
+	case "$sub:$limit" in
+		*:*"not set up"*) ;; # the usual host: nothing to say
+		up:?* | create:?*) echo "beta-compose: $limit; each router gets its own smaller cap" >&2 ;;
+	esac
+	set -- --env-file "$env_file" "$@"
+fi
 # A clean environment for compose (see the header): only these four variables, the ones the
 # checker's gate renders with.
-set -- "${DOCKER:-docker}" compose -f compose.yaml -f compose.beta.yaml --env-file "$env_file" "$@"
+set -- "${DOCKER:-docker}" compose -f compose.yaml -f compose.beta.yaml "$@"
 [ -z "${DOCKER_CONFIG+set}" ] || set -- "DOCKER_CONFIG=$DOCKER_CONFIG" "$@"
 [ -z "${DOCKER_HOST+set}" ] || set -- "DOCKER_HOST=$DOCKER_HOST" "$@"
 exec env -i "PATH=$PATH" "HOME=${HOME:-/}" "$@"

@@ -19,6 +19,7 @@ a message naming `RM_BETA_HOST` when it is missing; on a server set up before v0
 | `/data/routemaker-src` | The checkout of the exact release sha | `rm -rf` it |
 | `/data/routemaker` | `DATA_ROOT`: tiles, database files, Photon index, base map, front end, backups | `rm -rf` it, only after the owner agrees |
 | `/data/routemaker-incoming` | The bundle as shipped from home (about 4 GB) | `rm -rf` it |
+| `/etc/systemd/system/system-rmrouters.slice` | Only once the owner runs `router-limit.sh install` ("One memory limit for the routers", below): the routers' shared memory limit | `scripts/beta/router-limit.sh undo` |
 | nginx | **One new file** (`routemaker-beta.conf`) and one htpasswd file beside `nginx.conf`. No existing file is edited. Once running, nginx also writes the beta's own two logs, `/var/log/nginx/rmbeta-access.log` and `/var/log/nginx/rmbeta-error.log` (rotated with the host's other nginx logs) | delete both files, `nginx -t`, reload; then `rm -f` the two logs and their rotated copies (`rmbeta-*.log*`) |
 | `/var/www/routemaker-acme` | Only if option A (certbot `--webroot`) is chosen | `rm -rf` it |
 | `~/routemaker-beta-state` | Mode 700: the before/after copies of `nginx -T` and the other sites' status codes | `rm -rf` it |
@@ -34,15 +35,16 @@ already exists (`/data` included: it holds other people's data).
 It does not touch the other sites, `nginx.conf`, the firewall, the system packages' configuration,
 or Docker's daemon settings. If a step seems to need any of those, **stop and ask the owner**.
 
-The memory budget is hard: every container has a cap (`compose.beta.yaml`): 11628 MiB = 11.36 GiB
+The memory budget is hard: every container has a cap (`compose.beta.yaml`): 11128 MiB = 10.87 GiB
 resident, of which 1280 MiB is room for the standard router's map file, which the kernel takes back when
-the host is short; without it 10604 MiB = 10.36 GiB at the startup peak, of about 11.3 GiB available to
+the host is short; without it 10104 MiB = 9.87 GiB at the startup peak, of about 11.3 GiB available to
 this stack (measured 2026-11-14; about 9234 MiB on 2026-12-30, so not every cap can fill at once). The ceiling is 11.4 GiB (the owner, 2026-12-30,
 for the standard router at 2560M); the history is in
 `compose.beta.yaml`. A spike restarts a
 RouteMaker container rather than starving another site. Every RouteMaker container also has
 `cpu_shares: 512` and `oom_score_adj: 500`: under CPU contention the other sites win, and a
-host-wide out-of-memory kill picks a RouteMaker process first.
+host-wide out-of-memory kill picks a RouteMaker process first. The routers can instead share one limit,
+with larger caps inside it, once the owner has set it up ("One memory limit for the routers", below).
 
 ### Rules while running this
 
@@ -108,7 +110,7 @@ What to expect on this server (the owner's check, 2026-10-04); a check below tha
 - Docker's root may be on the root disk rather than on `/data` (that is why binds never create
   their source: "Reboot and a late `/data`"), so its free space is checked on its own;
 - available memory, plus what this project's own running containers already hold, is at least
-  the 11004 MiB threshold below (the 10604 MiB startup peak plus the checker's 0.39 GiB margin); the
+  the 10504 MiB threshold below (the 10104 MiB startup peak plus the checker's 0.39 GiB margin); the
   containers' share counts because a redeploy replaces them rather than adding to them;
 - an x86_64 machine (the api image is built at home, on x86_64);
 - `beta.example.org` resolves to this server's own public address (checked live below; the
@@ -116,7 +118,7 @@ What to expect on this server (the owner's check, 2026-10-04); a check below tha
 
 ```sh
 . "$HOME/routemaker-beta-state/vars.sh"
-free -m; ids=$("$RM_SRC/scripts/beta/beta-compose.sh" ps -q); [ -z "$ids" ] || docker stats --no-stream --format '{{.Name}} {{.MemUsage}}' $ids   # "available" plus the usage of this project's containers listed must be at least 11004 MiB: the 10604 MiB startup peak plus the checker's 0.39 GiB margin (the caps total 11628 MiB, 1280 of it room for the standard router's map file). On 2026-12-30 it was 9234 MiB, less than that: running routers stay up, but a deploy leaves a stopped Road Bike router stopped
+free -m; ids=$("$RM_SRC/scripts/beta/beta-compose.sh" ps -q); [ -z "$ids" ] || docker stats --no-stream --format '{{.Name}} {{.MemUsage}}' $ids   # "available" plus the usage of this project's containers listed must be at least 10504 MiB: the 10104 MiB startup peak plus the checker's 0.39 GiB margin (the caps total 11128 MiB, 1280 of it room for the standard router's map file). On 2026-12-30 it was 9234 MiB, less than that: running routers stay up, but a deploy leaves a stopped Road Bike router stopped
 uname -m; docker info -f '{{.Architecture}}'   # both x86_64: the api image is built at home on x86_64; anything else is a stop
 df -h /data /                            # /data: at least 25 GB free (bundle 4 GB, installed copy 4 GB, backups)
 findmnt -no SOURCE,FSTYPE,OPTIONS /data  # a filesystem of its own; nofail in the options is expected (see "Reboot and a late /data")
@@ -284,6 +286,7 @@ database initialised with the old one. The required values and what is optional:
 | `ANDROID_APP_ID` | no | The store app's id (the `ROUTEMAKER_APP_ID` secret's value), for Android App Links (`core.app_links`, `/.well-known/assetlinks.json`): with `ANDROID_CERT_SHA256`, a tapped link to the site opens the store app. Empty: no file, links open in the browser. Not in `env.beta.template`: add the line to `.env` by hand, then `beta-compose.sh up -d api`, then install the store app again (Android checks the file at install). |
 | `ANDROID_CERT_SHA256` | no | Play Console, Test and release > App integrity > App signing key certificate, "SHA-256 certificate fingerprint" (`AB:CD:...`, 32 pairs); a second one after a comma for a sideloaded store APK's upload key. A malformed value gives no file rather than one Android refuses. Not secret. |
 | `SUGGEST_SIGNED_OUT_MIN_AGREE` | no | `1` (the default): every signed-out LTS suggestion shows in the review list. Raise it (e.g. `2`) once volume grows, so a road's signed-out sends show only when that many agree; then `beta-compose.sh up -d api`. |
+| `BETA_PHOTON_HEAP`, `BETA_PHOTON_MEMORY` | no | v0.56.0. Photon's heap and its container's cap (`384m` and `800M` when unset, sized for the index served on 2027-01-01). Raise both together for a larger area's index ("Operating notes", "Photon's memory margin"). |
 | VDOT token | no | this release has no such variable; there is nothing to set |
 
 Never `source .env`; compose reads it. Never print it. Do not add `$` to a value (compose expands it).
@@ -442,8 +445,9 @@ prints a problem, stop and report it. It checks: no caddy or rebuild; a memory c
 `memswap_limit` on every container; `cpu_shares` below 1024 and `oom_score_adj` at least 500 on
 every container; only the api publishing a port and only on `127.0.0.1`; the resident total under
 11.4 GiB (the owner's choice 2026-12-30; the four trail routers always counted) and the startup peak (less the standard router's map room, plus the largest one-shot) leaving 0.39 GiB of the 11.3 GiB available to this stack; at most
-six gunicorn workers with one left free beside the routing, geocoding and tile pools; Photon's heap
-plus capped direct buffers inside its cap; the weekly rebuild paused; every long-running service
+six gunicorn workers with one left free beside the routing, geocoding and tile pools; the routers all on
+their own caps, or all in the one slice and counted as its 5 GiB (`--render` checks both sets, `--env-file`
+the one this host uses); Photon's heap plus capped direct buffers inside its cap; the weekly rebuild paused; every long-running service
 restarting `unless-stopped` and Django debug off; and in `.env`, no `COMPOSE_PROFILES` or
 `COMPOSE_FILE`, no `RESTART_POLICY` other than empty or `unless-stopped`, and no `DJANGO_DEBUG`.
 
@@ -672,9 +676,9 @@ docker stats --no-stream --format 'table {{.Name}}\t{{.MemUsage}}' | grep routem
 free -m
 ```
 
-Every container should sit well under its cap (api about 0.5 GiB at six workers, photon about
-1 GiB, each router under 0.7 GiB, the standard and weekend routers under 1 GiB). Then measure the two-plans-at-once case once (OWNER-DECISIONS
-367.2), and report the api's and photon's peaks against their 2048M and 1300M caps:
+Every container should sit well under its cap (api about 0.5 GiB at six workers, photon under
+0.8 GiB, each router under 0.7 GiB, the standard and weekend routers under 1 GiB). Then measure the two-plans-at-once case once (OWNER-DECISIONS
+367.2), and report the api's and photon's peaks against their 2048M and 800M caps:
 
 ```sh
 . "$HOME/routemaker-beta-state/vars.sh"
@@ -1011,6 +1015,7 @@ same step (the hashed assets it names are never deleted, so `index.html` alone b
 ```sh
 . "$HOME/routemaker-beta-state/vars.sh"
 cd "$RM_SRC"
+scripts/beta/router-limit.sh undo                 # only when going back before v0.56.0, which does not know the routers' shared limit ("nothing to undo" without one; asks for sudo)
 scripts/beta/beta-compose.sh stop api worker
 scripts/beta/beta-compose.sh rm -f -s memcached   # only when going back before v0.13.0, whose compose files first have it
 git checkout --detach <previous sha>
@@ -1140,6 +1145,7 @@ its own mark `.routemaker-incoming`).
    Then `sudo scripts/beta/receive-data.sh --bundle "$RM_INCOMING" --env-file .env files`.
    `files` adds the new build beside the old and swaps `current` (the old stays as `previous`, which is rollback A).
    If the bundle carries the Photon index, `files` stops photon, replaces the index and starts it again.
+   An index for a larger area may need more memory than photon now has ("Operating notes", "Photon's memory margin").
 3. If the bundle has a db part, use the **update path**, never `--replace-db`, straight after `files`. The api and
    worker keep running: it reuses `live_next` (or stages it first, if step 2's staging was skipped), takes a
    `pre-update` safety dump, then in **one short transaction** renames `live` to `live_old` and `live_next` to
@@ -1739,7 +1745,7 @@ and `$RM_DATA/tiles/mtb/current` exist):
 . "$HOME/routemaker-beta-state/vars.sh"
 cd "$RM_SRC"
 scripts/beta/auto-release.sh install                                  # the agent that knows the trail routers
-"${RM_PY:-python3}" scripts/check_beta_compose.py --env-file .env      # "beta compose: ok", 11.36 GiB resident
+"${RM_PY:-python3}" scripts/check_beta_compose.py --env-file .env      # "beta compose: ok", 10.87 GiB resident
 scripts/beta/beta-compose.sh up -d valhalla-offroad valhalla-mtb valhalla-paved valhalla-paved-weekend
 ```
 
@@ -1794,6 +1800,42 @@ Day to day: `journalctl --user -u routemaker-beta-routers --since today` shows e
 fails the unit (`systemctl --user status routemaker-beta-routers`) and is tried again on the next pass.
 `restart-routers.sh uninstall` stops it. A release that changes the script needs `install` run again.
 
+### One memory limit for the routers
+
+**One step, run by the owner, once, with sudo** (v0.56.0). Until it is run nothing is different: each router keeps
+its own cap (320 MiB to 2560 MiB). At those a long ride does not fit: in a test container on today's Road Bike
+graph, an 83-mile plan at 320 MiB and a 97-mile plan at 600 and 640 MiB were killed (measured 2027-01-01). Riders may
+only see it as a plan made on another graph, or a wait.
+
+```sh
+. "$HOME/routemaker-beta-state/vars.sh"
+cd "$RM_SRC"
+scripts/beta/router-limit.sh install     # asks for the sudo password once; ends "router-limit.sh install: PASSED"
+```
+
+It holds the eight routers together to 5 GiB and no swap, and only then gives each a larger cap inside that: 1 GiB with
+one worker, 2 GiB with two, 3 GiB for the standard router (`compose.beta.routers.yaml`; the coordinator's picks,
+2027-01-01). The budget goes down, not up: 9824 MiB = 9.59 GiB resident, the routers counted as 5120.
+
+- **What it does:** 12 numbered tests. The first eight change nothing: the host and Docker can do this, the budget
+  and the smoke tests pass now, there is room for the routers to fill 5 GiB with 400 MiB left, no deploy is running,
+  sudo. A host without cgroup v2 and Docker's systemd driver is refused at test 2. Then it adds `/etc/systemd/system/system-rmrouters.slice`, sees the kernel hold the limit, and makes the
+  routers again inside it: each ride type is away for a few seconds, and the first plans after it may be slow. If a
+  later test fails it puts everything back. The log is `$RM_STATE/router-limit.log`.
+- **Is it on?** `scripts/beta/router-limit.sh check` (no sudo). `beta-compose.sh` asks the same each time and uses the
+  larger caps only on a yes, so a limit that is removed or changed means the smaller caps at the next `up`.
+- **Undo:** `scripts/beta/router-limit.sh undo`. The routers get their smaller caps first and the limit goes last.
+  Never remove the slice's file by hand: the larger caps would lose their limit. `undo`
+  puts that right too.
+- **Reboot:** nothing to do.
+- **A rollback to a release before v0.56.0:** the agent's own (`auto-release.sh rollback`) makes the running routers
+  again on their own caps, outside the slice, which stays, empty; the next deploy of v0.56.0 or later uses it again. By
+  hand, run `undo` first (rollback C).
+- **When the eight reach 5 GiB** the kernel first takes back map pages, which slows the routers, then stops the
+  largest, which starts again; the host's other sites are not touched. The alerts say so ("Alerts", below).
+- **CPU:** the slice's weight is 40 against 100 for the host's other services (two routers' worth of 20; our
+  default, unmeasured), so all the routers together yield to each of them.
+
 ## Alerts
 
 `scripts/beta/alert.sh` (review OPS-1) posts to a Discord channel the owner reads when the beta
@@ -1831,6 +1873,10 @@ What is posted, each as one short message starting "RouteMaker beta:":
   - **memory kills inside a container** (a gunicorn worker, `pg_dump`), from the cgroup's
     `oom_kill` count: the worker's or postgis's at once; the api's, with gunicorn's `SIGKILL`
     and `WORKER TIMEOUT` lines, at 3 in an hour.
+  - **the routers' shared memory limit** ("One memory limit for the routers"), where it is set up: the eight
+    together ran out of their 5 GiB since the last check (untagged; the router that was stopped is in the
+    restarts post, as one stopped at its own cap is); or routers run with the larger caps while the limit is not in
+    force, seen twice in a row: run `router-limit.sh undo`.
   - **no nightly backup** by 07:45 UTC, at once. A killed backup reruns once by itself before
     09:00 UTC; after that, `manage.py unwedge_job <id>`.
   - **the host short of memory or disk**: under 300 MiB available, or under 2048 MiB free on `/`,
@@ -2081,8 +2127,20 @@ secret like the webhooks: never in chat, the repo or a command line.
   shipping and its lists").
 - **Link previews are inert here** while the basic auth covers `/s/`: a chat app's fetcher is refused, so a shared link
   shows as a bare link. Opening it in a browser (signed in to the beta) works.
-- **Photon's memory margin (review r1, N8):** heap 896M + direct buffers 192M + about 192M of other native memory is
-  1280M of the 1300M cap; the 192M is an estimate. On the first smoke run, report photon's anonymous memory
+- **Photon's memory margin:** heap 384M + direct buffers 192M + about 192M of other native memory is 768M of the 800M cap
+  (v0.56.0; 896M in 1300M before). The 192M is an estimate. Measured 2027-01-01 with the index served then (2.06 GB), not on
+  beta: 371 MB held, against 494 MB before; the same answers, byte for byte, to 368 searches; with 8 at once on one
+  processor, half took 20% longer (259 ms, not 215) and the slowest twentieth 60% (536 ms, not 333). **An index for a larger
+  area has not been tried at this heap.** When a map brings one, check photon after the swap: if its log shows
+  `OutOfMemoryError`, it restarts, or searches are slow, put the old size back in `.env`, both lines, then the gate and
+  `scripts/beta/beta-compose.sh up -d photon` (the gate refuses a heap its cap cannot hold):
+
+  ```text
+  BETA_PHOTON_HEAP=896m
+  BETA_PHOTON_MEMORY=1300M
+  ```
+
+  To look, read photon's anonymous memory
   (`docker exec <photon container> sh -c 'cat /sys/fs/cgroup/memory.current; grep -E "^(anon|file) " /sys/fs/cgroup/memory.stat'`;
   `anon` is what counts, `file` is the reclaimable index cache), and watch `logs photon` for
   `OutOfMemoryError: Direct buffer memory`, which may be thrown inside Java code without the JVM exiting.
