@@ -2464,6 +2464,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   // ---- Go's Ride settings popup, Map tools and Saved routes (the 2026-12-02 review, A3) ----
   "{weight}x": "{weight}x",
   "Waiting at lights and stops": "बत्तियों और रुकने की जगहों पर इंतज़ार",
+  "Sharp bends": "तीखे घुमाव",
+  "sharp bends": "तीखे घुमाव",
+  "Each second lost slowing for a bend counts as this many riding.": "घुमाव पर धीमे होने में गया हर सेकंड इतने सेकंड की सवारी गिना जाता है।",
+  "For bends too tight to ride at speed. Sweeping curves are free. Higher looks for a way round, but traffic still comes first. How fast a bend can be ridden is our estimate, not measured.": "उन घुमावों के लिए जो रफ़्तार से चलने के लिए बहुत तंग हैं। चौड़े घुमाव नहीं गिने जाते। ज़्यादा का मतलब दूसरा रास्ता ढूँढना, पर ट्रैफ़िक फिर भी पहले आता है। घुमाव पर रफ़्तार हमारा अनुमान है, माप नहीं।",
+  "sharp bends count {weight}x": "तीखे घुमाव {weight}x गिने जाते हैं",
   "Turns at junctions": "चौराहों पर मोड़",
   "turns at junctions": "चौराहों पर मोड़",
   "A turn counts as this much more riding.": "एक मोड़ इतनी अतिरिक्त सवारी गिना जाता है।",

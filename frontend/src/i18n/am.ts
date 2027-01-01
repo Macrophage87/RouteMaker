@@ -2464,6 +2464,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   // ---- Go's Ride settings popup, Map tools and Saved routes (the 2026-12-02 review, A3) ----
   "{weight}x": "{weight}x",
   "Waiting at lights and stops": "በመብራትና በማቆሚያዎች መጠበቅ",
+  "Sharp bends": "ጠባብ ኩርባዎች",
+  "sharp bends": "ጠባብ ኩርባዎች",
+  "Each second lost slowing for a bend counts as this many riding.": "ለኩርባ ፍጥነት ሲቀንሱ የሚጠፋ እያንዳንዱ ሰከንድ ይህን ያህል ሰከንድ መንዳት ይቆጠራል።",
+  "For bends too tight to ride at speed. Sweeping curves are free. Higher looks for a way round, but traffic still comes first. How fast a bend can be ridden is our estimate, not measured.": "በፍጥነት ለማለፍ በጣም ጠባብ ለሆኑ ኩርባዎች። ሰፊ ኩርባዎች አይቆጠሩም። ከፍ ሲል ሌላ መንገድ ይፈልጋል፣ ግን ትራፊክ አሁንም ይቀድማል። በኩርባ ላይ ያለው ፍጥነት የእኛ ግምት እንጂ የተለካ አይደለም።",
+  "sharp bends count {weight}x": "ጠባብ ኩርባዎች {weight}x ይቆጠራሉ",
   "Turns at junctions": "በመገናኛዎች መታጠፍ",
   "turns at junctions": "በመገናኛዎች መታጠፍ",
   "A turn counts as this much more riding.": "አንድ መታጠፊያ ይህን ያህል ተጨማሪ መንዳት ይቆጠራል።",

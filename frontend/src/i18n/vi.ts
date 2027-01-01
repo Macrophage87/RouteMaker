@@ -2464,6 +2464,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   // ---- Go's Ride settings popup, Map tools and Saved routes (the 2026-12-02 review, A3) ----
   "{weight}x": "{weight}x",
   "Waiting at lights and stops": "Chờ đèn và chỗ dừng",
+  "Sharp bends": "Khúc cua gắt",
+  "sharp bends": "khúc cua gắt",
+  "Each second lost slowing for a bend counts as this many riding.": "Mỗi giây mất đi khi giảm tốc ở khúc cua được tính bằng chừng này giây đạp xe.",
+  "For bends too tight to ride at speed. Sweeping curves are free. Higher looks for a way round, but traffic still comes first. How fast a bend can be ridden is our estimate, not measured.": "Dành cho khúc cua quá gắt để giữ tốc độ. Khúc cua rộng không bị tính. Cao hơn sẽ tìm đường tránh, nhưng giao thông vẫn được xét trước. Tốc độ qua khúc cua là ước tính của chúng tôi, không phải số đo.",
+  "sharp bends count {weight}x": "khúc cua gắt tính {weight}x",
   "Turns at junctions": "Rẽ ở giao lộ",
   "turns at junctions": "rẽ ở giao lộ",
   "A turn counts as this much more riding.": "Mỗi lần rẽ được tính bằng ngần này thời gian đạp thêm.",

@@ -232,6 +232,13 @@ PAVED_SURFACE_AVOIDANCE = 0.9
 MAX_TURN_COST_S = 60
 
 
+# The rider's "Sharp bends" (Stephen, 2027-01-01: "turning so sharply thst you can't go at
+# speed"; `Dials.bend_weight`): how many seconds of riding each second lost slowing for a bend
+# counts as, 0 to this. 0 on every ride type, so no route changes until a rider moves it. The
+# other ride sliders' top; our default, not measured.
+MAX_BEND_WEIGHT = 5
+
+
 def own_turn_s(name: str) -> float:
     """What a plain turn counts as on a ride type, seconds: the router's charge, 30 s on Group
     Ride, Mass Ride, Road Bike and Tandem, and CALM_MANEUVER_PENALTY_S on the others."""

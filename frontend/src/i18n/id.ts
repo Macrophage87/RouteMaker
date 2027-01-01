@@ -2464,6 +2464,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   // ---- Go's Ride settings popup, Map tools and Saved routes (the 2026-12-02 review, A3) ----
   "{weight}x": "{weight}x",
   "Waiting at lights and stops": "Menunggu di lampu dan perhentian",
+  "Sharp bends": "Tikungan tajam",
+  "sharp bends": "tikungan tajam",
+  "Each second lost slowing for a bend counts as this many riding.": "Setiap detik yang hilang karena melambat di tikungan dihitung sebagai sekian detik bersepeda.",
+  "For bends too tight to ride at speed. Sweeping curves are free. Higher looks for a way round, but traffic still comes first. How fast a bend can be ridden is our estimate, not measured.": "Untuk tikungan yang terlalu tajam untuk dilalui dengan cepat. Tikungan lebar tidak dihitung. Lebih tinggi berarti mencari jalan lain, tetapi lalu lintas tetap diutamakan. Kecepatan di tikungan adalah perkiraan kami, bukan hasil pengukuran.",
+  "sharp bends count {weight}x": "tikungan tajam dihitung {weight}x",
   "Turns at junctions": "Belokan di persimpangan",
   "turns at junctions": "belokan di persimpangan",
   "A turn counts as this much more riding.": "Satu belokan dihitung sebagai tambahan bersepeda selama ini.",

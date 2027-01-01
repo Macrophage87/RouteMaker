@@ -1941,6 +1941,9 @@ def plan_fragment(
     # "Turns at junctions" (2027-01-01; planHash.ts), in seconds, 0 included.
     if sent.get("turn_cost_s") is not None:
         parts.append(f"turns={turn_step(sent['turn_cost_s'])}")
+    # "Sharp bends" (2027-01-01; planHash.ts), only where it is on.
+    if sent.get("bend_weight") and half_step(sent["bend_weight"], 0) > 0:
+        parts.append(f"bends={half_step(sent['bend_weight'], 0):g}")
     if sent.get("wait_weight") and half_step(sent["wait_weight"], 1) > 1:
         parts.append(f"waits={half_step(sent['wait_weight'], 1):g}")
     # The rider's sharp-turn weight (Plan's Ride settings, 2026-11-20), 0 included.
@@ -2026,6 +2029,8 @@ def page_dials(dials: dict, sent: dict) -> dict:
         kept["sharpTurnWeight"] = half_step(sent["sharp_turn_weight"], 0)
     if sent.get("turn_cost_s") is not None:
         kept["turnSeconds"] = turn_step(sent["turn_cost_s"])
+    if sent.get("bend_weight") and half_step(sent["bend_weight"], 0) > 0:
+        kept["bendWeight"] = half_step(sent["bend_weight"], 0)
     return kept
 
 
@@ -2186,6 +2191,7 @@ def parse_fragment(fragment: str) -> tuple[list, list[int], str, dict]:
         "fewer_turns": one("fewerturns") == "1",
         "wait_weight": weight("waits", 1),
         "sharp_turn_weight": weight("sharpturns", 0),
+        "bend_weight": weight("bends", 0),
         "turn_cost_s": turn_step(number("turns")) if number("turns") is not None else None,
         "loop": one("loop") == "1",
         # Not on Run, as the page reads it (dials.ts fitDials).
@@ -6140,6 +6146,19 @@ RIDE_OPTIONS = {
             " fewer turns. Compare summary.turns before and after."
         ),
     },
+    "bend_weight": {
+        "type": "number",
+        "multipleOf": 0.5,
+        "minimum": 0,
+        "maximum": 5,
+        "description": (
+            'Bike ride types but mass-ride: Plan\'s "Sharp bends", for a rider who hates braking'
+            " for bends too tight to ride at speed, on roads and trails. Each second lost slowing"
+            " for one counts as this many seconds of riding, and a way round the worst is looked"
+            " for, never onto busier roads. Sweeping curves are free. 0, every ride type's own:"
+            " off. Not turns at junctions (turn_cost_s)."
+        ),
+    },
     "sharp_turn_weight": {
         # Half steps, as Plan's slider and the link's sharpturns=N take them.
         "type": "number",
@@ -6327,6 +6346,7 @@ PASSED_OPTIONS = (
     "wait_weight",
     "sharp_turn_weight",
     "turn_cost_s",
+    "bend_weight",
     "easy_mtb",
     "mtb_level",
     "mtb_preferred",
@@ -9562,6 +9582,9 @@ class Server:
         sharp = plan.sent.get("sharp_turn_weight")
         if sharp is not None and float(sharp) != half_step(sharp, 0):
             lost.append("the exact sharp-turn weight (the link rounds it)")
+        bend = plan.sent.get("bend_weight")
+        if bend is not None and float(bend) != half_step(bend, 0):
+            lost.append("the exact sharp-bend weight (the link rounds it)")
         turn = plan.sent.get("turn_cost_s")
         if turn is not None and float(turn) != turn_step(turn):
             lost.append("the exact seconds a turn (the link rounds it)")
@@ -10401,6 +10424,7 @@ class Server:
                 "wait_weight",
                 "sharp_turn_weight",
                 "turn_cost_s",
+                "bend_weight",
                 "system_weight_kg",
             )
             if preset != "run":

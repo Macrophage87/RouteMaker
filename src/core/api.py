@@ -434,6 +434,21 @@ class RouteIn(Schema):
             " types."
         ),
     )
+    bend_weight: float = Field(
+        default=0.0,
+        ge=0.0,
+        le=presets.MAX_BEND_WEIGHT,
+        allow_inf_nan=False,
+        description=(
+            'The Ride settings\' "Sharp bends": how many seconds of riding each second lost'
+            " slowing for a bend too tight to ride at speed counts as when"
+            " the router is asked once more for a way round the worst. Sweeping curves are"
+            " free, and turns at junctions are `turn_cost_s`'s. Never onto more LTS 3,"
+            " 4 or Avoid. 0, every"
+            " ride type's own: bends are not read. Bike ride types only; ignored on Mass Ride,"
+            " Run, Best order and the transit and Bikeshare ride types."
+        ),
+    )
     turn_cost_s: float | None = Field(
         default=None,
         ge=0.0,
@@ -1370,6 +1385,7 @@ class DialsOut(Schema):
     turn_cost_s: float | None = Field(
         default=None, description="The request's `turn_cost_s`, or null for the ride type's own."
     )
+    bend_weight: float = Field(default=0.0, description="The request's `bend_weight`.")
     trails_off: bool = False
     easy_mtb: bool = Field(
         default=False, description="Whether the ride was planned with Easy MTB trails on."
@@ -3733,6 +3749,13 @@ class RouteBody(Schema):
             " or drawn line, a Mass Ride) and on the routes to choose from."
         ),
     )
+    bends: BendsOut | None = Field(
+        default=None,
+        description=(
+            "What the round off sharp bends did (`core.bend_round`), where the request's"
+            " `bend_weight` is over 0; null elsewhere."
+        ),
+    )
     winding: WindingOut | None = Field(
         default=None,
         description=(
@@ -4028,6 +4051,27 @@ class WindingAskOut(Schema):
             "The cost seconds it scores better by with that price on and the priced metres"
             " read at the round's price (negative: worse, refused `score`)."
         ),
+    )
+
+
+class BendsOut(Schema):
+    """The round off sharp bends (`core.bend_round.settle`)."""
+
+    lost_s: float | None = Field(
+        default=None, description="Seconds the route lost slowing for bends, after the round."
+    )
+    asked: bool = Field(default=False, description="Whether the router was asked round them.")
+    taken: bool = Field(default=False, description="Whether its route replaced the plan's.")
+    refused: str | None = Field(
+        default=None,
+        description=(
+            "Why it did not: `score`, `lts4`, `avoid`, `busier`, `through` (a private drive),"
+            " `ceiling`, `loop` or `searched`."
+        ),
+    )
+    limited: str | None = Field(
+        default=None,
+        description="Why no route was weighed: `untraced`, `no_way_round`, `time` or `table`.",
     )
 
 
@@ -5663,6 +5707,7 @@ class RideFiguresIn(Schema):
     wait_weight: float | None = Field(default=None, ge=1, le=10)
     sharp_turn_weight: float | None = Field(default=None, ge=0, le=presets.MAX_SHARP_TURN_WEIGHT)
     turn_cost_s: float | None = Field(default=None, ge=0, le=presets.MAX_TURN_COST_S)
+    bend_weight: float = Field(default=0.0, ge=0, le=presets.MAX_BEND_WEIGHT)
     system_weight_kg: StrictInt | None = None
     target_distance_m: StrictInt | None = Field(default=None, gt=0)
     cycling_speed_kmh: float | None = Field(
@@ -5699,6 +5744,10 @@ class RideFiguresOut(Schema):
         description="Seconds of wait: a stop sign, a city light, a suburban big-road light."
     )
     wait: list[int] = Field(description="What each of those counts as, seconds.")
+    bend_shown: list[float] = Field(
+        description="Seconds lost at a bend of 15, 30, 50 and 100 ft radius."
+    )
+    bend: list[float] = Field(description="What each of those counts as, seconds.")
 
 
 @api.post(
@@ -5725,6 +5774,7 @@ def ride_figures_for(request, body: RideFiguresIn):
         wait_weight=body.wait_weight,
         sharp_turn_weight=body.sharp_turn_weight,
         turn_cost_s=body.turn_cost_s,
+        bend_weight=body.bend_weight,
         system_weight_kg=share.system_weight_kg if share else body.system_weight_kg,
         target_distance_m=body.target_distance_m,
         cycling_speed_kmh=presets.rider_speed(body.preset, body.cycling_speed_kmh),
@@ -8689,6 +8739,7 @@ def _bike_dials(body: RouteIn) -> routing.Dials:
         wait_weight=body.wait_weight,
         sharp_turn_weight=body.sharp_turn_weight,
         turn_cost_s=body.turn_cost_s,
+        bend_weight=body.bend_weight,
         trails_off=body.trails_off,
         easy_mtb=body.easy_mtb,
         target_distance_m=body.target_distance_m,

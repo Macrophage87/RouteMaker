@@ -2452,6 +2452,9 @@ class Dials:
     # The rider's "Turns" (`presets.MAX_TURN_COST_S`): what a plain turn counts as, in seconds, 0
     # to 60, in place of the ride type's own and of "Fewer turns". None: the ride type's.
     turn_cost_s: float | None = None
+    # The rider's "Sharp bends" (`presets.MAX_BEND_WEIGHT`): what a second lost slowing for a bend
+    # counts as in `core.bend_round` and among equally calm routes, 0 to 5. 0: bends are not read.
+    bend_weight: float = 0.0
     # "Keep to roads, not trails" (trails off): plan on the no-trail graph, whatever the ride type
     # (`presets.variant_for_ride`). Mass Ride is always on it.
     trails_off: bool = False
@@ -12170,7 +12173,8 @@ def _plan(
         asked=dials.paved
         or (dials.fewer_turns and dials.turn_cost_s is None)
         or (dials.turn_cost_s or 0) > presets.own_turn_s(preset_name)
-        or (dials.sharp_turn_weight or 0) > 1,
+        or (dials.sharp_turn_weight or 0) > 1
+        or dials.bend_weight > 0,
     )
     refine_context = refine.Context(
         walkers_daytime=walkers_daytime,
@@ -12206,6 +12210,7 @@ def _plan(
         fewer_turns=dials.fewer_turns,
         turn_cost_s=dials.turn_cost_s,
         turn_scale=presets.turn_scale(preset_name, dials.turn_cost_s),
+        bend_weight=0.0 if preset_name == "mass-ride" else dials.bend_weight,
         wait_weight=presets.wait_weight_for(preset_name, dials.wait_weight),
         sharp_weight=presets.sharp_turn_weight_for(preset_name, dials.sharp_turn_weight),
         road_bike_buttons=presets.road_bike_buttons_for(preset_name),
@@ -12620,6 +12625,30 @@ def _plan(
             mtb_replaced = True
             refine_context.candidates = refine_context.candidates[:1]
     timing.step("fit_round")
+    # Sharp bends, where the rider weighs them: the router has no price for a bend, so it is asked
+    # once more without the route's worst (`core.bend_round`). Where the fit round runs.
+    bend_info = None
+    if (
+        refine_context.bend_weight > 0
+        and not quick
+        and not fixed
+        and not climb_seek
+        and not dirt_kept
+        and request.get("costing") == "bicycle"
+    ):
+        from . import bend_round
+
+        bend_trip_before = trip
+        trip, bend_info = bend_round.settle(
+            trip,
+            refine_context,
+            keeps=None if trip is asked_trip else refine.level_round_keeps(trip, refine_context),
+        )
+        logger.info("bend round: %s", bend_info)
+        if trip is not bend_trip_before:
+            mtb_replaced = True
+            refine_context.candidates = refine_context.candidates[:1]
+    timing.step("bend_round")
     # Cargo and Tandem round the barriers they cannot pass (OWNER-DECISIONS 345; backlog
     # 2026-11-12 item 12): a stile, kissing gate, turnstile, steps or a gap mapped under 1.0 m
     # on the route is excluded and the router asked again, a few rounds (`core.barriers`).
@@ -13585,6 +13614,7 @@ def _plan(
                 "avoid_gravel": avoid_gravel,
                 "fewer_turns": dials.fewer_turns,
                 "turn_cost_s": dials.turn_cost_s,
+                "bend_weight": dials.bend_weight,
                 "paved": dials.paved,
                 # "ATV trails" (`atv_trails`): on only where asked, on Mountain Bike.
                 "atv_trails": _atv_trails.get(),
@@ -13841,6 +13871,8 @@ def _plan(
     # surface under a road bike, rough unpaved path on an everyday ride. Null where it did
     # not run. The answer cache reads its `limited`.
     body["fit_round"] = fit_info
+    if bend_info is not None:
+        body["bends"] = bend_info
     # What the steep round (`core.steep_round`) and Novice's round past a busy stretch that
     # cannot be walked (`novice_walks.settle`) did, as the two above; null where each did not
     # run. The answer cache reads their `limited`.

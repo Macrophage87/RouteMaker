@@ -2464,6 +2464,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   // ---- Go's Ride settings popup, Map tools and Saved routes (the 2026-12-02 review, A3) ----
   "{weight}x": "{weight}x",
   "Waiting at lights and stops": "انتظار پشت چراغ و توقف‌ها",
+  "Sharp bends": "خم‌های تند",
+  "sharp bends": "خم‌های تند",
+  "Each second lost slowing for a bend counts as this many riding.": "هر ثانیه‌ای که برای کم کردن سرعت در خم از دست می‌رود، این تعداد ثانیه رکاب‌زدن حساب می‌شود.",
+  "For bends too tight to ride at speed. Sweeping curves are free. Higher looks for a way round, but traffic still comes first. How fast a bend can be ridden is our estimate, not measured.": "برای خم‌هایی که آن‌قدر تندند که نمی‌شود با سرعت رد شد. خم‌های باز حساب نمی‌شوند. بیشتر یعنی گشتن دنبال راه دیگر، اما ترافیک همچنان اول است. سرعت در خم برآورد ماست، نه اندازه‌گیری.",
+  "sharp bends count {weight}x": "خم‌های تند {weight}x حساب می‌شوند",
   "Turns at junctions": "پیچیدن در تقاطع‌ها",
   "turns at junctions": "پیچیدن در تقاطع‌ها",
   "A turn counts as this much more riding.": "هر پیچ این مقدار رکاب‌زدن بیشتر حساب می‌شود.",

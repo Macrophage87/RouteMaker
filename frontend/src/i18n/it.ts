@@ -2463,6 +2463,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   // ---- Go's Ride settings popup, Map tools and Saved routes (the 2026-12-02 review, A3) ----
   "{weight}x": "{weight}x",
   "Waiting at lights and stops": "Attesa a semafori e stop",
+  "Sharp bends": "Curve strette",
+  "sharp bends": "curve strette",
+  "Each second lost slowing for a bend counts as this many riding.": "Ogni secondo perso rallentando per una curva conta come questi secondi in bici.",
+  "For bends too tight to ride at speed. Sweeping curves are free. Higher looks for a way round, but traffic still comes first. How fast a bend can be ridden is our estimate, not measured.": "Per le curve troppo strette per tenere la velocità. Le curve ampie non costano nulla. Più alto cerca un'alternativa, ma il traffico viene sempre prima. La velocità in ogni curva è una nostra stima, non misurata.",
+  "sharp bends count {weight}x": "curve strette contano {weight}x",
   "Turns at junctions": "Svolte agli incroci",
   "turns at junctions": "svolte agli incroci",
   "A turn counts as this much more riding.": "Una svolta conta come questo tempo in più in bici.",

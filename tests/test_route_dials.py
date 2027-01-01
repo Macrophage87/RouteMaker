@@ -2617,6 +2617,7 @@ def test_the_calm_search_swaps_the_routers_climbing_charge_for_the_riders():
     )
     ctx = type("Ctx", (), {})()
     ctx.rate, ctx.weight, ctx.quiet_cost, ctx.wait_weight = 0.0, 1.0, 0.44, 1.0
+    ctx.bend_weight = 0.0
     ctx.maxcalm = False
     assert read.score(ctx) == pytest.approx(600.0 + 0.44 * (2000.0 - 1300.0))
 
@@ -3273,6 +3274,8 @@ class TestRoadBike:
             ({"turn_cost_s": 45}, False),
             ({"sharp_turn_weight": 1}, True),
             ({"sharp_turn_weight": 5}, False),
+            ({"bend_weight": 0}, True),
+            ({"bend_weight": 2}, False),
         ],
     )
     def test_everyday_looks_for_a_much_faster_way_unless_the_rider_asked_otherwise(
@@ -3312,6 +3315,42 @@ class TestRoadBike:
         assert asked and {
             sent["costing_options"]["bicycle"]["maneuver_penalty"] for sent in asked
         } == {seconds}
+
+    @pytest.mark.parametrize("weight", [0, 2.5])
+    def test_the_riders_bends_reach_the_ranking_and_the_answer(
+        self, client, facility_segments, router, monkeypatch, weight
+    ):
+        seen = []
+
+        class Seen(refine.Context):
+            def __init__(self, *a, **k):
+                super().__init__(*a, **k)
+                seen.append(self)
+
+        monkeypatch.setattr(refine, "Context", Seen)
+        router(standard_router())
+        answer = post(client, good_body("default") | {"bend_weight": weight})
+        assert answer.status_code == 200
+        assert answer.json()["dials"]["bend_weight"] == weight
+        # The round runs, and the answer says so, only where the rider weighs them.
+        assert (answer.json()["bends"] is not None) == (weight > 0)
+        assert {ctx.bend_weight for ctx in seen} == {weight}
+
+    def test_bends_out_of_range_are_refused(self, client):
+        for weight in (-1, 6):
+            body = good_body("default") | {"bend_weight": weight}
+            assert post(client, body).status_code == 400
+
+    def test_no_ride_type_weighs_bends_unasked_and_then_none_are_read(
+        self, client, facility_segments, router, monkeypatch
+    ):
+        def read(*_a, **_k):
+            raise AssertionError("bends were read")
+
+        monkeypatch.setattr(refine, "weigh_bends", read)
+        router(standard_router())
+        for name in ("default", "road-bike", "trailmaxxing"):
+            assert post(client, good_body(name)).status_code == 200
 
     def test_turns_out_of_range_are_refused(self, client):
         for seconds in (-5, 61):

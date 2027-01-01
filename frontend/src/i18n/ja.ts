@@ -2464,6 +2464,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   // ---- Go's Ride settings popup, Map tools and Saved routes (the 2026-12-02 review, A3) ----
   "{weight}x": "{weight}x",
   "Waiting at lights and stops": "信号や一時停止での待ち",
+  "Sharp bends": "急なカーブ",
+  "sharp bends": "急なカーブ",
+  "Each second lost slowing for a bend counts as this many riding.": "カーブでの減速で失う1秒を、この秒数の走行として数えます。",
+  "For bends too tight to ride at speed. Sweeping curves are free. Higher looks for a way round, but traffic still comes first. How fast a bend can be ridden is our estimate, not measured.": "速度を保って走れないほど急なカーブが対象です。緩やかなカーブは数えません。高くすると避ける道を探しますが、交通量が優先です。カーブを走れる速さは測定値ではなく、当方の推定です。",
+  "sharp bends count {weight}x": "急なカーブは{weight}xで計算",
   "Turns at junctions": "交差点で曲がる回数",
   "turns at junctions": "交差点で曲がる回数",
   "A turn counts as this much more riding.": "1回曲がるごとに、この秒数の走行を足して数えます。",

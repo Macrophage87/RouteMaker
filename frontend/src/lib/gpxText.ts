@@ -3,7 +3,7 @@ import { climbKnown } from "./climbKnown.ts";
 import type { RouteProfile, RouteResponse } from "./api.ts";
 import { haversineM, type LonLat } from "./geo.ts";
 import { t, tEs } from "./i18n.ts";
-import { WHENS, carryingWords, fitSharpTurnWeight, fitTrailLevel, fitTurnSeconds, fitWaitWeight, hillsWords, offersAtvTrails, offersEasyMtb, offersPaved, offersStopsAndTurns, seeksClimbs, stressWords, whenInSentence } from "./dials.ts";
+import { WHENS, carryingWords, fitSharpTurnWeight, fitTrailLevel, fitTurnSeconds, fitBendWeight, fitWaitWeight, hillsWords, offersAtvTrails, offersEasyMtb, offersPaved, offersStopsAndTurns, seeksClimbs, stressWords, whenInSentence } from "./dials.ts";
 import type { ExportDials, GpxExport } from "./gpx.ts";
 import { JOIN_GAP_M, type ImportNote, type ImportedPlan } from "./gpxPlan.ts";
 import { isMtb } from "./mtbMode.ts";
@@ -119,6 +119,7 @@ export function exportOf(route: ExportedRoute, points: readonly LonLat[], loop =
   const waits = route.dials ? fitWaitWeight(route.preset as PresetId, route.dials.wait_weight) : undefined;
   const sharp = route.dials ? fitSharpTurnWeight(route.preset as PresetId, route.dials.sharp_turn_weight) : undefined;
   const turns = route.dials ? fitTurnSeconds(route.preset as PresetId, route.dials.turn_cost_s) : undefined;
+  const bends = route.dials ? fitBendWeight(route.preset as PresetId, route.dials.bend_weight) : undefined;
   const level = route.dials
     ? fitTrailLevel(route.preset as PresetId, { mtbLevel: route.dials.mtb_level ?? undefined, easyMtb: route.dials.easy_mtb, paved: route.dials.paved })
     : undefined;
@@ -142,6 +143,7 @@ export function exportOf(route: ExportedRoute, points: readonly LonLat[], loop =
         // Plan's Fewer turns and wait weight, as the link carries them (fewerturns=1, waits=N).
         ...(route.dials.fewer_turns === true && offersStopsAndTurns(route.preset as PresetId) ? { fewerTurns: true } : {}),
         ...(turns !== undefined ? { turnSeconds: turns } : {}),
+        ...(bends !== undefined ? { bendWeight: bends } : {}),
         ...(waits !== undefined ? { waitWeight: waits } : {}),
         ...(sharp !== undefined ? { sharpTurnWeight: sharp } : {}),
       }
