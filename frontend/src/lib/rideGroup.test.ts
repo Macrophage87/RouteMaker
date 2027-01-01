@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { LonLat } from "./geo.ts";
-import { loadLanguage, t } from "./i18n.ts";
+import { LANGUAGES, loadLanguage, t } from "./i18n.ts";
 import {
   ANSWERED_HERE_KEY,
   DWELL_M,
@@ -322,7 +322,7 @@ test("the dot question's full note says positions are encrypted, not rounded (ev
   }
   // Each of DC's languages has both notes as written (they go through t() when shown, as a variable, so the catalogs'
   // own test does not see them); none keeps the old rounded wording's key.
-  for (const lang of ["es", "am", "ar", "bn", "yue", "fa", "fr", "ht", "hi", "id", "ja", "ko", "zh", "ps", "pt", "ru", "th", "ti", "tr", "vi"]) {
+  for (const lang of LANGUAGES.filter((l) => l !== "en")) {
     const catalog = readFileSync(new URL(`../i18n/${lang}.ts`, import.meta.url), "utf8");
     for (const note of [...CONSENT_NOTE, ...BROADCAST_CONSENT_NOTE]) assert.ok(catalog.includes(JSON.stringify(note)), `${lang}: ${note}`);
     assert.doesNotMatch(catalog, /positions are rounded/, lang);

@@ -40,7 +40,7 @@ export function parseServerStatus(text: string): ServerStatus | null {
   return parts.length ? { state, parts } : null;
 }
 
-/** The one line riders see, or null. Short sentences: Go's text is translated into 20 languages. */
+/** The one line riders see, or null. Short sentences: Go's text is translated into every language. */
 export function serverStatusLine(status: ServerStatus | null): string | null {
   if (!status) return null;
   if (status.state === "updating") return t("Updating. Back in a few minutes.");

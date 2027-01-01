@@ -34,7 +34,7 @@
  */
 import { CLIMB_FONT } from "./climbs.ts";
 import { arc, bikeGlyph, hexToRgb, inPolygon, nearPath, rasterise, signIcon, type Glyph, type Pt, type Raster, type Rgb } from "./stationIcons.ts";
-import { locale, t, type Language } from "./i18n.ts";
+import { locale, t, tEs, type Language } from "./i18n.ts";
 import { unitsFirstDeep } from "./format.ts";
 import { ASK_TIME_LIMIT_MS, withTimeLimit } from "./api.ts";
 import { OUT, answerOrOut } from "./plannerOut.ts";
@@ -50,6 +50,8 @@ export interface DockInfo {
   classic: number | null;
   ebikes: number | null;
   docks: number | null;
+  /** Both kinds together, where a feed does not tell them apart (Reddy's). */
+  bikes?: number | null;
   closed: boolean;
 }
 
@@ -104,6 +106,19 @@ export const KNOWN_OPERATORS: readonly OperatorInfo[] = [
   { id: "lancaster", name: "Bike It Lancaster", initial: "L", colour: "#9a3412", licensed: true, on_by_default: true, docked: true },
   { id: "wyoways", name: "WYOways", initial: "W", colour: "#3730a3", licensed: true, on_by_default: true, docked: true },
   { id: "meadville", name: "Meadville Bikeshare", initial: "M", colour: "#3f6212", licensed: true, on_by_default: true, docked: true },
+  // New York and New England (v0.56.0): Citi Bike, Wolf Ride, Bluebikes and Reddy with counts.
+  { id: "citibike", name: "Citi Bike", initial: "C", colour: "#003b70", licensed: true, on_by_default: true, docked: true },
+  { id: "wolfride", name: "Wolf Ride", initial: "W", colour: "#990000", licensed: true, on_by_default: true, docked: true },
+  { id: "mover", name: "Project MOVER", initial: "M", colour: "#0e7490", licensed: true, on_by_default: true, docked: true },
+  { id: "bluebikes", name: "Bluebikes", initial: "B", colour: "#1d5fa8", licensed: true, on_by_default: true, docked: true },
+  { id: "newhaven", name: "Ride New Haven", initial: "N", colour: "#4338ca", licensed: true, on_by_default: true, docked: true },
+  { id: "valleybike", name: "ValleyBike", initial: "V", colour: "#166534", licensed: true, on_by_default: true, docked: true },
+  { id: "minuteman", name: "Minuteman Bike Share", initial: "M", colour: "#7c2d12", licensed: true, on_by_default: true, docked: true },
+  { id: "port", name: "Port Bikeshare", initial: "P", colour: "#155e75", licensed: true, on_by_default: true, docked: true },
+  { id: "portland", name: "Portland Bikeshare", initial: "P", colour: "#1e40af", licensed: true, on_by_default: true, docked: true },
+  { id: "cdphp", name: "CDPHP Cycle!", initial: "C", colour: "#b45309", licensed: true, on_by_default: true, docked: true },
+  { id: "ithaca", name: "Ithaca Bikeshare", initial: "I", colour: "#6b21a8", licensed: true, on_by_default: true, docked: true },
+  { id: "reddy", name: "Reddy Bikeshare", initial: "R", colour: "#b91c1c", licensed: true, on_by_default: true, docked: true },
 ];
 
 /** Below it each service is one label. Our choice: under 12 a computer's view is wider than the server's largest for docks. */
@@ -200,12 +215,13 @@ export function parseDocks(value: unknown): DocksAnswer | null {
     docks.push({
       operator: typeof d.operator === "string" ? d.operator : "cabi",
       id: d.id,
-      name: typeof d.name === "string" && d.name.trim() ? d.name.trim() : "Bikeshare dock",
+      name: typeof d.name === "string" && d.name.trim() ? d.name.trim() : tEs("Bikeshare dock"),
       lon: d.lon,
       lat: d.lat,
       classic: count(d.classic),
       ebikes: count(d.ebikes),
       docks: count(d.docks),
+      bikes: count(d.bikes),
       closed: d.closed === true,
     });
   }
@@ -345,13 +361,15 @@ export function mergeOperators(known: readonly OperatorInfo[], told: readonly Op
 
 // --- Words ---------------------------------------------------------------------------------
 
-/** A line each: "5 classic", "2 e-bikes", "3 open docks"; or "Closed", or "Bike and dock counts unknown". */
-export function dockCounts(dock: Pick<DockInfo, "classic" | "ebikes" | "docks" | "closed">): string[] {
+/** A line each: "5 classic", "2 e-bikes", "3 open docks"; "7 bikes" where the kinds are not told apart; or "Closed", or "Bike and dock counts unknown". */
+export function dockCounts(dock: Pick<DockInfo, "classic" | "ebikes" | "docks" | "bikes" | "closed">): string[] {
   if (dock.closed) return [t("Closed")];
-  if (dock.classic === null || dock.ebikes === null || dock.docks === null) return [t("Bike and dock counts unknown")];
-  const classic = t("{n} classic", { n: dock.classic });
-  const ebikes = dock.ebikes === 1 ? t("{n} e-bike", { n: 1 }) : t("{n} e-bikes", { n: dock.ebikes });
+  const unsorted = dock.classic === null || dock.ebikes === null;
+  if (dock.docks === null || (unsorted && typeof dock.bikes !== "number")) return [t("Bike and dock counts unknown")];
   const docks = dock.docks === 1 ? t("{n} open dock", { n: 1 }) : t("{n} open docks", { n: dock.docks });
+  if (unsorted) return [dock.bikes === 1 ? t("{n} bike", { n: 1 }) : t("{n} bikes", { n: dock.bikes! }), docks];
+  const classic = t("{n} classic", { n: dock.classic! });
+  const ebikes = dock.ebikes === 1 ? t("{n} e-bike", { n: 1 }) : t("{n} e-bikes", { n: dock.ebikes! });
   return [classic, ebikes, docks];
 }
 
@@ -366,7 +384,7 @@ function freshness(answer: Pick<DocksAnswer, "availability" | "as_of">): string[
   return [answer.availability === "stale" ? t("Counts may be out of date: as of {time}.", { time: at }) : t("As of {time}.", { time: at })];
 }
 
-const sourceLine = (credit: readonly string[]) => (credit.length ? [`Source: ${credit.join(" and ")} open data.`] : []);
+const sourceLine = (credit: readonly string[]) => (credit.length ? [tEs("Source: {source} open data.", { source: credit.join(tEs(" and ")) })] : []);
 
 /** A dock's card, in words; the operator's name on a line of its own where the source does not say it. */
 export function dockCard(dock: DockInfo, answer: Pick<DocksAnswer, "availability" | "as_of" | "credit">, operators: readonly OperatorInfo[] = KNOWN_OPERATORS): string[] {
@@ -376,8 +394,8 @@ export function dockCard(dock: DockInfo, answer: Pick<DocksAnswer, "availability
 
 /** A free e-bike's card, in words: the operator's name, never only its colour. */
 export function freeBikeCard(bike: FreeBike, operators: readonly OperatorInfo[], answer: Pick<DocksAnswer, "availability" | "as_of" | "credit">): string[] {
-  const name = operators.find((o) => o.id === bike.operator)?.name ?? "Shared";
-  return [`${name} e-bike`, "Not at a dock.", "Park only where the operator allows.", ...freshness(answer), ...sourceLine(answer.credit)];
+  const name = operators.find((o) => o.id === bike.operator)?.name;
+  return [name ? tEs("{name} e-bike", { name }) : tEs("Shared e-bike"), tEs("Not at a dock."), tEs("Park only where the operator allows."), ...freshness(answer), ...sourceLine(answer.credit)];
 }
 
 export const DOCKS_UNAVAILABLE = t("Bikeshare docks are unavailable for now; the map tries again in a minute.");

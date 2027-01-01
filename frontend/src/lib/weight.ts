@@ -25,7 +25,7 @@
  */
 import type { Carrying, Dials } from "./dials.ts";
 import { PASSENGERS_WEIGHT_KG, SYSTEM_WEIGHT_KG, SYSTEM_WEIGHT_MAX_KG, SYSTEM_WEIGHT_MIN_KG } from "./dials.ts";
-import { t } from "./i18n.ts";
+import { t, tEs } from "./i18n.ts";
 
 export const LB_PER_KG = 2.20462;
 
@@ -87,7 +87,7 @@ export const WEIGHT_ROUGH = t("A rough guess is fine.");
 
 /** What the dialog says when a weight is saved: the date, never the numbers (317(b)), and never a limit (352). */
 export function savedNotice(weight: StoredWeight, now: number = Date.now()): string {
-  return `A weight is saved (${setAgo(weight.setAt, now)}). Type new values to replace it.`;
+  return tEs("A weight is saved ({ago}). Type new values to replace it.", { ago: setAgo(weight.setAt, now) });
 }
 
 // ---- the worksheet (316, 317) ------------------------------------------------

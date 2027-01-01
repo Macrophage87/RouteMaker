@@ -9,6 +9,8 @@
  * them, so a file made for it loads on any of the others.
  */
 
+import { tEs } from "./i18n.ts";
+
 export type DeviceProfileId = "generic" | "garmin-edge" | "wahoo" | "hammerhead";
 
 export interface DeviceProfile {
@@ -30,7 +32,7 @@ export interface DeviceProfile {
 }
 
 export const DEVICE_PROFILES: readonly DeviceProfile[] = [
-  { id: "generic", label: "Any bike computer", maxCues: 200, maxPoints: 10_000, maxBytes: 4_000_000, cueNameChars: 15, courseNameChars: 15, verified: null },
+  { id: "generic", label: tEs("Any bike computer"), maxCues: 200, maxPoints: 10_000, maxBytes: 4_000_000, cueNameChars: 15, courseNameChars: 15, verified: null },
   { id: "garmin-edge", label: "Garmin Edge", maxCues: 200, maxPoints: 10_000, maxBytes: 4_000_000, cueNameChars: 15, courseNameChars: 15, verified: null },
   { id: "wahoo", label: "Wahoo ELEMNT", maxCues: 200, maxPoints: 20_000, maxBytes: 8_000_000, cueNameChars: 32, courseNameChars: 32, verified: null },
   { id: "hammerhead", label: "Hammerhead Karoo", maxCues: 200, maxPoints: 20_000, maxBytes: 8_000_000, cueNameChars: 32, courseNameChars: 32, verified: null },

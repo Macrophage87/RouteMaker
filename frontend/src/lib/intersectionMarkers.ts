@@ -12,8 +12,10 @@ import type { JunctionGroupSummary, JunctionWarning, ProfileCrossing, RatedJunct
 import { currentPalette, relativeLuminance } from "../stressStyle.js";
 import { ratedDotFill, ratedLevelText } from "./ratedDot.ts";
 import { FEET_PER_MILE, KM_PER_MILE, both, formatDistance } from "./format.ts";
-import { t } from "./i18n.ts";
+import { t, tEs } from "./i18n.ts";
 import { corkersFor } from "./profileChart.ts";
+import type { LonLat } from "./geo.ts";
+import { STREET_VIEW_NOTE, STREET_VIEW_TEXT, streetViewUrl } from "./roadInfo.ts";
 
 export type Severity = JunctionWarning["severity"];
 
@@ -45,7 +47,7 @@ export const MAX_ON_MAP = 150;
 export function junctionCalmText(junction: Pick<JunctionWarning, "cost_ft" | "calm_mi" | "calm_km">): string {
   const mi = typeof junction.calm_mi === "number" ? junction.calm_mi : junction.cost_ft / FEET_PER_MILE;
   const km = typeof junction.calm_km === "number" ? junction.calm_km : mi * KM_PER_MILE;
-  return both(`${mi.toFixed(2)} calm mi`, `${km.toFixed(2)} calm km`);
+  return both(tEs("{n} calm mi", { n: mi.toFixed(2) }), tEs("{n} calm km", { n: km.toFixed(2) }));
 }
 
 /**
@@ -56,15 +58,15 @@ export function junctionCalmText(junction: Pick<JunctionWarning, "cost_ft" | "ca
  * so the words say only "less" (469d).
  */
 export const TIME_BAND_WORDS: Record<NonNullable<JunctionWarning["time_band"]>, string> = {
-  weekday_rush: "more at rush hour",
-  weekend: "a little less on weekends",
-  night: "less at night",
+  weekday_rush: tEs("more at rush hour"),
+  weekend: tEs("a little less on weekends"),
+  night: tEs("less at night"),
 };
 
 /** "Costs 0.62 calm mi (1.00 calm km), more at rush hour": the row's and the card's cost line. */
 export function junctionCostText(junction: Pick<JunctionWarning, "cost_ft" | "calm_mi" | "calm_km" | "time_band">): string {
   const band = junction.time_band ? TIME_BAND_WORDS[junction.time_band] : undefined;
-  return `Costs ${junctionCalmText(junction)}${band ? `, ${band}` : ""}`;
+  return `${tEs("Costs {distance}", { distance: junctionCalmText(junction) })}${band ? `, ${band}` : ""}`;
 }
 
 /** A sentence as lines, its first comma and its full stops the breaks: "Crossing a 4-lane road", "Stop sign on your side". */
@@ -117,11 +119,11 @@ export function junctionItems(route: (Pick<RouteResponse, "intersections"> & Par
   if (!list) return [];
   const mass = route?.preset === "mass-ride";
   // A rated junction's title says its level: the reason's own "(rated LTS 4)" would say it twice.
-  const said = list.map((j) => (j.rated ? { ...j, reason: j.reason.replace(/ \(rated LTS [\d.]+\)$/, "") } : j));
+  const said = list.map((j) => (j.rated ? { ...j, reason: j.reason.replace(/ \((?:rated|calificado) LTS [\d.]+\)$/, "") } : j));
   return said.map((junction, index) => ({
     ...junction,
     index,
-    where: `At ${formatDistance(junction.m)}`,
+    where: tEs("At {distance}", { distance: formatDistance(junction.m) }),
     label: `${junction.rated ? ratedTitle(junction.rated) : SEVERITY_COLOURS[junction.severity].label}: ${junction.reason}`,
     severityText: junction.rated ? ratedTitle(junction.rated) : SEVERITY_COLOURS[junction.severity].short,
     costText: mass ? junctionCorkText(route?.profile?.crossings, junction.m) : junctionCostText(junction),
@@ -202,15 +204,15 @@ export function junctionCounts(items: readonly Pick<JunctionWarning, "severity">
 
 /** The list's heading: how many of each colour, red first. */
 export function junctionHeadline(counts: JunctionCounts): string {
-  if (counts.total === 0) return "No stressful junctions on this route";
+  if (counts.total === 0) return tEs("No stressful junctions on this route");
   const parts: string[] = [];
-  if (counts.red > 0) parts.push(`${counts.red} very high stress`);
-  if (counts.orange > 0) parts.push(`${counts.orange} higher stress`);
-  return `Junctions to watch: ${parts.join(", ")}`;
+  if (counts.red > 0) parts.push(tEs("{count} very high stress", { count: counts.red }));
+  if (counts.orange > 0) parts.push(tEs("{count} higher stress", { count: counts.orange }));
+  return tEs("Junctions to watch: {counts}", { counts: parts.join(", ") });
 }
 
 /** What the list says beside it: how to get away from one. */
-export const JUNCTION_HINT = "Drag the route away from a marker to avoid it.";
+export const JUNCTION_HINT = tEs("Drag the route away from a marker to avoid it.");
 
 /**
  * The two shapes: a warning triangle for orange, a diamond (the road-warning
@@ -372,6 +374,18 @@ export function ratedLines(rated: Pick<RatedJunction, "moves"> & { move?: RatedJ
       yours: move.move === rated.move,
     }))
     .sort((a, b) => Number(b.yours) - Number(a.yours));
+}
+
+/** A junction card's Street View button: Google's public link at the junction, its privacy note the description. */
+export function streetViewLink(at: LonLat): HTMLAnchorElement {
+  const link = document.createElement("a");
+  link.className = "junction-card-street-view";
+  link.href = streetViewUrl(at);
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  link.title = STREET_VIEW_NOTE;
+  link.textContent = STREET_VIEW_TEXT;
+  return link;
 }
 
 /** The lines as the card's list: the movement, its level and its wait in columns, "Your route" over this route's. */

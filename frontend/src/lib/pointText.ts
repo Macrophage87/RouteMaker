@@ -12,7 +12,7 @@ import type { LonLat } from "./geo.ts";
 import type { PresetId } from "./presets.ts";
 import { pointName } from "./summary.ts";
 import { CLICK_KINDS_TIP, CLICK_POINT_TIP, TAP_KINDS_TIP, TAP_POINT_TIP } from "./pointKinds.ts";
-import { t } from "./i18n.ts";
+import { t, tEs } from "./i18n.ts";
 
 /** A marker's label: its visible text (a stop's number; none for the start and end), its spoken name, and its kind (the pin's style and glyph). */
 export interface PointLabel {
@@ -42,17 +42,17 @@ export const END_GLYPH = '<svg viewBox="0 0 24 24" width="12" height="12" aria-h
 
 /** A click or a search put a point in: "Stop 2 added." */
 export function addedSaid(index: number, count: number, loop: boolean): string {
-  return `${pointName(index, count, loop)} added.`;
+  return tEs("{point} added.", { point: pointName(index, count, loop) });
 }
 
 /** A point taken off the map: named as it was, from the list before the removal. */
 export function removedSaid(index: number, count: number, loop: boolean): string {
-  return `${pointName(index, count, loop)} removed.`;
+  return tEs("{point} removed.", { point: pointName(index, count, loop) });
 }
 
 /** A rail station's Start here or Add as stop. */
 export function stationSaid(index: number, count: number, loop: boolean): string {
-  return `${pointName(index, count, loop)} set at the station.`;
+  return tEs("{point} set at the station.", { point: pointName(index, count, loop) });
 }
 
 /**
@@ -61,9 +61,9 @@ export function stationSaid(index: number, count: number, loop: boolean): string
  * 2" reads as two places; "between Start and finish and Stop 2" does not), and
  * the closing leg's far end is the start too.
  */
-export function insertedSaid(leg: number, count: number, loop: boolean, name = `Stop ${leg + 1}`): string {
-  const at = (index: number) => (loop && (index === 0 || index >= count) ? "the start" : pointName(index, count, loop));
-  return `${name} added, between ${at(leg)} and ${at(leg + 2)}.`;
+export function insertedSaid(leg: number, count: number, loop: boolean, name = tEs("Stop {number}", { number: leg + 1 })): string {
+  const at = (index: number) => (loop && (index === 0 || index >= count) ? tEs("the start") : pointName(index, count, loop));
+  return tEs("{point} added, between {from} and {to}.", { point: tEs(name), from: at(leg), to: at(leg + 2) });
 }
 
 /**
@@ -72,13 +72,13 @@ export function insertedSaid(leg: number, count: number, loop: boolean, name = `
  */
 export function reversedSaid(loop: boolean): string {
   return loop
-    ? "Reversed: the loop now goes the other way around, from the same start."
-    : "Reversed: the old end is now the start.";
+    ? tEs("Reversed: the loop now goes the other way around, from the same start.")
+    : tEs("Reversed: the old end is now the start.");
 }
 
 /** Why Reverse does nothing in a loop of a start and one stop. */
 export const REVERSE_ONE_STOP_HINT =
-  "A loop with one stop is the same either way around. Add another stop to reverse it.";
+  tEs("A loop with one stop is the same either way around. Add another stop to reverse it.");
 
 /**
  * Why Reverse is unavailable when there is a ride to reverse but reversing it
@@ -91,8 +91,8 @@ export function reverseUnavailableHint(points: readonly LonLat[], loop: boolean)
 
 /** The loop toggle turned on or off with `count` points placed: their names change, so say how. */
 export function loopToggledSaid(on: boolean, count: number): string {
-  if (on) return "Loop on: the start is also the finish; other points are stops.";
-  return count >= 2 ? "Loop off: the last point is now the end." : "Loop off: the next point you add is the end.";
+  if (on) return tEs("Loop on: the start is also the finish; other points are stops.");
+  return count >= 2 ? tEs("Loop off: the last point is now the end.") : tEs("Loop off: the next point you add is the end.");
 }
 
 /** The ride type and dials that decide whether the points carry a loop's names. */
@@ -102,10 +102,10 @@ export interface LoopRide {
 }
 
 /** The loop checked before any point is placed: what the box now does, and what to place first (OWNER-DECISIONS 389). */
-export const LOOP_FIRST_SAID = `Loop on. ${LOOP_FIRST_HINT}`;
+export const LOOP_FIRST_SAID = `${tEs("Loop on.")} ${LOOP_FIRST_HINT}`;
 
 /** The loop turned off with no point placed: nothing is renamed, so only the state is said. */
-export const LOOP_OFF_EMPTY_SAID = "Loop off.";
+export const LOOP_OFF_EMPTY_SAID = tEs("Loop off.");
 
 /**
  * What to say when a change of the ride renames the points, or null when it
@@ -133,8 +133,8 @@ export function emptyPlanHint(loop: boolean, accessMode = false, touch = false):
       ? t("Search for a place, or tap the map to set a start, then add stops. The ride comes back to the start.")
       : t("Search for a place, or tap the map to set a start, then an end. Later taps add a stop on the nearest leg.")
     : loop
-      ? "Search for a place, or click the map to set a start, then add stops. The ride comes back to the start."
-      : "Search for a place, or click the map to set a start, then an end. Later clicks add a stop on the nearest leg.";
+      ? tEs("Search for a place, or click the map to set a start, then add stops. The ride comes back to the start.")
+      : tEs("Search for a place, or click the map to set a start, then an end. Later clicks add a stop on the nearest leg.");
   return [first, ...editingTips(accessMode, touch)];
 }
 
@@ -168,7 +168,12 @@ export function editingTips(accessMode = false, touch = false): string[] {
  * mode off, the owner's sentence (455a(4)) is its own sentence and says where the switch is.
  */
 export function loneStartHint(loop: boolean, accessMode = false): string {
-  const keys = accessMode ? ', or use "Add point at map center" in Map tools.' : `. ${ACCESS_SENTENCE_WHERE}`;
-  if (loop) return `Now click the map to add a stop${keys} The ride comes back to the start.`;
-  return `Now click the map where you want to finish${keys}`;
+  const where = tEs(ACCESS_SENTENCE_WHERE);
+  if (loop) {
+    const add = accessMode ? tEs('Now click the map to add a stop, or use "Add point at map center" in Map tools.') : `${tEs("Now click the map to add a stop.")} ${where}`;
+    return `${add} ${tEs("The ride comes back to the start.")}`;
+  }
+  return accessMode
+    ? tEs('Now click the map where you want to finish, or use "Add point at map center" in Map tools.')
+    : `${tEs("Now click the map where you want to finish.")} ${where}`;
 }

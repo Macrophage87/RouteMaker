@@ -318,6 +318,7 @@ services:
       WMATA_API_KEY: ${WMATA_API_KEY:-}
       # Swiftly's realtime key (v0.46.0): MDOT MTA's and RTA's live arrivals on a stop's card.
       SWIFTLY_API_KEY: ${SWIFTLY_API_KEY:-}
+      BIKESHARE_FEEDS: ${BIKESHARE_FEEDS:-}
       # New York's bus and NJ TRANSIT's live arrivals (core.live_arrivals, core.njt_token).
       MTA_BUS_API_KEY: ${MTA_BUS_API_KEY:-}
       NJTRANSIT_USERNAME: ${NJTRANSIT_USERNAME:-}

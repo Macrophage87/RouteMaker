@@ -107,6 +107,8 @@ def load(path: Path | str | None = None) -> Rows | None:
         stretches = None
     if stretches is None:
         logger.warning("the intervals file %s is unbuilt or could not be read", path)
+    else:
+        stretches = stretches.mapped()
     _cache[str(path)] = (key, stretches)
     return stretches
 

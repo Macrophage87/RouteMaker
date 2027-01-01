@@ -3798,6 +3798,7 @@ class Plan:
     asked: str | None = None  # the key the rider asked for, when it is no longer an option
     picked: bool = False  # the option chosen is the rider's own pick
     missed: tuple[Missed, ...] = ()
+    shared: tuple[gbfs.System, ...] = ()  # the bikeshares as they were read for it
 
     @property
     def option(self) -> Option:
@@ -4701,6 +4702,7 @@ def plan_bikeshare(
         moment,
         notes,
         _credits(schedule),
+        shared=tuple(s.system for s in systems),
     )
 
 
@@ -5602,11 +5604,13 @@ def block(
         notes = [note for note in notes if note != blackout_words(blackout)]
     # The bikeshare systems this trip rides, each ride's own (a train between two cities can use
     # both's): their credit, and what to know where we have no counts of them.
-    shared = dict.fromkeys(
+    read = {system.id: system for system in plan.shared}
+    ridden = (
         micromobility.routing_for(leg.coordinates[-1], plan.when.service_day).system
         for leg in option.legs
         if leg.mode == SHARE and leg.coordinates
     )
+    shared = dict.fromkeys(read.get(system.id, system) for system in ridden)
     notes = notes + [bikeshare.no_counts_said(system) for system in shared if not system.counts]
     steps = []
     last_index = len(option.legs) - 1

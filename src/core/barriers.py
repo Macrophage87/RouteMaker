@@ -40,7 +40,7 @@ from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 
-from routemaker.compact import Cells, Line
+from routemaker.compact import Cells, Line, mapped
 from routemaker.geo import haversine_lonlat
 
 logger = logging.getLogger(__name__)
@@ -135,11 +135,11 @@ def width_unmapped(barrier: Barrier) -> bool:
 
 @dataclass
 class Index:
-    barriers: list[Barrier]
+    barriers: Sequence[Barrier]
     nodes: Cells  # the barrier nodes, by their place in `barriers`
     steps: Cells  # the steps' vertices, by their place in the next two
-    step_barrier: array
-    step_vertex: array
+    step_barrier: Sequence[int]
+    step_vertex: Sequence[int]
     built: str | None
 
     @property
@@ -196,7 +196,13 @@ def snapshot() -> Index:
     except (OSError, ValueError):
         logger.warning("barriers: no snapshot at %s", BARRIERS_PATH)
         data = {}
-    return index_of(data)
+    index = index_of(data)
+    index.barriers, (index.step_barrier, index.step_vertex) = mapped(
+        index.barriers,
+        (index.nodes.found, index.steps.found),
+        (index.step_barrier, index.step_vertex),
+    )
+    return index
 
 
 # -- matching a line -------------------------------------------------------------------------

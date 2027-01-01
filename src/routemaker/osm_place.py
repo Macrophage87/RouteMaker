@@ -16,6 +16,10 @@ it, and the one bridge (boardwalk, underpass, ford, tunnel) on a trail within `S
 it is drawn, unless the map already closes it to bicycles. Where there is none, two are about as
 near, or the name is found at two places, nothing is drawn.
 
+A blockage at one place on a named way (`near`, v0.56.0), as riders report one ("tree down on the
+W&OD near Hunter Mill Road"): a short stretch either side of where the way meets that street, or
+of its point nearest that park or landmark.
+
 No network here: `get_json(url)` is the caller's, so the tests pass saved answers.
 """
 
@@ -50,6 +54,11 @@ SPOT_HITS_APART_M = 2000.0
 # on the map counts when telling which is meant, but is not drawn: riders are kept off it already.
 TRAIL_HIGHWAYS = {"path", "cycleway", "footway", "bridleway", "track", "pedestrian"}
 STRUCTURES = ("bridge", "boardwalk", "underpass", "ford", "tunnel")
+
+# A blockage reported at one place is drawn this far either way of it, and a landmark that is no
+# street is at most `NEAR_PLACE_M` from the way: our defaults, unmeasured.
+NEAR_HALF_M = 75.0
+NEAR_PLACE_M = 400.0
 
 GetJson = Callable[[str], object]
 
@@ -227,6 +236,77 @@ def spot(structure: str, way: str, place: str, area: str, get_json: GetJson) -> 
     return line
 
 
+def _shapes(
+    query: str, get_json: GetJson, box: list | None = None
+) -> list[tuple[bool, list, float]]:
+    """Each search hit as (whether it is a line, its points, how far across), within `box`."""
+    params = {"q": query, "format": "json", "limit": "40", "dedupe": "0", "polygon_geojson": "1"}
+    if box:
+        params.update(viewbox=",".join(f"{v:.5f}" for v in box), bounded="1")
+    shapes = []
+    for hit in get_json(NOMINATIM + urllib.parse.urlencode(params)) or []:
+        shape = hit.get("geojson") or {}
+        line = shape.get("type") == "LineString"
+        points = shape["coordinates"] if line else [(hit["lon"], hit["lat"])]
+        south, north, west, east = map(float, hit.get("boundingbox") or [0] * 4)
+        across = pa._metres((west, south), (east, north))
+        shapes.append((line, [(float(p[0]), float(p[1])) for p in points], across))
+    return shapes
+
+
+def near(way: str, place: str, area: str, get_json: GetJson) -> list:
+    """`NEAR_HALF_M` of the way either side of `place` as [[lon, lat], ...]; NotClear where it is
+    not clear. A failed read raises the caller's error."""
+    where = f", {area}" if area else ""
+    shapes = _shapes(place + where, get_json)
+    if any(s[0] for s in shapes):
+        shapes = [s for s in shapes if s[0]]  # a street: not a bus stop or shop named for it
+    spots = [p for _, points, _ in shapes for p in points]
+    if not spots:
+        raise NotClear(f"{place}: not found{where}")
+    street = shapes[0][0]
+    if not street and any(across > 2 * NEAR_PLACE_M for _, _, across in shapes):
+        raise NotClear(f"{place}: a town or a large park is not one place{where}")
+    if not street and any(pa._metres(p, spots[0]) > SPOT_HITS_APART_M for p in spots):
+        raise NotClear(f"{place}: more than one place of that name{where}")
+
+    def round_(points, pad: float) -> list[float]:
+        lons, lats = [p[0] for p in points], [p[1] for p in points]
+        return [min(lons) - pad, min(lats) - pad, max(lons) + pad, max(lats) + pad]
+
+    centre = [spots[0]]
+    if street:
+        # A street runs on for miles: the map is read only where it comes nearest the way.
+        found = _shapes(way, get_json, round_(spots, SPOT_MARGIN_DEG))
+        pairs = sorted(
+            (pa._metres(a, b), a, b)
+            for line, points, _ in found
+            if line
+            for b in points
+            for a in spots
+        )
+        if not pairs:
+            raise NotClear(f"{way} near {place}: not found{where}")
+        centre = list(pairs[0][1:])
+        if any(
+            away <= pa.CROSSING_NEAR_M and pa._metres(a, centre[0]) > NEAR_HALF_M * 2
+            for away, a, _ in pairs
+        ):
+            raise NotClear(f"{way} meets {place} at more than one place{where}")
+        if pairs[0][0] > STREETS_APART_MAX_M / 4:
+            raise NotClear(f"{way} is not near {place}{where}")
+    box = round_(centre, SPOT_MARGIN_DEG)
+    answer = get_json(OSM_MAP + ",".join(f"{v:.5f}" for v in box))
+    elements = (answer.get("elements") or []) if isinstance(answer, dict) else []
+    # A street that search knows but the map read does not name is no landmark.
+    line = pa.stretch_near(
+        elements, way, place, [] if street else centre, NEAR_PLACE_M, NEAR_HALF_M
+    )
+    if line is None:
+        raise NotClear(f"{way} near {place}: not clear on the map")
+    return line
+
+
 def length_m(line: list) -> float:
     return sum(pa._metres(a, b) for a, b in zip(line, line[1:], strict=False))
 
@@ -238,6 +318,7 @@ __all__ = [
     "STRUCTURES",
     "between",
     "length_m",
+    "near",
     "search",
     "spot",
     "structure_at",

@@ -247,7 +247,13 @@ class TestEndpoint:
             assert payload["costing"] == "bicycle"
             assert payload["costing_options"] == costing
 
-    def test_all_paved_and_fewer_turns_shape_the_loops(self, client, stand_in) -> None:
+    @pytest.mark.parametrize(
+        ("turns", "price"),
+        [({"fewer_turns": True}, presets.FEWER_TURNS_PENALTY_S), ({"turn_cost_s": 45}, 45)],
+    )
+    def test_all_paved_and_the_riders_turns_shape_the_loops(
+        self, client, stand_in, turns, price
+    ) -> None:
         """Review 2026-12-02, R2: the shapes are measured on the route the plan would ride."""
         answer = self.post(
             client,
@@ -256,7 +262,7 @@ class TestEndpoint:
                 "target_distance_m": 20 * MILE,
                 "preset": "default",
                 "paved": True,
-                "fewer_turns": True,
+                **turns,
             },
         )
         assert answer.status_code == 200, answer.content
@@ -264,7 +270,7 @@ class TestEndpoint:
         for payload in stand_in.payloads:
             bicycle = payload["costing_options"]["bicycle"]
             assert bicycle["avoid_bad_surfaces"] == presets.PAVED_SURFACE_AVOIDANCE
-            assert bicycle["maneuver_penalty"] == presets.FEWER_TURNS_PENALTY_S
+            assert bicycle["maneuver_penalty"] == price
 
     @pytest.mark.parametrize(
         ("asked", "graph"),

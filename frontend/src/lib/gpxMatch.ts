@@ -6,6 +6,7 @@
  * so the plan's points sit on ways the router knows and the route is rated and rerouted like any plan; the file
  * itself, its faint line, its download and a saved copy stay as they came.
  */
+import { tEs } from "./i18n.ts";
 import { FOLLOW_MAX_POINTS } from "./api.ts";
 import { formatDistance } from "./format.ts";
 import { MAX_POINTS, type LonLat } from "./geo.ts";
@@ -13,16 +14,17 @@ import { IMPORT_START_POINTS, type ImportedPlan } from "./gpxPlan.ts";
 import type { When } from "./dials.ts";
 import type { PresetId } from "./presets.ts";
 import { cumulative, viaPoints } from "./trackMatch.ts";
+import { serverSaid } from "./serverSaid.ts";
 
 /** Most points sent (core.map_match.MAX_POINTS; the reference line keeps at most this many). */
 export const MATCH_MAX_POINTS = 5000;
 /** Below this share of the track on a way, the snap is not used: too much of it is off the map. */
 export const MATCH_MIN_SHARE = 0.5;
 
-export const MATCH_ACTION = "Snap to the map's streets";
-export const MATCHING_SAID = "Snapping the track to the map's streets and paths…";
+export const MATCH_ACTION = tEs("Snap to the map's streets");
+export const MATCHING_SAID = tEs("Snapping the track to the map's streets and paths…");
 export const MATCH_HINT =
-  "Sends only the file's line to RouteMaker's router. Nothing is kept.";
+  tEs("Sends only the file's line to RouteMaker's router. Nothing is kept.");
 
 export type MatchOutcome = { ok: true; line: LonLat[]; share: number } | { ok: false; message: string };
 
@@ -74,16 +76,16 @@ export async function matchTrack(origin: string, line: readonly LonLat[], ride: 
       }),
     });
     const body = (await response.json().catch(() => ({}))) as { error?: string; line?: LonLat[]; matched_share?: number };
-    if (response.status === 429) return { ok: false, message: "Too many requests from here just now; try again in a minute." };
-    if (!response.ok) return { ok: false, message: body.error || "The router did not answer; try again shortly." };
+    if (response.status === 429) return { ok: false, message: tEs("Too many requests from here just now; try again in a minute.") };
+    if (!response.ok) return { ok: false, message: serverSaid(body.error ?? "") || tEs("The router did not answer; try again shortly.") };
     const share = typeof body.matched_share === "number" ? body.matched_share : 0;
-    if (!Array.isArray(body.line) || body.line.length < 2) return { ok: false, message: "No street or path along the track was found." };
+    if (!Array.isArray(body.line) || body.line.length < 2) return { ok: false, message: tEs("No street or path along the track was found.") };
     if (share < MATCH_MIN_SHARE) {
-      return { ok: false, message: `Only ${percent(share)}% of the track lies on streets and paths the map has for this ride type.` };
+      return { ok: false, message: tEs("Only {percent}% of the track lies on streets and paths the map has for this ride type.", { percent: percent(share) }) };
     }
     return { ok: true, line: body.line, share };
   } catch {
-    return { ok: false, message: "The router could not be reached; try again shortly." };
+    return { ok: false, message: tEs("The router could not be reached; try again shortly.") };
   }
 }
 
@@ -125,9 +127,9 @@ export function fitLine(plan: Pick<ImportedPlan, "reference" | "matched">): LonL
 /** "Snapped 96% of the track to streets and paths: 12.3 mi (19.8 km). ..." (US units first). */
 export function matchedSaid(matched: { line: readonly LonLat[]; share: number }): string {
   const length = cumulative(matched.line).at(-1) ?? 0;
-  return `Snapped ${percent(matched.share)}% of the track to streets and paths: ${formatDistance(length)}. The file itself is unchanged.`;
+  return tEs("Snapped {percent}% of the track to streets and paths: {distance}. The file itself is unchanged.", { percent: percent(matched.share), distance: formatDistance(length) });
 }
 
 export function matchFailedSaid(message: string): string {
-  return `Not snapped. ${message} The plan still follows the file.`;
+  return `${tEs("Not snapped.")} ${message} ${tEs("The plan still follows the file.")}`;
 }

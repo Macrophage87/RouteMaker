@@ -177,7 +177,7 @@ def test_the_streets_our_raters_rated_are_listed_with_their_level_and_nobody_els
 
     unit = features.from_map(found[0])
     assert (unit["name"], unit["highway"], unit["id"][0]) == ("Elm Street", "tertiary", "D")
-    assert len(features.street(unit)) == 45
+    assert len(features.street(unit)) == 55
 
 
 @db

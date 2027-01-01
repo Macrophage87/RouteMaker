@@ -8,9 +8,10 @@
  * The line under the buttons keeps the words for screen readers (it is a status); the popup shows the same words
  * over the page, hidden from them, so nothing is said twice and the page does not move.
  */
+import { language, locale, tEs } from "../lib/i18n.ts";
 
-export const SENDING_SAID = "Sending…";
-export const SEND_FAILED = "The course could not be sent. Try again.";
+export const SENDING_SAID = tEs("Sending…");
+export const SEND_FAILED = tEs("The course could not be sent. Try again.");
 /** How long a send's popup stays up, unless tapped away. */
 export const POPUP_MS = 10_000;
 
@@ -26,6 +27,8 @@ export function wireSends(
   popup.setAttribute("aria-hidden", "true");
   popup.addEventListener("click", () => (popup.hidden = true));
   doc.body.append(popup);
+  // The page around them is in English.
+  if (language() === "es") for (const el of [popup, said]) if (el) el.lang = locale();
   let shown = 0;
   const say = (words: string, pop: boolean) => {
     if (said) said.textContent = words;

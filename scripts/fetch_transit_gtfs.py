@@ -156,7 +156,8 @@ def main(argv: list[str] | None = None) -> int:
         part.write_bytes(body)
         try:
             with zipfile.ZipFile(part) as found:
-                missing = REQUIRED - set(found.namelist())
+                # By last name: a zip may hold its files in a folder (the Staten Island Ferry).
+                missing = REQUIRED - {n.rpartition("/")[2] for n in found.namelist()}
         except zipfile.BadZipFile:
             missing = None
         if missing is None or missing:

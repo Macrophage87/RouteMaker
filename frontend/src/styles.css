@@ -1126,17 +1126,12 @@ button.secondary {
 }
 
 .plan-route,
-.plan-routing,
 .plan-change {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   margin: 0;
-}
-
-.plan-routing progress {
-  flex: 1 1 8rem;
 }
 
 .route-button {
@@ -1685,10 +1680,71 @@ button.secondary {
   font-weight: 400;
 }
 
+/* The ride type's picture (rideTypeArt.css), or its room while it loads. */
+.ride-type-current .ride-art,
+.ride-type-art-room {
+  --ride-art: 44px;
+  flex: none;
+  height: 44px;
+  min-width: 62px;
+}
+
 .ride-type-text {
+  flex: 1;
   display: grid;
   gap: 2px;
   min-width: 0;
+}
+
+/* The ride type's own settings, on the page under its button (DialsPanel.tsx RideTypeSettings). */
+.dials.ride-type-settings {
+  padding: 4px 14px 0;
+}
+
+.dials.ride-type-settings .dial {
+  margin: 6px 0 0;
+}
+
+.dials.ride-type-settings .dial-head > input[type="text"] {
+  flex: none;
+  width: 6.5em;
+  min-height: 44px;
+}
+
+/* With large text the field goes under its label, never over it. */
+.dials.ride-type-settings .dial-head:has(> input[type="text"]) {
+  flex-wrap: wrap;
+}
+
+.dials.ride-type-settings .dial-head:has(> input[type="text"]) > .dial-label {
+  flex: 1 0 min-content;
+}
+
+/* The (i) takes its room from the field's margin, so the two go down together. */
+.dials.ride-type-settings .dial-head > input[type="text"] {
+  margin-right: 48px;
+}
+
+.dials.ride-type-settings .dial-head > input[type="text"] + .info-tip {
+  margin-left: -48px;
+}
+
+.dials.ride-type-settings .setting-row {
+  margin: 6px 0 0;
+}
+
+/* The (i) stays beside the picker on the narrowest phone; the picker gives way. */
+.dials.ride-type-settings .setting-line {
+  flex-wrap: nowrap;
+}
+
+.dials.ride-type-settings .select-setting select {
+  flex: 1;
+  min-width: 0;
+}
+
+.dials.ride-type-settings .mtb-preferred-said {
+  margin: 0;
 }
 
 .ride-type-change {
@@ -2337,7 +2393,8 @@ dialog.go-spot {
 }
 
 /* Change LTS (OWNER-DECISIONS 441m) is a button, drawn as the links beside it. */
-.road-info-body .road-info-button {
+.road-info-body .road-info-button,
+.junction-card .junction-card-street-view {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -2351,7 +2408,8 @@ dialog.go-spot {
   font-weight: 600;
 }
 
-.road-info-body .road-info-button:hover {
+.road-info-body .road-info-button:hover,
+.junction-card .junction-card-street-view:hover {
   background: var(--bg-soft);
 }
 
@@ -2870,6 +2928,10 @@ ul.station-links {
 }
 .junction-card p {
   margin: 4px 0 0;
+}
+.junction-card .junction-card-street-view {
+  margin-top: 8px;
+  font-weight: 400;
 }
 .junction-card-moves {
   list-style: none;
@@ -10355,6 +10417,20 @@ details.fold > summary .icon {
   width: 18px;
   height: 18px;
 }
+/* When one not closed yet will close, under its sign: SOON_VIOLET (lib/closureMap.ts), white on it 7:1. */
+.closure-when {
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translate(-50%, 2px);
+  padding: 2px 7px;
+  border: 1px solid #ffffff;
+  border-radius: 9px;
+  background: #6d28d9;
+  color: #ffffff;
+  font: 700 14px/1.2 "Atkinson Hyperlegible", sans-serif;
+  white-space: nowrap;
+}
 .closure-marker.closure-park {
   width: 26px;
   height: 26px;
@@ -10374,6 +10450,9 @@ details.fold > summary .icon {
   color: var(--text);
   box-shadow: var(--shadow);
   border-left: 4px solid #c62828;
+}
+.closure-popup .maplibregl-popup-content:has(.closure-card-soon) {
+  border-left-color: #6d28d9;
 }
 .closure-popup.maplibregl-popup-anchor-top .maplibregl-popup-tip,
 .closure-popup.maplibregl-popup-anchor-top-left .maplibregl-popup-tip,
@@ -10487,6 +10566,14 @@ summary.closure-notices-heading {
 }
 .place-card p {
   margin: 4px 0 0;
+}
+/* The other ferries at the same spot (app/FerriesOverlay.ts): one to a row, each a 44 px target. */
+.place-card-also button {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 4px;
+  text-align: start;
 }
 /* A stop's card (lib/stopCard.ts): its Route here or Add as stop, and the website, each a 44 px target. */
 .place-card-actions {
@@ -11326,6 +11413,10 @@ summary.closure-notices-heading {
   justify-content: center;
   gap: 8px;
   align-items: stretch;
+  /* Taller than what is left under the bar (large text, a phone on its side), it scrolls: the page cannot. */
+  max-height: calc(100dvh - 28px - var(--plan-bar-h, 52px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .plan-map-bar .save-route-bar .save-route-form label {
   flex: 1 0 100%;
@@ -11342,6 +11433,73 @@ summary.closure-notices-heading {
   min-height: 44px;
   margin: 0;
   white-space: nowrap;
+}
+/* Save and share or send, a row of its own under Save. */
+.save-route-and {
+  flex: 1 0 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 6px;
+}
+/* Each a solid color of its own, apart from Save's blue (the owner, 2027-01-01: "Add some colors. The white boxes get
+   missed."). Words on them 7:1 or more in both themes. */
+.save-route-and {
+  --and-share: #86198f;
+  --and-garmin: #115e59;
+  --and-wahoo: #9a3412;
+}
+.theme-dark .save-route-and {
+  --and-share: #f0abfc;
+  --and-garmin: #5eead4;
+  --and-wahoo: #fdba74;
+}
+.save-route-and > button {
+  padding-inline: 10px;
+  color: var(--accent-text);
+  font-weight: 700;
+}
+.save-route-and > .save-and-share {
+  background: var(--and-share);
+  border-color: var(--and-share);
+}
+.save-route-and > .save-and-garmin {
+  background: var(--and-garmin);
+  border-color: var(--and-garmin);
+}
+.save-route-and > .save-and-wahoo {
+  background: var(--and-wahoo);
+  border-color: var(--and-wahoo);
+}
+.save-route-and > .hint {
+  flex: 1 0 100%;
+  margin: 0;
+}
+/* The link to copy by hand, in the place of the line it follows. */
+.plan-map-bar .save-route-bar .save-route-box {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: 480px;
+  margin: 8px auto 0;
+  padding: 10px 12px;
+  background: var(--bg);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+}
+.save-route-box > .hint {
+  flex: 1 0 100%;
+  margin: 0;
+}
+.save-route-box > .link-box {
+  flex: 1;
+  width: auto;
+  min-width: 0;
 }
 /* Signed out, Save's form offers Discord sign-in in the name's place: a link drawn as the primary button. */
 .save-route-sign-in {
@@ -11365,6 +11523,9 @@ summary.closure-notices-heading {
 .plan-map-bar:has(.plan-bar-manual-badge) .save-route-bar .save-route-form,
 .plan-map-bar:has(.plan-bar-manual-badge) .save-route-bar .save-route-said:not(:empty) {
   margin-top: 52px;
+}
+.plan-map-bar:has(.plan-bar-manual-badge) .save-route-bar .save-route-form {
+  max-height: calc(100dvh - 72px - var(--plan-bar-h, 52px));
 }
 
 .app:has(.plan-map-bar) .map-chips {
@@ -11774,14 +11935,15 @@ summary.closure-notices-heading {
  * map's right, scrolling on its own, and the planner on the left keeps the points, the ride and Route. Placement
  * only: the route stays where it is in the DOM, so the reading and Tab order are the planner's, then the route's.
  * The map's right-hand controls and Plan's map bar step left of the card (--out-w), and App's framePadding keeps a
- * framed route clear of it.
+ * framed route clear of it. The card stays while a bar tab (Layers, Reports, Save & load, Settings) or a Find sheet
+ * has the left column (Stephen 2027-01-01: "Enable the right route panel for all the different tabs").
  */
 @media (min-width: 1200px) {
-  .app:not(.go-mode):has(.panel.open .planner-view:not([hidden]) > .route-section .summary) {
+  .app:not(.go-mode):has(.panel.open .planner-view > .route-section .summary) {
     --out-w: calc(var(--panel-w) + 12px);
   }
 
-  .app:not(.go-mode) .panel.open .planner-view:not([hidden]) > .route-section:has(.summary) {
+  .app:not(.go-mode) .panel.open .planner-view > .route-section:has(.summary) {
     position: fixed;
     top: 12px;
     right: 12px;
@@ -11795,6 +11957,15 @@ summary.closure-notices-heading {
     border-radius: 10px;
     box-shadow: var(--shadow);
     z-index: 2;
+  }
+
+  /* The planner hidden under a sheet keeps its route card alone, and takes no room in the column. */
+  .app:not(.go-mode) .panel.open .planner-view[hidden]:has(> .route-section .summary) {
+    display: contents;
+  }
+
+  .app:not(.go-mode) .panel.open .planner-view[hidden] > :not(.route-section) {
+    display: none;
   }
 
   .app:not(.go-mode) .maplibregl-ctrl-top-right,
@@ -11816,7 +11987,7 @@ summary.closure-notices-heading {
  * plot's viewBox to the dock's width.
  */
 @media (min-width: 1200px) {
-  .app:not(.go-mode) .panel.open .planner-view:not([hidden]) > .route-section:has(.summary) .elevation-fold[open] .pc-dock {
+  .app:not(.go-mode) .panel.open .planner-view > .route-section:has(.summary) .elevation-fold[open] .pc-dock {
     position: fixed;
     left: calc(var(--panel-w) + 24px);
     right: calc(var(--out-w, 0px) + 12px);
