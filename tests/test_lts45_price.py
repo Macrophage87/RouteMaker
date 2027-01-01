@@ -289,6 +289,26 @@ class TestTheAsk:
         assert not refine.better(third, first, ctx)
         assert not refine.better(third, second, ctx)
 
+    def test_one_past_the_limit_must_beat_the_first_route_too(self) -> None:
+        """It beats the second, which only the price put in the first's place, but not the first:
+        in the search (`refine.better`) and in the direct guard alike."""
+
+        def ridden(quiet: int, busy: str = ""):
+            cost = (quiet + 14.34 * len(busy)) * 100 * QUIET_COST
+            return route("1" * quiet + busy, cost_s=cost)
+
+        first, second, third = ridden(100, HALF * 20), ridden(126, "4" * 18), ridden(172)
+        ctx = everyday()
+        refine.hold_lts45(ctx, first)
+        assert refine.past_lts45_limit(third, ctx) and not refine.past_lts45_limit(second, ctx)
+        assert refine.better(second, first, ctx)
+        assert not refine.better(third, first, ctx)
+        assert not refine.better(third, second, ctx)
+        first, second = route("1" * 100 + HALF * 20), route("1" * 100 + "4" * 30)
+        third, ctx = route("1" * 208), _measured_from("1" * 100 + HALF * 20)
+        assert routing._guard_verdict(first, third, ctx) == "not_worth"
+        assert routing._guard_verdict(second, third, ctx) == "not_worth"
+
     def test_a_short_route_may_add_a_mile(self) -> None:
         assert refine.lts45_detour_limit_m(3000.0) == pytest.approx(3000.0 + 1609.344)
         assert refine.lts45_detour_limit_m(20000.0) == pytest.approx(25000.0)

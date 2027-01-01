@@ -24,16 +24,29 @@ export interface PlanRouting {
 /** A route that comes sooner opens no popup (our default, unmeasured). */
 export const STEPS_AFTER_MS = 400;
 
-const typing = (at: Element | null) => typesText(at as HTMLInputElement | null) && !!(at as HTMLInputElement).value;
+/** A box with words in it, or one the rider has gone to (`was`: where the focus was as planning began) or cleared since. */
+const typing = (at: Element | null, was: Element | null, typed: EventTarget | null) =>
+  typesText(at as HTMLInputElement | null) && (!!(at as HTMLInputElement).value || at !== was || at === typed);
 
 export function PlanSteps({ routing, onCancel }: { routing: PlanRouting | null; onCancel: () => void }) {
   const due = useLongerThan(routing !== null, STEPS_AFTER_MS);
   const [open, setOpen] = useState(false);
+  const was = useRef<Element | null>(null);
+  const typed = useRef<EventTarget | null>(null);
+  const planning = routing !== null;
+  useEffect(() => {
+    if (!planning) return;
+    was.current = document.activeElement;
+    typed.current = null;
+    const note = (event: Event) => void (typed.current = event.target);
+    document.addEventListener("input", note);
+    return () => document.removeEventListener("input", note);
+  }, [planning]);
   // Never over another question (a ride left going, a stop's name): it waits for that to close, looked at on each render,
-  // which the seconds make twice a second. Nor over a box being typed in, as a link's first route is planned.
+  // which the seconds make twice a second. Nor over a box being typed in or just gone to, as a link's first route is planned.
   useEffect(() => {
     if (!due) setOpen(false);
-    else if (!open && !document.querySelector("dialog:modal") && !typing(document.activeElement)) setOpen(true);
+    else if (!open && !document.querySelector("dialog:modal") && !typing(document.activeElement, was.current, typed.current)) setOpen(true);
   });
   const opener = useRef<Element | null>(null);
   // Closed: the focus goes back, unless the page has put it elsewhere. Folded away by the new route, it goes to the

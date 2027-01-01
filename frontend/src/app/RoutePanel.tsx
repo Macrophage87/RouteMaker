@@ -38,7 +38,7 @@ import { FacilityBreakdown } from "../FacilityBreakdown.tsx";
 import { IntersectionList } from "../IntersectionList.tsx";
 import { AvoidNotice } from "../AvoidNotice.tsx";
 import { avoidItems, avoidNoticeFor } from "../lib/avoidJunctions.ts";
-import { ElevationChart, type ChartTools } from "../ElevationChart.tsx";
+import type { ChartTools } from "../ElevationChart.tsx";
 import { chartStops } from "../lib/chartStops.ts";
 import { VIA_MARKS } from "../lib/pointKinds.ts";
 import { rideStresses, ridesTogether, tripRoute, type StressOf } from "../lib/tripRides.ts";
@@ -126,6 +126,16 @@ const RouteDescription = later(
         </button>
       )}
     </Fold>
+  ),
+);
+
+/** The route's chart: behind a tap in both modes (Plan's fold, Go's full sheet), so loaded once the app shows. */
+export const ElevationChart = later(
+  () => import("../ElevationChart.tsx").then((m) => m.ElevationChart),
+  (_, failed) => (
+    <p className="hint" role="status">
+      {failed ? t("Couldn't load the graph. It needs a connection.") : t("Loading…")}
+    </p>
   ),
 );
 
