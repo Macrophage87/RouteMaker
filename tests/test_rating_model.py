@@ -99,7 +99,7 @@ def test_a_missing_count_or_speed_is_filled_from_the_local_records_and_never_ove
     assert (known["aadt"], known["speed_mph"]) == (50, 20)
 
 
-def test_a_stretch_with_no_count_is_judged_by_the_rest_of_its_road(tmp_path) -> None:
+def test_a_stretch_with_no_count_is_judged_by_the_rest_of_its_road() -> None:
     road = {"name": "Main Street", "state": "PA", "highway": "secondary", "near": "41.2,-76.0"}
     bare = {**street("D1", **road), "miles": 0.05}
     busy = [
@@ -109,13 +109,14 @@ def test_a_stretch_with_no_count_is_judged_by_the_rest_of_its_road(tmp_path) -> 
     far = [{**unit, "near": "41.9,-76.0"} for unit in busy]
 
     def rated(units: list[dict]) -> float:
-        items = tmp_path / "items.jsonl"
-        items.write_text("".join(json.dumps(u) + "\n" for u in units))
-        out = tmp_path / "out.jsonl"
-        rating_model.main(["rate", "streets", "--items", str(items), "--out", str(out)])
-        return json.loads(out.read_text().splitlines()[0])["level"]
+        """The bare stretch's expected level: the one given is rounded to a half step."""
+        units = [dict(unit) for unit in units]
+        features.add_other_stretches(units)
+        facts = rating_model.facts("streets", units)
+        chance = rating_model.load("streets")[0].predict(facts)[0][:9]
+        return float((chance * rating_model.LEVELS[:9]).sum() / chance.sum())
 
-    assert rated([bare, *busy]) > rated([bare, *far])
+    assert rated([bare, *busy]) > rated([bare, *far]) + 0.25
 
 
 def test_the_states_traffic_figure_stands_in_unless_marked_as_an_areas_average() -> None:

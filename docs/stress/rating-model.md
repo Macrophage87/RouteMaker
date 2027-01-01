@@ -155,13 +155,34 @@ and neither 18. So expect most second looks to confirm the rating.
 - **Facts.** 55 for a street and 86 for a junction, in `features.py`, from the same records the raters read. Notes are not
   read, and names only to find a road's other stretches within about 8 miles: their middle count and speed, and most lanes. So give
   it every group of an area at once. A missing count or speed is filled from the local records the raters were shown.
-- **Trained on** ratings outside the hidden squares: 225,813 street groups and 113,016 junctions (on file 2026-12-31), in
-  DC, Maryland, Virginia, West Virginia, Delaware, Pennsylvania, New Jersey, New York City and its suburbs, and Southwest Florida. Some outer parts of
+- **Trained on** ratings outside the hidden squares: 244,079 street groups and 115,135 junctions (on file 2027-01-01), in
+  DC, Maryland, Virginia, West Virginia, Delaware, Pennsylvania, New Jersey, New York, New England and Southwest Florida. Some outer parts of
   Maryland and Virginia are not in it yet. The files in `models/` hold the trees, not the records. Some records came
   from agencies whose terms don't let us publish them, so the training rows stay out of the repository.
-- **The models kept here, in the hidden squares:** streets 98.2% within half a level of 20,387 groups, 0.6% a level or
-  more too calm, 41 of 7,180 stressful streets called calm. Crossing a junction 97.5% of 4,735 (6 of 1,050 hard ones
-  called easy), turning left 98.1% of 9,240 (13 of 3,315). None of these squares is in New York City.
+- **The models kept here, in the hidden squares:** streets 98.2% within half a level of the older areas' 20,387 groups, 0.7% a
+  level or more too calm, 45 of 7,180 stressful streets called calm; 98.5% of 2,338 in New England and upstate New York
+  (4 of 443). All areas together, crossing a junction 97.7% of 4,834 (7 of 1,058 hard ones called easy), turning left 98.2% of
+  9,527 (14 of 3,336). None of these squares is in New York City.
+- **The fifth versions** (2027-01-01) also learned from what our raters read in New England and the rest of New York: 18,266
+  street groups and 2,119 junctions outside the hidden squares. Each half of an area was tested by a model that had learned
+  from the other half. Nearly all these groups are ones the earlier version was least sure of:
+
+  | Within half a level | Fourth version | Fifth version | Stressful called calm, before and after |
+  | --- | --- | --- | --- |
+  | Streets, upstate New York (5,799) | 95.8% | 97.7% | 12 and 12 of 640 |
+  | Streets, Connecticut, Rhode Island, lower Hudson (3,951) | 95.2% | 97.4% | 40 and 24 of 659 |
+  | Streets, Massachusetts (6,813) | 94.1% | 97.1% | 48 and 19 of 1,946 |
+  | Streets, Vermont, New Hampshire, Maine (4,041) | 96.8% | 97.1% | 28 and 21 of 949 |
+  | Crossing, upstate New York | 80.1% | 96.7% | 1 and 1 of 8 |
+  | Turning left, upstate New York | 90.8% | 99.2% | 1 and 0 of 27 |
+  | Crossing, New England | 93.1% | 94.9% | 6 and 6 of 43 |
+  | Turning left, New England | 90.2% | 98.2% | 4 and 3 of 94 |
+
+  In the older areas' hidden squares streets do not change (-0.1 standard errors). In the new areas' the gain is 9.2. For
+  junctions, two steps of learning gained -0.4 and 1.2 standard errors for crossing, 1.2 and 2.6 for turning left, all
+  hidden squares together. We kept these versions for the new areas.
+- **First pass on the new areas:** before it learned from an area, the model was within half a level of the raters on 98.8%
+  to 99.7% of 600 random streets in each of the four.
 - **The fourth versions** (2026-12-31) also learned from what our raters read in New York City: 3,617 street groups and
   1,363 junctions. The street model now also reads, from a rating run's local records, a street's width between the curbs, how many
   sides have parking, and the bike lane the city lists. The third version was too harsh
