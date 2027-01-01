@@ -10,7 +10,7 @@
  * plan ahead, the commute types a tap away under More rides (Stephen, 2026-12-28: "put the common planned riding types
  * front and center, but allow all of them"), and each tile has an (i) with what it weighs (RideTypeAbout).
  *
- * Loaded on first use (app/Sheets.tsx RideSheet, RideTypePicker.tsx), with its pictures and styles.
+ * Loaded on first use (app/PopupSheets.tsx RideSheet, RideTypePicker.tsx), with its pictures and styles.
  */
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Icon } from "./Icon.tsx";

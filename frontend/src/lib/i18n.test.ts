@@ -316,7 +316,7 @@ test("each of DC's languages has every turn sentence Ride says (the owner, 2026-
  * Go and Ride, where the draft languages apply (the owner, 2026-10-28): the screens, the lib modules they import, and the
  * modules whose words they show through App (route errors, the skip links, Go's re-plan lines, the offline line).
  */
-const GO_RIDE_SCREENS = ["app/Go.tsx", "RideMode.tsx", "RideGroup.tsx", "RoamMode.tsx", "app/Sheets.tsx"];
+const GO_RIDE_SCREENS = ["app/Go.tsx", "RideMode.tsx", "RideGroup.tsx", "RoamMode.tsx", "app/Sheets.tsx", "app/PopupSheets.tsx"];
 const GO_RIDE_ALSO = [
   // A ride's stop card (2026-12-13), opened from the Next line and a stop's pin (held: rideStopPin.ts).
   "RideStopCard.tsx",

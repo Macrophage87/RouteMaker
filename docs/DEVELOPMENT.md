@@ -6625,9 +6625,10 @@ and its header). What the panel shows is in `app/`, moved out unchanged:
   Avoid notice, `RouteSummary`, water along the route, Start ride's question),
   `RouteSummary` itself, `RouteActions` (the pinned Download GPX, Copy link, Share and
   Keep for offline) and the `Status` type.
-- `app/Sheets.tsx`: `LayersSheet`, `GpxSheet` and `SettingsSheet`, each in its `SheetFrame`
-  (since the UI-CLEANUP build also the Legend, Suggest, Review, Nearest, Find food and Ride
-  sheets; and `app/Go.tsx`, below).
+- `app/Sheets.tsx`: `LayersSheet`, `SettingsSheet` and `SuggestSheet`, each in its `SheetFrame`: a later part
+  (`app/later.tsx`), its code asked for as soon as the app shows. `app/PopupSheets.tsx`, in the first load, is
+  how App takes them, and has the other sheets (`GpxSheet`, My routes, Nearest, Find food, Edit route, Ride).
+  The route's chart (`ElevationChart.tsx`) is a later part too, and the ride summary comes with Ride mode's code.
 - `lib/layerSection.ts`: `LayerSection`, one Layers section (the owner, 2026-10-12): a row of
   its heading, one switch for the section (Off remembers which layers were on, in
   `routemaker.layerSections`; On brings them back, else all; some on says "Some on") and a
@@ -6717,7 +6718,7 @@ puts it, at most two presses away.
   Plan, Suggest, GPX and an admin's Review on top; a Go sheet's Back reads "Close".
 - **Go's ride type popup**, which Plan's Change button also opens, there with What each does (every type in
   words) in place of Settings (the owner, 2026-12-23 and 2026-12-24; `RideTypePopup.tsx`, loaded on first use with its
-  pictures and styles, in `app/Sheets.tsx` `RideSheet`): the commute types on one screen, More rides
+  pictures and styles, in `app/PopupSheets.tsx` `RideSheet`): the commute types on one screen, More rides
   (Favorites, Mine, Fun and training, Groups and work, search) and Settings (the Ride settings
   screen, with Go starts on). Plan's first view is the nine rides people plan ahead (`PLANNED_RIDES`, our default),
   More rides has the rest, and each tile's (i) opens its weights, a card with a
@@ -6895,7 +6896,7 @@ puts it, at most two presses away.
   climbs list), Stress and facilities (the four quick figures first), Directions, Junctions to
   watch, Other routes, Water and restrooms. Bikeshare's station lists are a "Choose a station"
   fold under Route.
-- **Sheets** (`app/Sheets.tsx`, `lib/sidebar.ts` `PanelView`): the bar is Plan, Layers,
+- **Sheets** (`app/Sheets.tsx`, `app/PopupSheets.tsx`, `lib/sidebar.ts` `PanelView`): the bar is Plan, Layers,
   Suggest, GPX and Settings. Layers holds the switches only, with a Legend button that opens
   the Legend sheet one step in; Suggest says how to suggest from the road panel and opens it
   at the map's center, with DC 311 and an admin's Review; Settings is My Go (Home, one line with

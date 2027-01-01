@@ -45,7 +45,7 @@ export interface FoodFinderProps {
   /** Search the map's view: offered (areaMoved) once the rider has moved the map since the list was found. */
   onSearchArea?: () => void;
   areaMoved?: boolean;
-  /** The cuisine chips (app/Sheets.tsx FoodChips), under the search box. */
+  /** The cuisine chips (app/PopupSheets.tsx FoodChips), under the search box. */
   chips?: ReactNode;
   busy: boolean;
   status: string;
