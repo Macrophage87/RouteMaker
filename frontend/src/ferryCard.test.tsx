@@ -25,9 +25,9 @@ afterEach(() => {
   globalThis.fetch = realFetch;
 });
 
-/** A map where the layers in `under` are under every press. */
-async function show(under: string[], actionFor: FerryActionFor, riding = false) {
-  globalThis.fetch = (async () => new Response(JSON.stringify({ type: "FeatureCollection", features: [TAXI, OTHER] }))) as typeof fetch;
+/** A map where the layers in `under` are under every press, the ferries `off` px from it. */
+async function show(under: string[], actionFor: FerryActionFor, riding = false, off = 0, features = [TAXI, OTHER]) {
+  globalThis.fetch = (async () => new Response(JSON.stringify({ type: "FeatureCollection", features }))) as typeof fetch;
   const container = document.createElement("div");
   document.body.appendChild(container);
   Object.defineProperties(container, { clientWidth: { value: 400 }, clientHeight: { value: 600 } });
@@ -44,8 +44,8 @@ async function show(under: string[], actionFor: FerryActionFor, riding = false) 
     on: (type: string, f: unknown) => void (type === "click" && handlers.add(f as never)),
     off: (_: string, f: unknown) => void handlers.delete(f as never),
     once: () => undefined,
-    queryRenderedFeatures: (_: unknown, { layers: asked }: { layers: string[] }) =>
-      asked.filter((id) => under.includes(id)).flatMap((id) => (id === FERRIES_LINE_LAYER ? [{ properties: { id: 0 } }, { properties: { id: 1 } }] : [{ properties: {} }])),
+    queryRenderedFeatures: ([[left], [right]]: number[][], { layers: asked }: { layers: string[] }) =>
+      asked.filter((id) => under.includes(id) && (id !== FERRIES_LINE_LAYER || (right - left) / 2 >= off)).flatMap((id) => (id === FERRIES_LINE_LAYER ? [{ properties: { id: 0 } }, { properties: { id: 1 } }] : [{ properties: {} }])),
     getContainer: () => container,
     getCanvas: () => container,
     getCanvasContainer: () => container,
@@ -73,21 +73,45 @@ test("a press on a ferry opens its card: its landings, who runs it, its website 
   assert.equal(card()!.querySelector("a")!.href, "https://citycruises.com/washington-dc/water-taxis");
   // The other ferry in the same water, and back.
   await act(async () => card()!.querySelector<HTMLButtonElement>(".place-card-also button")!.click());
-  assert.deepEqual(words(card()), ["Alexandria, VA - Georgetown, DC", "Potomac Water Taxi", "No bike rule listed, so routes skip it.", "Also here:", "Alexandria, VA - National Harbor, MD"]);
+  assert.deepEqual(words(card()), ["Alexandria, VA - Georgetown, DC", "Potomac Water Taxi", "Bike rule unclear", "Also here:", "Alexandria, VA - National Harbor, MD"]);
   await act(async () => card()!.querySelector<HTMLButtonElement>(".place-card-also button")!.click());
   await act(async () => card()!.querySelector<HTMLButtonElement>(".place-card-actions button")!.click());
   assert.deepEqual(ran, ["Alexandria, VA - National Harbor, MD"]);
   assert.equal(card(), null);
 });
 
-for (const over of ["roads_bridges_major", "route-line"]) {
-  test(`a press on ${over} over the ferry is not the ferry's`, async () => {
-    const { press, card, map } = await show([FERRIES_LINE_LAYER, over], () => null);
-    await press();
-    assert.equal(card(), null);
-    assert.equal(stopCards(map).hits({ x: 200, y: 300 }), false);
-  });
-}
+test("a press on a bridge over the ferry is not the ferry's", async () => {
+  const { press, card, map } = await show([FERRIES_LINE_LAYER, "roads_bridges_major"], () => null);
+  await press();
+  assert.equal(card(), null);
+  assert.equal(stopCards(map).hits({ x: 200, y: 300 }), false);
+});
+
+test("a ferry the route rides still opens its card", async () => {
+  const on = await show([FERRIES_LINE_LAYER, "route-line"], () => null);
+  await on.press();
+  assert.equal(words(on.card())[0], TAXI.properties.name);
+});
+
+test("a press on the route beside a ferry is the route's", async () => {
+  const beside = await show([FERRIES_LINE_LAYER, "route-line"], () => null, false, 8);
+  await beside.press();
+  assert.equal(beside.card(), null);
+});
+
+const more = (by?: string): Ferry => ({ ...TAXI, properties: { ...TAXI.properties, by } });
+
+test("two companies' ferries of one name are told apart", async () => {
+  const { press, card } = await show([FERRIES_LINE_LAYER], () => null, false, 0, [TAXI, more("Other Boats")]);
+  await press();
+  assert.deepEqual([...card()!.querySelectorAll(".place-card-also button")].map((e) => e.textContent), ["Alexandria, VA - National Harbor, MD · Other Boats"]);
+});
+
+test("a piece of a ferry with no company is no other ferry", async () => {
+  const piece = await show([FERRIES_LINE_LAYER], () => null, false, 0, [TAXI, more()]);
+  await piece.press();
+  assert.equal(piece.card()!.querySelector(".place-card-also"), null);
+});
 
 test("the card says No bikes where so, names the landings its name leaves out, and is short on a ride", () => {
   const ferry: Ferry = { ...TAXI, properties: { zoom: 9, name: "Island Belle", ends: ["Town", "Island"], no_bikes: true, by: "State Parks", web: "https://example.org/" } };
@@ -112,8 +136,21 @@ test("the crossing goes where it adds the least, boarding at the nearer landing"
   assert.deepEqual(addCrossing(wayOut, CROSS, true, plain), { points: [...wayOut, east, on, west], index: 6 });
 });
 
+test("a second crossing leaves the first one whole", () => {
+  const plain = (c: Crossing) => [...c];
+  const [west, on, east] = CROSS;
+  const points: LonLat[] = [[-77.06, 38.81], west, on, east, [-77.0, 38.78]];
+  const added = addCrossing(points, CROSS, false, plain, (i) => i === 2);
+  assert.notEqual(added.index, 2);
+  assert.notEqual(added.index, 3);
+  assert.ok(added.points.join(" ").includes([west, on, east].join(" ")));
+});
+
 test("a planned line takes the ferry only where it passes the ferry's own point", () => {
-  assert.equal(takesFerry([CROSS[0], [-77.0257, 38.7883], CROSS[2]], CROSS[1]), true);
-  assert.equal(takesFerry([[-77.0383, 38.7884], [-77.01, 38.7884]], CROSS[1]), true, "between its points too");
-  assert.equal(takesFerry([CROSS[0], [-77.03, 38.7931], CROSS[2]], CROSS[1]), false);
+  assert.equal(takesFerry([CROSS[0], [-77.0257, 38.7883], CROSS[2]], CROSS), true);
+  assert.equal(takesFerry([[-77.0383, 38.7884], [-77.01, 38.7884]], CROSS), true, "between its points too");
+  assert.equal(takesFerry([CROSS[0], [-77.03, 38.7931], CROSS[2]], CROSS), false);
+  const short: Crossing = [[-77, 38], [-76.999, 38], [-76.998, 38]];
+  assert.equal(takesFerry([[-77.01, 38], short[0]], short), false, "a route to the dock of a short ferry is not on it");
+  assert.equal(takesFerry(short, short), true);
 });

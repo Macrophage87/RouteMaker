@@ -89,7 +89,8 @@ function openFerryCard(map: MapLibreMap, at: [number, number], ferries: Ferry[],
       const button = document.createElement("button");
       button.type = "button";
       button.className = "link";
-      button.textContent = ferryName(other);
+      const { by } = other.properties;
+      button.textContent = ferryName(other) === words.title && by ? `${words.title} · ${by}` : ferryName(other);
       button.addEventListener("click", () => openFerryCard(map, at, [other, ...ferries.filter((f) => f !== other)], riding, actionFor, true));
       words.more.append(button);
     }
@@ -147,8 +148,9 @@ export function FerriesOverlay({ getMap, riding, actionFor }: FerriesProps) {
       if (!data) return;
       const at = (point: { x: number; y: number }): Ferry[] => {
         const found = linesAt(map, point, FERRIES_LINE_LAYER, FERRIES_LABEL_LAYER).map((f) => data.features[f.properties.id as number]);
-        // A crossing OpenStreetMap has in pieces is one ferry.
-        return found.filter((f, i) => found.findIndex((g) => ferryName(g) === ferryName(f)) === i).slice(0, ALSO_HERE);
+        // A crossing OpenStreetMap has in pieces is one ferry; two companies' on one crossing are two.
+        const same = (f: Ferry, g: Ferry) => ferryName(f) === ferryName(g) && (!f.properties.by || !g.properties.by || f.properties.by === g.properties.by);
+        return found.filter((f, i) => found.findIndex((g) => same(f, g)) === i).slice(0, ALSO_HERE);
       };
       const taken = (point: { x: number; y: number }) => at(point).length > 0;
       const onClick = (event: MapMouseEvent) => {

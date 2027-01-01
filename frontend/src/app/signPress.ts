@@ -70,8 +70,8 @@ export function signAt(map: MapLibreMap, { x, y }: At, sign: PressedSign): strin
 export const LINE_SLOP = 12;
 
 /**
- * The features of a line layer a press at `point` is for, nearest first: none where the press is another sign's, the route's, or
- * right on a road (a bridge, or the street at a dock).
+ * The features of a line layer a press at `point` is for, nearest first: none where the press is another sign's, right on a
+ * road (a bridge, or the street at a dock), or on the route and off this line (a route over the ferry leaves it pressable).
  */
 export function linesAt(map: MapLibreMap, { x, y }: At, layer: string, label: string): MapGeoJSONFeature[] {
   const there = (ids: readonly string[]) => ids.filter((id) => map.getLayer(id) && map.getLayoutProperty(id, "visibility") !== "none");
@@ -83,7 +83,8 @@ export function linesAt(map: MapLibreMap, { x, y }: At, layer: string, label: st
   if (found.size === 0) return [];
   const signs = there([...RIVALS, ...PLACES, GHOST_BIKES_LAYER, ...stopLayers]);
   const roads = map.getLayersOrder().filter((id) => id.startsWith("roads_") && !id.includes("label"));
-  return hit([...signs, ...there(LINES)], 6).length > 0 || hit(there(roads), 1).length > 0 ? [] : [...found.values()];
+  const route = hit(own, 4).length > 0 ? [] : there(LINES);
+  return hit([...signs, ...route], 6).length > 0 || hit(there(roads), 1).length > 0 ? [] : [...found.values()];
 }
 
 /** Runs `run` with the sign a press is for, and keeps that press from the map (MapView's main click, stopCards). */

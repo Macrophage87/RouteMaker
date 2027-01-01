@@ -115,6 +115,20 @@ def test_a_ferry_mapped_in_pieces_is_one_crossing() -> None:
         assert 37.801 < on[1] < 37.83
 
 
+def test_a_lane_by_the_dock_is_its_ferrys() -> None:
+    name = {"route": "ferry", "name": "Bay Ferry"}
+    ways = {
+        1: ({**name, "bicycle": "yes", "operator": "Bay Boats"}, [(-76.3, 37.8), (-76.2, 37.8)]),
+        2: (name, [(-76.3, 37.802), (-76.298, 37.803)]),
+        3: ({**name, "operator": "Others"}, [(-76.3, 37.802), (-76.298, 37.803)]),
+    }
+    whole, lane, other = (f["properties"] for f in bf.build(ways, BOX)["features"])
+    assert lane["by"] == "Bay Boats"
+    assert lane["cross"] == whole["cross"]
+    assert other["by"] == "Others"
+    assert "cross" not in other
+
+
 def test_the_crossings_own_point_is_clear_of_a_ferry_beside_it() -> None:
     tags = {"route": "ferry", "bicycle": "yes"}
     ways = {

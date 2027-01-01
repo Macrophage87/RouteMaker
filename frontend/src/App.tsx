@@ -3536,11 +3536,14 @@ export function App() {
   // A Go route from `start` to `dest` (through `vias`: a climb's bottom), in one edit, with a loop the rider had
   // on turned off (to a place and no further). `pressed`: the destination is a spot pressed on the map, said as
   // "Destination set" (an essential).
+  const ferryAdded = useRef<Crossing | null>(null);
   const routeGo = (start: LonLat, located: boolean, dest: LonLat, name: string, pressed = false, vias: LonLat[] = []) => {
     const ride = rideRef.current;
     setNotice(null);
     goPickedNow.current = true;
     goFocusRoute.current = !pressed;
+    // A ferry boards on the side the start is on, known only now.
+    if (vias.length === 2 && vias[1] === ferryAdded.current?.[1] && haversineM(start, dest) < haversineM(start, vias[0])) [dest, vias] = [vias[0], [dest, vias[1]]];
     // A Rebalance Ride has no destination (2026-11-07): the start alone, should a destination wait for one.
     commit(ride.preset === "rebalance" ? [start] : [start, ...vias, dest], ride.dials.loop ? { ...ride, dials: { ...ride.dials, loop: false } } : undefined);
     if (located) setFromHere((prior) => [...prior, start]);
@@ -7356,7 +7359,6 @@ export function App() {
   const stopActionFor = useCallback<StopActionFor>((point, name) => stopActionNow.current(point, name), []);
   // A ferry's card (lib/ferries.ts, loaded with the card): its crossing put in the route, as two stops and a via on
   // the ferry's own line between them; with no route yet, a ride from here over it. One edit, as a stop is.
-  const ferryOn = useRef<LonLat | null>(null);
   const ferryActionNow = useRef<FerryActionFor>(() => null);
   ferryActionNow.current = (ferry) => {
     const { cross } = ferry.properties;
@@ -7371,15 +7373,16 @@ export function App() {
         setNotice(maxPointsNotice(maxPointsFor(ride.preset)));
         return;
       }
-      ferryOn.current = cross[1];
       const fix = current.length === 0 ? lastHere() : null;
       const loop = loopStops(ride.preset, ride.dials.loop);
-      const added = addCrossing(fix ? [fix] : current, cross, loop, mark);
+      const dock = (i: number) => current[i] && VIA_MARKS.nameOf(current[i]) === t("Ferry dock");
+      const added = addCrossing(fix ? [fix] : current, cross, loop, mark, (i) => current[i] && VIA_MARKS.isVia(current[i]) && dock(i - 1) && dock(i + 1));
+      ferryAdded.current = added.points.slice(added.index, added.index + 3) as unknown as Crossing;
       if (mode === "go") {
         showPlanner(true);
         if (current.length < 2) {
-          const [dock, on, landing] = added.points.slice(-3);
-          void goTo(landing, name, false, [dock, on]);
+          const [board, on, landing] = ferryAdded.current;
+          void goTo(landing, name, false, [board, on]);
           return;
         }
       }
@@ -7394,15 +7397,15 @@ export function App() {
   const ferryActionFor = useCallback<FerryActionFor>((ferry) => ferryActionNow.current(ferry), []);
   // A dock that no street on our map reaches: the router goes round by land, which the rider is told.
   useEffect(() => {
-    const on = ferryOn.current;
-    if (!route || !on || !routedPoints?.some((p) => p[0] === on[0] && p[1] === on[1])) return;
-    ferryOn.current = null;
+    const ferry = ferryAdded.current;
+    if (!route || !ferry || !routedPoints?.some((p) => p[0] === ferry[1][0] && p[1] === ferry[1][1])) return;
+    ferryAdded.current = null;
     void import("./lib/ferries.ts").then(({ takesFerry }) => {
-      if (!takesFerry(route.geometry.coordinates, on)) setNotice(t("Our map has no way onto this ferry yet, so the route goes by land."));
+      if (!takesFerry(route.geometry.coordinates, ferry)) setNotice(t("No way onto this ferry yet, so the route goes by land."));
     });
   }, [route, routedPoints]);
   // A card's action is for the state it opened in: a ride starting or Go and Plan swapping closes it.
-  useEffect(() => closeStopCard(), [onBike, mode]);
+  useEffect(() => closeStopCard(), [onBike, mode, preset]);
   /** The lettered place at `index`, as its card shows it. */
   const letteredStop = (index: number): { point: LonLat; words: StopCardWords } | null => {
     const at = new Date();

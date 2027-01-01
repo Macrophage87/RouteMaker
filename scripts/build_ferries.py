@@ -84,6 +84,10 @@ ROAD_CLASSES = {
 # How far from every other ferry a crossing's own point needs to be (our default): past this,
 # farther is no better, and the one nearest the middle is taken.
 CLEAR_KM = 0.3
+# A piece this small a part of its ferry, and this near one of its docks, is a lane there (our
+# defaults).
+LANE_PART = 0.25
+LANE_KM = 1.0
 
 Line = list[tuple[float, float]]
 
@@ -167,6 +171,27 @@ def joined(ways: dict[int, tuple[dict[str, str], Line]]) -> dict[int, tuple[Line
     return out
 
 
+def lanes(ways: dict[int, tuple[dict[str, str], Line]]) -> dict[int, int]:
+    """Each short piece by a dock of a longer ferry of its name, with that ferry: OSM leaves some
+    lanes apart from the crossing, and with fewer tags (Cape May-Lewes)."""
+    out = {}
+    for way, (tags, line) in ways.items():
+        name, by = tags.get("name"), tags.get("operator")
+        longer = [
+            other
+            for other, (its, track) in ways.items()
+            if name
+            and its.get("name") == name
+            and (not by or its.get("operator") == by)
+            and km(track) * LANE_PART > km(line)
+            and min(km([e, d]) for e in (line[0], line[-1]) for d in (track[0], track[-1]))
+            < LANE_KM
+        ]
+        if longer:
+            out[way] = max(longer, key=lambda other: km(ways[other][1]))
+    return out
+
+
 def own_point(line: Line, others: list[Line]) -> tuple[float, float]:
     """A point on the middle half of the line, clear of the other ferries: a route asked through it
     takes this ferry, not one that runs beside it (the water taxis from Alexandria)."""
@@ -226,7 +251,10 @@ def build(ways: dict[int, tuple[dict[str, str], Line]], boxes) -> dict:
         for way, (tags, line) in sorted(ways.items())
         if carries_people(tags) and crosses(line) and (held(line[0]) or held(line[-1]))
     }
+    of = lanes(kept)
+    kept = {way: (kept[of.get(way, way)][0], line) for way, (_, line) in kept.items()}
     whole = joined(kept)
+    whole |= {way: whole[ferry] for way, ferry in of.items()}
 
     def cross(way: int) -> Line:
         (a, b), middle = whole[way]
