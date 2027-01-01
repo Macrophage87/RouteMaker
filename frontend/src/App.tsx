@@ -738,6 +738,10 @@ export function App() {
   // Plan asks before a long plan starts (IceFirstDialog.tsx): "checking" the weather, then the question.
   const [iceFirst, setIceFirst] = useState<"checking" | { why: string[]; choose: (mode: IceMode) => void } | null>(null);
   const iceCheck = useRef<object | null>(null);
+  const endIceFirst = () => {
+    iceCheck.current = null;
+    setIceFirst(null);
+  };
   // The plan (its points) whose ice was settled before it started: never planned again for its route's own weather, only
   // for a choice on the ice card (iceChosen).
   const iceSettled = useRef<LonLat[] | null>(null);
@@ -2206,9 +2210,8 @@ export function App() {
   // The plan changed, or Plan left, while the ice check or its question was up: neither is for this plan.
   const dropIceFirst = () => {
     if (!iceCheck.current) return;
-    iceCheck.current = null;
     asked.current = null;
-    setIceFirst(null);
+    endIceFirst();
   };
   useEffect(() => {
     const on = asked.current;
@@ -2272,7 +2275,7 @@ export function App() {
       const ride = String(startsMs ?? "now");
       // A shared route's own line first (openSaved), which asks nothing here.
       void Promise.resolve(SHARED_WAIT)
-        .then(() => (iceCheck.current === check ? soonOrNull(loadIceFirst().then((m) => m.winterAhead(line, startsMs)), ICE_FIRST_WAIT_MS) : null))
+        .then(() => (iceCheck.current === check && !sharedRevoked ? soonOrNull(loadIceFirst().then((m) => m.winterAhead(line, startsMs)), ICE_FIRST_WAIT_MS) : null))
         .then((found) => {
         if (iceCheck.current !== check) return;
         if (!found) {
@@ -2294,7 +2297,10 @@ export function App() {
         };
         setIceFirst({ why: found.why, choose });
       });
-    } else send(planDials, iceMode);
+    } else {
+      endIceFirst();
+      send(planDials, iceMode);
+    }
     goPickedNow.current = false;
     // planKey: Avoid stairs too (2026-11-02), which planDials does not carry.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed as before, plus planKey
@@ -4307,8 +4313,7 @@ export function App() {
   // mode's state has made planDials.
   const planNow = (dials: Dials, ice = iceMode) => {
     // Sent as it is: no ice check still running may ask over it.
-    iceCheck.current = null;
-    setIceFirst(null);
+    endIceFirst();
     scheduler.current?.request({ points, preset, dials, confirmLong: sendsConfirmation(points, confirmedKm), ride: rideRef.current, dialsKey: planKey, pins: stationPins, transitPick, iceMode: ice }, { now: true });
   };
   const retry = () => planNow(planDials);
@@ -4407,6 +4412,7 @@ export function App() {
     setNotice(null);
     // Sent here as well as by the effect, which does not run again when the
     // confirmed span is unchanged; the debounce folds the two into one.
+    endIceFirst();
     scheduler.current?.request({ points, preset, dials: planDials, confirmLong: true, ride: rideRef.current, dialsKey: planKey, pins: stationPins, transitPick, iceMode });
     // The question goes away; the focus goes to where the answer will be.
     routeHeadingRef.current?.focus();

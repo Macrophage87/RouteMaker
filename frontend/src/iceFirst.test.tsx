@@ -140,6 +140,21 @@ test("the plan's settings changed while the weather is read: asked and planned w
   await page.until(() => plans(page).length === 1);
 });
 
+test("the loop turned off while the weather is read: now a short plan, sent once with no question", async () => {
+  let answer = () => {};
+  const held = new Promise<void>((done) => (answer = done));
+  const page = await open("#p=-77.04340,38.90960;-76.93000,38.95000&preset=default&loop=1&v=2", () => true, "plan", (path) => (path === "/api/weather/check" ? held.then(() => ({ alerts: [], unchecked: [] })) : null));
+  await page.until(() => page.asked.some((r) => r.path === "/api/weather/check"));
+  assert.equal(plans(page).length, 0);
+  await openPoints(page);
+  await click(page.get("radio", "One way"));
+  await page.until(() => plans(page).length === 1);
+  answer();
+  await page.wait(800);
+  assert.equal(popup(), null);
+  assert.ok(!plans(page).some((p) => p.body.loop));
+});
+
 test("a shared route's own line, arriving after the page, is shown with no question over it", async () => {
   const id = "a".repeat(32);
   const line = [[-77.0063, 38.8973], [-76.6158, 39.3074]];
