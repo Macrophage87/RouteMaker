@@ -1151,12 +1151,14 @@ its own mark `.routemaker-incoming`).
    worker keep running: it reuses `live_next` (or stages it first, if step 2's staging was skipped), takes a
    `pre-update` safety dump, then in **one short transaction** renames `live` to `live_old` and `live_next` to
    `live` (the rename the home rebuild's swap makes) and replaces the `override` data (and empties the beta's
-   stress-tile cache, which the new `live` table makes stale). Requests queue for the second or two the rename
-   holds its locks; a reader that holds a table longer costs the rename an attempt (five, each waiting 3 s for a busy
+   stress-tile cache, which the new `live` table makes stale). **Requests for the
+   map's tables queue until the new ratings are loaded**, since that is in the same transaction: perhaps 45 s for the
+   full map's 5 GB (scaled from 239 MB in 2.2 s on another machine), and longer if the beta's disk is slower; never
+   timed on the beta. It was so before the ratings were packed too. A reader that holds a table longer costs the rename an attempt (five, each waiting 3 s for a busy
    table, 2 to 8 s apart: requests queue for about 15 s in all, spread over 35 s, and longer only where several
    tables are held at once), and if all five fail nothing has changed and `live_next` is kept for
    another try. The ratings' SQL is kept packed beside the bundle (`$RM_INCOMING/.swap.sql.gz`, removed at the end),
-   so each attempt reads it again and nothing large is written to the root disk; if it cannot be read to its end,
+   so each attempt reads it again and nothing large goes to `/tmp`, which is memory on the beta; if it cannot be read to its end,
    the whole swap rolls back. Do not run it while the nightly backup runs (07:00 UTC, 2 AM ET in winter, 3 AM in summer, for a few
    minutes): its `pg_dump` holds the tables for minutes and every attempt fails. It leaves
    the beta's own accounts, sessions and audit log alone (`--replace-db` would delete them; it refuses while any

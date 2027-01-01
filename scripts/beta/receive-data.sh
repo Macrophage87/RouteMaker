@@ -29,10 +29,11 @@
 #                <db>_stage, dropped afterwards), its row counts are checked, and then one short
 #                transaction renames `live` to `live_old` and `live_next` to `live`, the same
 #                rename the home rebuild's swap makes (pipeline.swap.swap_schemas). The api and
-#                worker keep running throughout: requests queue while the rename holds its locks
-#                (a second or two; at worst 5 tries, each waiting up to 3 s for a busy table,
-#                RECEIVE_DATA_SWAP_TRIES and RECEIVE_DATA_LOCK_TIMEOUT_MS, and then nothing
-#                changes). The same transaction replaces the data of `override`,
+#                worker keep running throughout: requests queue while it holds its locks, which
+#                is as long as the new ratings take to load (docs/BETA-RUNBOOK.md, "New data
+#                only", step 3). Getting them takes at worst 5 tries, each waiting up to 3 s for a
+#                busy table (RECEIVE_DATA_SWAP_TRIES and RECEIVE_DATA_LOCK_TIMEOUT_MS), and then
+#                nothing changes. The same transaction replaces the data of `override`,
 #                `junction_override` (the approved junction ratings) and `avoid_junction` (home's
 #                Avoid junctions), all shipped with their person columns blanked; the beta's own
 #                half-step edit history goes with the overrides it pointed at, its own stress
@@ -46,8 +47,8 @@
 #                ratings beside the old. The ratings' SQL is packed beside the bundle meanwhile.
 #              --stage-only: with --update-data, stage `live_next` and stop before the rename
 #                (no sudo needed). A later `db --update-data` with the same bundle reuses it, so
-#                the slow part can run before `files` moves the tile links and the rename follows
-#                within seconds of them.
+#                the slow part can run before `files` moves the tile links, and the swap follows
+#                straight after them.
 #              --junction-ratings: with --update-data, also switch in the bundle's rated junctions
 #                (core_junctionrater, and core_junctionallway and core_junctionratedfacts where it
 #                has rows). OFF unless given: they change riders' routes, so the owner asks for them
@@ -580,9 +581,10 @@ blanked_sql() {
 	done
 }
 # That SQL is gigabytes of text (the ratings) and is needed again for each try at the swap. It is
-# kept once, packed, beside the bundle: never plain, and never in /tmp here or in the postgis
-# container, which are on the root disk. Packed because it is read while the served tables are
-# locked. It took 34 times less room (measured on real ratings); asked for here, 10 (our default).
+# kept once, packed, beside the bundle: never plain, and never in the host's /tmp, which can be
+# memory (the beta's is, and it has no swap), nor in the postgis container, whose files are Docker's.
+# Packed because it is read while the served tables are locked. It took 34 times less room
+# (measured on real ratings); asked for here, 10 (our default).
 packed="$bundle/.swap.sql.gz"
 packed_room() { # before anything changes: for the packed SQL, and the rows it loads beside the old ones
 	local raw pack
@@ -995,7 +997,7 @@ if [ "$update_data" = 1 ]; then
 	fi
 	[ "$junctions_only" = 1 ] || packed_room
 	if [ "$stage_only" = 1 ]; then
-		note "stage only: nothing renamed. Next: files, then db --update-data (it reuses $staged and swaps within seconds)"
+		note "stage only: nothing renamed. Next: files, then db --update-data (it reuses $staged)"
 		exit 0
 	fi
 

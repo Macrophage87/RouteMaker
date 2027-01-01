@@ -2612,7 +2612,7 @@ def test_receive_data_loads_the_blanked_tables_and_updates_the_junction_ratings(
     assert "for t in junction_override avoid_junction; do" in text
     # COMMIT only after the packed SQL was read to its end (tests/test_beta_staging_swap.py cuts it)
     assert 'gzip -dc && echo "COMMIT;"' in text
-    # and no plain copy of it on the root disk, here or in the postgis container
+    # and no plain copy of it in the host's /tmp (memory on the beta) or the postgis container
     assert "beta-blanked" not in text
     assert "restore again with: db --replace-db" in text
     counted = next(x for x in text.splitlines() if 'case "$qualified" in "$live_schema".*' in x)

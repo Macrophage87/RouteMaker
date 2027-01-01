@@ -853,7 +853,7 @@ if [ "$beta" = 1 ]; then
 	fi
 	receive_ verify
 	# The staging swap (the owner, 2026-11-02): the slow restore runs beside the served tables
-	# first, while the beta serves; the tile links and the rename then follow within seconds.
+	# first, while the beta serves; the tile links and the swap then follow.
 	# The api and worker are never stopped.
 	# The night agent's ratings that this swap resets, kept as a record (the agent puts its own
 	# back the next night).
