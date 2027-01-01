@@ -6647,8 +6647,8 @@ export function App() {
       const right = tools && tools.width > 0 ? Math.max(30, tools.width + 28) : 30;
       return { top, left: 30, right, bottom: Math.max(panel?.height ?? 0, (spotCard?.height ?? 0) - 50) + (bar ? 56 : 90) };
     }
-    // On a wide screen the route is a card on the map's right (styles.css, Plan on a wide screen): clear of it too.
-    const out = panelRef.current?.querySelector<HTMLElement>(".planner-view:not([hidden]) > .route-section");
+    // On a wide screen the route is a card on the map's right, on every tab (styles.css, Plan on a wide screen): clear of it too.
+    const out = panelRef.current?.querySelector<HTMLElement>(".planner-view > .route-section");
     const card = out && getComputedStyle(out).position === "fixed" ? out.getBoundingClientRect() : null;
     const right = Math.max(card && card.width > 0 ? window.innerWidth - card.left + 40 : 60, spotCard && spotCard.width > 0 ? window.innerWidth - spotCard.left + 40 : 0);
     // Plan's chart docked under the map (ElevationChart.tsx, .pc-dock): clear of it too.
@@ -9527,7 +9527,8 @@ export function App() {
         )}
         <div id="panel-body" className="panel-body" hidden={!panelOpen}>
           <AppStatusBar status={appStatus} offline={offlineLine({ offline: appStatus.offline && !shown?.phone_plan, routeShown: shown !== null, errorSaysIt: offlineError })} server={serverLine} />
-          {phoneRouteShown && !goMode && view === "planner" && <FallbackNote text={offlineLib?.OFFLINE_ROUTE_SAID ?? ""} />}
+          {/* On a computer the route card stays on every tab, and its caveat with it. */}
+          {phoneRouteShown && !goMode && (!narrow || view === "planner") && <FallbackNote text={offlineLib?.OFFLINE_ROUTE_SAID ?? ""} />}
           {packOutOfDate && view === "planner" && !onBike && <RegionPackNotice />}
           {homeAsk && (
             <section className="home-offer" aria-labelledby="home-offer-heading">
