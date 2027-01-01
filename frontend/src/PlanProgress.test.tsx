@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { act } from "react";
 import { click, render } from "./testSupport/render.ts";
 import { PlanPanel, type PlanPanelProps } from "./app/PlanPanel.tsx";
+import { STEPS_AFTER_MS } from "./app/PlanSteps.tsx";
 import { planStepSaid, STEP_POLL_MS, stepsDone, usePlanStep } from "./lib/planProgress.ts";
 import { requestPlanStep, type PlanStep } from "./lib/api.ts";
 
@@ -41,18 +42,39 @@ test("a server that fails or knows nothing is no step", async () => {
   assert.equal(await from(async () => { throw new TypeError("offline"); }), null);
 });
 
-test("Plan's panel shows the step, a bar of the steps done, the seconds and Cancel", async () => {
+test("Plan's popup lists every step, the one under way marked, with the seconds and Cancel", async () => {
   let cancelled = 0;
   const panel = (routing: PlanPanelProps["routing"]) => {
     const noop = () => {};
     return <PlanPanel sentences={[]} button={{ label: "Route", unavailable: null }} onRoute={noop} routing={routing} onCancel={() => (cancelled += 1)} change={null} details={[]} onCloseChange={noop} resetUnavailable={null} onReset={noop} />;
   };
-  const screen = await render(panel({ step: planStepSaid("calm"), done: stepsDone("calm"), elapsed: "14 s" }));
-  assert.match(screen.text(), /Step 3 of 5: Looking for calmer streets… 14 s/);
-  const bar = () => screen.get("progressbar", /^Planning route: /);
-  assert.equal(bar().getAttribute("value"), "0.4");
-  await click(screen.button("Cancel"));
-  assert.equal(cancelled, 1);
-  await screen.rerender(panel({ step: planStepSaid(null), done: stepsDone(null), elapsed: "1 s" }));
-  assert.equal(bar().getAttribute("value"), null, "not known: a bar with no share");
+  const popup = () => document.querySelector<HTMLDialogElement>("dialog.plan-steps-dialog");
+  const steps = () => [...document.querySelectorAll(".plan-steps li")].map((li) => `${li.getAttribute("aria-current") ?? ""}${li.textContent}`);
+  const from = document.body.appendChild(document.createElement("button"));
+  from.focus();
+
+  const screen = await render(panel({ step: null, elapsed: "0 s" }));
+  assert.equal(popup(), null, "a route that comes at once opens no popup");
+  await act(() => new Promise((done) => setTimeout(done, STEPS_AFTER_MS + 50)));
+  assert.ok(popup()?.open);
+  assert.deepEqual(steps().filter((s) => /^step|Done/.test(s)), [], "not known: no step marked");
+  assert.equal(document.activeElement?.textContent, "Planning the route", "not on Cancel, where a second Enter would cancel");
+
+  await screen.rerender(panel({ step: "calm", elapsed: "14 s" }));
+  assert.deepEqual(steps(), ["✓Finding a route (Done)", "✓Comparing other ways (Done)", "step●Looking for calmer streets", "○Looking for easier crossings", "○Checking traffic stress"]);
+  assert.match(popup()?.textContent ?? "", /14 s/);
+  assert.equal(popup()?.querySelector("progress")?.getAttribute("value"), "0.4");
+  assert.equal(popup()?.querySelector("[role=status]")?.textContent, "Step 3 of 5: Looking for calmer streets");
+
+  await screen.rerender(panel({ step: null, elapsed: "20 s", note: "Busy; long trips wait their turn." }));
+  assert.match(popup()?.textContent ?? "", /Busy; long trips wait their turn\./);
+
+  await click([...popup()!.querySelectorAll("button")].find((b) => b.textContent === "Cancel")!);
+  await act(async () => void popup()?.dispatchEvent(new Event("cancel", { cancelable: true })));
+  assert.equal(cancelled, 2, "Cancel, and Escape");
+
+  await screen.rerender(panel(null));
+  assert.equal(popup(), null);
+  assert.equal(document.activeElement, from, "the focus goes back where it was");
+  from.remove();
 });

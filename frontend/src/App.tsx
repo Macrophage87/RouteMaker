@@ -31,7 +31,7 @@ import { useChooseThenStart } from "./lib/chooseThenStart.ts";
 import { routeRegionSaid, typedPlaces, useCalmerLater, useCalmerOffer } from "./lib/calmerLater.ts";
 import { displacedBy, keptNeighbours, neighbourDials, neighbourKinds, neighboursSaid, offersNeighbours, rideDials, withNeighbours } from "./lib/neighbours.ts";
 import { betterRouteSaid, EarlyStart, FULL_PLAN_FAILED, replannedSaid, takesRefined } from "./lib/progressive.ts";
-import { planStepSaid, stepsDone, usePlanStep } from "./lib/planProgress.ts";
+import { usePlanStep } from "./lib/planProgress.ts";
 import {
   RAIL_STATUS_MS,
   RAIL_TAP_FRESH_MS,
@@ -8078,7 +8078,7 @@ export function App() {
       })}
       button={routeNow}
       onRoute={pressRoute}
-      routing={routingNow ? { step: planStepSaid(planStep), done: stepsDone(planStep), elapsed: elapsedText(routingTick - routingSince) } : null}
+      routing={routingNow && planFirst ? { step: planStep, elapsed: elapsedText(routingTick - routingSince), note: status.kind === "waiting" ? announcement : null } : null}
       onCancel={cancelRouting}
       change={planEdited || compareKept ? null : changeLine}
       details={changeDetails}
