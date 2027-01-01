@@ -637,8 +637,8 @@ where the other plans averaged 9 s. Warm a fresh stack with one short plan befor
   `memcached` with that deploy drops them at once. Where `ROUTE_CACHE_LOCATION` names a memcached (host:port), the
   api's workers share it, so a repeat is a hit whichever worker serves it (audit
   S14; the owner signed off a ~16 MB memcached on beta on 2026-10-27).
-  compose.beta.yaml runs one (`memcached`, `-m 48`, capped at 64M since the owner's choice
-  2026-12-13, "Raise to 9.9 GiB", the size our default, unmeasured; `-m 16` in 24M before) and sets the
+  compose.beta.yaml runs one (`memcached`, `-m 48` since the owner's choice 2026-12-13, "Raise to 9.9 GiB", the size our
+  default, unmeasured; capped at 96M since v0.57.0, 64M before) and sets the
   variable itself; compose.yaml leaves it empty. memcached has no sign-in, so it is on a network
   of its own, `routecache` (internal), that only the api joins (v0.15.0): no other container on
   the stack can read the answers. There an answer is stored

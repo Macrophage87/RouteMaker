@@ -312,6 +312,7 @@ import { AppStatusBar, useAppStatus, useServerStatusLine } from "./InstallableAp
 import { OFFLINE_LAST_ROUTE, OFFLINE_SAID, offlineLine } from "./lib/appWorker.ts";
 import { installedApp } from "./lib/installedApp.ts";
 import { keepLastRide, keepRoute, keptAnswerFor, keptRoutesSquares, sweepKept } from "./lib/offlineKeep.ts";
+import type { RouteMemory } from "./lib/routeMemory.ts";
 import { askedKey, savedOpening, standingIn, type StandIn } from "./lib/standIn.ts";
 // Go and Plan's "Fallback map is out of date": loaded only when a kept map is (the first-load budget).
 const RegionPackNotice = later(() => import("./RegionPackNotice.tsx").then((m) => m.RegionPackNotice));
@@ -352,6 +353,10 @@ type OfflinePlanLib = typeof import("./lib/offlinePlan.ts");
 let offlineLib: OfflinePlanLib | null = null;
 const loadOfflinePlan = () => import("./lib/offlinePlan.ts").then((m) => (offlineLib = m));
 setKeptDocks((path) => loadOfflinePlan().then((m) => m.keptDocks(path)));
+
+// The last few routes, for Undo: loaded with the first route there is to remember (the first-load budget).
+let memory: RouteMemory | undefined;
+const loadMemory = () => import("./lib/routeMemory.ts").then((m) => (memory ??= new m.RouteMemory()));
 
 // Ride mode, its graphs and its detours: loaded on first use, and once the map has drawn. What App needs at Start (the
 // voice's unlock inside the press, the start and end sentences) is in rideStart.ts. A Start or Resume before the code
@@ -506,6 +511,8 @@ interface Plan {
   quick?: boolean;
   /** The rider's choice on the ice card as this was asked: `dials.ice` is that choice at the weather's level. */
   iceMode?: IceMode;
+  /** The route planned for this very request a little while ago (lib/routeMemory.ts), shown instead of planning again. */
+  kept?: RouteResponse;
 }
 /** The route on the screen, or left, standing in for its plan, with the ice card's choice it was asked with. */
 type Routed = StandIn<RouteResponse> & { iceMode?: IceMode };
@@ -1723,6 +1730,52 @@ export function App() {
     if (!dials) return null;
     return () => requestNeighbours(plan.points, plan.preset, { dials, kinds, vias: viaIndices(plan.points, VIA_MARKS.isVia) });
   };
+  // A check that could not be asked with no signal, asked again once it is back.
+  const uncheckedKept = useRef<(() => void) | null>(null);
+  // A route shown again from the page's memory: a closure on it since is said beside it with Update route, the route
+  // left as it is and every edit free. The line alone is checked (no routing); Start ride checks again.
+  const checkRemembered = (plan: Plan, route: RouteResponse) => {
+    // Asked about already, and ridden anyway.
+    if (closureLetGo.current === lineKey(route.geometry.coordinates)) return;
+    const key = routedKey.current ?? "";
+    const shownBefore = new Set(route.work_zones?.closures?.filter((c) => c.effect === "on_route" || c.effect === "may_still_apply").map((c) => c.id));
+    const { when, startAt, closureBypass: bypass, closuresNow } = plan.dials;
+    void checkClosures(window.location.origin, route.geometry.coordinates, fetch, { when, startAt, bypass, nowOnly: !!closuresNow }).then((found) => {
+      if (drawnRef.current?.route !== route || shownNow.current.riding) return;
+      if (!found) uncheckedKept.current = () => checkRemembered(plan, route);
+      else if (found.closures.some((c) => !shownBefore.has(c.id))) {
+        memory?.forget(route);
+        setSavedNote({ key, closed: true, on: route });
+        announce(closureLead("open"));
+      }
+    });
+  };
+  // What a plan asks, as sent.
+  const askedOf = (plan: Plan) => {
+    // An opened file not edited since follows its line exactly (core/follow.py), whatever the ride type.
+    const follow = followLine(importBase.current, plan.points, plan.dials.loop);
+    // Its manual mode (Plan's "Follow the file exactly"): rules or not, as for a road closed for a parade. Plan
+    // only, where the switch is: Go keeps to the rules.
+    const followExact = follow !== undefined && importBase.current?.exact === true && modeRef.current === "plan";
+    return {
+      confirmLong: plan.confirmLong,
+      dials: plan.dials,
+      vias: viaIndices(plan.points, VIA_MARKS.isVia),
+      straight: drawnLegs(plan.points),
+      quick: plan.quick,
+      follow,
+      followExact,
+    };
+  };
+  // The plan's place in the page's memory: its request, whole. None for a followed file, whose closures are spliced.
+  const memoryKey = (plan: Plan): string | null => {
+    const asked = askedOf(plan);
+    return asked.follow || shownNow.current.riding ? null : routeRequestBody(plan.points, plan.preset, { ...asked, quick: false });
+  };
+  const remember = (key: string | null, plan: Plan, result: RouteResult): RouteResult => {
+    if (key && result.ok && !shownNow.current.riding) void loadMemory().then((m) => m.keep(key, plan.preset, result.route), () => {});
+    return result;
+  };
   if (scheduler.current === null) {
     // Whether the later look may keep five minutes: every point picked this visit, none the rider's location or Home.
     const placesTyped = (points: LonLat[], follows: boolean) =>
@@ -1758,21 +1811,10 @@ export function App() {
           keptShown.current = null;
           return { ok: true, route: replay };
         }
-        // An opened file not edited since follows its line exactly (core/follow.py), whatever the ride type.
-        const follow = followLine(importBase.current, plan.points, plan.dials.loop);
-        // Its manual mode (Plan's "Follow the file exactly"): rules or not, as for a road closed for a parade. Plan
-        // only, where the switch is: Go keeps to the rules.
-        const followExact = follow !== undefined && importBase.current?.exact === true && modeRef.current === "plan";
-        const asked = {
-          confirmLong: plan.confirmLong,
-          dials: plan.dials,
-          vias: planVias,
-          straight: drawnLegs(plan.points),
-          quick: plan.quick,
-          follow,
-          followExact,
-          typedPlaces: placesTyped(plan.points, follow !== undefined),
-        };
+        const sending = askedOf(plan);
+        const { follow, followExact } = sending;
+        const asked = { ...sending, typedPlaces: placesTyped(plan.points, follow !== undefined) };
+        const key = memoryKey(plan);
         // Go's plans are ridden right away (Stephen, 2026-12-22: "Go uses live locations, while Plan does not"): never
         // told to wait their turn behind shorter trips.
         const go = modeRef.current === "go";
@@ -1782,6 +1824,10 @@ export function App() {
         lateAnswer.current = null;
         phoneAsk.current?.stop?.();
         phoneAsk.current = null;
+        if (plan.kept) {
+          keptShown.current = null;
+          return { ok: true, route: plan.kept };
+        }
         const early = late ? null : (earlyStart.current?.take(body) ?? null);
         // That request is the one running for this plan: Cancel stops it by its own id.
         if (early && planId) scheduler.current?.adopt(planId, early.planId);
@@ -1797,6 +1843,7 @@ export function App() {
           : requestRoute(plan.points, plan.preset, { ...asked, replaces, planId, queuedS, go });
         // Slow, and our server out of reach (OUT): the phone stands in where it can, else the request is waited for.
         const result = await answerOrOut(asking);
+        if (result !== OUT) remember(key, plan, result);
         // The API could not follow this file (core/follow.py): its fitting rounds are planned, not traced again.
         if (follow && result !== OUT && result.ok && !result.route.follows_file && importBase.current) importBase.current.unfollowed = true;
         keptShown.current = null;
@@ -1920,6 +1967,8 @@ export function App() {
           if (keptNotice.current) setNotice(keptNotice.current);
           else if (was) setNotice((n) => (n === was ? (was === offlineLib?.FALLBACK_ROUTE_NOTICE ? FALLBACK_OFF : null) : n));
           setStoodIn(kept !== null || result.route.offline === true);
+          uncheckedKept.current = null;
+          if (plan.kept === result.route) checkRemembered(plan, result.route);
         } else if (result.error.kind === "confirm-long") {
           setRoute(null);
           setStatus({ kind: "confirm", error: result.error });
@@ -1941,17 +1990,12 @@ export function App() {
       // B; the owner, 2026-10-27).
       refine: (plan: Plan, shown: RouteResult, planId: string) =>
         shown.ok && shown.route.provisional
-          ? () =>
-              requestRoute(plan.points, plan.preset, {
-                confirmLong: plan.confirmLong,
-                dials: plan.dials,
-                vias: viaIndices(plan.points, VIA_MARKS.isVia),
-                straight: drawnLegs(plan.points),
-                planId,
-                // Only Go asks for a first route (`quick`), so this full plan is Go's.
-                go: true,
-                typedPlaces: placesTyped(plan.points, followLine(importBase.current, plan.points, plan.dials.loop) !== undefined),
-              })
+          ? () => {
+              const key = memoryKey(plan);
+              const { follow, ...asked } = askedOf(plan);
+              // Only Go asks for a first route (`quick`), so this full plan is Go's.
+              return requestRoute(plan.points, plan.preset, { ...asked, quick: false, planId, go: true, typedPlaces: placesTyped(plan.points, follow !== undefined) }).then((result) => remember(key, plan, result));
+            }
           : null,
       cancel: (planId: string) => cancelRoute(planId),
       // The full plan replaces the first route before Start only, and is said once where it is another route; the
@@ -2251,7 +2295,7 @@ export function App() {
     // Being checked or asked about; or settled before the plan started, where the ice card offers the change (savedIceAsk).
     if (!pressed && (iceCheck.current || (forIce && !chosen && iceSettled.current === points))) return;
     asked.current = { points, preset, routeKey, planKey, confirmedKm, ice: planDials.ice };
-    const send = (dials: Dials, asMode: IceMode) => scheduler.current?.request({
+    const planOf = (dials: Dials, asMode: IceMode): Plan => ({
       points,
       preset,
       dials,
@@ -2265,11 +2309,15 @@ export function App() {
       // Go shows the first good route at once and swaps in the full plan before Start (v0.7.0, "Faster routing");
       // Plan keeps the full search on its Route button.
       quick: mode === "go" && !riding,
-    }, { now: now || (goPickedNow.current && mode === "go") });
+    });
+    const send = (dials: Dials, asMode: IceMode, kept?: Plan["kept"]) =>
+      scheduler.current?.request({ ...planOf(dials, asMode), kept }, { now: now || (goPickedNow.current && mode === "go"), kept: !!kept });
+    // Back to a plan planned a little while ago: its route, at once. The same plan asked for again is planned afresh.
+    const kept = pressed && sameAsk ? undefined : memory?.find(memoryKey(planOf(planDials, iceMode)));
     const line = planFirst && (pressed || !forIce) ? iceFirstLine(points, loopStops(preset, planDials.loop)) : null;
     const first = line !== null && icePriced();
     if (pressed || !forIce) iceSettled.current = first ? points : null;
-    if (first && !iceKnown()) {
+    if (first && !kept && !iceKnown()) {
       const check = (iceCheck.current = {});
       setIceFirst("checking");
       const ride = String(startsMs ?? "now");
@@ -2299,7 +2347,7 @@ export function App() {
       });
     } else {
       endIceFirst();
-      send(planDials, iceMode);
+      send(planDials, iceMode, kept);
     }
     goPickedNow.current = false;
     // planKey: Avoid stairs too (2026-11-02), which planDials does not carry.
@@ -2675,6 +2723,9 @@ export function App() {
     sendNow.current = true;
     setRouteAsk((n) => n + 1);
   }, [appStatus.offline, offlineKept]);
+  useEffect(() => {
+    if (!appStatus.offline) uncheckedKept.current?.();
+  }, [appStatus.offline]);
   // A fallback route on screen (lib/offlinePlan.ts): the planner is checked quietly (watchPlanner);
   // once it plans again, the plan is asked for again and the server's route replaces it.
   // In Plan too, till the plan is edited. Not during a ride (RideMode plans its route again as the signal returns), and the kept map is let go once no
@@ -3041,7 +3092,7 @@ export function App() {
         return;
       }
       // The line dragged is a via point (v0.7.0): it shapes the route, with no stop there.
-      const next = insertIntoRide(routed, leg, VIA_MARKS.via(point), loopVias);
+      const next = insertIntoRide(routed, leg, VIA_MARKS.picked(VIA_MARKS.via(point)), loopVias);
       if (next === null) {
         setNotice(t("A route can have at most {count} points.", { count: MAX_POINTS }));
         return;
@@ -5108,7 +5159,7 @@ export function App() {
   // A saved route's line about today's map (more than 5% apart in distance), with Update route.
   // A fixed route's (the owner, 2026-11-10: "Update route can be offered when a closure occurs on a road"): closures on
   // its line now, with Update route; never the distance line, its line being the route.
-  const [savedNote, setSavedNote] = useState<{ key: string; savedM: number; todayM: number } | { key: string; closed: true } | { key: string; said: string } | null>(null);
+  const [savedNote, setSavedNote] = useState<{ key: string; savedM: number; todayM: number } | { key: string; closed: true; on?: RouteResponse } | { key: string; said: string } | null>(null);
   const [myRoutesVersion, setMyRoutesVersion] = useState(0);
   // The saved route on screen (opened from My routes, or saved last): in Plan, saved again under its own name it
   // is a new version of that route (lib/savedRoutes.ts versionOf). A new file, a link, a kept or shared route or Clear forget it.
@@ -6082,7 +6133,7 @@ export function App() {
   };
   const savedNoteShown = sharedNote ? (
     <p className="notice saved-note">{sharedNote}</p>
-  ) : savedNote && savedNote.key === routedKey.current ? (
+  ) : savedNote && savedNote.key === routedKey.current && !("on" in savedNote && savedNote.on !== answer) ? (
     "said" in savedNote ? (
       <p className="notice saved-note">{savedNote.said}</p>
     ) : (
@@ -9194,6 +9245,7 @@ export function App() {
         onStressChanged={(generation) => {
           // An instance admin changed a road (OWNER-DECISIONS 441h): the map asks for its tiles again.
           const map = mapRef.current;
+          memory?.forget();
           if (map) refreshStressTiles(map, window.location.origin, generation);
         }}
         // Go with the rider's location as its start: Set as end is open before the plan has a point (2026-10-28).
@@ -9631,6 +9683,7 @@ export function App() {
                   onList={setReviewList}
                   onStressChanged={(generation) => {
                     const map = mapRef.current;
+                    memory?.forget();
                     if (map) refreshStressTiles(map, window.location.origin, generation);
                   }}
                   onHazardsChanged={() => setHazardsAsked((n) => n + 1)}

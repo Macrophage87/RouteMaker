@@ -120,7 +120,7 @@
 #                                network) before the owner is alerted [30]
 #   RM_CD_PAVED_MIN_MIB          MiB of available memory plus what this project's running containers
 #                                hold, below which a stopped valhalla-paved or valhalla-paved-weekend
-#                                is left stopped [10504]
+#                                is left stopped [10536]
 #   RM_CD_HOST                   Host header for the local health check [RM_BETA_HOST from the
 #                                checkout's .env; one of the two is required]
 # DOCKER and CURL name the docker and curl binaries [docker, curl] (the tests use stubs).
@@ -170,9 +170,9 @@ load_vars() {
 	docker_free_gib=${RM_CD_DOCKER_FREE_GIB:-3}
 	case "$docker_free_gib" in '' | *[!0-9]*) die "RM_CD_DOCKER_FREE_GIB must be a whole number of GiB" ;; esac
 	# Road Bike's routers start only where available memory plus what this project's running
-	# containers already hold reaches the startup peak (10104 MiB, every cap less the standard router's map room) plus the 0.39 GiB
-	# margin of check_beta_compose.py: 10504 MiB. With the routers' shared limit (router-limit.sh) the
-	# peak is 10080 MiB, so the same figure holds. It was 11004 MiB (a 10604 MiB peak) until
+	# containers already hold reaches the startup peak (10136 MiB, every cap less the standard router's map room) plus the 0.39 GiB
+	# margin of check_beta_compose.py: 10536 MiB. With the routers' shared limit (router-limit.sh) the
+	# peak is 10112 MiB, so the same figure holds. It was 11004 MiB (a 10604 MiB peak) until
 	# Photon's cap went to 800M (v0.56.0), 10748 MiB (a 10348 MiB peak) until the
 	# worker went to 768M (the owner's choice 2026-12-23, "Raise ceiling to 10.15 GiB"),
 	# 10172 MiB (a 9772 MiB peak) until the
@@ -182,7 +182,7 @@ load_vars() {
 	# caps"), and 8803 MiB before Road Bike's weekend router came in (2026-11-08).
 	# Counting `available` alone, with the stack up, counted postgis, photon and memcached twice
 	# and left it stopped on a host with room (2026-11-03: 5759 available + 3258 held = 9017).
-	paved_min_mib=${RM_CD_PAVED_MIN_MIB:-10504}
+	paved_min_mib=${RM_CD_PAVED_MIN_MIB:-10536}
 	case "$paved_min_mib" in '' | *[!0-9]*) die "RM_CD_PAVED_MIN_MIB must be a whole number of MiB" ;; esac
 	progress="$cd_dir/in-progress"
 	# The agent's own files: the installed copy, so a release cannot change the agent under a pass.

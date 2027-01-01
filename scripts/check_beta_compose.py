@@ -138,9 +138,9 @@ ONE_SHOT = {"migrate"}
 # anything, so the startup peak leaves them out (`map_room_bytes`): still 10604 MiB. Nothing
 # holds that room for the map: if the router's own memory (951 MiB on 2026-12-30) grew into it, the
 # host could run out, and `oom_score_adj` then makes a RouteMaker process the likely one to go.
-# Since v0.56.0 Photon's cap is 800M, not 1300M: 11128 MiB = 10.867 GiB resident and a startup peak
-# of 10104 MiB = 9.867 GiB; the ceiling stays. With the routers' shared limit, which leaves nothing
-# out for map pages: 9824 MiB = 9.594 GiB, and 10080 MiB = 9.844 GiB.
+# Since v0.56.0 Photon's cap is 800M, not 1300M, and since v0.57.0 memcached's is 96M, not 64M: 11160 MiB = 10.898 GiB resident and a startup peak
+# of 10136 MiB = 9.898 GiB; the ceiling stays. With the routers' shared limit, which leaves nothing
+# out for map pages: 9856 MiB = 9.625 GiB, and 10112 MiB = 9.875 GiB.
 HOST_AVAILABLE_GB = 11.3
 MAX_RESIDENT_GB = 11.4
 # The standard router's cap without that room.

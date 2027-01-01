@@ -79,15 +79,15 @@
 #                                                          the pre-draw was OOM-killed at that cap;
 #                                                          512M until 2026-12-23: the backup was
 #                                                          OOM-killed at that cap
-#   memcached            64M    0.25  ~20 MiB full at -m 16 the api workers' shared answer cache
+#   memcached            96M    0.25  ~20 MiB full at -m 16 the api workers' shared answer cache
 #                                                          (audit S14): -m 48 holds 48 MiB of
 #                                                          answers (our default, unmeasured; -m 16
 #                                                          in 24M until 2026-12-13, which measured
 #                                                          20 MiB resident full, 2026-10-27)
 #   migrate (one-shot)  256M    0.5   exits before api starts, not counted as resident
 #
-#   resident total: 1024 + 2048 + 800 + 2560 + 1024 + 2*640 + 3*320 + 600 + 768 + 64
-#   = 11128 MiB = 10.87 GiB, under the 11.4 GiB ceiling (the owner's choice 2026-12-30, card "Ship
+#   resident total: 1024 + 2048 + 800 + 2560 + 1024 + 2*640 + 3*320 + 600 + 768 + 96
+#   = 11160 MiB = 10.90 GiB, under the 11.4 GiB ceiling (the owner's choice 2026-12-30, card "Ship
 #   a 0.55.1 patch today with more router memory and two fixes?"). It was 11628 MiB = 11.36 GiB
 #   until Photon's cap went from 1300M to 800M (v0.56.0). The standard router's 1280M more
 #   is room for pages of its map file, which the kernel takes back when the host is short, so the
@@ -99,7 +99,7 @@
 #   card "Raise ceiling to 10.15 GiB", for the worker at 768M after the backup was OOM-killed at
 #   512M), against about 11.3 GiB available to this stack (measured 2026-11-14: 7133 MiB available
 #   plus the 4478 MiB the stack held). The startup peak adds the largest one-shot
-#   (migrate, 256M): 10104 MiB = 9.87 GiB, which leaves about 1.43 GiB. It was 10092 MiB =
+#   (migrate, 256M): 10136 MiB = 9.90 GiB, which leaves about 1.40 GiB. It was 10092 MiB =
 #   9.86 GiB under 9.9 GiB from 2026-12-13 (the owner's card "Raise to 9.9 GiB", for the
 #   smaller worker set: the standard router at 3 workers, 3 cpus and 1280M, Road Bike's at 2
 #   workers, 2 cpus and 600M, memcached at -m 48 in 64M; our default, unmeasured), and 9516
@@ -126,7 +126,7 @@
 # The routers' other caps. Once the owner has set up one 5 GiB limit for the eight routers together
 # (scripts/beta/router-limit.sh install), beta-compose.sh adds compose.beta.routers.yaml: 1, 2 and 3 GiB
 # caps inside that limit, in place of the router caps above. The eight then count as 5120 MiB:
-# 1024 + 2048 + 800 + 768 + 64 + 5120 = 9824 MiB = 9.59 GiB resident, 10080 MiB at the startup peak.
+# 1024 + 2048 + 800 + 768 + 96 + 5120 = 9856 MiB = 9.63 GiB resident, 10112 MiB at the startup peak.
 #
 # Concurrency (OWNER-DECISIONS 367.2, "Allow 2 at once"): settings.routing_concurrency is
 # workers - 2 - GEOCODE_CONCURRENCY (2), floored at one, and tile_concurrency is
@@ -318,11 +318,11 @@ services:
     image: docker.io/library/memcached:1.6.44-alpine@sha256:dfacdbd93e7a6f1ad63801753a1fc959dc678a5a1d2141ff438d57e6d8793fc3
     restart: ${RESTART_POLICY:-unless-stopped}
     # 48 MiB of answers, 2 threads (six workers' gets and sets of a few hundred KB), at most
-    # 64 connections (a worker's clients hold 8 at most: settings.caches_for), no UDP. The 64M
+    # 64 connections (a worker's clients hold 8 at most: settings.caches_for), no UDP. The 96M
     # cap: 48 MiB of items and memcached's own, 52 to 61 MiB resident in all when filled (2027-01-01,
     # memcached 1.6.24 on Ubuntu, not this image). A size of item first seen once it is full takes
-    # 1 MiB over -m; every size at once came to 85 MiB, where the kernel would stop it and
-    # compose start it again, empty.
+    # 1 MiB over -m; every size at once came to 85 MiB. 64M until v0.57.0, when the routers' answers
+    # kept 30 minutes began to keep it full.
     command: ["memcached", "-m", "48", "-t", "2", "-c", "64", "-U", "0"]
     networks: [routecache]
     logging:
@@ -330,10 +330,10 @@ services:
       options:
         max-size: "10m"
         max-file: "5"
-    memswap_limit: 64M
+    memswap_limit: 96M
     deploy:
       resources:
-        limits: { memory: 64M, cpus: "0.25" }
+        limits: { memory: 96M, cpus: "0.25" }
 
   postgis:
     <<: *beta-yield
