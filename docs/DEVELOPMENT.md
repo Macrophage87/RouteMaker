@@ -5412,25 +5412,47 @@ own copy of them: ask `compact.near` or `compact.by_id` instead. Measured locall
 files laid side by side (the five data sets alone; a worker's own is after one plan and one of each
 lookup, and grows with the places asked about: 43 MB after 400 on today's map):
 
-| Map | Shared, before | Shared, now | Each worker's own, before | Now |
+| Map | Shared, before | Shared, 12-23 | Each worker's own, before | 12-23 |
 |---|---|---|---|---|
 | Today's | 245 MB | 94 MB | 179 MB | 18 MB |
 | 4 times | 945 MB | 341 MB | 720 MB | 19 MB |
 | 19 times | 4.3 GB | 1.5 GB | 3.4 GB | 19 MB |
 
 Under gunicorn with the api's own settings (7 workers, a stub router, 400 mixed requests), 71 workers
-were retired for passing the then 150 MB limit before, and none now.
+were retired for passing the then 150 MB limit before, and none after.
 
-19 times does not fit the api's 2 GiB with the rest of the app: it needs the rows' own fields in
-arrays too, a file built once and mapped into memory, or a table. Tests: tests/test_compact.py.
+**In mapped files since 2027-01-01** (`compact.mapped`; all but Reach's places). After reading a
+file, the loader writes its rows and lookups to a temporary file with no name and maps it; the
+master does so before the first fork, and the workers inherit the map. The kernel keeps one copy of
+the pages in use and can drop them. A row is made from its bytes when asked for, about 2
+microseconds, so still ask `near` or `by_id`, and compare rows with `==`, not `is`. The dev server
+and any other process that asks for the data do the same for themselves. Nothing is left on the
+disk after the process ends, and a changed file is read and mapped again as before. Where no
+temporary file can be written, the rows stay in memory and the log says so.
+
+Measured locally under the api's gunicorn settings, 6 workers, no router, 60 requests in all,
+each many lookups across the map; the full map is the Virginia-to-Maine trial's files:
+
+| | Today's, before | Now | Full map, before | Now |
+|---|---|---|---|---|
+| Master's own memory | 338 MB | 160 MB | 493 MB | 153 MB |
+| Each worker's own, after the requests | 89-97 MB | 17-22 MB | 141-147 MB | 16-21 MB |
+| All processes together, file cache left out | 884 MB | 279 MB | 1,350 MB | 260 MB |
+| Start to first answer | 5.3 s | 6.8 s | 9.1 s | 11.5 s |
+
+The workers' share fell more than the master's because reading a Python object copies its page. The
+temporary files take about 70 MB of the container's disk today and 125 MB for the full map. Each
+time a hilly plan gathers the climbs in its reach it takes about 10 to 20 ms longer at 40 miles, and
+0.05 to 0.25 s longer at 120. Tests: tests/test_compact.py.
 
 ### The transit timetable in the api's memory (2026-12-24)
 
 The schedule (docs/OPERATIONS.md, "Transit schedule") changes every three days under a running api,
 so it cannot be loaded once in the master as the data above is. It is **packed** instead
 (`core.transit_pack`): one file in the container's temporary folder
-(`/tmp/routemaker-transit-<uid>/*.pack`), which each worker maps. The kernel keeps one copy of the
-pages in use for all of them, and can drop them when memory is short.
+(`/tmp/routemaker-transit-<uid>/*.pack`), named so that running workers find it, which each maps.
+The kernel keeps one copy of the pages in use for all of them, and can drop them when memory is
+short.
 
 - **Who packs.** The master, before the first fork (`transit.preload` in `SHARED_LOADS`), and keeps
   nothing. After that, the first worker to see a new schedule (`transit._packed`) packs it in that

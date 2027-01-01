@@ -255,6 +255,8 @@ def load(path: Path | str | None = None) -> Rows | None:
         climbs = None
     if climbs is None:
         logger.warning("the climbs file %s could not be read; the hill seek is off", path)
+    else:
+        climbs = climbs.mapped()
     _cache[str(path)] = (key, climbs)
     return climbs
 
