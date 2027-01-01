@@ -20,7 +20,7 @@ from django.utils import timezone
 from pipeline import overrides, writers
 from routemaker import agency_lts, sidewalks
 from routemaker.facility import SHARED_SIDEWALK_PREFIX
-from routemaker.stress import BESIDE_BUSY_ROAD_RULE, Stress, StressResult
+from routemaker.stress import BESIDE_BUSY_ROAD_RULE, ESTIMATED_RULE, Stress, StressResult
 
 from . import audit, segment_info, stress_edits
 from .models import AuditLogEntry, Override, StressEdit
@@ -112,7 +112,10 @@ def state_of(row: dict, value: dict) -> dict | str:
             floor = False  # already applied: the floor was above what it hides
         elif floor or (level != raw and formula is None):
             return "an earlier row hides the level the road had before it"
-    if floor and not adjusted and rule.startswith(AFTER_ROWS_RULES):
+    later = rule.startswith(AFTER_ROWS_RULES) or (
+        row.get("is_trail_class") and ESTIMATED_RULE in rule
+    )
+    if floor and not adjusted and later:
         return "its level was set by a later step of the build, which a floor comes before"
     before = value["tier"] if base is None else base
     results = {way: _result(row, before, stress_edits.FLOOR_MET_RULE if adjusted else rule)}

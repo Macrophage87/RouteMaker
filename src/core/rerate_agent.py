@@ -32,8 +32,8 @@ read by hand.
   first way, so each is rated and none is lost (the count split off is logged).
 - **New bike lanes and side paths.** Also those no rater has rated and the path model is less
   sure of (`new_lanes`; the owner, 2026-12-31 and 2027-01-01). A lane's pieces are rated as
-  one, up to `NEW_LANES_FIRST` lanes a night ahead of the changed roads, with the facts of the road beside
-  it and not the formula's level. A disputed one is not asked again: it is in
+  one, up to `NEW_LANES_FIRST` lanes a night ahead of the changed roads, with the facts of the
+  road beside it and not the level the map has. A disputed one is not asked again: it is in
   `manage.py rerate_drafts`, not in Review.
 - **Batches.** The owner, 2026-12-27: "Also do a batch submission". A night's roads are asked as
   one batch for the rater and one for the skeptic, at half price (`core.rerate_batch`), waited for
@@ -199,7 +199,7 @@ RATER_TASK = (
     'a level (the brief\'s "When the count and the surroundings disagree").'
 )
 NEW_LANE_TASK = (
-    "This bike lane or side path is new on the map and no rater has rated it. Rate it by the "
+    "No rater has rated this bike lane or side path. Rate it by the "
     "brief's part on bike lanes, protected lanes and side paths, from its own facts and the road "
     "beside it; its road crossings are rated apart. Do not suppose a barrier nothing records. "
     "Write `why` as a note riders read on the road card: one short sentence, about 80 characters "
@@ -580,7 +580,8 @@ def estimated_streets(schema: str, done: set) -> list[Road]:
                        max(estimate_miss), sum(ST_Length(geometry::geography))
                 FROM {schema}.segment
                 WHERE estimate_miss >= %s AND stress_adjustment_id IS NULL
-                  AND map_class = 'road' AND strpos(stress_rule, %s) > 0
+                  AND map_class = 'road' AND NOT is_trail_class  -- side paths: `new_lanes`
+                  AND strpos(stress_rule, %s) > 0
                 GROUP BY osm_way_id ORDER BY osm_way_id""",
             [ESTIMATE_MISS_MIN, ESTIMATED_RULE],
         )
@@ -710,7 +711,7 @@ def new_lanes(schema: str, asking: Collection[int] = ()) -> list[Road]:
                        {stress_review._step_sql(columns)} AS step
                 FROM {schema}.segment
                 WHERE stress_adjustment_id IS NULL
-                  AND (is_trail_class AND {miss} >= %s OR {miss} IS NULL AND stress_rule LIKE %s)
+                  AND (is_trail_class AND {miss} IS NOT NULL OR stress_rule LIKE %s)
             ), lane AS (
                 SELECT *, ST_ClusterDBSCAN(ST_Transform(geometry, 3857), %s, 1)
                            OVER (PARTITION BY name, road) AS n
@@ -720,7 +721,7 @@ def new_lanes(schema: str, asking: Collection[int] = ()) -> list[Road]:
                    avg(ST_X(ST_Centroid(geometry))), avg(ST_Y(ST_Centroid(geometry))), max(miss)
             FROM lane GROUP BY name, road, n, osm_way_id ORDER BY osm_way_id
             """,
-            [LANE_ROAD_LEVEL, PATH_MISS_MIN, f"{BESIDE_BUSY_ROAD_RULE}%", LANE_GAP_M],
+            [LANE_ROAD_LEVEL, f"{BESIDE_BUSY_ROAD_RULE}%", LANE_GAP_M],
         )
         found: dict[tuple, list[tuple]] = {}
         for name, road, n, *piece in cursor.fetchall():
@@ -742,11 +743,13 @@ def new_lanes(schema: str, asking: Collection[int] = ()) -> list[Road]:
     out = []
     for (name, road, _n), every in found.items():
         for pieces in _lengths([piece for piece in every if piece[0] not in held]):
+            missed = [piece[5] for piece in pieces if piece[5] is not None]
+            if missed and max(missed) < PATH_MISS_MIN:
+                continue
             ways = sorted(int(piece[0]) for piece in pieces)
             held.update(ways)
             metres = sum(piece[2] for piece in pieces)
             step = float(max(piece[1] for piece in pieces))
-            missed = [piece[5] for piece in pieces if piece[5] is not None]
             out.append(
                 Road(
                     key=f"n:{ways[0]}:{hashlib.sha256(str(ways).encode()).hexdigest()[:12]}",
@@ -756,7 +759,7 @@ def new_lanes(schema: str, asking: Collection[int] = ()) -> list[Road]:
                     name=name,
                     old_step=step,
                     old_why="",
-                    changed=f"new on the map, never rated; about {metres / 1609.344:.2f} mi",
+                    changed=f"no rater has rated it; about {metres / 1609.344:.2f} mi",
                     facts=[],
                     beside_level=float(road) if road else None,
                     worth=rerate_triage.worth("", step, metres, max(missed, default=None)),
@@ -1318,7 +1321,7 @@ def export(drafts, decided: str) -> dict:
         seen.update(ways)
         because = {
             RerateDraft.Source.SURVEY: "riders answered the survey",
-            RerateDraft.Source.NEW_LANE: "it was a new bike lane no rater had rated",
+            RerateDraft.Source.NEW_LANE: "no rater had rated this bike lane or side path",
             RerateDraft.Source.ESTIMATED: "no rater had read it",
         }.get(draft.source, "its facts changed")
         group = {

@@ -148,6 +148,8 @@ ES_PLAN: dict[str, str] = {
     "under {a} cars a day": "menos de {a} autos al día",
     "Owner-rated: a bike lane on a road this busy is LTS 4": "Calificada por el propietario de RouteMaker: un carril bici en una calle con tanto tráfico es LTS 4",
     "Path beside a busy road": "Sendero junto a una calle con mucho tráfico",
+    "Path beside a street": "Sendero junto a una calle",
+    "estimated by our trained model": "estimado por nuestro modelo entrenado",
     "driveways, turning cars and traffic beside it": "entradas de autos, autos que giran y tráfico al lado",
     "many or busy street and driveway crossings": "muchos cruces de calles y entradas de autos, o cruces con mucho tráfico",
     "crosses a slip lane": "cruza un carril de giro",

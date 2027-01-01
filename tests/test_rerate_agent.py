@@ -421,6 +421,13 @@ def test_the_side_paths_the_model_is_less_sure_of_are_asked_about_worst_first(ne
     asked = [road for road in agent.new_lanes(new_lane) if road.way >= 9400]
     assert [road.way for road in asked] == [9402, 9401]
     assert asked[0].beside_level is None
+    # Not as streets too, which would ask twice.
+    assert agent.estimated_streets(new_lane, set()) == []
+    # A piece the model is sure of goes with the rest of its lane.
+    make_segment(new_lane, 9410, 1, lon=LON + 0.0021, lat=LAT + 0.06, sidepath_name="s2", **lane)
+    with connection.cursor() as cursor:
+        cursor.execute(f"UPDATE {new_lane}.segment SET estimate_miss = 0.1 WHERE osm_way_id = 9410")
+    assert agent.new_lanes(new_lane)[0].ways == [9402, 9410]
     # The map names no level for the road beside it: the one along most of it.
     make_segment(new_lane, 9500, 2, lat=LAT + 0.0601)
     assert agent.road_beside(new_lane, [9402], None) == 9500

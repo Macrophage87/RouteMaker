@@ -333,7 +333,7 @@ def side_path_from_map(way: int, tags: dict, near: str, miles: float, town: bool
 
 
 def is_side_path(unit: dict) -> bool:
-    """A cycleway, a path or a walk signed for bikes; not a sidewalk or crosswalk bikes may merely
+    """A cycleway, path or walk open to bikes; no unsigned sidewalk or crosswalk bikes may merely
     use, which the map prices by rules of its own (`routemaker.sidewalks`), nor steps."""
     kinds, tags = unit.get("way_kinds") or {}, unit.get("tags") or {}
     half = unit.get("miles", 0) / 2

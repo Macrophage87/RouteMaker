@@ -1049,7 +1049,7 @@ class RebuildContext:
     code_roots: dict[str, Path] = field(
         default_factory=lambda: {
             name: Path(_setting("BASE_DIR")) / name
-            for name in ("src", "fixtures", "lua", "valhalla")
+            for name in ("src", "fixtures", "lua", "valhalla", "scripts/rating_model")
         }
     )
     # The inputs as they were when the extract was in place and nothing had been read:
