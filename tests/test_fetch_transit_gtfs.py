@@ -50,6 +50,13 @@ def test_a_good_zip_is_written_and_described(tmp_path, monkeypatch) -> None:
     assert "`marc-gtfs.zip`" in (tmp_path / "README.md").read_text()
 
 
+def test_a_zip_that_holds_its_files_in_a_folder_is_taken(tmp_path, monkeypatch) -> None:
+    folded = a_zip(*(f"siferry-gtfs_2026.1/{name}" for name in sorted(fetch_gtfs.REQUIRED)))
+    monkeypatch.setattr(fetch_gtfs, "fetch", lambda url, headers: folded)
+
+    assert fetch_gtfs.main(["--out-dir", str(tmp_path), "--only", "marc"]) == 0
+
+
 def test_an_error_page_or_an_incomplete_zip_keeps_the_last_good_copy(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(fetch_gtfs, "fetch", lambda url, headers: GOOD)
     fetch_gtfs.main(["--out-dir", str(tmp_path), "--only", "marc", "--only", "vre"])

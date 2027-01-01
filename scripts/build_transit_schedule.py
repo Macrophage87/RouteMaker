@@ -228,6 +228,13 @@ def open_feed(path: Path):
     if size > MAX_UNZIPPED:
         feed.close()
         raise ValueError(f"it unzips to {size // 1_000_000} MB, over {MAX_UNZIPPED // 1_000_000}")
+    # The Staten Island Ferry zips its files in a folder ("siferry-gtfs_2026.1/stops.txt").
+    folder = next((n[: -len("stops.txt")] for n in feed.namelist() if n.endswith("/stops.txt")), "")
+    if folder and "stops.txt" not in feed.namelist():
+        for info in feed.infolist():
+            if info.filename.startswith(folder):
+                info.filename = info.filename.removeprefix(folder)
+                feed.NameToInfo[info.filename] = info
     return feed
 
 
