@@ -1832,7 +1832,7 @@ one worker, 2 GiB with two, 3 GiB for the standard router (`compose.beta.routers
   and the smoke tests pass now, there is room for the routers to fill 5 GiB with 400 MiB left, no deploy is running,
   sudo. A host without cgroup v2 and Docker's systemd driver is refused at test 2. Then it adds `/etc/systemd/system/system-rmrouters.slice`, sees the kernel hold the limit, and makes the
   routers again inside it: each ride type is away for a few seconds, and the first plans after it may be slow. If a
-  later test fails it puts everything back. The log is `$RM_STATE/router-limit.log`.
+  later test fails, or you press Ctrl-C, it puts everything back, starts every router that ran before, and says so. The log is `$RM_STATE/router-limit.log`.
 - **Is it on?** `scripts/beta/router-limit.sh check` (no sudo). `beta-compose.sh` asks the same each time and uses the
   larger caps only on a yes, so a limit that is removed or changed means the smaller caps at the next `up`.
 - **Undo:** `scripts/beta/router-limit.sh undo`. The routers get their smaller caps first and the limit goes last.

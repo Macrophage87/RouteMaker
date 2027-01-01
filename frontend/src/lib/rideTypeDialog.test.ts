@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { PRESETS } from "./presets.ts";
-import { startDials } from "./dials.ts";
+import { startDials, turnSecondsOf, type Dials } from "./dials.ts";
 import { choose, closesDialog, isCustom, nextFocus } from "./rideTypeDialog.ts";
 import { loopStops } from "./loop.ts";
 import { loopChangeSaid, loopToggledSaid } from "./pointText.ts";
@@ -98,4 +98,10 @@ test("a radio group is one Tab stop in the dialog's trap: its checked radio, els
   assert.deepEqual(tabStops([piece, whole, level, save]).map((i) => i.id), ["piece", "level", "save"]);
   assert.deepEqual(tabStops([{ ...piece, checked: false }, { ...whole, checked: true }, level]).map((i) => i.id), ["whole", "level"]);
   assert.deepEqual(tabStops([{ ...piece, checked: false }, whole, level]).map((i) => i.id), ["piece", "level"]);
+});
+
+test("the seconds a turn counts as come back after a look at a ride type that counts as many itself", () => {
+  const back = (dials: Partial<Dials>) => turnSecondsOf("default", choose("default", null, choose("road-bike", null, { ...startDials("default"), ...dials })));
+  assert.deepEqual([back({ turnSeconds: 30 }), back({ turnSeconds: 45 }), back({ fewerTurns: true }), back({})], [30, 45, 30, 15]);
+  assert.equal(choose("walk", null, { ...startDials("default"), turnSeconds: 30 }).turnSeconds, undefined);
 });

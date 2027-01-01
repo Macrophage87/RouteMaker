@@ -5,7 +5,7 @@
  * answer is the ice card's own choice (IceCard.tsx), which still shows with the route. Escape plans nothing. The
  * check and the popup are one file, loaded then: where it does not load, the plan goes ahead.
  */
-import { useId, useLayoutEffect, useRef } from "react";
+import { useEffect, useId, useLayoutEffect, useRef } from "react";
 import { Icon } from "./Icon.tsx";
 import { planLanguageAttributes, serverTextAttributes, tEs } from "./lib/i18n.ts";
 import type { LonLat } from "./lib/geo.ts";
@@ -52,14 +52,24 @@ export function IceFirstDialog({ why, onChoose, onCancel }: { why: readonly stri
   const firstRef = useRef<HTMLButtonElement>(null);
   const headingId = useId();
   const leadId = useId();
+  const opener = useRef<Element | null>(null);
   useLayoutEffect(() => {
-    const opener = document.activeElement;
+    opener.current = document.activeElement;
     dialogRef.current?.showModal?.();
     firstRef.current?.focus();
-    return () => {
-      if (opener instanceof HTMLElement && opener.isConnected) opener.focus({ preventScroll: true });
-    };
   }, []);
+  // Once the dialog is off the page (nothing behind it takes the focus before): back where it was, or to the map bar's
+  // Route where that is gone or was nowhere.
+  useEffect(
+    () => () => {
+      for (const to of [opener.current, document.querySelector(".plan-map-bar .plan-bar-route")]) {
+        if (!(to instanceof HTMLElement) || to === document.body) continue;
+        to.focus({ preventScroll: true });
+        if (document.activeElement === to) return;
+      }
+    },
+    [],
+  );
   return (
     <dialog
       ref={dialogRef}

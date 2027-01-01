@@ -749,7 +749,7 @@ export function App() {
   };
   // The plan (its points) whose ice was settled before it started: never planned again for its route's own weather, only
   // for a choice on the ice card (iceChosen).
-  const iceSettled = useRef<LonLat[] | null>(null);
+  const iceSettled = useRef(new WeakSet<LonLat[]>());
   const iceChosen = useRef(false);
   // The check is for a plan whose settings changed meanwhile (the account's, arriving): it starts over with them.
   const iceRedo = useRef(false);
@@ -2254,7 +2254,7 @@ export function App() {
     const chosen = iceChosen.current;
     iceChosen.current = false;
     // Being checked or asked about; or settled before the plan started, where the ice card offers the change (savedIceAsk).
-    if (!pressed && (iceCheck.current || (forIce && !chosen && iceSettled.current === points))) return;
+    if (!pressed && (iceCheck.current || (forIce && !chosen && iceSettled.current.has(points)))) return;
     asked.current = { points, preset, routeKey, planKey, confirmedKm, ice: planDials.ice };
     const send = (dials: Dials, asMode: IceMode) => scheduler.current?.request({
       points,
@@ -2273,7 +2273,7 @@ export function App() {
     }, { now: now || (goPickedNow.current && mode === "go") });
     const line = planFirst && (pressed || !forIce) ? iceFirstLine(points, loopStops(preset, planDials.loop)) : null;
     const first = line !== null && icePriced();
-    if (pressed || !forIce) iceSettled.current = first ? points : null;
+    if (pressed || !forIce) iceSettled.current[first ? "add" : "delete"](points);
     if (first && !iceKnown()) {
       const check = (iceCheck.current = {});
       setIceFirst("checking");
@@ -6061,7 +6061,7 @@ export function App() {
   const adjustForIce = (to: IceMode) => {
     const base = importBase.current;
     // A plan settled with no ice comes back with none, whatever the weather has since said.
-    const plain = iceSettled.current === points && !shown?.ice;
+    const plain = iceSettled.current.has(points) && !shown?.ice;
     iceUndo.current ??= { points, preset, imported, mode: plain ? "off" : iceMode, ice: plain ? undefined : planDials.ice, stand: savedShown.current, fixed: fixedLine.current, unfollowed: base?.unfollowed, exact: base?.exact };
     fixedLine.current = null;
     // Planned, not followed by the rules or exactly: "Follow the file exactly" is offered unticked to follow it again.
@@ -6873,7 +6873,7 @@ export function App() {
   const noWeather = shown !== null && !riding && weatherKey === null;
   useEffect(() => {
     // The route still shown is not the plan just answered for: its weather changes nothing.
-    const settled = iceSettled.current === points;
+    const settled = iceSettled.current.has(points);
     if (settled && routedPoints !== points) return;
     if (noWeather) setWinterHeld(null);
     else if (wxLib && leadSheet) setWinterHeld((held) => wxLib.holdWinter(held, winterNow, winterHeldFor, Date.now(), winterRide, settled));
@@ -6894,7 +6894,7 @@ export function App() {
     ((savedStand !== null && !savedStand.once && savedStand.key === routedKey.current && savedNeedsIce(savedStand.answer.ice, heldLevel)) ||
       (imported !== null && fileNeedsIce(fileShown(), heldLevel)) ||
       // A long plan settled before it started (IceFirstDialog.tsx), not priced for ice.
-      (iceSettled.current === points && routedPoints === points && heldLevel !== undefined && !!shown && !shown.ice));
+      (iceSettled.current.has(points) && routedPoints === points && heldLevel !== undefined && !!shown && !shown.ice));
   const iceCardShown = winterHeld !== null && winterHeld.area === winterArea;
   // Why the card shows (the owner, 2026-12-07: "Add more description as to why that rating"): the weather's readings,
   // then riders' reports on this route.
