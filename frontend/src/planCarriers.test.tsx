@@ -19,6 +19,7 @@ import { rideAfterImport } from "./lib/gpxEdit.ts";
 import { planFromGpx } from "./lib/gpxPlan.ts";
 import { exportOf } from "./lib/gpxText.ts";
 import { requestNearest } from "./lib/nearest.ts";
+import { REACH_DEFAULT, reachBody, reachOffered } from "./lib/reach.ts";
 import { decodePlan, encodePlan, type Plan } from "./lib/planHash.ts";
 import { VIA_MARKS, importedKinds } from "./lib/pointKinds.ts";
 import type { PresetId } from "./lib/presets.ts";
@@ -68,12 +69,18 @@ const DROPPED: Record<string, Record<string, string[]>> = {
   "stop order request": { ...ROUTE_ONLY, ...FOR_NOW, "it orders the stops alone": ["vias", "drawn", "exact"] },
   "nearest request": { ...ROUTE_ONLY, ...FOR_NOW, "each place is a ride of its own": ["loop", "targetDistanceM", "vias", "drawn", "exact"], "ridden as Default, no docks or transit": ["bike", "ending", "pickupStation", "dropoffStation", "transitOption", "noviceLegs", "noviceHop"] },
   "loop request": { ...ROUTE_ONLY, "it makes the points and the length": ["loop", "outAndBack", "targetDistanceM", "vias", "drawn", "exact"], "the API's loop search takes none of them": ["bendWeight", "waitWeight", "sharpTurnWeight", "mtbPreferred", "atvTrails"] },
+  "reach request": {
+    ...ROUTE_ONLY, ...FOR_NOW,
+    "rings go every way from each point": ["loop", "outAndBack", "targetDistanceM", "vias", "drawn", "exact"],
+    "the API's rings take none of them": ["bendWeight", "waitWeight", "sharpTurnWeight", "easyMtb", "mtbLevel", "mtbPreferred", "atvTrails", "rideSize", "party", "ending", "pickupStation", "dropoffStation"],
+    "the e-bike is Bikeshare's `assist`": ["bike on rebalance"],
+  },
 };
 /** Losses nobody decided on. Fixed, a row has to go (the test fails until it does); decided, it moves to DROPPED. */
 const KNOWN: Record<string, Record<string, string[]>> = {};
 
 type Kept = Record<string, unknown>;
-interface FullPlan { preset: PresetId; points: LonLat[]; vias: number[]; drawn: number[]; exact: number[]; names: Record<string, string>; icons: Record<string, NoteIcon>; details: Record<string, string>; notes: RouteNote[]; dials: Dials; link: string; request: Kept; nearest: Kept; loop?: Kept }
+interface FullPlan { preset: PresetId; points: LonLat[]; vias: number[]; drawn: number[]; exact: number[]; names: Record<string, string>; icons: Record<string, NoteIcon>; details: Record<string, string>; notes: RouteNote[]; dials: Dials; link: string; request: Kept; nearest: Kept; loop?: Kept; reach?: Kept }
 const FILE = new URL("../../tests/data/full_plans.json", import.meta.url);
 const file = JSON.parse(readFileSync(FILE, "utf8")) as { answered: string[]; plans: FullPlan[] };
 const PLANS = file.plans.map((p) => ({ ...{ vias: [], drawn: [], exact: [], names: {}, icons: {}, details: {}, notes: [] }, ...p }));
@@ -86,7 +93,7 @@ function onPage(p: FullPlan): LonLat[] {
   return VIA_MARKS.markExact(VIA_MARKS.markDrawn(VIA_MARKS.detailsAt(VIA_MARKS.iconAt(points, numbered(p.icons)), numbered(p.details)), p.drawn), p.exact);
 }
 const flat = ({ dials, ...rest }: Partial<Plan>): Kept => Object.fromEntries(Object.entries({ ...rest, ...dials }).map(([k, v]) => [k, v instanceof Map ? Object.fromEntries(v) : v]));
-const wanted = ({ link: _l, request: _r, nearest: _n, loop: _o, ...plan }: FullPlan): Kept => flat(plan as unknown as Partial<Plan>);
+const wanted = ({ link: _l, request: _r, nearest: _n, loop: _o, reach: _h, ...plan }: FullPlan): Kept => flat(plan as unknown as Partial<Plan>);
 /** Whether a plan's setting is off its ride type's default (a locked slider never is, Mass Ride's traffic). */
 const isSet = (p: FullPlan, k: string, v: unknown) => v != null && v !== false && (typeof v !== "object" || Object.keys(v as object).length > 0) && v !== (startDials(p.preset) as unknown as Kept)[k];
 
@@ -131,6 +138,7 @@ const REQUESTS: Record<string, (p: FullPlan) => string | null | Promise<string |
   "stop order": (p) => sent((fetchImpl) => requestStopOrder(onPage(p), p.preset, p.dials, fetchImpl)),
   nearest: (p) => sent((fetchImpl) => requestNearest(p.points[0]!, [PLACE], p.preset, p.dials, fetchImpl)),
   loop: (p) => (offersBikeLoop(p.preset) ? loopShapesBody(p.points[0]!, p.preset, p.dials, 30_000) : null),
+  reach: (p) => (reachOffered(p.preset) ? JSON.stringify(reachBody(p.points, p.preset, p.dials, REACH_DEFAULT)) : null),
 };
 
 /** What each plan has and which of it was lost: "setting", or "setting on ride type" where only some plans lose it. */
@@ -156,7 +164,7 @@ test("the plans have every setting off its default, and their link and requests 
   for (const [i, p] of PLANS.entries()) {
     const body = async (name: string): Promise<Kept | undefined> => JSON.parse((await REQUESTS[name]!(p)) ?? "null") ?? undefined;
     const link = encodePlan(onPage(p), p.preset, p.dials, p.vias, undefined, undefined, "q", p.notes);
-    made.push(JSON.parse(JSON.stringify({ ...file.plans[i], link, request: await body("route"), nearest: await body("nearest"), loop: await body("loop") })) as FullPlan);
+    made.push(JSON.parse(JSON.stringify({ ...file.plans[i], link, request: await body("route"), nearest: await body("nearest"), loop: await body("loop"), reach: await body("reach") })) as FullPlan);
   }
   // Only what the page makes is rewritten. A setting it no longer sends still fails below until DROPPED says why.
   if (process.env.UPDATE_PLANS) {
