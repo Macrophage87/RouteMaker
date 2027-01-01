@@ -105,5 +105,7 @@ test("the seconds a turn counts as come back after a look at a ride type that co
   assert.deepEqual([back({ turnSeconds: 30 }), back({ turnSeconds: 45 }), back({ fewerTurns: true }), back({})], [30, 45, 30, 15]);
   assert.equal(choose("walk", null, { ...startDials("default"), turnSeconds: 30 }).turnSeconds, undefined);
   const everyday = choose("default", null, { ...startDials("road-bike"), turnSeconds: 15 });
-  assert.equal(turnSecondsOf("tandem", choose("tandem", null, everyday)), 30, "never below the next ride type's own");
+  assert.equal(turnSecondsOf("tandem", choose("tandem", null, everyday, "default")), 30, "Everyday's own 15 is not a choice");
+  const few = choose("default", null, { ...startDials("road-bike"), turnSeconds: 0 }, "road-bike");
+  assert.equal(turnSecondsOf("tandem", choose("tandem", null, few, "default")), 0, "the rider's 0 is");
 });
