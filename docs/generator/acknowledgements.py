@@ -2,7 +2,7 @@
 """
 
 import sources
-from common import OPEN, VERSION, next_map, page
+from common import OPEN, VERSION, area_map, next_map, page
 from figures import acknowledgements as fig
 
 INTRO = f"""
@@ -155,6 +155,11 @@ LIVE = f"""<h2 id="live">Live and transit data</h2>
 <tr><th scope="row"><a href="https://www.vre.org/">Virginia Railway Express</a></th><td>VRE timetables and live arrivals</td><td>VRE developer terms</td></tr>
 <tr><th scope="row"><a href="https://www3.septa.org/developer/">SEPTA</a></th><td>Subway, trolley, bus and Regional Rail timetables, with live arrivals except on the L and B{next_map("0.53.0", ", once the Philadelphia area is on the map", "")}</td><td><a href="https://www3.septa.org/developer/">SEPTA's developer terms</a></td></tr>
 <tr><th scope="row"><a href="https://developer.njtransit.com/">NJ TRANSIT</a></th><td>Train, light rail and bus timetables, and live train and bus arrivals, obtained from NJ TRANSIT{next_map("0.53.0", ", once the Philadelphia area is on the map", "")}; may not be real time</td><td><a href="https://developer.njtransit.com/terms/">NJ TRANSIT's developer terms</a></td></tr>
+<tr><th scope="row"><a href="https://www.mta.info/developers">Metropolitan Transportation Authority</a></th><td>New York's subway, bus, LIRR and Metro-North timetables and live arrivals{area_map("new-york-city", ", once the map reaches New York", "")}; may not be real time</td><td><a href="https://www.mta.info/developers/terms-and-conditions">MTA's developer terms</a></td></tr>
+<tr><th scope="row"><a href="https://www.mass.gov/massdot-developers-data-sources">MassDOT</a></th><td>Timetables and live arrivals of the MBTA and most Massachusetts agencies{area_map("new-england", ", once the map reaches New England", "")}</td><td><a href="https://www.mass.gov/doc/developers-license-agreement-11132009/download">MassDOT Developers License Agreement</a></td></tr>
+<tr><th scope="row"><a href="https://www.pvta.com/">PVTA</a></th><td>Springfield's bus timetables{area_map("new-england", ", once the map reaches New England", "")}</td><td><a href="https://www.pvta.com/bus_service/real_time_data.php">PVTA's agreement</a></td></tr>
+<tr><th scope="row"><a href="https://www.cttransit.com/about/developers">CTtransit</a></th><td>Connecticut's state bus and train timetables, and live bus arrivals{area_map("new-england", ", once the map reaches New England", "")}</td><td><a href="https://www.cttransit.com/about/developers/terms-of-use">CTtransit's terms</a></td></tr>
+<tr><th scope="row"><a href="https://www.cdta.org/">CDTA</a></th><td>Albany's bus timetables{area_map("upstate-new-york", ", once the map reaches upstate New York", "")}</td><td>CDTA's developer license</td></tr>
 <tr><th scope="row"><a href="https://github.com/Macrophage87/RouteMaker/blob/v{VERSION}/docs/SOURCES.md#added-2026-12-18-the-bus-agencies-and-pittsburghs-rail">Bus agencies, Pittsburgh Regional Transit, Hampton Roads Transit{next_map("0.53.0", " and, once the Philadelphia area is on the map, PATCO", " and PATCO")}</a></th><td>Bus, light rail,
 subway and incline timetables, live arrivals where the agency publishes them, and bike rules; each plan names its
 agency</td><td>Each agency's own; not yet read one by one</td></tr>

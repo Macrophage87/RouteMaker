@@ -9728,7 +9728,7 @@ docs/OPERATIONS.md, "Transit schedule". The design note is plans/v0.6.0-transit-
   one line instead ("No bikes on Metro today (July 4): park at Eastern Market."). Bikeshare +
   🚶🚆🚌 still rides Metro on foot.
 - **Bans by day, hour and direction.** A system's `bike.bans` in systems.json (`core.transit_bans`,
-  whose docstring has the keys; `tests/data/transit_bans.json` has nine agencies' real rules).
+  whose docstring has the keys; `tests/test_transit_bans.py` tries the agencies' real rules).
   Each trip is judged by its own times: "arriving" by when it reaches the first of the stations
   named, "leaving" by when it leaves the last. No system has bans yet.
 - **Departure in the app.**

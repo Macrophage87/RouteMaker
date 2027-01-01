@@ -2709,7 +2709,7 @@ the whole schedule again, so free disk space on the host.
   <https://www.leefl.gov/620/General-Transit-Feed-Specification> in a browser, save the zip, and run
   `python3 scripts/trim_gtfs.py <zip> src/core/transitdata/seeds/leetran-gtfs.zip`; the next release
   carries it. Only an agency whose data may be republished can have one (docs/SOURCES.md).
-- **Files saved by hand** (v0.53.0). NJ TRANSIT's trains, Atlantic City Line, River LINE and buses. Its
+- **Files saved by hand** (v0.53.0). NJ TRANSIT's trains, light rail and buses, and NICE Bus (last bullet). NJ TRANSIT's
   file host's robots.txt asks every program to stay away, so no code of ours has the address and the
   owner saves the files in a browser (systems.json `feed.by_hand`). The refresh reads them on the
   server from `$RM_DATA/tiles/transit-saved/`, which the worker already sees, read-only, inside the
@@ -2735,6 +2735,9 @@ the whole schedule again, so free disk space on the host.
   - `ship-data.sh` does not carry the folder, and `receive-data.sh` leaves it alone.
   - Once NJ TRANSIT approves the owner's account, the timetables can come through its own API instead,
     with the account's token (`core.njt_token` logs in already; the timetable call is not written).
+  - **NICE Bus** (v0.56.0, once `new-york-city` is on): its page says a download accepts its terms, and the address changes. Save the
+    current timetable from <https://www.nicebus.com/opendata>, send it the same way, and put it in the same folder
+    as `nice-bus-gtfs.zip`.
 - **Holidays a feed gets wrong.** systems.json `no_service` names the days an agency says it does not
   run (Collier CAT's feed lists service on them all).
 
@@ -2862,7 +2865,8 @@ system and bikeshare with the map." 37 more systems on today's map, the Tide, Ro
 Blacksburg Transit, GLTC, Delaware's DART and GoPGC among them, and 18 for `pennsylvania-south-jersey`:
 PATCO, the bus agencies, and NJ TRANSIT's four from files saved by hand (above). However few its trips, a public fixed-route system goes in; what still
 keeps one out is under "When the map grows to a new area". docs/SOURCES.md, "Added 2026-12-27", has
-each one's rule, who was left out, and the refresh's time and size.
+each one's rule, who was left out, and the refresh's time and size. 182 more came in v0.56.0 for the areas through Maine
+("Added 2026-12-31").
 
 **Addresses that move.** GRTC, St. Mary's STS, FXBGO and the Charm City Circulator are fetched from an
 address with a date or version in it. When one is reported as not fetched (HTTP 404), find the new
@@ -2946,8 +2950,7 @@ the card says the next arrivals, "live"; a line with none keeps its timetable ti
     Atlantic City Line and buses (its feeds have no River LINE). The buses' come on with the first
     timetable built by v0.54.0: run `refresh_transit_schedule` after that deploy, or wait up to three
     nights.
-  - `MTA_BUS_API_KEY`: New York's buses. No system uses it yet; the `live` block to add with their
-    area is in docs/SOURCES.md.
+  - `MTA_BUS_API_KEY`: New York's buses, once `new-york-city` is on the map.
   A key is sent only in its feed's header, never in a log line or a page, nor in a URL, except to
   an agency that documents only an address parameter (`key_param`: the MTA's buses).
 - **NJ TRANSIT's token.** The name and password log in for a token that lasts about a day, shared by

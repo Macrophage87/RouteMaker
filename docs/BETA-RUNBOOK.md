@@ -316,8 +316,7 @@ CD agent's and the host's own, is kept outside this repository, with the owner):
   `indigobus.availtec.com`, `live.camtranbus.com`, `realtimemcat.availtec.com`,
   `gtfsrt.cat.cadavl.com`, and `api.goswift.ly` (only with `SWIFTLY_API_KEY`);
   from v0.54.0, `raildata.njtransit.com` and `pcsdata.njtransit.com` (with `NJTRANSIT_USERNAME`
-  and `NJTRANSIT_PASSWORD`); once its area joins the map, `gtfsrt.prod.obanyc.com` (with
-  `MTA_BUS_API_KEY`);
+  and `NJTRANSIT_PASSWORD`);
   `api.wmata.com` (Metrobus, with `WMATA_API_KEY`) is already listed.
   from v0.53.0, `gtfsrt.gltc.cadavl.com`, `gtfsrt.krt.cadavl.com`, `myride.shoretransit.org`,
   `tact.rideralerts.com`, `vmgoapp.com`; and once `pennsylvania-south-jersey` is served,
@@ -326,8 +325,17 @@ CD agent's and the host's own, is kept outside this repository, with the owner):
   `emta.availtec.com`, `lats.rideralerts.com`, `part.rideralerts.com`,
   `realtime.lebanontransit.org`, `realtime.rabbittransit.org`, `rideata.rideralerts.com`,
   `svss.availtec.com`.
-  **Not needed yet** (allow each when its area is added): `www.panynj.gov`,
-  `api-endpoint.mta.info`.
+  From v0.56.0, once `northern-pennsylvania` or any later area is served (`gtfsrt.prod.obanyc.com` with `MTA_BUS_API_KEY`):
+  `api-endpoint.mta.info`, `best.rideralerts.com`, `broomecounty.connexionz.net`,
+  `bustime.srtabus.com`, `cdn.mbta.com`, `coltsivl.availtec.com`,
+  `cttprdtmgtfs.ctttrpcloud.com`, `data.peaktransit.com`, `gtfsrt.gatra.cadavl.com`,
+  `gtfsrt.gptd.cadavl.com`, `gtfsrt.lrta.cadavl.com`, `gtfsrt.prod.obanyc.com`,
+  `gtfsrt.wrta.cadavl.com`, `meva.syncromatics.com`, `my.ridervt.com`,
+  `mystop.norwalktransit.com`, `nycferry.connexionz.net`, `nywaterway.connexionz.net`,
+  `passio3.com`, `ponytracker.availtec.com`, `realtime.catabus.com`,
+  `realtimehpts.availtec.com`, `realtimelanta.availtec.com`, `realtimelctabus.availtec.com`,
+  `realtimetcatbus.availtec.com`, `sts.rideralerts.com`, `tawc.rideralerts.com`,
+  `tracksctbus.org`, `westchester.gmv.com`.
 - **worker** (`refresh_dc_closures`, every 15 minutes): `maps2.dcgis.dc.gov`, `mpdc.dc.gov`,
   `trainingtrack.hsema.dc.gov`, `developer.nps.gov` (with `NPS_API_KEY`), `geo.dcwater.com` and
   `gisportal.wsscwater.com` (v0.17.0, planned work for Plan's Potential closures),
@@ -394,7 +402,22 @@ CD agent's and the host's own, is kept outside this repository, with the owner):
   `catabus.rideralerts.com`, `emta.availtec.com`, `lats.rideralerts.com`,
   `part.rideralerts.com`, `realtime.lebanontransit.org`, `realtime.rabbittransit.org`,
   `rideata.rideralerts.com`, `svss.availtec.com`, `www.modeshift.app`.
-  NJ TRANSIT's timetables have no host here: the owner saves them by hand (docs/OPERATIONS.md, "Files
+  From v0.56.0, once `northern-pennsylvania` or any later area is served:
+  `api.prod.coachusa.com`, `best.rideralerts.com`, `broomecounty.connexionz.net`,
+  `cdn.mbta.com`, `cnhrpc.org`, `coltsivl.availtec.com`, `content.amtrak.com`, `ctrides.com`,
+  `data.peaktransit.com`, `data.trilliumtransit.com`, `essexcountytransit.etch.app`,
+  `feed.actionfigure.ai`, `feeds.gtfsfoundry.com`, `gtfs.gatra.cadavl.com`,
+  `gtfs.gptd.cadavl.com`, `gtfs.lrta.cadavl.com`, `gtfs.remix.com`, `gtfs.wrta.cadavl.com`,
+  `hosted-gtfs-feeds.s3.amazonaws.com`, `metro.nfta.com`, `meva.syncromatics.com`,
+  `my.ridervt.com`, `mystop.norwalktransit.com`, `nycferry.connexionz.net`,
+  `nywaterway.connexionz.net`, `passio3.com`, `ponytracker.availtec.com`,
+  `rapid.nationalrtap.org`, `realtime.catabus.com`, `realtimehpts.availtec.com`,
+  `realtimelanta.availtec.com`, `realtimelctabus.availtec.com`, `ripta.com`,
+  `rrgtfsfeeds.s3.amazonaws.com`, `s3.amazonaws.com`, `scheduledata.rgrta.com`, `seastreak.com`,
+  `sts.rideralerts.com`, `tawc.rideralerts.com`, `tracksctbus.org`, `tricountytransit.org`,
+  `vc.mwrta.com`, `westbusservice.com`, `www.cdta.org`, `www.centro.org`, `www.cttransit.com`,
+  `www.nyc.gov`, `www.panynj.gov`, `www.pvta.com`, `www.swrpc.org`.
+  NJ TRANSIT's and NICE Bus's timetables have no host here: the owner saves them by hand (docs/OPERATIONS.md, "Files
   saved by hand"), and nothing on the server may fetch from its file host.
   `site.busride.org` is plain http (TCP 80). A host that is
   blocked or refuses the server costs nothing but freshness: its agency keeps the timetable held,

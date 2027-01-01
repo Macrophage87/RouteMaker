@@ -40,6 +40,13 @@ def next_map(release: str, soon: str, now: str) -> str:
     return now if map_live(release) else soon
 
 
+def area_map(area: str, soon: str, now: str) -> str:
+    """`soon` until the coverage page's `area` is no longer planned, then `now`."""
+    from coverage import AREAS  # it imports this module
+
+    return soon if next(a for a in AREAS if a["key"] == area).get("planned") else now
+
+
 def next_release(release: str, soon: str, now: str) -> str:
     """`soon` ("From v0.48.0, ...") until the pages describe `release` or later, then `now`. Every
     promise of a change in a later release is written with it."""
