@@ -16,22 +16,22 @@
 Django==5.2.17
 # The HTTP API: src/core/api.py is a NinjaAPI, served under /api/ (its docs
 # assets are collected into the Caddy-served volume).
-django-ninja==1.7.0
+django-ninja==1.8.0
 # GeoDjango's PostGIS backend. The binary wheel bundles its own libpq, so the
 # image needs no libpq for Django itself - it needs one for pg_dump.
 psycopg2-binary==2.9.13
 # Psycopg 3: procrastinate's own driver, and imported directly by core.runs
 # (`from psycopg import pq`, the worker's connection check). Pinned here rather
 # than left to procrastinate's resolution, since this code imports it.
-psycopg==3.3.6
+psycopg==3.3.10
 # Psycopg 3's compiled implementation, at psycopg's own version (it refuses any other). Django
 # 5.2's postgresql backend uses psycopg 3 wherever it imports, so without this every plan's
 # rows were decoded in pure Python: about 0.3-0.5 s of CPU on a 40 km plan (the v0.13.0
 # routing audit, S15; routing speed 2026-12-13, item 6). The same values, in the same types.
-psycopg-binary==3.3.6
+psycopg-binary==3.3.10
 # The worker. Its Django integration ships the job schema as migrations, which
 # is why `migrate` is the only step that creates and upgrades it.
-procrastinate==3.9.0
+procrastinate==3.12.0
 # routemaker.gpx reads GPX tracks (the reference fixtures today). GPX is XML from
 # outside this repository, so it is parsed with defusedxml only: no fallback.
 defusedxml==0.7.1
@@ -39,7 +39,7 @@ defusedxml==0.7.1
 # api image as well as the pipeline one: the maintenance worker imports
 # `pipeline.retention`, so `pipeline` is an importable package in that image and
 # an import that reaches `pipeline.extract` must not die on a missing module.
-osmium==4.3.1
+osmium==4.4.0
 # core.garmin and core.wahoo encrypt riders' Garmin and Wahoo tokens with AES-GCM (the kept
 # third-party credentials). Ships as a binary wheel, so the image build compiles nothing.
 cryptography==46.0.3
