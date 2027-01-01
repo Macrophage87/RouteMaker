@@ -999,12 +999,14 @@ def _run(client, get_json, now: datetime, clock, sleep, tally: Tally) -> str:
         return tries.get(_tries_key(road.key), 0) >= ASK_TRIES
 
     roads = survey_roads(schema, now.date(), done)
+    # Riders' answers decide a road's level: it is not also asked about without them tonight.
+    in_job |= {way for road in roads for way in road.ways}
     lanes = [road for road in new_lanes(schema, in_job) if road.key not in done]
     # One still settling, or that keeps failing, holds no place.
     lanes.sort(key=lambda road: str(road.way) in until or failing(road))
     roads += lanes[:NEW_LANES_FIRST]
     found = [road for road in changed_roads(schema) if road.key not in asking]
-    found += estimated_streets(schema, done)
+    found += [road for road in estimated_streets(schema, done) if road.way not in in_job]
     roads += sorted(found, key=lambda road: road.worth, reverse=True)
     roads += lanes[NEW_LANES_FIRST:]
     listed = len(asking) + len(roads)
