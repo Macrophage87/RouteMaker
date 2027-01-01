@@ -1,4 +1,5 @@
-"""The trained rating model's reading of one street, in plain Python (docs/stress/rating-model.md).
+"""The trained rating models' reading of one street or side path, in plain Python
+(docs/stress/rating-model.md).
 
 The model is kept in `scripts/rating_model/`, which trains and tests it with lightgbm. The map
 build and the nightly job only ask it about one street at a time, so the decision trees are walked
@@ -19,8 +20,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 FEATURES = ROOT / "scripts" / "rating_model" / "features.py"
 TREES = ROOT / "scripts" / "rating_model" / "models" / "streets.json.xz"
+PATH_TREES = TREES.with_name("paths.json.xz")
 # Half steps from LTS 1 to 4.5, then 5, Avoid (`rating_model.LEVELS`).
 LEVELS = (1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5, 5.0)
+TOO_CALM = 2.0  # `rating_model.TOO_CALM`
 _DEFAULT_LEFT, _NAN_IS_MISSING = 2, 8  # bits of lightgbm's decision_type
 
 
@@ -55,24 +58,14 @@ def _trees(text: str) -> list[tuple]:
     return trees
 
 
-class StreetModel:
-    def __init__(self) -> None:
-        (text,) = json.loads(lzma.decompress(TREES.read_bytes()))
+class _Model:
+    def __init__(self, trees: Path) -> None:
+        (text,) = json.loads(lzma.decompress(trees.read_bytes()))
         self.features = _features()
         self.trees = _trees(text)
 
-    def reads(self, highway: str | None) -> bool:
-        """Whether it learned from roads of this class: streets, never paths or service roads."""
-        return (highway or "").removesuffix("_link") in self.features.ROAD_CLASS
-
-    def chances(self, group: dict, others: list[dict] | None = None) -> list[float]:
-        """How likely each of `LEVELS` is, for a street as the map's lists hold one
-        (`core.rating_export`, `features.from_map`). `others`: the road's other stretches near it,
-        as `features.from_map` gives them."""
-        unit = self.features.from_map(group)
-        if others:
-            unit["other_stretches"] = self.features.what_they_say(others)
-        row = [float(v) for v in self.features.street(unit)]
+    def _chances(self, facts: list) -> list[float]:
+        row = [float(v) for v in facts]
         scores = [0.0] * len(LEVELS)
         for n, (split, threshold, kinds, left, right, leaves) in enumerate(self.trees):
             node = 0 if split else -1
@@ -91,6 +84,36 @@ class StreetModel:
         return [w / total for w in weights]
 
 
+class StreetModel(_Model):
+    def reads(self, highway: str | None) -> bool:
+        """Whether it learned from roads of this class: streets, never paths or service roads."""
+        return (highway or "").removesuffix("_link") in self.features.ROAD_CLASS
+
+    def chances(self, group: dict, others: list[dict] | None = None) -> list[float]:
+        """How likely each of `LEVELS` is, for a street as the map's lists hold one
+        (`core.rating_export`, `features.from_map`). `others`: the road's other stretches near it,
+        as `features.from_map` gives them."""
+        unit = self.features.from_map(group)
+        if others:
+            unit["other_stretches"] = self.features.what_they_say(others)
+        return self._chances(self.features.street(unit))
+
+
+class PathModel(_Model):
+    """Side paths and protected lanes drawn apart from the street they run beside."""
+
+    def chances(self, unit: dict) -> list[float]:
+        """As `StreetModel.chances`, for a unit of `features.side_path_from_map`."""
+        return self._chances(self.features.side_path(unit))
+
+
+def _weighed(chances: list[float], level: float) -> float:
+    return sum(
+        c * (TOO_CALM * (other - level) if other > level else level - other)
+        for c, other in zip(chances, LEVELS, strict=True)
+    )
+
+
 def expected_miss(chances: list[float], level: float) -> float:
     """How far the raters' level is likely to be from `level`."""
     return sum(c * abs(other - level) for c, other in zip(chances, LEVELS, strict=True))
@@ -100,9 +123,19 @@ def best_level(chances: list[float]) -> float:
     return min(LEVELS, key=lambda level: expected_miss(chances, level))
 
 
+def best_path_level(chances: list[float]) -> float:
+    """As `best_level`, but a level too calm counts `TOO_CALM` times."""
+    return min(LEVELS, key=lambda level: _weighed(chances, level))
+
+
 @lru_cache(maxsize=1)
 def model() -> StreetModel:
-    return StreetModel()
+    return StreetModel(TREES)
+
+
+@lru_cache(maxsize=1)
+def path_model() -> PathModel:
+    return PathModel(PATH_TREES)
 
 
 class Roads:

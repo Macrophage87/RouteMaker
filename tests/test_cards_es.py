@@ -134,6 +134,8 @@ def rules() -> list[str]:
         beside.replace("road at LTS 3", "road rated Avoid"),
         f"{beside}; crossings score 12 a mile; crosses a slip lane",
         f"{beside}; crossings score 12 a mile",
+        f"{beside}, {stress.ESTIMATED_RULE}",
+        f"{stress.trail_rule('cycleway', None)}, {stress.ESTIMATED_RULE}",
     ]
     return out
 

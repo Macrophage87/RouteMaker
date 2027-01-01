@@ -1049,7 +1049,7 @@ class RebuildContext:
     code_roots: dict[str, Path] = field(
         default_factory=lambda: {
             name: Path(_setting("BASE_DIR")) / name
-            for name in ("src", "fixtures", "lua", "valhalla")
+            for name in ("src", "fixtures", "lua", "valhalla", "scripts/rating_model")
         }
     )
     # The inputs as they were when the extract was in place and nothing had been read:
@@ -1296,6 +1296,8 @@ class RebuildContext:
     # The ways an approved access override wrote a bicycle key on (APPLY_OVERRIDES):
     # inside a military area, only these reopen by evidence (OWNER-DECISIONS 330, 437).
     bicycle_override_ways: frozenset[int] = frozenset()
+    # The ways with an approved level of ours (APPLY_OVERRIDES), a floor already met included.
+    stress_override_ways: frozenset[int] = frozenset()
     # The streets behind a closed gate (`routemaker.gated`), closed but where an
     # override's bicycle key reopens one.
     behind_gate_ways: frozenset[int] = frozenset()
@@ -5100,6 +5102,7 @@ def build_handlers(
         }
         context.bicycle_override_directions = superseded
         context.bicycle_override_ways = frozenset(superseding)
+        context.stress_override_ways = frozenset(pinned)
         # The trails a land manager lists for biking (`pipeline.trail_uses`; the owner,
         # 2026-11-25), opened where OSM is silent, before the trail rules read the tags.
         # Kept apart from the override ways (it reopens no area closure and is no owner
@@ -5853,6 +5856,25 @@ def build_handlers(
         # Last, once every street's level is final (`rate_side_paths`).
         context.side_streets, stepped = rate_side_paths(context.ways, context.stress_by_way)
         logger.info("side paths and protected lanes beside a busy road, rated from it: %d", stepped)
+        estimated, rated_paths = street_estimates.side_paths(
+            context.ways,
+            context.stress_by_way,
+            context.side_streets,
+            context.class_tags_by_way,
+            reference.urban_way_ids,
+            context.stress_override_ways,
+        )
+        logger.info(
+            "side paths no rater has read, given the trained model's level: %d; %d rated ones "
+            "listed for it to learn from",
+            estimated,
+            len(rated_paths),
+        )
+        write_reports(
+            context.work_dir,
+            {street_estimates.RATED_PATHS: "".join(f"{json.dumps(p)}\n" for p in rated_paths)},
+            "rated side paths",
+        )
         logger.info(
             "contraflow-only facilities shown on the map where the rider with the traffic "
             "has none: %s",

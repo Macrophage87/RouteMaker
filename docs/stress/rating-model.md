@@ -1,9 +1,9 @@
 # The rating model: an alternative to the raters, and a check on them
 
 A small trained model that copies our AI raters is kept in `scripts/rating_model/`. The
-raters stay the standard: **a level of theirs is never replaced by the model's.** It stands in for the formula on streets and at
+raters stay the standard: **a level of theirs is never replaced by the model's.** It stands in for the formula on streets, side paths and at
 junctions no rater has reached, tells the nightly raters which roads to read first, and lists the ratings worth a second, more
-skeptical look. Each map's data release carries both models
+skeptical look. Each map's data release carries all three models
 (`scripts/beta/data-release.sh`), with `scripts/rating_model/README.md` as their description. The owner, 2026-12-28:
 "Keep the model and it's code in the repo as an
 alternative and potential check", and "In the future, we could also use the model and more skeptically rate those that
@@ -81,12 +81,36 @@ gives them when it sets a level (third version of the model):
 **First pass of a new area.** When an area was rated outside the build, put the model's levels for what no rater read in
 `DATA_ROOT/reference/first-pass-levels.csv.gz` (lines of `osm_way,highway,level`) before the inputs are sent. The build
 uses them in place of its own while a way keeps its class, and still says "estimated by our trained model". That pass saw
-local records the build doesn't have, and it covers side paths too (cycleways and paths, not sidewalks; the nightly raters
-aren't sent them). Raters' own levels are loaded as overrides, as always.
+local records the build doesn't have, and it covers side paths too. Raters' own levels are loaded as overrides, as always.
 
-The build's own model learned streets only, so without that file a path, sidewalk, service road or bike lane drawn apart
-from its road is not estimated. Both images carry the model and read it in plain Python (`routemaker.street_model`), about 1.5 ms a street, so
+A trail away from streets, a sidewalk and a service road are never estimated without that file. Both images carry the model and read it in plain Python (`routemaker.street_model`), about 1.5 ms a street, so
 a build of an area with a million unrated streets would take about 25 minutes more.
+
+## Side paths
+
+The owner, 2027-01-01: "validate and improve the model as we've done with streets and junctions then incorporate into the code
+and nightly reratings". A side path or protected lane drawn apart from its street has a small model of its own,
+`models/paths.json.xz`. It reads the path's tags, width and length, and the class, speed, lanes and count of the street beside it.
+
+1. **Each map build** gives one no rater has read the model's level (`street_estimates.side_paths`), after every street's level is
+   final. Before, the formula gave it 1, or 1.5 or 2 beside a road at LTS 3 or 4.
+2. **Each night** the re-rate agent takes those with an expected miss of 0.2 or more (about the least certain 40%, with
+   60% or more of the misses of a level; our default), most miles times expected miss first. Up to 50 a night go ahead of the changed roads, as before.
+
+Tested against our raters, each area by a model that had not learned from it:
+
+| | Ways | Formula | Model |
+| --- | --- | --- | --- |
+| Within half a level, recent rating runs | 5,184 | 93.6% | 96.3% |
+| A level or more too calm | 5,184 | 3.1% | 2.6% |
+| A level or more too harsh | 5,184 | 3.4% | 1.1% |
+| Within half a level, groups in New York, New Jersey, Pennsylvania and New England | 709 | 91.5% | 95.3% |
+
+Most of the gain is fewer calm paths called stressful. In the nightly order the first tenth holds 59% of the miles a level or
+more wrong, against 28% in the order used before (highest level first), mostly because longer paths now come first.
+
+A sidewalk bikes may use but that isn't signed for them keeps its own rules (`routemaker.sidewalks`), and a named trail is left
+at the formula's level.
 
 ## Improve it after each map build
 
@@ -104,7 +128,8 @@ python3 $R improve streets --pair $F $F [--pair UNITS FINAL ...] --out new.json.
    of training.
 3. If it wrote one, replace `models/streets.json.xz` in a pull request, with both score lines. If not, keep the present one.
 
-Junctions work the same way, with `improve junctions` and `rated-junctions.jsonl.gz`: a fifth of the junctions our raters
+Side paths work the same way, with `improve paths` and `reports/rated-side-paths.jsonl` (in the build's `reports.tar`) as both
+files. So do junctions, with `improve junctions` and `rated-junctions.jsonl.gz`: a fifth of the junctions our raters
 have rated, by place, leaving out any whose roads' facts have changed since.
 
 ## Fill in junctions no rater has rated
@@ -158,6 +183,16 @@ and neither 18. So expect most second looks to confirm the rating.
   miss is chosen, and for a junction a level too calm counts twice (our default; on streets that brought more harsh
   misses and no gain overall). A junction model can also say that a move doesn't exist. The settings are our default and
   were never tuned.
+- **The side path model** (2027-01-01) has 22 facts and 90 rounds of 7-leaf trees. The first version, made for the Virginia to
+  Maine first pass, learned from rating runs' groups, each several ways read together. On single ways, as a build asks, it did no
+  better than the formula: 93.8% of the same 5,184 ways (some of which it had learned from), against 93.6%. This version learned from 4,493 ways
+  of the live map and 3,418 groups, outside the hidden squares. In those squares it gets 98.7% of 455 ways, the formula 97.1%.
+  A level too calm counts twice when it picks, as at junctions: with no lean it called 3.8% too calm, not 2.6%.
+  The beside street's level, driveways a mile, homes and jobs nearby brought no gain, so they are left out.
+- **Left out of it:** the 9,032 ways read in the November 2026 runs over DC, Maryland and Virginia. Beside the same level of street
+  those raters put a path about a quarter of a level higher than every run since, so the model sits a little calmer than the
+  ratings around DC: a level or more too calm on 6.3% of their 1,508 in the hidden squares.
+- **Stressful side paths are rare** (3 to 4): 44 of the 5,184, and the model called 40 of them 2 or less. Only raters find those.
 - **Facts.** 55 for a street and 86 for a junction, in `features.py`, from the same records the raters read. Notes are not
   read, and names only to find a road's other stretches within about 8 miles: their middle count and speed, and most lanes. So give
   it every group of an area at once. A missing count or speed is filled from the local records the raters were shown.

@@ -204,6 +204,7 @@ def test_the_rating_models_go_out_as_they_are_in_the_checkout_with_their_checksu
                 "README.md",
                 "features.py",
                 "models/junctions.json.xz",
+                "models/paths.json.xz",
                 "models/streets.json.xz",
                 "rating_model.py",
             )

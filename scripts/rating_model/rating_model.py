@@ -19,9 +19,10 @@ model only if it clearly beats the present one in the hidden squares: the places
 them all, that no model here ever learns from. PAIR is as for `train`; a map's rated-roads.jsonl.gz
 (`manage.py rating_export --rated`) is given as both of its files.
 
-The kind is `streets` or `junctions`. Files may be .gz. Ratings are a rating run's final file: a row
-an id with `final` or `level` (streets), or `answer` with `cross` and `left` (junctions). Needs
-lightgbm and numpy (requirements-dev.txt); the site and the map build read the street model with
+The kind is `streets`, `paths` (side paths and protected lanes drawn apart from their street) or
+`junctions`. Files may be .gz. Ratings are a rating run's final file: a row an id with `final` or
+`level` (streets, paths), or `answer` with `cross` and `left` (junctions). Needs
+lightgbm and numpy (requirements-dev.txt); the site and the map build read the first two models with
 `routemaker.street_model` instead of this file.
 """
 
@@ -56,9 +57,9 @@ SQUARE, HIDDEN_IN, REACH, DRAW = 0.5, 10, 0.1, "1"
 # many standard errors better a new model must be. Our defaults, unmeasured.
 WRONG_MOVE, SURE = 2.0, 2.0
 # How much worse a level too calm is than one too harsh, when a model is judged and when it picks a
-# junction's level (for streets it brought no gain overall): our default.
+# junction's or side path's level (for streets it brought no gain overall): our default.
 TOO_CALM = 2.0
-MOVES = {"streets": ("level",), "junctions": ("cross", "left")}
+MOVES = {"streets": ("level",), "paths": ("level",), "junctions": ("cross", "left")}
 # Not tuned: the pilot's first settings (2026-12-28), our default.
 COMMON = {
     "objective": "multiclass",
@@ -75,6 +76,8 @@ COMMON = {
 }
 SETTINGS = {
     "streets": ({"learning_rate": 0.08, "feature_fraction": 0.7}, 250),
+    # Side paths are few: small trees, as the map thread's first version had (2026-12-31).
+    "paths": ({"learning_rate": 0.06, "num_leaves": 7, "feature_fraction": 0.7}, 90),
     "junctions": ({"learning_rate": 0.1, "feature_fraction": 0.6}, 150),
 }
 
@@ -128,7 +131,7 @@ def raters(kind: str, path: str) -> dict[str, tuple]:
     """Each id's rating, a level for each move. A street with none (closed to bikes) is left out."""
     out = {}
     for row in read(path):
-        if kind == "streets":
+        if kind != "junctions":
             level = _level(row.get("final") or row.get("level"))
             if level is not None:
                 out[row["id"]] = (level,)
@@ -139,16 +142,19 @@ def raters(kind: str, path: str) -> dict[str, tuple]:
 
 
 def usable(kind: str, item: dict) -> bool:
-    """Streets and grouped streets (D and F), as trained; a junction naming a road for cars."""
+    """Streets and grouped streets (D and F), side paths (A), as trained; a junction naming a road
+    for cars."""
     if kind == "streets":
         road = item.get("highway", "").removesuffix("_link") in features.ROAD_CLASS
         return item["id"][0] in "DF" and road
+    if kind == "paths":
+        return item["id"][0] == "A" and features.is_side_path(item)
     return features.names_crossed_road(item)
 
 
 def facts(kind: str, items: list[dict]) -> np.ndarray:
-    row = features.street if kind == "streets" else features.junction
-    return np.array([row(item) for item in items], dtype=np.float32)
+    row = {"streets": features.street, "paths": features.side_path, "junctions": features.junction}
+    return np.array([row[kind](item) for item in items], dtype=np.float32)
 
 
 def load_pairs(kind: str, pairs: list[list[str]]) -> tuple[list[dict], list]:
@@ -186,7 +192,9 @@ def load(kind: str, path: str | None = None) -> list:
     return [lightgbm.Booster(model_str=text) for text in json.loads(lzma.decompress(data))]
 
 
-def predict(models: list, x: np.ndarray) -> list[tuple[np.ndarray, np.ndarray, np.ndarray]]:
+def predict(
+    models: list, x: np.ndarray, kind: str = "streets"
+) -> list[tuple[np.ndarray, np.ndarray, np.ndarray]]:
     """For each move, the level of smallest expected miss (NaN: no such move), its chance, and how
     likely it is too calm: the expected miss that way, past the first half level."""
     miss = LEVELS[None, :] - LEVELS[:, None]
@@ -195,7 +203,7 @@ def predict(models: list, x: np.ndarray) -> list[tuple[np.ndarray, np.ndarray, n
         # New facts are added at the end, so an older model reads the ones it knows.
         chance = model.predict(x[:, : model.num_feature()])
         present = chance[:, :ABSENT]
-        lean = TOO_CALM if chance.shape[1] > ABSENT else 1
+        lean = TOO_CALM if kind == "paths" or chance.shape[1] > ABSENT else 1
         weighed = np.where(miss > 0, lean * miss, -miss)
         level = chosen = LEVELS[np.argmin(present @ weighed.T, axis=1)]
         sure = present[np.arange(len(x)), np.searchsorted(LEVELS, level)]
@@ -234,7 +242,10 @@ def score(rated: np.ndarray, model: np.ndarray) -> str:
 def run_differ(args) -> None:
     items, ratings = load_pairs(args.kind, args.pair)
     found = gaps(
-        args.kind, ratings, predict(load(args.kind, args.model), facts(args.kind, items)), args.by
+        args.kind,
+        ratings,
+        predict(load(args.kind, args.model), facts(args.kind, items), args.kind),
+        args.by,
     )
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -261,7 +272,7 @@ def run_rate(args) -> None:
     items = [item for item in read_items(args.kind, args.items) if usable(args.kind, item)]
     if not items:
         raise SystemExit("FAILED: no item in that file that the model can read")
-    predicted = predict(load(args.kind, args.model), facts(args.kind, items))
+    predicted = predict(load(args.kind, args.model), facts(args.kind, items), args.kind)
     with open(args.out, "w", encoding="utf-8") as file:
         for i, item in enumerate(items):
             row = {"id": item["id"], "rated_by": "model"}
@@ -275,7 +286,7 @@ def run_rate(args) -> None:
 
 def run_score(args) -> None:
     items, ratings = load_pairs(args.kind, args.pair)
-    predicted = predict(load(args.kind, args.model), facts(args.kind, items))
+    predicted = predict(load(args.kind, args.model), facts(args.kind, items), args.kind)
     for m, move in enumerate(MOVES[args.kind]):
         rated = np.array([np.nan if r[m] is None else r[m] for r in ratings])
         print(f"{move}: {score(rated, predicted[m][0])}")
@@ -322,7 +333,9 @@ def run_improve(args) -> None:
     costs = {}
     for name, model in (("present", load(args.kind, args.model)), ("new", new)):
         costs[name] = 0.0
-        for m, (move, found) in enumerate(zip(MOVES[args.kind], predict(model, x), strict=True)):
+        for m, (move, found) in enumerate(
+            zip(MOVES[args.kind], predict(model, x, args.kind), strict=True)
+        ):
             rated = np.array([np.nan if ratings[i][m] is None else ratings[i][m] for i in test])
             missed = cost(rated, found[0])
             costs[name] = costs[name] + missed

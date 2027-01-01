@@ -120,7 +120,7 @@ models="$out/routemaker-rating-models-$day.zip"
 import hashlib, sys, zipfile
 from pathlib import Path
 src, out, sums = map(Path, sys.argv[1:])
-names = ["README.md", "rating_model.py", "features.py", "models/streets.json.xz", "models/junctions.json.xz"]
+names = ["README.md", "rating_model.py", "features.py", "models/streets.json.xz", "models/paths.json.xz", "models/junctions.json.xz"]
 with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     for name in names:
         z.write(src / "scripts/rating_model" / name, f"{out.stem}/{name}")

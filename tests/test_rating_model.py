@@ -234,6 +234,26 @@ def test_no_model_learns_from_a_hidden_square(tmp_path, monkeypatch) -> None:
     assert learned == [sum(not rating_model.hidden(i) for i in items)]
 
 
+def test_side_paths_are_learned_from_and_ordinary_sidewalks_are_not(tmp_path) -> None:
+    def path(id_: str, tags: dict) -> dict:
+        unit = features.side_path_from_map(1, tags, "38.700,-77.200", 0.4, True, {"aadt": 20000})
+        return unit | {"id": id_, "level": 2}
+
+    walk = {"highway": "footway", "footway": "sidewalk"}
+    items = [
+        path("A1", {"highway": "cycleway"}),
+        path("A2", walk | {"bicycle": "designated"}),
+        path("A3", walk | {"bicycle": "yes"}),
+        path("A4", {"highway": "steps"}),
+        street("D1", near="38.700,-77.200") | {"level": 2},
+    ]
+    file = write(tmp_path / "u.jsonl", items)
+    found, _ = rating_model.load_pairs("paths", [[file, file]])
+    assert [item["id"] for item in found] == ["A1", "A2"]
+    levels = rating_model.predict(rating_model.load("paths"), rating_model.facts("paths", found))
+    assert all(1 <= level <= 3 for level in levels[0][0])
+
+
 def test_a_map_group_reaching_into_a_hidden_square_is_not_learned_from() -> None:
     inside = next(i for i in spread() if rating_model.hidden(i))
     lat, lon = map(float, inside["near"].split(","))

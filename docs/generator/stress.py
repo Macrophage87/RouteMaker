@@ -256,7 +256,7 @@ WHICH_RATING = f"""  <section>
       <li><strong>An estimate.</strong> Where no rater has rated a road yet, its level is
       estimated from OpenStreetMap {c("osm")} and
       street facts with the published tables the raters start from, described below, the same way on both
-      sides of every county and state line.{next_map("0.56.0", " From the next map update, most streets take our trained model's estimate instead.", " Most streets take our trained model's estimate instead, and the road panel says so.")}</li>
+      sides of every county and state line.{next_map("0.56.0", " From the next map update, most streets and side paths take our trained model's estimate instead.", " Most streets and side paths take our trained model's estimate instead, and the road panel says so.")}</li>
     </ol>
     <p>Montgomery County Planning's Bicycle Level of Traffic
     Stress {c("moco_lts")}, DDOT's Bicycle Level of Traffic Stress in the
