@@ -4882,6 +4882,12 @@ export const ES: Readonly<Record<string, string>> = {
   "Loading repair stands and bike shops…": "Cargando puestos de reparación y tiendas de bicicletas…",
   "Back to the start": "De vuelta al inicio",
   // end map
+  // ---- Plan: asked before a long plan on an icy day (IceFirstDialog.tsx, 2027-01-01) ----
+  "Possible ice or snow": "Posible hielo o nieve",
+  "Adjust to avoid steep descents and bridges.": "Ajuste para evitar bajadas empinadas y puentes.",
+  "Adjust the route": "Ajustar la ruta",
+  "Adjust less": "Ajustar menos",
+  "Don't adjust": "No ajustar",
   // ---- Plan: road and junction cards (tEs, 2026-12-31) ----
   "The route has the most points it can ({count}).": "La ruta ya tiene el máximo de puntos ({count}).",
   "Start set here.": "Inicio fijado aquí.",
