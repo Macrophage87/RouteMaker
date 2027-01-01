@@ -8,17 +8,19 @@
  * the route may have fewer of them, and the time, the arrival clock and the ride's to-go times follow. Mass Ride keeps its speed band and a
  * share bike its own pace; the API ignores the speed there.
  *
- * Kept in this browser, and signed in with the account's settings ("speed", lib/accountSettings.ts), so it
- * follows the rider. Never in a plan link, which the reader's page plans again at their own speed; a saved
+ * Kept for each ride type in this browser, and signed in with the account's settings ("speeds", lib/accountSettings.ts),
+ * so it follows the rider. Never in a plan link, which the reader's page plans again at their own speed; a saved
  * route or route post keeps the times it was planned with.
  */
 import type { Dials } from "./dials.ts";
-import type { PresetId } from "./presets.ts";
+import type { PresetId, RideId } from "./presets.ts";
 import { KMH_PER_MPH, formatSpeed, formatSpeedOneUnit } from "./format.ts";
 import { browserStore, type KeyValueStore } from "./accessMode.ts";
 import { t } from "./i18n.ts";
 
+/** One speed for every ride type, as kept before each had its own (RidingSpeeds.all): read, no longer set. */
 export const SPEED_STORAGE_KEY = "routemaker.speed";
+export const SPEEDS_STORAGE_KEY = "routemaker.speeds";
 /** The picker's range, whole mph: below the slowest ride type's pace is not "faster", and 30 mph is a fast pack. */
 export const SPEED_MIN_MPH = 6;
 export const SPEED_MAX_MPH = 30;
@@ -35,29 +37,63 @@ export function speedOf(value: unknown): number | null {
   return mph;
 }
 
-/** The kept speed in mph, or null for the ride type's own. */
-export function readSpeed(store: KeyValueStore | null = browserStore()): number | null {
-  try {
-    return speedOf(store?.getItem(SPEED_STORAGE_KEY) ?? null);
-  } catch {
-    return null;
-  }
-}
-
-/** The kept setting for the account: the speed, null once set back to the ride type's own, undefined when never set. */
+/** The kept "all ride types" setting: the speed, null once set back to the ride type's own, undefined when never set. */
 export function speedSetting(raw: string | null): number | null | undefined {
   if (raw === null) return undefined;
   if (raw === SPEED_OWN) return null;
   return speedOf(raw) ?? undefined;
 }
 
-/** Keep it (null: back to the ride type's own). */
-export function writeSpeed(mph: number | null, store: KeyValueStore | null = browserStore()): void {
+/**
+ * The rider's speeds by ride type, each kept on its own (2027-01-01: a road bike and a cargo bike are not ridden at one
+ * speed); null is a ride type set back to its own. Keyed as the ride types are
+ * picked (RideId), so Own E-bike + transit has its own. `all` is the one speed kept for every ride type before that: a ride
+ * type not set since still goes by it, so a speed set then plans the same routes.
+ */
+export interface RidingSpeeds {
+  all: number | null;
+  by: Readonly<Record<string, number | null>>;
+}
+
+/** The speeds by ride type in a stored or answered value; what is not one is left out. */
+export function speedsOf(value: unknown): Record<string, number | null> {
+  const out: Record<string, number | null> = {};
+  if (!value || typeof value !== "object" || Array.isArray(value)) return out;
+  for (const [id, mph] of Object.entries(value)) if (/^[a-z][a-z0-9-]{0,31}(:[a-z]{1,16})?$/.test(id) && (mph === null || speedOf(mph) !== null)) out[id] = mph === null ? null : speedOf(mph);
+  return out;
+}
+
+/** The kept speeds by ride type, or undefined where none was ever set. */
+export function speedsSetting(raw: string | null): Record<string, number | null> | undefined {
+  if (raw === null) return undefined;
   try {
-    store?.setItem(SPEED_STORAGE_KEY, mph === null ? SPEED_OWN : String(mph));
+    return speedsOf(JSON.parse(raw));
+  } catch {
+    return undefined;
+  }
+}
+
+export function readSpeeds(store: KeyValueStore | null = browserStore()): RidingSpeeds {
+  try {
+    return { all: speedOf(store?.getItem(SPEED_STORAGE_KEY) ?? null), by: speedsSetting(store?.getItem(SPEEDS_STORAGE_KEY) ?? null) ?? {} };
+  } catch {
+    return { all: null, by: {} };
+  }
+}
+
+/** A ride type's speed in mph, or null for its own. */
+export const speedFor = (speeds: RidingSpeeds, ride: RideId): number | null => (ride in speeds.by ? speeds.by[ride] : speeds.all);
+
+/** The speeds with one ride type's set (null: back to its own), kept on this device. */
+export function keepSpeed(speeds: RidingSpeeds, ride: RideId, mph: number | null, store: KeyValueStore | null = browserStore()): RidingSpeeds {
+  const by = { ...speeds.by, [ride]: mph };
+  try {
+    // Over what is kept now: another tab may have set another ride type.
+    store?.setItem(SPEEDS_STORAGE_KEY, JSON.stringify({ ...readSpeeds(store).by, [ride]: mph }));
   } catch {
     // Not kept: it holds for this visit.
   }
+  return { ...speeds, by };
 }
 
 /** Mph as the API's km/h, to a tenth. */
