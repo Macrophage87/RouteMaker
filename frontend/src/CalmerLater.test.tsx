@@ -266,6 +266,9 @@ test("a plan of places picked from search keeps five minutes, through a drag and
   assert.equal(await headerFor(points, marks), "typed");
   const dragged = [marks.moved(points[0], [-77.001, 38.909]), marks.withKind(points[1], "via")];
   assert.equal(await headerFor(dragged, marks), "typed");
+  // The line dragged adds a via point, picked on the map too.
+  const shaped = [points[0], marks.picked(marks.via([-77.04, 38.8])), points[1]];
+  assert.equal(await headerFor(shaped, marks), "typed");
   // Near Home, a point from the location, or a file's line followed: two.
   assert.equal(await headerFor(points, marks, { home: [-77.0005, 38.9085] }), "1");
   assert.equal(await headerFor(points, marks, { located: [points[1]] }), "1");

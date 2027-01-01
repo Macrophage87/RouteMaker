@@ -676,7 +676,7 @@ test("App: Go starts routing early, to the top result and to Home, through one e
   assert.match(app, /const body = routeRequestBody\(plan\.points, plan\.preset, asked\);[\s\S]{0,400}earlyStart\.current\?\.take\(body\)/);
   assert.match(app, /allowed: \(\) => modeRef\.current === "go" && !shownNow\.current\.riding && !scheduler\.current\?\.busy\(\)/);
   // A destination picked is asked for at once.
-  assert.match(app, /request\(plan, \{ now: now \|\| \(goPickedNow\.current && mode === "go"\)/);
+  assert.match(app, /request\(\{ \.\.\.planOf\(dials, asMode\), kept \}, \{ now: now \|\| \(goPickedNow\.current && mode === "go"\)/);
 });
 
 test("App: Go's controls are unchanged: no new button or field for any of it", () => {

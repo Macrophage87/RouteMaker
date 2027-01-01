@@ -180,7 +180,7 @@ def test_the_smaller_worker_set_fits_the_per_worker_rule_and_the_ceiling() -> No
     assert services["valhalla-paved"]["command"][-1] == "2"
     assert cap("valhalla-paved") == (600, "2")
     assert services["memcached"]["command"][:3] == ["memcached", "-m", "48"]
-    assert cap("memcached")[0] == 64
+    assert cap("memcached")[0] == 96
     assert not beta.check_valhalla(
         {n: dict(s) for n, s in services.items() if n in ("valhalla-standard", "valhalla-paved")}
     )
