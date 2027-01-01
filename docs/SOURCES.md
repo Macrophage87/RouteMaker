@@ -368,9 +368,10 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   sha256 `732290d10d4dffbc9b5887565fbac693dadbe0acb969b814e267b90993679926`):
   <https://services.arcgis.com/p5v98VHDX9Atv3l7/arcgis/rest/services/VDOT_Bidirectional_Traffic_Volume_2025/FeatureServer/0> (item `558fde82244b440294d831a3f815338f`; 126,011 sections, 129 with
   no line). Its terms are VDOT's disclaimer, which also says the files "are for use in performing
-  the official business of the Commonwealth of Virginia".
+  the official business of the Commonwealth of Virginia". So the data release only links VDOT's
+  counts, speeds and lanes (the owner, 2026-12-31: "Link only"; `routemaker.open_data`).
 - Publisher: Virginia Department of Transportation.
-- Licence: open data, no restrictions stated (PLAN.md, "Licensing").
+- Licence: an open portal with the disclaimer above (PLAN.md, "Licensing").
 - Records: docs/PLAYBOOK.md, "The three reference inputs"; docs/DEVELOPMENT.md,
   "Reference data".
 - Dataset: **HMMS Traffic Signals (2023 Snapshot)** (v0.10.0), ArcGIS item
@@ -513,8 +514,8 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   shoulders) is matched to the ways on its own (`RoadFeature.layer`).
 - License: the services say only "PennDOT Open Data"; no terms text found. Used and cited, the raw
   record kept private; the public data
-  release only links it, its speeds, lanes and counts blank there (`routemaker.open_data`,
-  `LINKED_ROAD_AGENCIES`).
+  release only links it, its speeds, lanes and counts blank there (`routemaker.open_data`:
+  not in `OPEN_ROAD_AGENCIES`).
 
 ## DelDOT road inventory (Maryland and Delaware)
 
@@ -539,8 +540,8 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
 - License: none named; the Delaware Open Data Portal terms
   (<https://opendatacouncil.delaware.gov/open-data-portal-terms-of-service/>) are "as is", with no
   license or attribution rule. Used and cited, the raw record kept private; the public data
-  release only links it, its speeds, lanes and counts blank there (`routemaker.open_data`,
-  `LINKED_ROAD_AGENCIES`).
+  release only links it, its speeds, lanes and counts blank there (`routemaker.open_data`:
+  not in `OPEN_ROAD_AGENCIES`).
 
 ## WVDOH road inventory (West Virginia)
 
@@ -564,8 +565,8 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   over OSM's on the state road classes only; the surface fills what OSM leaves unsaid.
 - License: WVDOT's disclaimer only (<https://transportation.wv.gov/disclaimers>; general
   information, no warranty). Used and cited, the raw record kept private; the public data
-  release only links it, its speeds, lanes and counts blank there (`routemaker.open_data`,
-  `LINKED_ROAD_AGENCIES`).
+  release only links it, its speeds, lanes and counts blank there (`routemaker.open_data`:
+  not in `OPEN_ROAD_AGENCIES`).
 
 ## State road layers, Pennsylvania to Maine
 
@@ -576,6 +577,10 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
 - Whole-state files fetched 2026-12-24, read through one table (`routemaker.state_layers.ROADS`,
   `pipeline.agency_signals.STATE_SIGNALS`) by `scripts/install_reference_data.py --state-layer`.
   Speeds and lanes are held to the state road classes (`agency_roads.STATE_ROAD_HIGHWAYS`).
+
+- The data release only links all of these but the federal file (`src/routemaker/linked_sources.csv`): none is in
+  `routemaker.open_data.OPEN_ROAD_AGENCIES`. That CSV also lists the state, county and city files only
+  the raters read; add a row there for each new one (state, publisher, name, use, license, link).
 
 | Agency | Speed | Lanes | Count | Signals | Terms |
 | --- | --- | --- | --- | --- | --- |
@@ -617,7 +622,9 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   VTrans, NHDOT and MaineDOT (none stated) are refused without `--accept-terms`. The raw records stay private, as VDOT's do.
 - **For the raters only** (the owner, 2026-12-25: "Use state road data without a license as research
   for rating not distribution"): those four states' records, and city, county and regional files, are
-  set beside the roads to rate by `rating_records` (docs/OPERATIONS.md). They never reach the map, its popups or the data release.
+  set beside the roads to rate by `rating_records` (docs/OPERATIONS.md). They never reach a column of the data
+  release, which links them; a Why note may cite one. DVRPC's license asks for credit
+  (<https://catalog.dvrpc.org/dvrpc_data_license.html>, read 2027-01-01): Acknowledgements gives it.
 
 ## NOAA tide predictions (the beach path)
 
@@ -795,7 +802,7 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
 - Credit: `Wilderness Connect, University of Montana`
 - Dataset: **Wilderness Areas in the United States**, ArcGIS item
   `52c7896cdfab4660a595e6f6a7ef0e4d`, redrawn yearly from the agencies' own boundaries. Fetched
-  2026-12-24 by `scripts/build_wilderness.py`: the 58 areas that touch the map's areas, simplified
+  2026-12-24 by `scripts/build_wilderness.py`: the 58 areas that touch the map's areas (fetched again 2027-01-01, the same 58), simplified
   to about 5 m in `src/core/geodata/wilderness.geojson` (the rebuild's rule,
   `restricted_areas.wilderness_closures`; its `boxes` are the map boxes asked for) and about 10 m in
   `frontend/src/amenity-data/wilderness.json` (the map).
@@ -811,6 +818,44 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   (<https://www.law.cornell.edu/cfr/text/50/35.5>), wildlife refuges: "no other form of mechanized
   transport".
 
+## New York's own wilderness (PAD-US) and its bicycle rules
+
+- Credit, from the upstate New York map on (docs/OPERATIONS.md, "The build that adds the last four"): `U.S. Geological Survey, Protected Areas Database of the United States (PAD-US) 4.1`
+  (<https://doi.org/10.5066/P96WBCHS>), asked for as a citation, not required.
+- Dataset: the USGS's own layer of PAD-US 4.1, ArcGIS item `d1c464bac63d44bc88a4a059dc69d259`. Fetched
+  2027-01-01 by `scripts/build_wilderness.py` into the same two files as the federal areas: 25
+  wilderness areas (20 in the Adirondacks, 5 in the Catskills), and, for the rebuild's rule alone,
+  the Adirondacks' primitive areas and St. Regis Canoe Area. They are DEC's boundaries of 2021-10-13,
+  as the New York Natural Heritage Program gave them to the USGS; land classified since is missing.
+- Licence: the USGS's metadata, Access Constraints: "These data are in the public domain."; its
+  ScienceBase item, Rights: "Public Domain." (both read 2027-01-01). PAD-US's notes name no limit on
+  New York's part.
+- Not used: DEC's own layer ("Secondary Distribution of the data is not allowed"); the Adirondack Park
+  Agency's land classification, whose page gives no licence and copies of which say "Do not publish or
+  redistribute these data ... without written permission"; OpenStreetMap's areas (ODbL), which are
+  DEC's too and match PAD-US's to better than 99% on the four compared, but anyone may edit them.
+- The rules, facts and law, no credit, read 2027-01-01: 6 NYCRR 196.7
+  (<https://www.law.cornell.edu/regulations/new-york/6-NYCRR-196.7>; the state's own site was not
+  read): "The operation of bicycles is prohibited" in 16 named Adirondack wilderness areas (b), and in
+  25 named primitive areas (c) and St. Regis Canoe Area (d) "except on existing roads legally open to
+  the public or where specifically allowed by the department". The Adirondack Park State Land Master
+  Plan, November 2025 (<https://apa.ny.gov/files/laws/APSLMP.pdf>), covers the areas classified since:
+  in wilderness "Public use of bicycles will be prohibited"; in primitive and canoe areas the same but
+  for public roads, the administrative roads DEC designates and, in the Essex Chain Lakes Primitive
+  Area, former all-season roads (so that area is left out). The Catskill Park State Land Master Plan,
+  August 2008 (<https://extapps.dec.ny.gov/docs/lands_forests_pdf/cpslmp.pdf>): in wilderness, public
+  use of "bicycles, and other wheeled or mechanized transportation devices ... will be prohibited",
+  but for four Primitive Bicycle Corridors (Diamond Notch, Dutcher Notch, Mink Hollow, Overlook
+  Turnpike), "where bicycles are permitted": 100 ft gaps in the wilderness shapes. The Catskills have
+  no primitive or canoe areas, and no regulation like 196.7 was found for them.
+- Opened by DEC, read 2027-01-01: the St. Regis Canoe Area Unit Management Plan, June 2006, p. 83
+  (<https://extapps.dec.ny.gov/docs/lands_forests_pdf/srcafinal.pdf>): "Open the Fish Pond Truck Trail and
+  the St. Regis Pond Truck Trail to mountain bike use", as far as the circle at Fish Pond and the landing by
+  the St. Regis Pond fish dam (`restricted_areas.STATE_OPENED_WAYS`).
+- Left closed: Crane Pond Road, in the Pharaoh Lake Wilderness. The Adirondack plan (p. 76) leaves its
+  right-of-way out of the wilderness, but says in the same paragraph that the state closed the road by order on
+  December 4, 1989, upheld in court; DEC's page calls it the Crane Pond Trail. No source found opens it to bicycles.
+
 ## Land and open water past the map's edge (Census Bureau, Natural Earth)
 
 `src/core/geodata/land.geojson`, by `scripts/areas/build_land.py`, fetched 2026-12-27: the map greys
@@ -822,7 +867,8 @@ credit required.
   United States, such as Canada, Cuba and the Bahamas.
 
 The ferry crossings (`frontend/src/amenity-data/ferries.json`, by `scripts/build_ferries.py`) are
-OpenStreetMap's, read 2026-12-27, ODbL.
+OpenStreetMap's, read 2027-01-01, ODbL. Operators' websites OpenStreetMap lacks are listed by hand in
+that script.
 
 ## Pennsylvania's sidewalk law (75 Pa.C.S. 3508 and 102)
 
@@ -1353,6 +1399,92 @@ No credit: nothing from these is used.
   terms of Indego's website bar commercial use of the website. Not legal advice.
 - Records: docs/OPERATIONS.md, "Bikeshare feeds"; deploy/beta/env.beta.template (the egress host).
 
+## Citi Bike
+
+- Credit, from its area's first map on (docs/OPERATIONS.md, "Bikeshare feeds"): `Citi Bike`
+- Dataset: station information and station status, New York City, Jersey City and Hoboken, from the
+  official GBFS 2.3 feed (discovery feed <https://gbfs.citibikenyc.com/gbfs/2.3/gbfs.json>, which lists
+  the feeds on `gbfs.lyft.com`; 2,520 stations, 2027-01-01; v0.56.0). Used as Capital Bikeshare's is,
+  once New York is on the map; asked only for a place there, only the latest reading kept.
+- Publisher: Lyft, which runs Citi Bike. Named in text only: no logo, no wording of affiliation.
+- Licence: the NYCBS Data Use Policy (<https://citibikenyc.com/data-sharing-policy>, read 2026-12-24), the same terms as Capital Bikeshare's
+  above (both are Lyft's): any lawful use in an app, no handing the data on as a stand-alone dataset,
+  no marks, no implied affiliation. Not legal advice.
+- Records: docs/OPERATIONS.md, "Bikeshare feeds"; deploy/beta/env.beta.template (the egress hosts).
+
+## Bluebikes
+
+- Credit, from its area's first map on (docs/OPERATIONS.md, "Bikeshare feeds"): `Bluebikes`
+- Dataset: station information and station status, Boston and its neighbors, from the official GBFS 2.3
+  feed (discovery feed <https://gbfs.bluebikes.com/gbfs/2.3/gbfs.json>, which lists the feeds on
+  `gbfs.lyft.com`; 600 stations, 2027-01-01; v0.56.0). Used as Citi Bike's is, once New England is on
+  the map.
+- Publisher: Lyft, which runs Bluebikes for its towns. Named in text only: no logo, no wording of affiliation.
+- Licence: the Bluebikes Data License Agreement (<https://www.bluebikes.com/data-license-agreement>, read 2026-12-24), the same terms as Capital Bikeshare's
+  above (both are Lyft's): any lawful use in an app, no handing the data on as a stand-alone dataset,
+  no marks, no implied affiliation. Not legal advice.
+- Records: docs/OPERATIONS.md, "Bikeshare feeds"; deploy/beta/env.beta.template (the egress hosts).
+
+## Wolf Ride
+
+- Credit, from its area's first map on (docs/OPERATIONS.md, "Bikeshare feeds"): `Wolf Ride`
+- Dataset: station information, station status and vehicle types, Stony Brook University, Long Island,
+  from its GBFS 2.3 feed (discovery feed
+  <https://stonybrook.publicbikesystem.net/customer/gbfs/v2/gbfs.json>, all its feeds on the same host; 14
+  stations, 2027-01-01; v0.56.0). Used as POGOH's is, once New York is on the map. Classic bikes only
+  (no e-bike in its feed). For "students, faculty, staff and visitors", April 1 to December 15
+  (<https://www.stonybrook.edu/mobility-and-parking/transportation/sustainability/bike-share.html>, read
+  2026-12-24); hidden January to March, and its feed says what is out in December.
+- Publisher: Stony Brook University. Named in text only: no logo, no wording of affiliation.
+- Licence: none stated. The Mobility Database labels the feed CC BY 4.0, its default for one that states
+  none; the owner's rule for an operator with no page on its feed is "We can use the one from the
+  mobility database" (2026-12-19). Not legal advice.
+- Records: docs/OPERATIONS.md, "Bikeshare feeds"; deploy/beta/env.beta.template (the egress host).
+
+## Reddy Bikeshare
+
+- Credit, from its area's first map on (docs/OPERATIONS.md, "Bikeshare feeds"): `Reddy Bikeshare`
+- Dataset: station information, station status and free bikes, Buffalo and Niagara Falls, from its GBFS
+  1.0 feed (discovery feed <https://reddybikeshare.socialbicycles.com/opendata/gbfs.json>; 144 stations,
+  2027-01-01; v0.56.0). Used as Capital Bikeshare's is, once upstate New York is on the map. The feed
+  lists its addresses as http; they are asked only on https. Its clock was 34 minutes slow on 2026-12-24
+  and 2027-01-01, so a station's last report is timed by the feed's own clock (`core.gbfs`, `slow_clock`).
+  On a winter pause, back in "early Spring" (its site, 2026-12-24; March 17 in 2026): hidden December to
+  February, our default.
+- Publisher: Shared Mobility Inc. Named in text only: no logo, no wording of affiliation.
+- Licence: none stated; as for Wolf Ride, the Mobility Database's CC BY 4.0 label by the owner's rule
+  (2026-12-19). Not legal advice.
+- Records: docs/OPERATIONS.md, "Bikeshare feeds"; deploy/beta/env.beta.template (the egress host).
+
+## Ithaca Bikeshare
+
+- Credit, from its area's first map on (docs/OPERATIONS.md, "Bikeshare feeds"): `Ithaca Bikeshare`
+- Dataset: the middles of its 224 hubs, from the map on its own site (<https://ithacabikeshare.org/>,
+  "Last updated Nov 3, 2026", read 2026-12-24; v0.56.0), committed as `src/core/geodata/docks-ithaca.json`
+  by `scripts/build_bikeshare_docks.py --points`. The site names no hub, so each is named by its streets,
+  from the Census Bureau's TIGERweb (public domain). Counts are unknown until the operator gives us a key
+  (the owner, 2026-12-31: "put the dock locations on as a fallback until they do"). All e-bikes, which may end
+  outside a hub for a fee the page gives. No winter closure found.
+- Publisher: the Center for Community Transportation. Named in text only: no logo, no wording of affiliation.
+- Licence: none stated, and no term against this found on its site; only the places are used. Not legal
+  advice.
+- Records: docs/OPERATIONS.md, "Bikeshare feeds".
+
+## ValleyBike
+
+- Credit, from its area's first map on (docs/OPERATIONS.md, "Bikeshare feeds"): `ValleyBike`
+- Dataset: 69 stations from Springfield to Northampton and Amherst, MA (v0.56.0), committed as
+  `src/core/geodata/docks-valleybike.json` the same way: 66 places from its own site
+  (<https://valleybike.org/>, read 2026-12-24), most named by MassDOT's 2022 station list, and 3 in
+  Westfield from OpenStreetMap (ODbL). Counts unknown, as for Ithaca. All e-bikes.
+- **Check that it still runs before New England goes on the map.** On 2027-01-01 its site's address led
+  to an empty parked page, though its app was updated on December 11, 2026 and no news of an end was
+  found. Hidden December to March, our default: earlier operators put it away for some winters.
+- Publisher: the City of Northampton, for its towns; run by Drop Mobility. Named in text only: no logo,
+  no wording of affiliation.
+- Licence: none stated, by it or on MassDOT's list; only the places and names are used. Not legal advice.
+- Records: docs/OPERATIONS.md, "Bikeshare feeds".
+
 ## Apps at the dock
 
 The button at a bikeshare's dock opens the operator's app (`frontend/src/lib/bikeshareApps.ts`, v0.53.1).
@@ -1374,10 +1506,20 @@ Our Android app opens the installed app by its package name instead (v0.54.0), e
   Android app (`com.movatic.userapp`), and it leads to the app store on a phone without the app.
 - Meadville Bikeshare: Koloni, from <https://www.catabus.org/bike-share>.
 
+Added in v0.56.0, each store page read 2027-01-01, none yet opened on a phone:
+
+- Citi Bike and Bluebikes: the links their feeds give at every station, as Capital Bikeshare's.
+- Wolf Ride: PBSC, from the university's page (above).
+- CDPHP Cycle!, Ride New Haven and Ithaca Bikeshare: their own apps, from <https://www.cdphpcycle.org/>,
+  <https://ridenewhaven.com/> and <https://ithacabikeshare.org/>.
+- Project MOVER and ValleyBike: their own apps, by the same maker (Drop Mobility).
+- Minuteman, Port and Portland: Movatic, as the other systems Tandem Mobility runs.
+- Reddy Bikeshare: Social Bicycles, whose site and feed it uses.
+
 ## Bureau of Transportation Statistics
 
 - Credit: `Bureau of Transportation Statistics`
-- Dataset: where the docks of seven public bikeshares with no open live feed are, from "Bikeshare
+- Dataset: where the docks of thirteen public bikeshares with no open live feed are, from "Bikeshare
   Docked Stations" (<https://data.bts.gov/d/7m5x-ubud>, the 2026 rows, as of 2026-08; v0.53.0;
   Stephen, 2026-12-27: "Generally, add every transit system and bikeshare with the map"). Committed
   as `src/core/geodata/docks-<id>.json` by `scripts/build_bikeshare_docks.py --bts`. Bikes and free
@@ -1392,6 +1534,15 @@ Our Android app opens the installed app by its package name instead (v0.54.0), e
   | Bike It Lancaster, PA | 18 | Warehouse (likely storage) | None found |
   | WYOways, Wyomissing, PA | 4 | | December to March: "closed for the Season" on its page, read 2026-12-24, with no dates |
   | Meadville Bikeshare, PA | 8 | Oil Heritage, Clarion, Buhl Park, Conneaut Lake and Lake Wilhelm: one dock each, too far off to ride between | December to March: April to November in a Shared-Use Mobility Center case study (2022, revised 2025) |
+  | Project MOVER, Westchester, NY | 54 | | January to March: paused December 19, 2025, back April 2026 (Yonkers Times, 2026-05-05) |
+  | Ride New Haven, CT | 43 | | None found |
+  | Minuteman Bike Share, Acton and Concord, MA | 4 | | December to March: April 1 to November 30 (Acton's page, read 2026-12-24) |
+  | Port Bikeshare, Newburyport, MA | 5 | | December to March: "returns this spring" (April 2026), with no dates |
+  | Portland Bikeshare, ME | 40 | | December to March: out "seven months out of the year" (Bicycle Coalition of Maine, April 2025) |
+  | CDPHP Cycle!, Albany to Lake George, NY | 179 | | December to March: opened April 1, 2026, put away November 23, 2025 (CDTA) |
+
+  The last six are from v0.56.0, shown once their areas are on the map. Three of Minuteman's seven
+  stations are not in the list: South Acton, Maynard and Lincoln.
 
   A closed system is not on the map, in the ride types or in routes; a trip from its area is told it is
   closed for the season, with no dates.
@@ -1400,7 +1551,10 @@ Our Android app opens the installed app by its package name instead (v0.54.0), e
   where its page does not say, both are accepted:
   - Chestertown: classic only, "10 pedal bikes" (<https://www.tandem-mobility.com/bikeshare-town-of-chestertown>).
   - Lancaster: both, with a rate for each (<https://www.tandem-mobility.com/bike-it-lancaster>).
-  - Not said: Danville, SusqueCycle, Hershey and WYOways (`danville`, `susquecycle`, `hershey-bikes` and
+  - Project MOVER and Ride New Haven: e-bikes only; Minuteman: classic only (4 and an adaptive one a station).
+  - CDPHP Cycle!: both. Its page lets an e-bike end outside a rack for a fee (<https://www.cdphpcycle.org/>,
+    read 2027-01-01).
+  - Not said: Port, Portland, Danville, SusqueCycle, Hershey and WYOways (`danville`, `susquecycle`, `hershey-bikes` and
     `wyoways` on the same site), and Meadville (<https://www.catabus.org/bike-share>).
 
   Eight of Lancaster's docks are
@@ -1427,6 +1581,13 @@ terms allow it. Left out:
   Lynnewood Gardens, PA.
 - Gone, or never opened, as far as we found: Towson, MD; West Virginia Wesleyan, WV; York, PA (closed 2020).
 - Southwest Florida (Sarasota to Naples and Shark Valley): no docked system found.
+
+For New York, North Jersey, northern Pennsylvania and New England (2026-12-24 to 2027-01-01):
+
+- No places found: Rideable Nashua, NH (its hubs are only in its app; season over).
+- Not shown to be running: JOCO, New York; Woodbridge and Mercer County, NJ; Canandaigua, NY.
+- Private, for members of a school, or brought back to where it was taken: Duke Farms, NJ; Binghamton
+  University, NY; Metro Mobility and CargoB, Boston; libraries' and colleges' own.
 
 ## Other bikeshare and e-bike operators (left out)
 
@@ -1493,7 +1654,8 @@ advisories, is read by hand (below). They feed the same closure model as the wor
 zones: on the route's map (a red closed stretch, amber for a blocked bike lane, a park marker),
 in the route's words, and in the closure check (`POST /api/closures/check`). From v0.12.0 the map
 also shows the closures in force now in its view with no route (`GET /api/closures/map`: red
-closed, orange for a blocked bike lane or a rideable work zone, gone once past their end), and
+closed, orange for a blocked bike lane or a rideable work zone, gone once past their end; from v0.56.0
+also violet with a clock for one that starts later today or tomorrow, `soon=true`), and
 DDOT's permits and planned work there only with Plan's Potential closures switch on. None of the four fed
 hosts was reachable from the cloud container this was built in; the readers were built on saved
 sample pages (`tests/data/closures`), and docs/OPERATIONS.md, "DC closures", has the first check.
@@ -1607,6 +1769,8 @@ sample pages (`tests/data/closures`), and docs/OPERATIONS.md, "DC closures", has
 - The owner, 2026-12-18: "...add them." Pages with no feed, read hourly by the closure agent
   where the map serves the area; each checked with the agent's request that day:
   - DC to Baltimore:
+    - NPS, Mount Vernon Trail Rehabilitation (added 2026-12-31),
+      <https://www.nps.gov/gwmp/learn/management/mount-vernon-trail-rehabilitation.htm> (`mvtrehab`)
     - Frederick County Highway Operations, Roads Closed, <https://www.frederickcountymd.gov/5052/Roads-Closed> (`fredco`)
     - Harford County Public Works, Road Closures, <https://www.harfordcountymd.gov/1164/Road-Closures> (`harford`)
     - Washington County (Maryland) Highway Department, traffic news, <https://www.washco-md.net/news_category/traffic/> (`washco`)
@@ -1741,6 +1905,57 @@ sample pages (`tests/data/closures`), and docs/OPERATIONS.md, "DC closures", has
       PennDOT District 6's bulletin (a sheet), Camden County's weekly road work (RSS), Philadelphia's
       street permits, SEPTA's bus detours, PennDOT's closed bridges layer, Montgomery County's road
       conditions, 511NJ's RSS and New Jersey's work zones (its `vehicle_impact` is not usable).
+  - Added 2027-01-01 for the next map (the owner, 2026-12-18, as above), each opened that day with
+    the agent's request, its robots.txt allowing it, each read only once its area is served:
+    - Northern Pennsylvania (`northern-pennsylvania`): Lower Macungie Township,
+      <https://www.lowermac.com/m/newsflash> (`lowermac`); Allentown, Street Closures,
+      <https://www.allentownpa.gov/en-us/Government/Departments/Public-Works/Street-Maintenance/Street-Closures>
+      (`allentwn`); DCNR's Loyalsock, Tioga and Sproul state forests, at the address above
+      (`loyalsck`, `tiogasf`, `sproul`)
+    - New York City, Long Island and North Jersey (`new-york-city`): Hudson River Park,
+      <https://hudsonriverpark.org/advisories/> (`hudrivpk`, the Greenway's agency from the Battery
+      to 59th Street); Westchester County Parks, <https://parks.westchestercountyny.gov/>
+      (`westchpk`); Palisades Interstate Park in New Jersey, <https://njpalisades.org/advisories/>
+      (`njpalis`); Franklin Township, Somerset County, <https://www.franklintwpnj.org/m/newsflash>
+      (`franktwp`, the D&R Canal's bridges)
+    - New England (`new-england`): news or alert pages of Lexington,
+      <https://www.lexingtonma.gov/m/newsflash> (`lexingtn`); Concord,
+      <https://www.concordma.gov/m/newsflash> (`concord`); Malden,
+      <https://www.cityofmalden.org/AlertCenter.aspx> (`malden`); Northampton,
+      <https://northamptonma.gov/m/newsflash> (`northamp`); Amherst,
+      <https://www.amherstma.gov/AlertCenter.aspx> (`amherst`, the Norwottuck Rail Trail's closure);
+      Pittsfield, <https://www.pittsfieldma.gov/m/newsflash> (`pittsfld`); Yarmouth,
+      <https://www.yarmouth.ma.us/m/newsflash> (`yarmouth`); Bar Harbor,
+      <https://www.barharbormaine.gov/m/newsflash> (`barharbr`); Simsbury,
+      <https://www.simsbury-ct.gov/m/newsflash> (`simsbury`); and Rhode Island DOT,
+      <https://www.dot.ri.gov/travel/traveladvisories.php> (`ridot`)
+    - Upstate New York (`upstate-new-york`): the Canal Corporation's Canalway Trail Alerts,
+      <https://www.canals.ny.gov/Trails/Canalway-Trail-Alerts> (`canals`); the Empire State Trail,
+      <https://empiretrail.ny.gov/trail-closures> (`empiretr`; its stretch through the city and the
+      lower Hudson too, so read only once upstate is on); Essex County,
+      <https://apps.essexcountyny.gov/ECRoadAdvisories.html> (`essexny`); Cattaraugus County,
+      <https://www.cattco.gov/road-closures> (`cattco`); Chemung County,
+      <https://www.chemungcountyny.gov/m/newsflash> (`chemung`)
+    - NPS: Delaware Water Gap's and Cape Cod's conditions pages, `https://www.nps.gov/<dewa |
+      caco>/planyourvisit/conditions.htm`, with their alerts; 28 more units by alerts alone
+      (`routemaker.nps_units`)
+    - Left out: closures mostly by night, which would be drawn all day, or of lanes (New York City
+      DOT's weekly advisory, Connecticut DOT, VTrans, Ithaca, South Burlington); news pages over the
+      agent's 60,000 characters (Sussex County NJ, Burlington VT, Wellfleet); pages that name no
+      ends or no days, or only parts of a park (PennDOT District 2's detours, Bergen and Union
+      counties, Weiser and Pinchot state forests, Dennis, Orleans, Central Park, Brooklyn Bridge
+      Park); pages with no closure that day (the Wallkill Valley Rail Trail, the Eastern Trail,
+      Gateway's conditions, Moshannon and Delaware state forests). No closure page was found, or
+      none could be reached, for the D&L, Minuteman, Harlem Valley, Farmington Canal and Airline
+      trails, the East Coast Greenway and New York's state parks
+    - Refused the agent (403, or robots.txt bars it), so a person would have to watch them: New York
+      City Parks, Massachusetts DCR and MassDOT, Maine's state agencies, the White and Green
+      Mountain and Allegheny national forests, Nassau, Suffolk, Rockland, Orange, Ulster, Columbia,
+      Broome and Tompkins counties NY, Morris, Somerset, Middlesex, Passaic, Essex, Hudson and
+      Warren counties NJ, and Buffalo, Rochester, Syracuse, Yonkers, Jersey City, Scranton,
+      Providence, New Haven and Stamford
+    - Feeds found but not read, each needing a reader: 511NY, New York City's street closures map,
+      Sussex County NJ's road closures map.
 - Left out (bot screens refuse the worker): Sarasota County, the City of
   Sarasota, Lee and Collier counties, Naples, Venice, North Port, Florida State Parks, SWFWMD,
   the City of Pittsburgh, Allegheny and Westmoreland counties, Prince George's DPW&T, the City of
@@ -2324,11 +2539,8 @@ app; where no terms are published, the agency publishes the feed openly for apps
 - **Breeze (Sarasota County):** `https://breezerider.tripsparkhost.com/gtfs/Realtime/GTFS_TripUpdates.pb`,
   no key (the same TripSpark host as its static GTFS).
 
-**Ready, but used by no system yet** (2026-12-24): New York's buses, until their area joins the map.
-The code and the server's variable exist; nothing is fetched until a system in systems.json carries
-the `live` block below. The MTA's terms, as NJ TRANSIT's, ask an app to say so when its data may be
-more than a minute old, so each credit ends "may not be real time". No request has been made with a
-key yet: try it once by hand when its area comes.
+**New York's buses** (v0.56.0; once `new-york-city` is on the map). The MTA's terms, as NJ TRANSIT's, ask
+an app to say so when its data may be more than a minute old, so each credit ends "may not be real time".
 
 - **MTA buses (BusTime):** one feed for all six bus systems (five boroughs and MTA Bus), fetched
   once for all; a trip is shown for the system whose GTFS has its route id (to check against each
@@ -2338,10 +2550,6 @@ key yet: try it once by hand when its area comes.
   <https://www.mta.info/developers/terms-and-conditions>: riders are served from our server, never
   the MTA's; no claim that the data is accurate, complete or timely; no logos or maps without a
   license.
-
-```
-"live": {"url": "https://gtfsrt.prod.obanyc.com/tripUpdates", "key_env": "MTA_BUS_API_KEY", "key_param": "key", "credit": "Data: MTA, may not be real time", "terms": "https://www.mta.info/developers/terms-and-conditions"}
-```
 
 **NJ TRANSIT, with the owner's account** (v0.54.0; the account was approved 2026-12-28).
 
@@ -2392,12 +2600,11 @@ a vendor's bucket whose stop ids could not be checked against the city's static 
   reproduce and redistribute the Trip Planning Data", no commercial use of SEPTA's trademarks;
   written for the timetable, with the live answers not named.
 
-**Read by the code, used by no system yet** (`src/core/live_readers.py`, `live.kind` and
-`live.urls`): the readers for two agencies outside today's map, each to be put in systems.json
-when its area is added. Checked against the real feeds and timetables on 2026-12-24:
+**PATH and the subway** (`src/core/live_readers.py`, `live.kind` and `live.urls`). Checked against the real
+feeds and timetables on 2026-12-24:
 
 - **PATH** (`kind` `path`): `https://www.panynj.gov/bin/portauthority/ridepath.json`. What PATH's
-  own site reads; undocumented, and no terms found for it or the timetable. Ask before using it.
+  own site reads; undocumented, and no terms found for it or the timetable. Used by no system yet: ask first.
   Credit "Data: PATH".
 - **New York City Subway and Staten Island Railway (MTA)** (GTFS-realtime, no key): the subway's
   `https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs` as `url`, and the same
@@ -2406,10 +2613,8 @@ when its area is added. Checked against the real feeds and timetables on 2026-12
   train; the others are not shown live, and a line with one before its live times keeps its
   timetable row. Terms, <https://www.mta.info/developers/terms-and-conditions>: serve riders from
   our own server, never imply the times are accurate, complete or timely, no MTA logos, maps or
-  symbols without a license, and tell riders when the data is more than a minute old. **Still owed
-  before the subway is added:** we show a feed as live until it is 3 minutes old, and nothing on the
-  card says so by itself. The `credit` of the MTA's buses above answers the same terms, so give
-  both systems that line, "Data: MTA, may not be real time", not a bare "Data: MTA".
+  symbols without a license, and tell riders when the data is more than a minute old. Both
+  say "Data: MTA, may not be real time".
 
 ### SEPTA (v0.53.0; shown once `pennsylvania-south-jersey` is on the map)
 
@@ -2585,6 +2790,294 @@ agency's own pages, or they refused the cloud (GoPGC, TTA, New River Transit and
   fetched and built in 78 s and stored in 2.1 MB; before these it was 51 of 56, 72 s and 1.7 MB. With
   Pennsylvania and South Jersey, 107 of 113 in 79 s (67 s of processor time, 200 MB at the most in one
   process) and 3.2 MB; 66,385 stops.
+
+### Added 2026-12-31: the rest of Pennsylvania, New York, North Jersey and New England (v0.56.0)
+
+The owner, 2026-12-31: "Has bikeshare and transit been built for these new areas? If not, do so." The rules for
+what goes in are those of 2026-12-27, above. Each system waits for its `area`. Every feed was fetched and built on
+2026-12-31, and each train's and ferry's bike page was read then; "Unclear" as above.
+
+**Northern Pennsylvania** (`northern-pennsylvania`, 11):
+
+| System | Feed | Bikes, from |
+| --- | --- | --- |
+| LANTA (Lehigh and Northampton Transportation Authority) | `https://realtimelanta.availtec.com/InfoPoint/GTFS-Zip.ashx` | Yes: <https://lantabus.com/how-to-ride/>. Use the front bike rack. |
+| Carbon Transit (Lehigh and Northampton Transportation Authority) | `https://realtimelanta.availtec.com/InfoPoint/GTFS-Zip.ashx` | No: <https://www.carbontransit.com/>. No bikes. |
+| CATA (State College) (Centre Area Transportation Authority) | `https://realtime.catabus.com/InfoPoint/GTFS-Zip.ashx` | Yes: <https://catabus.com/about/policies/bike-policy/>. Use the front bike rack. |
+| River Valley Transit (River Valley Transit Authority) | `https://my.ridervt.com/InfoPoint/GTFS-Zip.ashx` | Yes: <https://ridervt.com/additional-information/bring-your-bike/>. Use the front bike rack; no e-bikes. |
+| BeST Transit (Endless Mountains Transportation Authority) | `https://best.rideralerts.com/InfoPoint/GTFS-Zip.ashx` | Yes: <https://www.gobesttransit.com/>. Use the front bike rack; none inside. |
+| COLTS (County of Lackawanna Transit System) | `https://coltsivl.availtec.com/InfoPoint/GTFS-Zip.ashx` | Yes: <https://coltsbus.com/bike-racks-2/>. Front bike rack; none on routes 11, 44, 71, 72, 80. |
+| LCTA (Luzerne County Transportation Authority) | `https://realtimelctabus.availtec.com/InfoPoint/GTFS-Zip.ashx` | Unclear: <https://lctabus.com/>. |
+| Hazleton Public Transit (City of Hazleton) | `https://realtimehpts.availtec.com/InfoPoint/GTFS-Zip.ashx` | Unclear: <https://www.hazletoncity.org/>. |
+| Pocono Pony (Monroe County Transportation Authority) | `https://ponytracker.availtec.com/InfoPoint/GTFS-Zip.ashx` | Yes: <https://www.gomcta.com/fixedRouteAbout.php>. Use the front bike rack. |
+| STS (Schuylkill) (Schuylkill Transportation System) | `https://sts.rideralerts.com/InfoPoint/GTFS-Zip.ashx` | Unclear: <https://www.go-sts.com/>. |
+| TAWC (Transit Authority of Warren County) | `https://tawc.rideralerts.com/InfoPoint/GTFS-Zip.ashx` | Unclear: <https://tawcbus.com/>. |
+
+**New York City, Long Island and North Jersey** (`new-york-city`, 44):
+
+| System | Feed | Bikes, from |
+| --- | --- | --- |
+| New York City Subway (MTA New York City Transit) | `https://rrgtfsfeeds.s3.amazonaws.com/gtfs_subway.zip` | Yes: <https://www.mta.info/guides/bikes>. Any time, at either end of a car; avoid rush hour. |
+| PATH (Port Authority Trans-Hudson (Port Authority of New York and New Jersey)) | `https://www.panynj.gov/content/dam/path/gtfs/PATH_GTFS.zip` | Yes: <https://www.panynj.gov/path/en/rider-info.html>. None weekdays 6:30-9:30 am, 3:30-6:30 pm; never the first car. |
+| Staten Island Railway (MTA) | `https://rrgtfsfeeds.s3.amazonaws.com/gtfs_subway.zip` | Yes: <https://www.mta.info/guides/bikes>. None weekdays to St George 6-9 am, to Tottenville 4-7 pm. |
+| Long Island Rail Road (MTA Long Island Rail Road) | `https://rrgtfsfeeds.s3.amazonaws.com/gtfslirr.zip` | Yes: <https://www.mta.info/guides/bikes/bike-regulations-lirr>. None weekdays to NYC 6-10 am, 3-8 pm from it; holidays, summer. |
+| Metro-North Railroad (MTA Metro-North Railroad) | `https://rrgtfsfeeds.s3.amazonaws.com/gtfsmnr.zip` | Yes: <https://www.mta.info/guides/bikes/bike-regulations-mnr>. None weekdays to NYC 6-10 am, from it 4-8 pm; some holidays. |
+| Hudson-Bergen Light Rail (NJ TRANSIT) | by hand (below) | Yes: <https://www.njtransit.com/bikes>. None weekdays 6-9:30 am or 4-7 pm, but on holidays. |
+| Newark Light Rail (NJ TRANSIT) | by hand (below) | Yes: <https://www.njtransit.com/bikes>. None weekdays 6-9:30 am or 4-7 pm, but on holidays. |
+| AirTrain JFK (Port Authority of New York and New Jersey) | `https://s3.amazonaws.com/datatools-511ny/public/AirTrain_JFK.zip` | Yes: <https://www.jfkairport.com/transportation/airtrain>. Any time, 4 bikes a car; no biking on terminal roads. |
+| Roosevelt Island Tram (Roosevelt Island Operating Corporation) | `https://data.trilliumtransit.com/gtfs/rooseveltisland-ny-us/rooseveltisland-ny-us.zip` | Yes: <https://www.rioc.ny.gov/community/transportation/tram>. Bikes ride in the cabin. |
+| NYC Ferry | `https://nycferry.connexionz.net/rtt/public/utility/gtfs.aspx` | Yes: <https://www.ferry.nyc/about/faq/>. Kept on the bow, about 8 to 10 a boat. |
+| Staten Island Ferry (New York City Department of Transportation) | `https://www.nyc.gov/html/dot/downloads/misc/siferry-gtfs.zip` | Yes: <https://siferry.com/faqs-trip-tips/>. Walk it aboard on the lower level. |
+| NY Waterway | `https://nywaterway.connexionz.net/rtt/public/resource/gtfs.zip` | Yes: <https://nywaterway.com/CompanyPolicies.aspx>. Free, e-bikes too; no gas mopeds. |
+| Seastreak | `https://seastreak.com/api/transit/google_transit.zip` | Yes: <https://seastreak.com/what-to-know/faq/onboard/>. For a fee, stored outside; say so when booking. |
+| Haverstraw-Ossining Ferry (NY Waterway for MTA Metro-North) | `https://nywaterway.connexionz.net/rtt/public/resource/gtfs.zip` | Yes: <https://www.mta.info/agency/metro-north-railroad/connecting-services/haverstraw-ossining>. At most 10 bikes a trip; groups should reserve. |
+| MTA Bronx buses (MTA New York City Transit) | `https://rrgtfsfeeds.s3.amazonaws.com/gtfs_bx.zip` | No: <https://www.mta.info/guides/bikes>. Folding bikes only. |
+| MTA Brooklyn buses (MTA New York City Transit) | `https://rrgtfsfeeds.s3.amazonaws.com/gtfs_b.zip` | No: <https://www.mta.info/guides/bikes>. Folding bikes only, and none on express buses. |
+| MTA Manhattan buses (MTA New York City Transit) | `https://rrgtfsfeeds.s3.amazonaws.com/gtfs_m.zip` | Yes: <https://www.mta.info/guides/bikes>. Only the M60-SBS has racks; else folding bikes only. |
+| MTA Queens buses (MTA New York City Transit) | `https://rrgtfsfeeds.s3.amazonaws.com/gtfs_q.zip` | Yes: <https://www.mta.info/guides/bikes>. Only the Q44-SBS has racks; else folding bikes only. |
+| MTA Staten Island buses (MTA New York City Transit) | `https://rrgtfsfeeds.s3.amazonaws.com/gtfs_si.zip` | Yes: <https://www.mta.info/guides/bikes>. Only the S53, S79-SBS and S93 have racks. |
+| MTA Bus Company | `https://rrgtfsfeeds.s3.amazonaws.com/gtfs_busco.zip` | Yes: <https://www.mta.info/guides/bikes>. Only the Bx23 and Q50 have racks; else folding bikes only. |
+| Roosevelt Island Red Bus (Roosevelt Island Operating Corporation) | `https://data.trilliumtransit.com/gtfs/rooseveltisland-ny-us/rooseveltisland-ny-us.zip` | Unclear: <https://www.rioc.ny.gov/community/transportation/bus>. |
+| Downtown Connection (Alliance for Downtown New York) | `https://passio3.com/downtownny/passioTransit/gtfs/google_transit.zip` | Unclear: <https://downtownny.com/about-us/services/downtown-connection-bus/>. |
+| NICE Bus (Nassau Inter-County Express) | by hand (below) | Yes: <https://www.nicebus.com/service/start>. Racks only on some n6 and n88X buses; none inside. |
+| Suffolk County Transit | `https://tracksctbus.org/gtfs` | Unclear: <https://www.suffolkcountyny.gov/>. |
+| HART (Town of Huntington) | `https://s3.amazonaws.com/datatools-511ny/public/HART_Huntington_Area_Rapid_Transit.zip` | Unclear: <https://www.huntingtonny.gov/HART>. |
+| Long Beach Bus (City of Long Beach) | `https://s3.amazonaws.com/datatools-511ny/public/City_of_Long_Beach.zip` | Unclear: <https://www.longbeachny.gov/>. |
+| Glen Cove Loop Bus (City of Glen Cove) | `https://s3.amazonaws.com/datatools-511ny/public/City_Of_Glen_Cove.zip` | Unclear: <https://glencoveny.gov/>. |
+| ShortLine (Coach USA) | `https://api.prod.coachusa.com/gtfs` | No: <https://help.coachusa.com/portal/en/kb/articles/baggage>. No bikes. |
+| Rockland Coaches (Coach USA) | `https://api.prod.coachusa.com/gtfs` | No: <https://help.coachusa.com/portal/en/kb/articles/baggage>. No bikes. |
+| Orange Westchester Link (Coach USA) | `https://api.prod.coachusa.com/gtfs` | No: <https://help.coachusa.com/portal/en/kb/articles/baggage>. No bikes. |
+| Community Coach (Coach USA) | `https://api.prod.coachusa.com/gtfs` | No: <https://help.coachusa.com/portal/en/kb/articles/baggage>. No bikes. |
+| Newark Airport Express (Coach USA) | `https://api.prod.coachusa.com/gtfs` | No: <https://help.coachusa.com/portal/en/kb/articles/baggage>. No bikes. |
+| Suburban Transit (Coach USA) | `https://api.prod.coachusa.com/gtfs` | Yes: <https://help.coachusa.com/portal/en/kb/articles/baggage>. For a fee: $20, or $10 boxed. |
+| Somerset County shuttles (Somerset County Office of Transportation) | `https://passio3.com/somerset/passioTransit/gtfs/google_transit.zip` | Unclear: <https://www.co.somerset.nj.us/government/human-services/transportation>. |
+| The HOP (City of Hoboken) | `https://passio3.com/hoboken/passioTransit/gtfs/google_transit.zip` | Unclear: <https://www.hobokennj.gov/resources/hop>. |
+| West Orange Jitney (Township of West Orange) | `https://passio3.com/westorange/passioTransit/gtfs/google_transit.zip` | Unclear: <https://www.westorange.org/>. |
+| Bee-Line (Westchester County) | `https://s3.amazonaws.com/datatools-511ny/public/Westchester_County_Bee-Line_System.zip` | Yes: <https://transportation.westchestercountyny.gov/images/stories/pdfs/SmartC/bikerackbro07212025eng.pdf>. Use the front bike rack; no e-bikes. |
+| TOR (Transport of Rockland (Rockland County)) | `https://s3.amazonaws.com/datatools-511ny/public/TOR_Transport_of_Rockland.zip` | Unclear: <https://www.rocklandcountyny.gov/departments/public-transportation/>. |
+| Clarkstown Mini-Trans (Town of Clarkstown) | `https://s3.amazonaws.com/datatools-511ny/public/Clarkstown_Mini_Trans.zip` | Unclear: <https://www.clarkstown.gov/>. |
+| Hudson Link (Coach USA Community for NYSDOT) | `https://s3.amazonaws.com/datatools-511ny/public/Hudson_Link.zip` | Yes: <https://www.ridehudsonlink.com/the-bridge-path>. Use the bike rack; folded bikes may ride inside. |
+| PART (Putnam) (Putnam County) | `https://s3.amazonaws.com/datatools-511ny/public/PART_Putnam_Area_Rapid_Transit.zip` | Unclear: <https://www.putnamcountyny.gov/>. |
+| Leprechaun Lines | `https://s3.amazonaws.com/datatools-511ny/public/Leprechaun_Connection.zip` | Unclear: <https://leprechaunlines.com/white-plains-bus-service/>. |
+| Monroe Bus Lines | `https://s3.amazonaws.com/datatools-511ny/public/Monroe_Bus_Lines_-_Kiryas_Yoel.zip` | Unclear: <https://ebstours.com/monroe/>. |
+| Monsey Trails (Monsey New Square Trails Corp.) | `https://s3.amazonaws.com/datatools-511ny/public/Monsey_Trails.zip` | Unclear: <https://www.monseytrail.com/>. |
+
+**New England and the lower Hudson** (`new-england`, 83):
+
+| System | Feed | Bikes, from |
+| --- | --- | --- |
+| MBTA subway | `https://cdn.mbta.com/MBTA_GTFS.zip` | Yes: <https://www.mbta.com/bikes>. None weekdays 7-10 am, 4-7 pm (Blue: in 7-9, out 4-6). |
+| MBTA Commuter Rail | `https://cdn.mbta.com/MBTA_GTFS.zip` | Yes: <https://www.mbta.com/bikes>. Weekdays, only trains with the bike symbol; weekends, any. |
+| CTrail Hartford Line (Connecticut Department of Transportation) | `https://ctrides.com/hlgtfs.zip` | Yes: <https://hartfordline.com/faqs-news/policies/>. Bike storage area, if there is room; the conductor directs you. |
+| CTrail Shore Line East (Connecticut Department of Transportation) | `https://content.amtrak.com/content/gtfs/GTFS.zip` | Yes: <https://shorelineeast.com/rider-resources/policies/>. Stay by your bike and keep the exits clear. |
+| MBTA Green Line and Mattapan Trolley | `https://cdn.mbta.com/MBTA_GTFS.zip` | No: <https://www.mbta.com/bikes>. No bikes, except fully folded ones. |
+| MBTA ferries | `https://cdn.mbta.com/MBTA_GTFS.zip` | Yes: <https://www.mbta.com/bikes>. Any bike, any time; the captain may limit how many. |
+| Block Island Ferry (Interstate Navigation) | `https://data.trilliumtransit.com/gtfs/blockislandferry-ri-us/blockislandferry-ri-us.zip` | Yes: <https://www.blockislandferry.com/schedules-and-fares/>. Buy the bike a ticket. |
+| Hy-Line Nantucket ferry (Hy-Line Cruises) | `https://data.trilliumtransit.com/gtfs/hylinecruises-ma-us/hylinecruises-ma-us.zip` | Yes: <https://hylinecruises.com/faqs/>. Buy the bike a ticket. |
+| Provincetown fast ferry (Bay State Cruise Company) | `https://data.trilliumtransit.com/gtfs/baystatecruisecompany-ma-us/baystatecruisecompany-ma-us.zip` | Yes: <https://baystatecruisecompany.com/faqs/>. Carried for a fee; include the bike in your reservation. |
+| Casco Bay Lines (Casco Bay Island Transit District) | `https://gtfs.remix.com/Casco_Bay_Lines_Portland_ME_USA.zip` | Yes: <https://www.cascobaylines.com/about-us/frequently-asked-questions/>. A bike needs its own ticket: $7. |
+| Isle au Haut Mailboat (Isle au Haut Boat Services) | `https://rapid.nationalrtap.org/GTFSFileManagement/UserUploadFiles/13053/isleauhaut_me_gtfs.zip` | Yes: <https://www.isleauhaut.com/important-guidelines>. $15 a bike, to Town Landing only; none to Duck Harbor. |
+| Lake Champlain Ferries (Lake Champlain Transportation Company) | `https://data.trilliumtransit.com/gtfs/lctferries-vt-us/lctferries-vt-us.zip` | Yes: <https://ferries.com/vt-ny-ferry-routes/grand-isle-vt-to-plattsburgh-ny/rates-restrictions/>. The fare with a bike is $6.75. |
+| MBTA bus | `https://cdn.mbta.com/MBTA_GTFS.zip` | Yes: <https://www.mbta.com/bikes/using-bus-bike-racks>. Front rack, but on some electric buses; none inside. |
+| MBTA Silver Line | `https://cdn.mbta.com/MBTA_GTFS.zip` | Yes: <https://www.mbta.com/bikes>. Front rack, but on some electric buses; none inside. |
+| BAT (Brockton Area Transit Authority) | `https://passio3.com/brockton/passioTransit/gtfs/google_transit.zip` | Unclear: <https://ridebat.com/rider-guidelines/>. |
+| BRTA (Berkshire Regional Transit Authority) | `https://data.trilliumtransit.com/gtfs/berkshire-ma-us/berkshire-ma-us.zip` | Yes: <https://berkshirerta.gov/plan-your-trip/rules-policies/>. Use the front bike rack. |
+| Link413 (BRTA, FRTA and PVTA) | `https://data.trilliumtransit.com/gtfs/berkshire-ma-us/berkshire-ma-us.zip` | Unclear: <https://berkshirerta.gov/link413/>. |
+| Cape Ann CATA (Cape Ann Transportation Authority) | `https://data.trilliumtransit.com/gtfs/capeann-ma-us/capeann-ma-us.zip` | Unclear: <https://www.canntran.com/faqs>. |
+| CCRTA (Cape Cod Regional Transit Authority) | `https://data.trilliumtransit.com/gtfs/capecod-ma-us/capecod-ma-us.zip` | Yes: <https://capecodrta.org/how-to-ride/bikes/>. Use the front bike rack; no motorized bikes. |
+| EZRide (Charles River TMA) | `https://passio3.com/charlesriver/passioTransit/gtfs/google_transit.zip` | Yes: <https://charlesrivertma.org/fare-information-and-holidays>. Use the front bike rack. |
+| FRTA (Franklin Regional Transit Authority) | `https://data.trilliumtransit.com/gtfs/frta-ma-us/frta-ma-us.zip` | Yes: <https://www.frta.org/getting-around/how-to-ride/bicycles-on-buses/>. Use the front bike rack. |
+| GATRA (Greater Attleboro Taunton Regional Transit Authority) | `https://gtfs.gatra.cadavl.com/GATRA/GTFS/GTFS_GATRA.zip` | Unclear: <https://www.gatra.org/>. |
+| Lexpress (Town of Lexington) | `https://passio3.com/lexpress/passioTransit/gtfs/google_transit.zip` | Yes: <https://www.lexingtonma.gov/389/Rider-Info-FAQs>. Use the front bike rack; none inside. |
+| Logan Express (Massport) | `https://feed.actionfigure.ai/massport-ma.zip` | Yes: <https://www.massport.com/logan-airport/getting-to-logan/logan-express/frequently-asked-questions>. Back Bay: if there is room. Others: ask the driver. |
+| Logan Airport shuttle (Massport) | `https://feed.actionfigure.ai/massport-ma.zip` | Unclear: <https://www.massport.com/logan-airport/getting-to-logan/on-airport-shuttle>. |
+| Longwood M2 shuttle (Longwood Collective) | `https://passio3.com/longwoodcollective/passioTransit/gtfs/google_transit.zip` | Unclear: <https://www.longwoodcollective.org/shuttle-policies>. |
+| LRTA (Lowell Regional Transit Authority) | `https://gtfs.lrta.cadavl.com/LRTA/GTFS/GTFS_LRTA.zip` | Unclear: <https://lrta.com/how-to-ride/>. No e-bikes; ask the driver about other bikes. |
+| MART (Montachusett Regional Transit Authority) | `https://data.trilliumtransit.com/gtfs/montachusett-ma-us/montachusett-ma-us.zip` | Unclear: <https://www.mrta.us/>. |
+| VTA (Martha's Vineyard Transit Authority) | `https://data.trilliumtransit.com/gtfs/marthasvineyard-ma-us/marthasvineyard-ma-us.zip` | Unclear: <https://www.vineyardtransit.com/about-us/pages/bike-transport-policy>. |
+| MeVa (Merrimack Valley Regional Transit Authority) | `https://meva.syncromatics.com/gtfs` | Yes: <https://mevatransit.com/how-to-ride/>. Use the front bike rack; none inside. |
+| MWRTA (MetroWest Regional Transit Authority) | `https://vc.mwrta.com/gtfs/google_transit.zip` | Unclear: <https://www.mwrta.com/about/faq>. |
+| The Wave (Nantucket Regional Transit Authority) | `https://data.trilliumtransit.com/gtfs/nantucket-ma-us/nantucket-ma-us.zip` | Yes: <https://nrtawave.com/fares/>. Use the front bike rack. |
+| Plymouth & Brockton (Plymouth & Brockton Street Railway Co.) | `https://data.trilliumtransit.com/gtfs/plymouthbrockton-ma-us/plymouthbrockton-ma-us.zip` | Unclear: <https://www.p-b.com/>. |
+| Blue Apple Bus (Blue Apple Bus Company) | `https://data.trilliumtransit.com/gtfs/blueapplebus-ma-us/blueapplebus-ma-us.zip` | Unclear: <https://blueapplebus.com/>. |
+| PVTA (Springfield) (Pioneer Valley Transit Authority) | `https://www.pvta.com/g_trans/google_transit.zip` | Yes: <https://www.pvta.com/rider_resources/bikes_on_buses.php>. Use the front bike rack. |
+| RIPTA (Rhode Island Public Transit Authority) | `https://ripta.com/RIPTA-GTFS.zip` | Unclear: <https://www.ripta.com/>. |
+| SRTA (Southeastern Regional Transit Authority) | `https://data.trilliumtransit.com/gtfs/srta-ma-us/srta-ma-us.zip` | Yes: <https://www.srtabus.com/bikes/>. Use the bike rack. |
+| WRTA (Worcester Regional Transit Authority) | `https://gtfs.wrta.cadavl.com/WRTA/GTFS/GTFS_WRTA.zip` | Yes: <https://therta.com/bikes-on-board/>. Use the front bike rack; no e-bikes. |
+| Yankee Line | `https://data.trilliumtransit.com/gtfs/yankeeline-ma-us/yankeeline-ma-us.zip` | Unclear: <https://yankeeline.us/acton-and-concord/>. |
+| Greater Bridgeport Transit (Greater Bridgeport Transit Authority) | `https://data.trilliumtransit.com/gtfs/gbt-ct-us/gbt-ct-us.zip` | Yes: <https://gogbt.com/how-to-ride/service-information/>. Front bike rack; bikes up to 37 lb (17 kg). |
+| Norwalk Transit (Norwalk Transit District) | `https://mystop.norwalktransit.com/InfoPoint/gtfs-zip.ashx` | Yes: <https://norwalktransit.com/how-to-ride/>. Use the front bike rack. |
+| HARTransit (Housatonic Area Regional Transit) | `https://passio3.com/hart/passioTransit/gtfs/google_transit.zip` | Yes: <https://hartransit.com/bikes-board-0>. Front rack; no motorized bikes, none over 50 lb (23 kg). |
+| River Valley Transit (Connecticut) (Estuary Transit District) | `https://data.trilliumtransit.com/gtfs/ninetown-connecticut-us/ninetown-connecticut-us.zip` | Yes: <https://rivervalleytransit.com/faqs/>. Use the front bike rack. |
+| SEAT (Southeast Area Transit District) | `https://gtfs.remix.com/seat_preston_ct_us.zip` | Yes: <https://www.southeastareatransitdistrict.com/rider-guide/>. Use the front bike rack; no e-bikes. |
+| WRTD (Windham Region Transit District) | `https://passio3.com/uconn/passioTransit/gtfs/google_transit.zip` | Yes: <https://wrtd.org/general-information/>. Front rack on local buses; none on routes 991 and 993. |
+| UConn shuttles (University of Connecticut) | `https://passio3.com/uconn/passioTransit/gtfs/google_transit.zip` | Unclear: <https://transpo.uconn.edu/bicycling/>. |
+| Milford Transit (Milford Transit District) | `https://hosted-gtfs-feeds.s3.amazonaws.com/Milford/gtfs.zip` | Unclear: <https://www.milfordtransit.com/>. |
+| Northwestern CT Transit (Northwestern Connecticut Transit District) | `https://hosted-gtfs-feeds.s3.amazonaws.com/NWCTD/gtfs.zip` | Unclear: <https://www.nwcttransit.com/about-localbusroute/>. |
+| Northeastern CT Transit (Northeastern Connecticut Transit District) | `https://hosted-gtfs-feeds.s3.amazonaws.com/NECTD/gtfs.zip` | Yes: <https://www.nectd.org/riders/bicycles.php>. Use the front bike rack. |
+| Vermont Translines | `https://data.trilliumtransit.com/gtfs/vttranslines-vt-us/vttranslines-vt-us.zip` | Yes: <https://vttranslines.com/faq/>. Luggage bay if there is room after the bags; boxed preferred. |
+| Greater Portland Metro (Greater Portland Transit District) | `https://gtfs.gptd.cadavl.com/GPTD/GTFS/GTFS_GPTD.zip` | Yes: <https://www.gpmetro.org/fares-guides/how-to-ride-the-bus/bike-racks-on-buses/>. Use the front bike rack. |
+| BSOOB Transit (Biddeford Saco Old Orchard Beach Transit) | `https://gtfs.remix.com/bsoob_transit_biddeford_me_us.zip` | Yes: <https://bsoobtransit.org/rider-info/rider-information/>. Use the front bike rack. |
+| Lakes Region Explorer (Regional Transportation Program) | `https://data.trilliumtransit.com/gtfs/rtp-me-us/rtp-me-us.zip` | Unclear: <https://www.rtprides.org/lakes-region-explorer/>. |
+| YCCAC Transit (York County Community Action Corporation) | `https://gtfs.remix.com/york_county_community_action_corporation_us.zip` | Yes: <https://yccac.org/transportation/bus-routes-schedules/>. Use the bike rack. |
+| citylink (Lewiston-Auburn) (Lewiston-Auburn Transit Committee) | `https://passio3.com/avcog/passioTransit/gtfs/google_transit.zip` | Yes: <https://www.avcog.org/908/Bike-Racks>. Use the front bike rack. |
+| Community Connector (Bangor) (City of Bangor) | `https://passio3.com/bangor/passioTransit/gtfs/google_transit.zip` | Yes: <https://bangormaine.gov/266/Guidelines-for-Passengers>. Use the front bike rack. |
+| West's Coastal Connection (West's Transportation) | `https://westbusservice.com/west_gtfs.zip` | Yes: <https://westbusservice.com/>. Taken if there is room; $7. |
+| Midcoast DASH (Waldo Community Action Partners) | `https://rapid.nationalrtap.org/GTFSFileManagement/UserUploadFiles/12036/WCAP_GTFS_ZIP.zip` | Unclear: <https://waldocap.org/public-transportation/>. |
+| Manchester MTA (Manchester Transit Authority) | `https://rapid.nationalrtap.org/GTFSFileManagement/UserUploadFiles/7841/NHMTAGTFS.zip` | Yes: <https://mtabus.org/wp-content/uploads/2022/03/Transit-Bus-Rider-Guide.pdf>. Use the front bike rack. |
+| Nashua CityBus (Nashua Transit System (City of Nashua)) | `https://rapid.nationalrtap.org/GTFSFileManagement/UserUploadFiles/11685/Nashua_Transit_System_GTFS.zip` | Yes: <https://www.nashuanh.gov/m/faq?cat=30>. Use the front bike rack. |
+| COAST (Cooperative Alliance for Seacoast Transportation) | `https://passio3.com/COAST/passioTransit/gtfs/google_transit.zip` | Yes: <https://coastbus.org/wp-content/uploads/2026/10/coast-policy-10-coasts-customer-code-of-conduct.pdf>. Use the bike rack, if the bus has one. |
+| Wildcat Transit (University of New Hampshire) | `https://rapid.nationalrtap.org/GTFSFileManagement/UserUploadFiles/11637/google_transit.zip` | Yes: <https://www.unh.edu/transportation/buses-shuttles/fares-information>. Use the outside bike rack. |
+| Concord Area Transit (Community Action Program Belknap-Merrimack Counties) | `https://cnhrpc.org/wp-content/uploads/cat-nh-us.zip` | Yes: <https://concordareatransit.com/wp-content/uploads/2026/06/CAT-rider-guide-Mar2026.pdf>. Use the bike rack; call first about a fat-tire or e-bike. |
+| City Express (Keene) (Home Healthcare, Hospice & Community Services) | `https://www.swrpc.org/wp-content/uploads/2024/03/HCS_GTFS.zip` | Yes: <https://www.hcsservices.org/wp-content/uploads/2024/01/2024-CE-Brochure-NEW-ROUTE-Jan2024.pdf>. Use the bike rack. |
+| Sullivan County Transportation (Southwestern Community Services) | `https://rapid.nationalrtap.org/GTFSFileManagement/UserUploadFiles/11917/sct_agency.zip` | Yes: <https://www.scshelps.org/wp-content/uploads/2024/07/SCT-Customer-Code-of-Conduct-Final.pdf>. Use the bike rack, if the bus has one. |
+| Tri-County Transit (Tri-County Community Action Program) | `https://tricountytransit.org/GTFS/GTFS.zip` | Unclear: <https://tricountytransit.org/>. |
+| Boston Express (Boston Express Bus) | `https://rapid.nationalrtap.org/GTFSFileManagement/UserUploadFiles/11782/GTFS.zip` | Yes: <https://www.bostonexpressbus.com/faqs/>. Luggage bay, if there is room after the bags. |
+| Advance Transit | `https://data.trilliumtransit.com/gtfs/advancetransit-vt-us/advancetransit-vt-us.zip` | Yes: <https://advancetransit.com/riding-at/how-to-ride/special-assistance-and-bikes/>. Use the front bike rack; an e-bike rides powered off. |
+| Green Mountain Transit (Green Mountain Transit Authority) | `https://data.trilliumtransit.com/gtfs/ccta-vt-us/ccta-vt-us.zip` | Unclear: <https://www.ridegmt.com/>. |
+| The Bus (Rutland) (Marble Valley Regional Transit District) | `https://data.trilliumtransit.com/gtfs/thebus-vt-us/thebus-vt-us.zip` | Unclear: <https://thebus.com/>. |
+| Tri-Valley Transit | `https://data.trilliumtransit.com/gtfs/trivalleytransit-vt-us/trivalleytransit-vt-us.zip` | Yes: <https://www.trivalleytransit.org/riders-guide/>. Bike rack, or inside if there is room; no e-bikes. |
+| RCT (Rural Community Transportation) | `https://data.trilliumtransit.com/gtfs/ruralcommunity-vt-us/ruralcommunity-vt-us.zip` | Yes: <https://www.riderct.org/faqs/>. Use the bike rack; if full, ask the driver. |
+| MOOver (Southeast Vermont Transit) | `https://data.trilliumtransit.com/gtfs/sevt-vt-us/sevt-vt-us.zip` | Yes: <https://www.moover.com/moover-bike-racks-ready-for-summer/>. Use the bike rack; none on Wilmington buses in winter. |
+| Green Mountain Express (Green Mountain Community Network) | `https://data.trilliumtransit.com/gtfs/greenmtncn-vt-us/greenmtncn-vt-us.zip` | Unclear: <https://greenmountainexpress.com/>. |
+| CTfastrak (Connecticut Department of Transportation) | `https://www.cttransit.com/sites/default/files/gtfs/googlect_transit.zip` | Yes: <https://www.cttransit.com/how-ride/bikes-board>. Board at the rear bike-symbol door; strap it in the rack inside. |
+| CTtransit (Connecticut Department of Transportation) | `https://www.cttransit.com/sites/default/files/gtfs/googlect_transit.zip` | Yes: <https://www.cttransit.com/how-ride/bikes-board>. Front bike rack; bikes up to 55 lb (25 kg). |
+| Dutchess County Public Transit | `https://s3.amazonaws.com/etatransit.gtfs/dutchesscounty.etaspot.net/gtfs.zip` | Yes: <https://www.dutchessny.gov/Departments/Public-Transit/Bikes.htm>. Use the front bike rack; none inside. |
+| Newburgh Area Transit (Leprechaun Lines for Orange County) | `https://s3.amazonaws.com/datatools-511ny/public/TransitOrange_-_Newburgh_Area_Transit.zip` | Yes: <https://leprechaunlines.com/newburgh-area-transit-service/>. Use the bike rack. |
+| Middletown Area Transit | `https://s3.amazonaws.com/datatools-511ny/public/TransitOrange_-_Middletown_Area_Transit.zip` | Unclear: <https://www.ridetransitorange.com/middletown>. |
+| Newburgh-Beacon Bridge Shuttle (Leprechaun Lines for NYSDOT) | `https://s3.amazonaws.com/datatools-511ny/public/Newburgh-Beacon_Bridge_Shuttle.zip` | Unclear: <https://leprechaunlines.com/stewart-newburgh-beacon-shuttle/>. |
+| Town of Monroe Express Loop | `https://s3.amazonaws.com/datatools-511ny/public/TransitOrange_-_Town_of_Monroe.zip` | Unclear: <https://monroeny.org/>. |
+| Columbia County bus (Columbia County, New York) | `https://s3.amazonaws.com/datatools-511ny/public/Columbia_County_Public_Transit.zip` | Unclear: <https://publictransportation.columbiacountyny.com>. |
+| Greene County Transit | `https://s3.amazonaws.com/datatools-511ny/public/Greene_County_Transit.zip` | Unclear: <https://www.greenecountytransit.com/>. |
+
+**Upstate New York** (`upstate-new-york`, 44):
+
+| System | Feed | Bikes, from |
+| --- | --- | --- |
+| NFTA Metro Rail (Niagara Frontier Transportation Authority) | `https://metro.nfta.com/__googletransit/rail/google_transit.zip` | Yes: <https://metro.nfta.com/getting-around/guides/bikes-metro>. At most 2 bikes a car; no escalators. |
+| UCAT (Ulster County Area Transit) | `https://data.peaktransit.com/staticgtfs/72/gtfs.zip` | Yes: <https://ucat.ulstercountyny.gov/how-to-ride/>. Use the front bike rack; none over 55 lb (25 kg). |
+| Move Sullivan (Sullivan County) | `https://s3.amazonaws.com/datatools-511ny/public/Sullivan_County.zip` | Unclear: <https://www.sullivanny.gov/Departments/Transportation/MoveSullivan>. |
+| CDTA (Capital District Transportation Authority) | `https://www.cdta.org/schedules/google_transit.zip` | Yes: <https://www.cdta.org/bikeable-bus>. Use the front bike rack. |
+| Yankee Trails (Yankee Trails for Rensselaer County) | `https://s3.amazonaws.com/datatools-511ny/public/Rensselaer_County_Yankee_Trails.zip` | Unclear: <https://www.yankeetrails.com/>. |
+| Mechanicville Public Transit (City of Mechanicville) | `https://s3.amazonaws.com/datatools-511ny/public/City_of_Mechanicville_Public_Transit.zip` | Unclear: <https://www.mechanicvilleny.gov/publictransportationsystem>. |
+| SCPT (Schoharie County Public Transportation) | `https://s3.amazonaws.com/datatools-511ny/public/Schoharie_County_Public_Transit.zip` | Unclear: <https://ridescpt.com/>. |
+| Gloversville Transit (City of Gloversville) | `https://s3.amazonaws.com/datatools-511ny/public/Gloversville_Transit_System.zip` | Unclear: <https://cityofgloversvilleny.gov/>. |
+| Essex County Transit | `https://essexcountytransit.etch.app/api/exports/gtfs` | Unclear: <https://essexcountyny.gov/transportation/>. |
+| CCPT (Clinton County) | `https://s3.amazonaws.com/datatools-511ny/public/Clinton_County_Public_Transit.zip` | Unclear: <https://transit.clintoncountyny.gov/>. |
+| Franklin County bus | `https://s3.amazonaws.com/datatools-511ny/public/Franklin_County_Public_Transportation.zip` | Unclear: <https://www.franklincountyny.gov/departments/transportation/index.php>. |
+| St. Lawrence County bus | `https://passio3.com/stlawrence/passioTransit/gtfs/google_transit.zip` | Yes: <https://slcnypublictransit.com/>. Most buses have a bike rack; ask the driver. |
+| CitiBus (City of Watertown) | `https://passio3.com/watertown/passioTransit/gtfs/google_transit.zip` | Yes: <https://www.watertown-ny.gov/media/CitiBus/CitiBus%20Schedule%202026.pdf>. Use the bike rack. |
+| JCPT (Jefferson County Public Transit) | `https://feeds.gtfsfoundry.com/feeds/JCPT-NY-045/static.zip` | Unclear: <https://jeffcopublictransit.com/>. |
+| LCPT (Lewis County) | `https://s3.amazonaws.com/datatools-511ny/public/Lewis_County.zip` | Unclear: <https://lewiscountyny.gov/departments/public-transportation/>. |
+| Centro (Central New York Regional Transportation Authority) | `https://www.centro.org/CentroGTFS/CentroGTFS.zip` | Yes: <https://www.centro.org/faqs>. Use the front bike rack; none inside. |
+| Centro Utica, Rome and Cortland (Central New York Regional Transportation Authority) | `https://www.centro.org/CentroGTFS/CentroGTFS.zip` | Unclear: <https://www.centro.org/faqs>. |
+| OPT (Oswego County Opportunities) | `https://s3.amazonaws.com/etatransit.gtfs/oswego.etaspot.net/gtfs.zip` | Unclear: <https://www.oco.org/services/transportation/>. |
+| Madison Transit System (Madison County) | `https://s3.amazonaws.com/datatools-511ny/public/Madison_Transit_Services.zip` | Yes: <https://www.madisoncounty.ny.gov/370/Transportation>. Use the bike rack. |
+| Birnie Bus (Birnie Bus Service) | `https://s3.amazonaws.com/datatools-511ny/public/Birnie_Bus.zip` | Unclear: <https://birniebus.com/>. |
+| Otsego Express (Otsego County) | `https://s3.amazonaws.com/datatools-511ny/public/Otsego_Express_Public_Transit.zip` | Unclear: <https://www.otsegocounty.com/departments/otsego_express/index.php>. |
+| Oneonta Public Transit (City of Oneonta) | `https://s3.amazonaws.com/datatools-511ny/public/Oneonta_Public_Transportation.zip` | Unclear: <https://www.optrides.com/schedules/>. |
+| First Transit (Chenango) (Chenango County) | `https://s3.amazonaws.com/datatools-511ny/public/Chenango_First_Transit.zip` | Yes: <https://chenango-first-transit.webnode.page/rider-information/rider-guide/>. Outside rack only, where the bus has one. |
+| BC Transit (Broome County) | `https://broomecounty.connexionz.net/rtt/public/resource/gtfs.zip` | Yes: <https://broomecountyny.gov/transit/bikerack/>. Use the front bike rack; no e-bikes. |
+| TCAT (Tompkins Consolidated Area Transit) | `https://s3.amazonaws.com/tcat-gtfs/tcat-ny-us.zip` | Yes: <https://tcatbus.com/ride/bikes-on-buses/>. Use the front bike rack. |
+| C TRAN (Chemung County) | `https://passio3.com/chemung/passioTransit/gtfs/google_transit.zip` | Unclear: <https://ridectran.com/>. |
+| Schuyler County Transit | `https://s3.amazonaws.com/datatools-511ny/public/Schuyler_County_Transit.zip` | Unclear: <https://www.schuylercountytransit.org/>. |
+| CEATS (City of Corning) | `https://s3.amazonaws.com/datatools-511ny/public/Corning_Erwin_Area_Transit_System_CEATS.zip` | Unclear: <https://cityofcorningny.gov/>. |
+| Steuben County Transit | `https://s3.amazonaws.com/datatools-511ny/public/Steuben_County_Transit.zip` | Unclear: <https://ridesteuben.com/>. |
+| HAT (Hornell Area Transit (City of Hornell)) | `https://s3.amazonaws.com/datatools-511ny/public/Hornell_Area_Transit.zip` | Yes: <https://www.hatrides.com/rider-guide>. Use the bike rack; none inside. |
+| RTS (Rochester-Genesee Regional Transportation Authority) | `https://scheduledata.rgrta.com/google_transit.zip` | Yes: <https://www.myrts.com/Monroe/Enjoy-the-Ride-Guide/Bikes-and-Scooters>. Use the front bike rack. |
+| RTS Genesee (Rochester-Genesee Regional Transportation Authority) | `https://scheduledata.rgrta.com/Regionals/Genesee.zip` | Yes: <https://www.myrts.com/Genesee/Enjoy-the-Ride-Guide/Bike-and-Ride>. Use the front bike rack. |
+| RTS Livingston (Rochester-Genesee Regional Transportation Authority) | `https://scheduledata.rgrta.com/Regionals/Livingston.zip` | Yes: <https://www.myrts.com/Livingston/Enjoy-the-Ride-Guide/Bike-and-Ride>. Use the front bike rack. |
+| RTS Ontario (Rochester-Genesee Regional Transportation Authority) | `https://scheduledata.rgrta.com/Regionals/Ontario.zip` | Yes: <https://www.myrts.com/Ontario/Enjoy-the-Ride-Guide/Bike-and-Ride>. Some buses have a front bike rack; ask the driver. |
+| RTS Orleans (Rochester-Genesee Regional Transportation Authority) | `https://scheduledata.rgrta.com/Regionals/Orleans.zip` | Yes: <https://www.myrts.com/Orleans/Enjoy-the-Ride-Guide/Bike-and-Ride>. Use the front bike rack. |
+| RTS Seneca (Rochester-Genesee Regional Transportation Authority) | `https://scheduledata.rgrta.com/Regionals/Seneca.zip` | Yes: <https://www.myrts.com/Seneca/Enjoy-the-Ride-Guide/Bike-Ride>. Use the front bike rack. |
+| RTS Wayne (Rochester-Genesee Regional Transportation Authority) | `https://scheduledata.rgrta.com/Regionals/Wayne.zip` | Yes: <https://www.myrts.com/Wayne/Enjoy-the-Ride-Guide/Bike-and-Ride>. Use the front bike rack. |
+| RTS Wyoming (Rochester-Genesee Regional Transportation Authority) | `https://scheduledata.rgrta.com/Regionals/Wyoming.zip` | Unclear: <https://www.myrts.com/Wyoming/Enjoy-the-Ride-Guide>. |
+| NFTA Metro Bus (Niagara Frontier Transportation Authority) | `https://metro.nfta.com/__googletransit/google_transit.zip` | Yes: <https://metro.nfta.com/getting-around/guides/bikes-metro>. Use the front bike rack. |
+| Connect Niagara (Niagara County) | `https://s3.amazonaws.com/datatools-511ny/public/Niagara_County.zip` | Unclear: <https://www.niagaracounty.gov/government/county_information/public_transportation_schedule.php>. |
+| Seneca Transit System (Seneca Nation of Indians) | `https://passio3.com/senecanation/passioTransit/gtfs/google_transit.zip` | Yes: <https://senecatransit.com/ride-nice-policy/>. Outside rack only; none inside. |
+| OATS (City of Olean) | `https://s3.amazonaws.com/datatools-511ny/public/Olean_Area_Transit_System.zip` | Unclear: <https://cityofolean.gov/departments/community-development/olean-area-transit-system>. |
+| Access Allegany (Allegany County) | `https://s3.amazonaws.com/datatools-511ny/public/Access_Allegany.zip` | Yes: <https://www.accessallegany.com/fares-passes>. Use the bike rack. |
+| CHQ Transit (Chautauqua County) | `https://s3.amazonaws.com/datatools-511ny/public/CARTS_Chautauqua_Area_Regional_Transit_System_-_City_Routes.zip` | Yes: <https://chautauquacountyny.gov/carts/Learn>. Bike racks from May to October only. |
+
+- **Licenses the owner accepted**, 2026-12-31 ("Accept all three"): the MassDOT Developers License Agreement
+  (<https://www.mass.gov/doc/developers-license-agreement-11132009/download>; the MBTA and most of Massachusetts, whose
+  credits name MassDOT), CTtransit's (<https://www.cttransit.com/about/developers/terms-of-use>; CTtransit, CTfastrak,
+  the Hartford Line and Shore Line East) and PVTA's (<https://www.pvta.com/bus_service/real_time_data.php>). The last two
+  ask for indemnity; PVTA and MassDOT ask for credit. None of their logos is used.
+- **Other terms.** The MTA's are above. CDTA asks to be clearly credited, and it and NFTA bar their trademarks.
+  The other feeds' terms were not read one by one.
+- **Also accepted by the owner 2026-12-31** ("Accept both"): the Pocono Pony's terms (<https://www.gomcta.com/developerapi.php>) and New York
+  State's open data terms (<https://data.ny.gov/download/77gx-ii52/application/pdf>), which ask for indemnity too. The state's may cover
+  the timetables fetched from its 511NY copies.
+- **NICE Bus is saved by hand.** Its page, <https://www.nicebus.com/opendata>, says a download accepts its terms, and the
+  file's address changes (docs/OPERATIONS.md, "Files saved by hand").
+- **The two light rails in northern New Jersey** come from NJ TRANSIT's rail file, already saved by hand, with no live times.
+- **Bike hours.** LIRR, Metro-North, PATH, Staten Island Railway, the MBTA's Red, Orange and Blue Lines and NJ TRANSIT's two light
+  rails bar bikes by hour, most by direction: `bike.bans`. The MBTA's commuter rail marks each train in its feed.
+  Left unwritten: limits of a number of bikes a car, and trains barred by name (five of LIRR's in summer). On the
+  holidays NJ TRANSIT's page names under its trains, the light rails' ban stays on three it may not apply to.
+- **Shore Line East** is cut from Amtrak's zip, the one CTtransit's page links, by route: one weekday train filed under another
+  agency's route (9638, 5:02 pm from New Haven) is missing. Amtrak's terms for it were not found.
+- **Colors** are the feeds' or the agency's page's, but for the Hartford Line (ours).
+- **Dates that run out.** About ten files ended by 2027-01-02, most of them New York State's copies. The addresses serve
+  whatever is current, and until then those systems are left out of plans. Seastreak's ended 2026-12-30.
+- **The Staten Island Ferry's zip** holds its files in a folder; the build and the fetch read it.
+- **RIPTA's** site certificate expired 2026-12-31: its timetable cannot be fetched until it is renewed.
+- **Live times** (GTFS-realtime). Each answered on 2026-12-31 or 2026-12-24 and its ids were compared with the timetable. River Valley
+  Transit in Connecticut matched half its stops, and some feeds were empty on the holiday evening. BusTime's route ids are
+  still to be compared on the server, with the key.
+  - LANTA: `https://realtimelanta.availtec.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate`
+  - CATA (State College): `https://realtime.catabus.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate`
+  - River Valley Transit: `https://my.ridervt.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate`
+  - BeST Transit: `https://best.rideralerts.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate`
+  - COLTS: `https://coltsivl.availtec.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate`
+  - LCTA: `https://realtimelctabus.availtec.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate`
+  - Hazleton Public Transit: `https://realtimehpts.availtec.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate`
+  - Pocono Pony: `https://ponytracker.availtec.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate`
+  - STS (Schuylkill): `https://sts.rideralerts.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate`
+  - TAWC: `https://tawc.rideralerts.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate`
+  - New York City Subway: `https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs`, `https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-ace`, `https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-bdfm`, `https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-g`, `https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-jz`, `https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-nqrw`, `https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-l`
+  - Staten Island Railway: `https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-si`
+  - Long Island Rail Road: `https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/lirr%2Fgtfs-lirr`
+  - Metro-North Railroad: `https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/mnr%2Fgtfs-mnr`
+  - NYC Ferry: `https://nycferry.connexionz.net/rtt/public/utility/gtfsrealtime.aspx/tripupdate`
+  - NY Waterway: `https://nywaterway.connexionz.net/rtt/public/utility/gtfsrealtime.aspx/tripupdate2`
+  - MTA Bronx buses: `https://gtfsrt.prod.obanyc.com/tripUpdates`; key `MTA_BUS_API_KEY`
+  - Downtown Connection: `https://passio3.com/downtownny/passioTransit/gtfs/realtime/tripUpdates`
+  - Suffolk County Transit: `https://tracksctbus.org/gtfs-rt/tripupdates`
+  - Somerset County shuttles: `https://passio3.com/somerset/passioTransit/gtfs/realtime/tripUpdates`
+  - West Orange Jitney: `https://passio3.com/westorange/passioTransit/gtfs/realtime/tripUpdates`
+  - Bee-Line: `https://westchester.gmv.com/gtfsrtapi/api/tripupdates`
+  - MBTA subway: `https://cdn.mbta.com/realtime/TripUpdates.pb`
+  - BAT: `https://passio3.com/brockton/passioTransit/gtfs/realtime/tripUpdates`
+  - EZRide: `https://passio3.com/charlesriver/passioTransit/gtfs/realtime/tripUpdates`
+  - GATRA: `https://gtfsrt.gatra.cadavl.com/ProfilGtfsRt2_0RSProducer-GATRA/TripUpdate.pb`
+  - Lexpress: `https://passio3.com/lexpress/passioTransit/gtfs/realtime/tripUpdates`
+  - Longwood M2 shuttle: `https://passio3.com/longwoodcollective/passioTransit/gtfs/realtime/tripUpdates`
+  - LRTA: `https://gtfsrt.lrta.cadavl.com/ProfilGtfsRt2_0RSProducer-LRTA/TripUpdate.pb`
+  - MeVa: `https://meva.syncromatics.com/gtfs-rt/tripupdates`
+  - SRTA: `https://bustime.srtabus.com/gtfsrt/trips`
+  - WRTA: `https://gtfsrt.wrta.cadavl.com/ProfilGtfsRt2_0RSProducer-WRTA/TripUpdate.pb`
+  - Norwalk Transit: `https://mystop.norwalktransit.com/InfoPoint/gtfs-realtime.ashx?type=tripupdate`
+  - HARTransit: `https://passio3.com/hart/passioTransit/gtfs/realtime/tripUpdates`
+  - River Valley Transit (Connecticut): `https://passio3.com/9town/passioTransit/gtfs/realtime/tripUpdates`
+  - WRTD: `https://passio3.com/uconn/passioTransit/gtfs/realtime/tripUpdates`
+  - Greater Portland Metro: `https://gtfsrt.gptd.cadavl.com/ProfilGtfsRt2_0RSProducer-GPTD/TripUpdate.pb`
+  - citylink (Lewiston-Auburn): `https://passio3.com/avcog/passioTransit/gtfs/realtime/tripUpdates`
+  - Community Connector (Bangor): `https://passio3.com/bangor/passioTransit/gtfs/realtime/tripUpdates`
+  - COAST: `https://passio3.com/COAST/passioTransit/gtfs/realtime/tripUpdates`
+  - CTfastrak: `https://cttprdtmgtfs.ctttrpcloud.com/TMGTFSRealTimeWebService/TripUpdate/TripUpdates.pb`
+  - UCAT: `https://data.peaktransit.com/gtfsrt/72/TripUpdate.pb`
+  - St. Lawrence County bus: `https://passio3.com/stlawrence/passioTransit/gtfs/realtime/tripUpdates`
+  - CitiBus: `https://passio3.com/watertown/passioTransit/gtfs/realtime/tripUpdates`
+  - BC Transit: `https://broomecounty.connexionz.net/rtt/public/utility/gtfsrealtime.aspx/tripupdate`
+  - TCAT: `https://realtimetcatbus.availtec.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate`
+  - C TRAN: `https://passio3.com/chemung/passioTransit/gtfs/realtime/tripUpdates`
+  - Seneca Transit System: `https://passio3.com/senecanation/passioTransit/gtfs/realtime/tripUpdates`
+- **Left out:** systems that need a reservation or a boxed bike (Trailways of New York, AMC's shuttle), are for members only,
+  have no feed or one that has ended (most of Maine's island ferries, Cross Sound, Bridgeport-Port Jefferson), or whose terms were not
+  accepted (Western Maine). Academy, Lakeland, Warren County and Skylands Ride are on NJ TRANSIT's file host and wait for
+  the owner to save them. Every one, with why, is kept with the owner's project files.
 
 ### Metro's typical timetable (until WMATA's rail GTFS is built)
 
@@ -3080,7 +3573,7 @@ jurisdiction's own page that links it:
   Customer Care (roads.maryland.gov, "Contact Us").
 
 Pennsylvania to Maine (five areas; the first on with v0.53.0, the rest off until built): eight more states and 96 places, the largest
-first, each linked in `frontend/src/lib/report311Sites.ts` and read 2026-12-24. NJDOT, MassDOT,
+first, and 118 more towns since, each linked in `frontend/src/lib/report311Sites.ts` and read 2026-12-24. NJDOT, MassDOT,
 NHDOT, Hartford, Syracuse and Buffalo refuse automated reading (403), so their pages were not opened; they and their
 numbers are from a web search of 2026-12: open them by hand before their area goes on. On
 2026-12-27, 41 more towns of over 20,000 people in Pennsylvania and South Jersey were added, each
@@ -3090,6 +3583,17 @@ Monroe (Gloucester County) and Mount Laurel, with Mercer, Atlantic, Cumberland a
 in Pennsylvania Lower Merion, Upper Merion, Falls, Radnor, Tredyffrin, Susquehanna, Horsham, Silver
 Spring and Springfield (Montgomery County). The
 SeeClickFix portals were not opened either: each address is the one the city's own site links.
+On 2027-01-01, for the next map, 77 more were added, each page answering that day (21 in New Jersey, 10 in
+New York, 23 in Massachusetts, 8 in Connecticut, 5 each in Rhode Island and New Hampshire, 3 in Vermont, 1 in
+Maine, and Ferguson Township, Pennsylvania), and the four areas' older links were opened again. NJDOT's,
+Hartford's and Syracuse's opened this time, through a web reader. Still for a person to open, as they
+refuse automated reading: MassDOT, NHDOT, MaineDOT and Buffalo; and Hoboken's, whose portal page is
+gone (404), so its entry is the city's home page until someone finds the new one. Altoona's pothole
+form now leads to its Public Works page. Not added, as their sites refused: in New Jersey Newark,
+Hamilton (Mercer County), New Brunswick, Montclair and Teaneck; in New York Yonkers, Rochester, Brookhaven,
+Binghamton, Greenburgh and East Hampton; in New England Newton, New Bedford, Medford, Brookline,
+Arlington, Waltham, New Haven, Stamford, New Britain, West Hartford, Manchester CT, Woonsocket,
+Rochester NH, Scarborough and Saco; in Pennsylvania South Whitehall and Upper Macungie.
 Everywhere else goes to the state's page.
 
 Which applies to a spot: inside DC from DC's boundary (core/geodata/dc-boundary.geojson); elsewhere
@@ -3128,12 +3632,12 @@ boundaries; core/report_log.py).
 - Credit: none; nothing is read from these sites. They are pages the map links to,
   named in text only (trademarks; OWNER-DECISIONS 441), each opened in a new tab with no
   opener or referrer, and only when the rider follows the link (441c).
-- **Google Street View** (OWNER-DECISIONS 441): the road panel's "Street View" button
-  is Google's public Maps URL,
+- **Google Street View** (OWNER-DECISIONS 441): the "Street View" button on the road panel
+  and the junction cards is Google's public Maps URL,
   `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=LAT,LON`
   (<https://developers.google.com/maps/documentation/urls/get-started>). No Google code,
   key or request is in the app; the spot is sent to Google only if the rider follows the
-  link, which the panel says beside it.
+  link, which the button's description says, and the road panel's More in view.
 - **OpenStreetMap's editor** (OWNER-DECISIONS 441m): the road panel's "Edit in OSM" button
   is `https://www.openstreetmap.org/edit?way=<id>`, the way the panel describes. Editing
   needs the rider's own OpenStreetMap account; the panel says not to copy from Google

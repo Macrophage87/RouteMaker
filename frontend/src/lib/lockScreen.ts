@@ -17,9 +17,10 @@ import type { RouteResponse } from "./api.ts";
 import { abbreviateStreet } from "./course.ts";
 import type { CueArrow } from "./cueArrow.ts";
 import { creditLine } from "./course.ts";
-import { cueRows, summaryLine, type CueRow } from "./cueSheetPdf.ts";
+import { cueRows, cuesSaid, summaryLine, type CueRow } from "./cueSheetPdf.ts";
 import { CREATOR } from "./gpx.ts";
 import { markerFigure } from "./format.ts";
+import { tEs } from "./i18n.ts";
 import { metricFirst } from "./units.ts";
 import { exportFileName, exportName } from "./gpxText.ts";
 
@@ -124,13 +125,14 @@ function rowLines(row: CueRow, sinceM: number, measure: Measure): { lines: LockL
   // right-aligned at the row's top; the big figure on the left is the distance from the cue before.
   const total = [
     { text: `${markerFigure(row.atM)} ${metricFirst() ? "km" : "mi"}`, px: PX.total, weight: 700 as const },
-    { text: "total", px: PX.unit, weight: 400 as const },
+    { text: tEs("total"), px: PX.unit, weight: 400 as const },
   ];
   let ty = PAD;
   for (const t of total) {
     ty += Math.round(t.px * 1.15);
     lines.push({ ...t, x: LOCK_WIDTH - SIDE - Math.ceil(measure(t.text, t.px, t.weight)), y: ty - Math.round(t.px * 0.2) });
   }
+  const stopNumber = row.arrow.kind === "stop" && row.arrow.number != null ? tEs("Stop {number}", { number: row.arrow.number }) : "";
   const bottoms = [
     column(SIDE, COLUMNS.miles, [
       { text: markerFigure(row.atM - sinceM), px: PX.miles, weight: 700, whole: true },
@@ -141,7 +143,7 @@ function rowLines(row: CueRow, sinceM: number, measure: Measure): { lines: LockL
       { text: row.turn, px: PX.turn, weight: 700 },
       ...(row.reason ? [{ text: row.reason, px: PX.reason, weight: 400 as const }] : []),
       // A named stop says its number too ("make sure stops are listed", the owner, 2026-11-10).
-      ...(row.arrow.kind === "stop" && row.arrow.number != null && row.turn !== `Stop ${row.arrow.number}` ? [{ text: `Stop ${row.arrow.number}`, px: PX.reason, weight: 400 as const }] : []),
+      ...(stopNumber && row.turn !== stopNumber ? [{ text: stopNumber, px: PX.reason, weight: 400 as const }] : []),
       ...(row.road ? [{ text: row.own ? row.road : abbreviateStreet(row.road), px: PX.road, weight: 400 as const }] : []),
       ...(row.then ? [{ text: row.then, px: PX.then, weight: 700 as const }] : []),
     ]),
@@ -165,6 +167,9 @@ function block(texts: string[], px: number, weight: Weight, top: number, measure
   return { lines, bottom: y };
 }
 
+/** "Part 2 of 3". */
+const partMark = (n: number, count: number): string => tEs("Part {n} of {count}", { n, count });
+
 /** The images for the route: as many as its cues need, then the credits' own, each with its lines placed. */
 export function lockScreenLayout(route: LockRoute, measure: Measure, vias: readonly number[] = [], names: ReadonlyMap<number, string> = new Map()): LockPage[] {
   const cues = cueRows(route, "strip", vias, names);
@@ -172,8 +177,8 @@ export function lockScreenLayout(route: LockRoute, measure: Measure, vias: reado
   // The credits on the last image only, a source to a line (the owner, 2026-11-10: "Have credits on the final image in
   // the set, own set of lines"); the cues' images carry none.
   const credits = (full: boolean, px: number = PX.credit) => {
-    const sources = route.attribution?.length ? ["Route data:", ...route.attribution] : [creditLine([])];
-    const lines = full ? [...sources, `Planned with ${CREATOR}.`].flatMap((t) => wrapPx(t, px, 400, LOCK_WIDTH - 2 * SIDE, measure)) : [];
+    const sources = route.attribution?.length ? [tEs("Route data:"), ...route.attribution] : [creditLine([])];
+    const lines = full ? [...sources, tEs("Planned with {app}.", { app: CREATOR })].flatMap((t) => wrapPx(t, px, 400, LOCK_WIDTH - 2 * SIDE, measure)) : [];
     return { lines, px, top: LOCK_HEIGHT - CLEAR_BOTTOM - 16 - lines.length * Math.round(px * 1.25) };
   };
   const bare = credits(false);
@@ -186,7 +191,7 @@ export function lockScreenLayout(route: LockRoute, measure: Measure, vias: reado
   };
   // Smaller type where a long list would not fit under the header (never seen: a route has a few sources).
   const roomy = credits(true);
-  const full = roomy.top >= head("Part 88 of 88").bottom + 24 ? roomy : credits(true, PX.unit);
+  const full = roomy.top >= head(partMark(88, 88)).bottom + 24 ? roomy : credits(true, PX.unit);
   // Rows by height onto images, a new image where the next row would run into the bottom band.
   const paginate = (indices: readonly number[], cueTop: number, creditTop: number) => {
     const pages: number[][] = [[]];
@@ -220,11 +225,11 @@ export function lockScreenLayout(route: LockRoute, measure: Measure, vias: reado
   // wouldn't fit on the final page with the routes, let it go on an additional one ... or just make that the
   // default, so they are readable").
   const all = rows.map((_, i) => i);
-  const partTop = head("Part 88 of 88").bottom + 24;
+  const partTop = head(partMark(88, 88)).bottom + 24;
   const cueGroups = paginate(all, partTop, bare.top).length === 1 ? [all] : legs(partTop);
   const groups = [...cueGroups, []];
   return groups.map((group, p) => {
-    const part = groups.length > 1 ? `Part ${p + 1} of ${groups.length}` : null;
+    const part = groups.length > 1 ? partMark(p + 1, groups.length) : null;
     const header = head(part);
     const lines: LockLine[] = [...header.lines];
     const cueTop = header.bottom + 24;
@@ -252,30 +257,29 @@ export function lockScreenFileNames(route: Pick<RouteResponse, "preset" | "dista
   return count === 1 ? [`${base}.png`] : Array.from({ length: count }, (_, i) => `${base}-${i + 1}-of-${count}.png`);
 }
 
-const cuesWord = (cues: number) => `${cues} ${cues === 1 ? "cue" : "cues"}`;
-
 /** The one image's line, for the GPX section's status region. */
 export function lockScreenLine(pages: readonly Pick<LockPage, "cues">[]): string {
-  return `Cue sheet image: ${cuesWord(pages.reduce((n, p) => n + p.cues, 0))}.`;
+  return tEs("Cue sheet image: {cues}.", { cues: cuesSaid(pages.reduce((n, p) => n + p.cues, 0)) });
 }
 
 /** The download button's words while parts are left to save: "Download part 2 of 6". */
 export function lockPartButton(next: number, count: number): string {
-  return `Download part ${next + 1} of ${count}`;
+  return tEs("Download part {n} of {count}", { n: next + 1, count });
 }
 
 /** Several images sent to the phone's share sheet together. */
 export function lockSharedLine(count: number, cues: number): string {
-  return `Cue sheet: ${cuesWord(cues)} on ${count} images, sent together.`;
+  return tEs("Cue sheet: {cues} on {count} images, sent together.", { cues: cuesSaid(cues), count });
 }
 
 /** One part saved, said only once it is: what is left and the button that saves it. */
 export function lockPartLine(saved: number, count: number, cues: number): string {
-  const head = `Cue sheet: part ${saved} of ${count} saved (${cuesWord(cues)}).`;
-  return saved < count ? `${head} Next: ${lockPartButton(saved, count)}.` : `Cue sheet: all ${count} parts saved.`;
+  return saved < count
+    ? tEs("Cue sheet: part {n} of {count} saved ({cues}). Next: {button}.", { n: saved, count, cues: cuesSaid(cues), button: lockPartButton(saved, count) })
+    : tEs("Cue sheet: all {count} parts saved.", { count });
 }
 
 /** The share sheet closed without sending: nothing saved, and how to save them one at a time instead. */
 export function lockCancelledLine(count: number): string {
-  return `Not saved: sharing canceled. Press ${lockPartButton(0, count)}.`;
+  return tEs("Not saved: sharing canceled. Press {button}.", { button: lockPartButton(0, count) });
 }

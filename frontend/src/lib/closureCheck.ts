@@ -17,7 +17,7 @@
 import { haversineM, type LonLat } from "./geo.ts";
 import type { ClosureNotice } from "./closureMap.ts";
 import type { When } from "./dials.ts";
-import { t } from "./i18n.ts";
+import { language, t, tEs } from "./i18n.ts";
 import { unitsFirstDeep } from "./format.ts";
 
 /** One closure the line runs along, as the API answers it. */
@@ -36,6 +36,7 @@ export interface Closure {
   // card's words (lib/closureMap.ts) and whether, on a later ride, one with no end "may still apply".
   may_still_apply?: boolean;
   title?: string;
+  title_lang?: "en" | null;
   source_name?: string;
   url?: string | null;
   when_text?: string;
@@ -112,6 +113,7 @@ export async function checkClosures(
         ...(at.startAt ? { depart_at: at.startAt } : {}),
         ...(at.bypass?.length ? { bypass: at.bypass } : {}),
         ...(at.nowOnly ? { now_only: true } : {}),
+        ...(language() === "es" ? { lang: "es" } : {}),
       }),
     });
     if (!response.ok) return null;
@@ -237,10 +239,10 @@ export function spliceDetours<V extends readonly number[]>(full: readonly V[], s
 
 /** Said once a reroute is done (the line is not drawn anew until then). `busy`: some were not answered, so not "no way". */
 export function reroutedSaid(count: number, failed: number, busy = false): string {
-  if (failed && busy) return failed === count ? "Planner busy. Route unchanged. Try again soon." : `Rerouted around ${count - failed} of ${count} closures. Planner busy for the rest.`;
-  if (failed === count) return "No way round the closures was found. Route unchanged.";
   const done = count - failed;
-  return failed
-    ? `Rerouted around ${done} of ${count} closures. No way round the rest was found.`
-    : `Rerouted around ${count === 1 ? "the closure" : `the ${count} closures`}. The rest is unchanged.`;
+  if (failed && busy)
+    return done ? tEs("Rerouted around {done} of {count} closures. Planner busy for the rest.", { done, count }) : tEs("Planner busy. Route unchanged. Try again soon.");
+  if (!done) return tEs("No way round the closures was found. Route unchanged.");
+  if (failed) return tEs("Rerouted around {done} of {count} closures. No way round the rest was found.", { done, count });
+  return count === 1 ? tEs("Rerouted around the closure. The rest is unchanged.") : tEs("Rerouted around the {count} closures. The rest is unchanged.", { count });
 }

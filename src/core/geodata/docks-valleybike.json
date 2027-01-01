@@ -1,0 +1,419 @@
+{
+ "source": "the operator's own site (docs/SOURCES.md), by scripts/build_bikeshare_docks.py",
+ "stations": [
+  {
+   "station_id": "valleybike--72.50149-42.37270",
+   "name": "South East Street",
+   "lon": -72.50149,
+   "lat": 42.3727
+  },
+  {
+   "station_id": "valleybike--72.51965-42.38017",
+   "name": "Kendrick Park",
+   "lon": -72.51965,
+   "lat": 42.38017
+  },
+  {
+   "station_id": "valleybike--72.51976-42.34115",
+   "name": "West St & Pomeroy Ln",
+   "lon": -72.51976,
+   "lat": 42.34115
+  },
+  {
+   "station_id": "valleybike--72.52161-42.39710",
+   "name": "UMass Sylvan Residential Area",
+   "lon": -72.52161,
+   "lat": 42.3971
+  },
+  {
+   "station_id": "valleybike--72.52549-42.39140",
+   "name": "UMass ILC",
+   "lon": -72.52549,
+   "lat": 42.3914
+  },
+  {
+   "station_id": "valleybike--72.52601-42.39362",
+   "name": "UMass Knowlton",
+   "lon": -72.52601,
+   "lat": 42.39362
+  },
+  {
+   "station_id": "valleybike--72.52625-42.35150",
+   "name": "East Hadley Road",
+   "lon": -72.52625,
+   "lat": 42.3515
+  },
+  {
+   "station_id": "valleybike--72.52680-42.38731",
+   "name": "UMass Haigis Mall",
+   "lon": -72.5268,
+   "lat": 42.38731
+  },
+  {
+   "station_id": "valleybike--72.52945-42.40355",
+   "name": "North Pleasant Street",
+   "lon": -72.52945,
+   "lat": 42.40355
+  },
+  {
+   "station_id": "valleybike--72.53104-42.38491",
+   "name": "UMass Southwest",
+   "lon": -72.53104,
+   "lat": 42.38491
+  },
+  {
+   "station_id": "valleybike--72.53330-42.36823",
+   "name": "University Drive",
+   "lon": -72.5333,
+   "lat": 42.36823
+  },
+  {
+   "station_id": "valleybike--72.55773-42.11360",
+   "name": "American International College",
+   "lon": -72.55773,
+   "lat": 42.1136
+  },
+  {
+   "station_id": "valleybike--72.56627-42.11049",
+   "name": "Mason Square Library",
+   "lon": -72.56627,
+   "lat": 42.11049
+  },
+  {
+   "station_id": "valleybike--72.57509-42.25908",
+   "name": "Mount Holyoke College Station",
+   "lon": -72.57509,
+   "lat": 42.25908
+  },
+  {
+   "station_id": "valleybike--72.57674-42.09044",
+   "name": "Locust St & Belmont Ave",
+   "lon": -72.57674,
+   "lat": 42.09044
+  },
+  {
+   "station_id": "valleybike--72.57828-42.10894",
+   "name": "STCC - Springfield Armory",
+   "lon": -72.57828,
+   "lat": 42.10894
+  },
+  {
+   "station_id": "valleybike--72.58228-42.09726",
+   "name": "South End/Main Street",
+   "lon": -72.58228,
+   "lat": 42.09726
+  },
+  {
+   "station_id": "valleybike--72.58279-42.23704",
+   "name": "Woodlawn Plaza",
+   "lon": -72.58279,
+   "lat": 42.23704
+  },
+  {
+   "station_id": "valleybike--72.58426-42.15333",
+   "name": "Chicopee Falls",
+   "lon": -72.58426,
+   "lat": 42.15333
+  },
+  {
+   "station_id": "valleybike--72.58545-42.09495",
+   "name": "Basketball Hall of Fame",
+   "lon": -72.58545,
+   "lat": 42.09495
+  },
+  {
+   "station_id": "valleybike--72.58598-42.09909",
+   "name": "MGM Springfield",
+   "lon": -72.58598,
+   "lat": 42.09909
+  },
+  {
+   "station_id": "valleybike--72.58673-42.10340",
+   "name": "Pynchon Park/Museums",
+   "lon": -72.58673,
+   "lat": 42.1034
+  },
+  {
+   "station_id": "valleybike--72.58944-42.10088",
+   "name": "Court Square",
+   "lon": -72.58944,
+   "lat": 42.10088
+  },
+  {
+   "station_id": "valleybike--72.59396-42.11526",
+   "name": "Live Well Springfield Station",
+   "lon": -72.59396,
+   "lat": 42.11526
+  },
+  {
+   "station_id": "valleybike--72.59490-42.10648",
+   "name": "Frank B Murray St & Dwight St",
+   "lon": -72.5949,
+   "lat": 42.10648
+  },
+  {
+   "station_id": "valleybike--72.59873-42.20649",
+   "name": "Ely Court",
+   "lon": -72.59873,
+   "lat": 42.20649
+  },
+  {
+   "station_id": "valleybike--72.60287-42.20464",
+   "name": "Depot Square",
+   "lon": -72.60287,
+   "lat": 42.20464
+  },
+  {
+   "station_id": "valleybike--72.60384-42.19753",
+   "name": "South Holyoke",
+   "lon": -72.60384,
+   "lat": 42.19753
+  },
+  {
+   "station_id": "valleybike--72.60438-42.11900",
+   "name": "Baystate Health/Chestnut St",
+   "lon": -72.60438,
+   "lat": 42.119
+  },
+  {
+   "station_id": "valleybike--72.60548-42.09624",
+   "name": "West Springfield Memorial Avenue",
+   "lon": -72.60548,
+   "lat": 42.09624
+  },
+  {
+   "station_id": "valleybike--72.60602-42.20081",
+   "name": "El Corazon",
+   "lon": -72.60602,
+   "lat": 42.20081
+  },
+  {
+   "station_id": "valleybike--72.60636-42.14877",
+   "name": "Chicopee City Hall",
+   "lon": -72.60636,
+   "lat": 42.14877
+  },
+  {
+   "station_id": "valleybike--72.60840-42.20775",
+   "name": "Downtown",
+   "lon": -72.6084,
+   "lat": 42.20775
+  },
+  {
+   "station_id": "valleybike--72.60922-42.18547",
+   "name": "Rivers Park",
+   "lon": -72.60922,
+   "lat": 42.18547
+  },
+  {
+   "station_id": "valleybike--72.61044-42.12430",
+   "name": "Baystate Health/Main Street",
+   "lon": -72.61044,
+   "lat": 42.1243
+  },
+  {
+   "station_id": "valleybike--72.61202-42.20428",
+   "name": "Holyoke Medical Center Station",
+   "lon": -72.61202,
+   "lat": 42.20428
+  },
+  {
+   "station_id": "valleybike--72.61345-42.11641",
+   "name": "Kenefick Park",
+   "lon": -72.61345,
+   "lat": 42.11641
+  },
+  {
+   "station_id": "valleybike--72.61507-42.20754",
+   "name": "Peasants Park",
+   "lon": -72.61507,
+   "lat": 42.20754
+  },
+  {
+   "station_id": "valleybike--72.61984-42.20189",
+   "name": "Mackenzie Field",
+   "lon": -72.61984,
+   "lat": 42.20189
+  },
+  {
+   "station_id": "valleybike--72.62066-42.21088",
+   "name": "Pleasant Station",
+   "lon": -72.62066,
+   "lat": 42.21088
+  },
+  {
+   "station_id": "valleybike--72.62154-42.18939",
+   "name": "Springdale Park",
+   "lon": -72.62154,
+   "lat": 42.18939
+  },
+  {
+   "station_id": "valleybike--72.62177-42.10509",
+   "name": "West Springfield Library",
+   "lon": -72.62177,
+   "lat": 42.10509
+  },
+  {
+   "station_id": "valleybike--72.62722-42.31310",
+   "name": "Conz Street",
+   "lon": -72.62722,
+   "lat": 42.3131
+  },
+  {
+   "station_id": "valleybike--72.62732-42.31811",
+   "name": "Northampton Train Station",
+   "lon": -72.62732,
+   "lat": 42.31811
+  },
+  {
+   "station_id": "valleybike--72.63013-42.31946",
+   "name": "Main Street/Court House",
+   "lon": -72.63013,
+   "lat": 42.31946
+  },
+  {
+   "station_id": "valleybike--72.63093-42.19885",
+   "name": "The Pedlar Station/Crosier Field",
+   "lon": -72.63093,
+   "lat": 42.19885
+  },
+  {
+   "station_id": "valleybike--72.63329-42.31752",
+   "name": "Pulaski Park/Downtown",
+   "lon": -72.63329,
+   "lat": 42.31752
+  },
+  {
+   "station_id": "valleybike--72.63522-42.33329",
+   "name": "King Street",
+   "lon": -72.63522,
+   "lat": 42.33329
+  },
+  {
+   "station_id": "valleybike--72.63562-42.32823",
+   "name": "State St/Mass Central Rail",
+   "lon": -72.63562,
+   "lat": 42.32823
+  },
+  {
+   "station_id": "valleybike--72.63597-42.31676",
+   "name": "Forbes Library",
+   "lon": -72.63597,
+   "lat": 42.31676
+  },
+  {
+   "station_id": "valleybike--72.63810-42.31974",
+   "name": "John M Greene Hall/Smith College",
+   "lon": -72.6381,
+   "lat": 42.31974
+  },
+  {
+   "station_id": "valleybike--72.64252-42.33723",
+   "name": "Jackson Street",
+   "lon": -72.64252,
+   "lat": 42.33723
+  },
+  {
+   "station_id": "valleybike--72.64273-42.34051",
+   "name": "North King St",
+   "lon": -72.64273,
+   "lat": 42.34051
+  },
+  {
+   "station_id": "valleybike--72.64411-42.32856",
+   "name": "YMCA/Childs Park",
+   "lon": -72.64411,
+   "lat": 42.32856
+  },
+  {
+   "station_id": "valleybike--72.64746-42.31200",
+   "name": "Village Hill/State Hospital",
+   "lon": -72.64746,
+   "lat": 42.312
+  },
+  {
+   "station_id": "valleybike--72.64965-42.32509",
+   "name": "Northampton High School",
+   "lon": -72.64965,
+   "lat": 42.32509
+  },
+  {
+   "station_id": "valleybike--72.65223-42.27374",
+   "name": "Parsons Street",
+   "lon": -72.65223,
+   "lat": 42.27374
+  },
+  {
+   "station_id": "valleybike--72.65281-42.19523",
+   "name": "Holyoke Community College",
+   "lon": -72.65281,
+   "lat": 42.19523
+  },
+  {
+   "station_id": "valleybike--72.65323-42.33146",
+   "name": "Cooley Dickinson Health Care",
+   "lon": -72.65323,
+   "lat": 42.33146
+  },
+  {
+   "station_id": "valleybike--72.65884-42.27435",
+   "name": "Rail Trail @ Millside Park",
+   "lon": -72.65884,
+   "lat": 42.27435
+  },
+  {
+   "station_id": "valleybike--72.66403-42.32064",
+   "name": "BayState Village",
+   "lon": -72.66403,
+   "lat": 42.32064
+  },
+  {
+   "station_id": "valleybike--72.66787-42.33497",
+   "name": "Florence Center",
+   "lon": -72.66787,
+   "lat": 42.33497
+  },
+  {
+   "station_id": "valleybike--72.66932-42.26523",
+   "name": "City Hall",
+   "lon": -72.66932,
+   "lat": 42.26523
+  },
+  {
+   "station_id": "valleybike--72.67034-42.26711",
+   "name": "Rail Trail @ Union Street",
+   "lon": -72.67034,
+   "lat": 42.26711
+  },
+  {
+   "station_id": "valleybike--72.67393-42.33557",
+   "name": "Lilly Library",
+   "lon": -72.67393,
+   "lat": 42.33557
+  },
+  {
+   "station_id": "valleybike--72.70056-42.35330",
+   "name": "Leeds Village",
+   "lon": -72.70056,
+   "lat": 42.3533
+  },
+  {
+   "station_id": "valleybike--72.74721-42.11395",
+   "name": "E Silver St & Broad St",
+   "lon": -72.74721,
+   "lat": 42.11395
+  },
+  {
+   "station_id": "valleybike--72.74891-42.12216",
+   "name": "Elm St & Church St",
+   "lon": -72.74891,
+   "lat": 42.12216
+  },
+  {
+   "station_id": "valleybike--72.79328-42.12906",
+   "name": "Western Ave & Heritage Ln",
+   "lon": -72.79328,
+   "lat": 42.12906
+  }
+ ]
+}

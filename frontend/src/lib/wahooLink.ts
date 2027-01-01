@@ -8,6 +8,7 @@
 import { t } from "./i18n.ts";
 import { csrfFromCookie } from "./stressEditor.ts";
 import { FILES_PLUGIN, FIT_TYPE, canSendToGarmin, toBase64, type SendEnv } from "./sendToGarmin.ts";
+import { serverSaid } from "./serverSaid.ts";
 
 export const CONNECT_PATH = "/auth/wahoo/start";
 export const RETURN_PARAM = "wahoo";
@@ -132,7 +133,7 @@ export async function sendToWahoo(origin: string, route: WahooRoute, post: Fetch
   try {
     const response = await postJson(origin, "/api/me/wahoo/routes", route, post, cookie);
     const body = (await response.json().catch(() => ({}))) as { sent?: string; error?: string; code?: string };
-    const reason = typeof body.error === "string" ? body.error.trim() : "";
+    const reason = typeof body.error === "string" ? serverSaid(body.error.trim()) : "";
     if (response.ok) return { said: body.sent === "updated" ? ROUTE_UPDATED : ROUTE_ADDED };
     if (response.status === 409 && body.code === "not_connected") return { asFile: CONNECTION_ENDED };
     if ((response.status === 502 || response.status === 400) && reason) return { asFile: reason };

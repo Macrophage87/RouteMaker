@@ -361,11 +361,11 @@ second, skeptical review. County and state ratings are shown beside ours but nev
 <div class="more-body">
 <ul>
 <li>The raters are Claude, an AI model made by Anthropic. The road panel's Why line gives each rater's reasons.
-A road not yet rated takes the level the LTS tables give it <span class="cite">(<a href="#ref-1" aria-label="Source 1">1</a>, <a href="#ref-2" aria-label="Source 2">2</a>)</span>.</li>
+A road not yet rated takes the LTS tables' level <span class="cite">(<a href="#ref-1" aria-label="Source 1">1</a>, <a href="#ref-2" aria-label="Source 2">2</a>)</span>.</li>
 <li>Montgomery County's, DDOT's and Maryland SHA's ratings (<a href="/about/acknowledgements.html#data">sources</a>)
 are shown beside ours on the road panel, but never used as the level, and the raters don't see them. One
 exception: a road Maryland SHA rates 5 (bicycles prohibited) stays closed to bikes.</li>
-<li>Each night a rater looks again at up to 150 roads whose facts changed (our default, unmeasured), likeliest to change level first, and a second rater
+<li>Each night a rater looks at up to 150 roads (our default, unmeasured): bike lanes and side paths nobody has rated beside busy roads, and roads whose facts changed, likeliest to change level first. A second rater
 checks each answer. They are also shown what is along the road, such as a school or shops, which can explain a
 busy count. Where the two agree, the new level goes on the live map that night or the next, and into routes
 with the map's following update, and the change is logged. A road whose OpenStreetMap way was edited in the last 14 days waits, so a mistaken edit can be put
@@ -484,7 +484,7 @@ direction you are heading. Sharing a ride live from the app is end-to-end encryp
 <details class="more"><summary>More: While you ride</summary>
 <div class="more-body">
 <ul>
-<li><strong>Cues</strong>: the first about 27 seconds before a turn, the second about 10 seconds before, and "now" at
+<li><strong>Cues</strong>: the first about 27 seconds before a turn (40 for a left off a busy road), the second about 10 seconds before, and "now" at
 the turn. More: <a href="/about/routing.html#riding">while you ride</a>.</li>
 <li><strong>Live sharing</strong> (Share ride, Share live, Group Ride and Mass Ride): the link carries a 128-bit
 secret after the #, which a browser never sends to a server. Each phone derives an AES-GCM 256-bit key from it
@@ -526,19 +526,19 @@ in the repository <span class="cite">(<a href="#ref-4" aria-label="Source 4">4</
   <li id="ref-1">Mekuria, Furth and Nixon. <a href="https://transweb.sjsu.edu/sites/default/files/1005-low-stress-bicycling-network-connectivity.pdf">Low-Stress Bicycling and Network Connectivity</a> (Report 11-19, 2012). Mineta Transportation Institute.</li>
   <li id="ref-2">Peter G. Furth. <a href="https://peterfurth.sites.northeastern.edu/level-of-traffic-stress/">Level of Traffic Stress criteria</a> (version 2.0, 2017). Northeastern University. Also: <a href="https://bpb-us-e1.wpmucdn.com/sites.northeastern.edu/dist/e/618/files/2014/05/LTS-Tables-v2.2.pdf">LTS tables, version 2.2 (2022)</a>.</li>
   <li id="ref-3">Capital Bikeshare. <a href="https://capitalbikeshare.com/system-data">System trip history</a> (October 2025 to September 2026, 2026). Capital Bikeshare Data License Agreement; named as the source only, not an endorsement.</li>
-  <li id="ref-4">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.1/docs/SOURCES.md">Data sources, licenses and download records</a> (docs/SOURCES.md), <a href="https://github.com/Macrophage87/RouteMaker/tree/v0.55.1/docs/stress">docs/stress</a> (v0.55.1).</li>
-  <li id="ref-5">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.1/src/core/presets.py">Ride type settings</a> (src/core/presets.py), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.1/docs/stress/stress-number.md">cost figures, docs/stress/stress-number.md</a> (v0.55.1).</li>
-  <li id="ref-6">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.1/docs/stress/intersections.md">Junction costs</a> (docs/stress/intersections.md) (v0.55.1).</li>
-  <li id="ref-7">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.1/src/core/rerate_agent.py">The nightly re-rate agent</a> (src/core/rerate_agent.py) (v0.55.1).</li>
-  <li id="ref-8">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.1/src/core/closure_agent.py">Closure agent and its pages</a> (src/core/closure_agent.py) (v0.55.1).</li>
+  <li id="ref-4">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.56.0/docs/SOURCES.md">Data sources, licenses and download records</a> (docs/SOURCES.md), <a href="https://github.com/Macrophage87/RouteMaker/tree/v0.56.0/docs/stress">docs/stress</a> (v0.56.0).</li>
+  <li id="ref-5">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.56.0/src/core/presets.py">Ride type settings</a> (src/core/presets.py), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.56.0/docs/stress/stress-number.md">cost figures, docs/stress/stress-number.md</a> (v0.56.0).</li>
+  <li id="ref-6">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.56.0/docs/stress/intersections.md">Junction costs</a> (docs/stress/intersections.md) (v0.56.0).</li>
+  <li id="ref-7">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.56.0/src/core/rerate_agent.py">The nightly re-rate agent</a> (src/core/rerate_agent.py) (v0.56.0).</li>
+  <li id="ref-8">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.56.0/src/core/closure_agent.py">Closure agent and its pages</a> (src/core/closure_agent.py) (v0.56.0).</li>
   <li id="ref-9">U.S. Department of Transportation. <a href="https://github.com/usdot-jpo-ode/wzdx">Work Zone Data Exchange (WZDx) specification</a>. Maryland DOT State Highway Administration. <a href="https://filter.ritis.org/wzdx_v4.1/mdot.geojson">WZDx work zone feed</a> (v4.1). RITIS. CC0. Virginia Department of Transportation. <a href="https://smarterroads.vdot.virginia.gov/">SmarterRoads data portal</a>. SmarterRoads use agreement.</li>
-  <li id="ref-10">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.1/frontend/src/lib/rideSeal.ts">Ride link encryption</a> (frontend/src/lib/rideSeal.ts), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.1/src/core/ride_presence.py">server side, src/core/ride_presence.py</a> (v0.55.1).</li>
-  <li id="ref-11">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.1/src/core/signed_out_suggestions.py">Suggestions from anyone</a> (src/core/signed_out_suggestions.py) (v0.55.1).</li>
+  <li id="ref-10">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.56.0/frontend/src/lib/rideSeal.ts">Ride link encryption</a> (frontend/src/lib/rideSeal.ts), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.56.0/src/core/ride_presence.py">server side, src/core/ride_presence.py</a> (v0.56.0).</li>
+  <li id="ref-11">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.56.0/src/core/signed_out_suggestions.py">Suggestions from anyone</a> (src/core/signed_out_suggestions.py) (v0.56.0).</li>
 </ol>
 <p class="next">Next: <a href="/about/coverage.html">Where it works</a></p>
 </main>
 <footer>
-  <p>Part of RouteMaker's documentation. It describes version 0.55.1. The code is
+  <p>Part of RouteMaker's documentation. It describes version 0.56.0. The code is
   open source under the MIT license:
   <a href="https://github.com/Macrophage87/RouteMaker">github.com/Macrophage87/RouteMaker</a>.</p>
   <p><a href="/">Back to the map</a></p>

@@ -61,7 +61,7 @@ recorded in `assumed` (`stress.py:135-137`).
 | 6 | Paved shoulder 4 ft [1.2 m] or wider: the bike-lane table, never worse than no provision | `:936-990`, `:250` |
 | 7 | Volume, on single-lane roads with no provision. Up to 1,500 vehicles a day: one tier down (only to 35 mph, or when the speed was assumed). 8,000 or more: one tier up. Over 1,500 at 20 mph or less: LTS 1 becomes 2. An urban two-way floored road at LTS 4 drops to LTS 3 at 1,500 or less (same speed condition) | `:1023-1064`; thresholds `:298-301` |
 | 8 | Floors without a facility: trunk, primary and secondary at least LTS 3 (OWNER-DECISIONS 141); tertiary at least LTS 2 (176). A rideable shoulder is read as a lane instead | `:1080-1098`, `:302-307` |
-| 9 | Motor traffic restricted, with no count. `motor_vehicle=no`/`agricultural`/`forestry` (or `access=` the same with bicycles kept): at most LTS 1. `private`/`destination`/`permit`/`delivery`: at most LTS 2. One tier higher where posted over 30 mph. Never on a road open to buses (`bus` or `psv` `yes`/`designated`, `tags.open_to_buses`; FOLLOWUP-BUS-ROADS): buses are motor traffic, so such a road is rated by its class and speed, is not car-free and is not a path | `:1105-1115`, `:1159-1220` |
+| 9 | Motor traffic restricted, with no count. `motor_vehicle=no`/`agricultural`/`forestry` (or `access=` the same with bicycles kept): at most LTS 1. `private`/`destination`/`permit`/`delivery`: at most LTS 2. One tier higher where posted over 30 mph. Never on a road open to buses, trucks or taxis (`bus`, `psv`, `coach`, `tourist_bus`, `hgv`, `goods` or `taxi` `yes`/`designated`, `tags.open_to_commercial_traffic`; FOLLOWUP-BUS-ROADS): they are motor traffic, so such a road is rated by its class and speed, is not car-free and is not a path | `:1105-1115`, `:1159-1220` |
 | 10 | Rough surface (dirt, grass, `grade4`-`5`, very bad smoothness) floors LTS 1 to LTS 2. Gravel alone moves nothing | `:1130-1131`, `:1223-1237` |
 | 11 | Avoid: `trunk`/`trunk_link`/`primary`/`primary_link` tagged `expressway=yes` and *posted* 50 mph or more becomes tier 5 inside an urban area, and so does a `motorway`/`motorway_link` a bicycle is explicitly allowed on (review RL-6) and a `bicycle=use_sidepath` road with its side path mapped beside it (review RL-1; one whose side path is mapped on its own way keeps its Furth tier where that is a track serving both directions, since its one edge is that path: hunt 2, S1, 2026-11-08; where it is only a bicycle-open sidewalk, or a track on one side of a two-way road, the road is LTS 4.5, `USE_SIDEPATH_ON_ROAD_RULE`: the owner, round 3, 2026-11-08, "Make them LTS 4.5. They might be the only way there." Before, such a road was its bare Furth tier, LTS 4 at 40 mph. An agency's level replaces that 4.5 as it replaces any formula tier; a map rebuild is needed for it to reach the graph). A `use_sidepath` road with a painted lane (`lane` or `buffered_lane`, either side) is a mapping error and is rated as if the tag were not there (`facility.painted_lane_on_road`; the owner, round 3, 2026-11-08: "Bikes would be explicitly allowed"; which lanes count is Claude's default). Outside an urban area the same expressway is LTS 4.5 instead, high stress but often no way around it (`rural_expressway`; the owner, 2026-10-17). The Furth rule is kept in the rule text | `legal_but_avoid`, `rural_expressway`, `classify` |
 | 12 | Busy roads, from the count, on a two-way road with no provision (the Virginia review; the owner, 2026-10-31). In an urban area a road held at LTS 3 with no side path mapped beside it goes to LTS 3.5 from 12,000 vehicles a day and LTS 4 from 20,000. Outside an urban area a `primary` or `trunk` with one lane each way at LTS 4 goes to 4.5 from 18,000. (The two-lane street still at LTS 2 carrying 5,000 or more a day at LTS 2.5, and the narrow-road reading with a quiet count, are the owner's every-state rules of the same day, in `_classify`.) | `busy_road_steps` |
@@ -108,14 +108,9 @@ recorded in `assumed` (`stress.py:135-137`).
    (`facility.side_streets`, the same match that names it "path beside ...") and rated a
    flat LTS 1 takes a level from that street: 1.5 beside LTS 3 or 3.5, 2 beside LTS 4 or
    above (the street's busiest way that runs along at least 30% of the path,
-   `BESIDE_BUSY_ROAD_MIN_SHARE`). Then half a level more for every 20 points a mile of crossings along its run (its
-   ways along one street joined end to end, at least 0.1 mi [160 m]; each street, driveway or
-   service-road crossing scores the crossed way's own level, a slip lane 2 more, and a
-   crossing mapped as its own way scores the worst road it crosses: "it's not
-   always number of crossings, but also how bad they are"), and half a level more where the
-   way crosses a slip lane (a `*_link`; `facility.side_path_crossings`), with no cap of its
-   own but never past 4.5 ("no upper limit. There could be some really
-   terrible bike paths"). Our defaults, not measured. A named trail, a way an owner row set
+   `BESIDE_BUSY_ROAD_MIN_SHARE`). What the path crosses is not counted: junctions are rated on
+   their own (the owner, 2026-12-31). Our defaults, not measured. From v0.56.0 the trained path model's level then replaces this one
+   where no rater has read the path (`street_estimates.side_paths`, docs/stress/rating-model.md). A named trail, a way an owner row set
    and a way already above 1 are left alone; the junctions are still priced by the road's
    own traffic (`intersections.traffic_level`). It runs after step 6 and after the ridden
    sidewalks are raised (`raise_ridden_sidewalks`), so a way either of those already moved
@@ -124,7 +119,10 @@ recorded in `assumed` (`stress.py:135-137`).
    their tier (`lua/routemaker_remap.lua`).
 6. **Car-free for good** (`run.py:1484-`, called at `:2511`): a road closed to motor
    traffic outright, including by an approved `motor_vehicle=no` access row, becomes
-   LTS 1 and a path, unless a curated stress row set its tier. A road closed to cars
+   LTS 1 and a path, unless a curated stress row set its tier. A more specific tag that keeps
+   traffic on it wins: trucks or buses (`motor_vehicle=no` + `hgv=designated`, US 219 Truck at
+   Ridgway PA) or cars (`access=no` + `motor_vehicle=yes`, US 60 in Huntington WV;
+   `tags.open_to_cars`). A road closed to cars
    only at set times keeps its tier in the table. For a ride inside the closure it reads
    as tier 1 (`src/core/routing.py:377-382`; `stressStyle.js:664`) and is a path on the
    weekend graph (`run.py:1549-1550`).

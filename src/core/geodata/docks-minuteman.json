@@ -1,0 +1,29 @@
+{
+ "source": "Bureau of Transportation Statistics, Bikeshare Docked Stations (public domain), as of 2026-08, by scripts/build_bikeshare_docks.py",
+ "stations": [
+  {
+   "station_id": "bts-168-brook-street-bike-share",
+   "name": "Brook Street Bike Share",
+   "lon": -71.416564,
+   "lat": 42.493412
+  },
+  {
+   "station_id": "bts-168-concord-center-bike-share",
+   "name": "Concord Center Bike Share",
+   "lon": -71.350975,
+   "lat": 42.460249
+  },
+  {
+   "station_id": "bts-168-east-acton-bike-share",
+   "name": "East Acton Bike Share",
+   "lon": -71.413906,
+   "lat": 42.478047
+  },
+  {
+   "station_id": "bts-168-west-concord-bike-share",
+   "name": "West Concord Bike Share",
+   "lon": -71.393831,
+   "lat": 42.458214
+  }
+ ]
+}

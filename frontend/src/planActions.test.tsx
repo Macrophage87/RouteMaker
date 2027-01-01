@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { act } from "react";
 import { openApp, openPoints, plannedRoute, type Answer, type Page } from "./testSupport/openApp.ts";
-import { choose, click } from "./testSupport/render.ts";
+import { choose, click, nameOf } from "./testSupport/render.ts";
 
 const FOUR = "#p=-77.05000,38.90000;-77.04000,38.91000;-77.03000,38.90500;-77.02000,38.92000&preset=default&v=2";
 
@@ -179,6 +179,17 @@ test("Best order asks at the rider's own speed", async () => {
   assert.ok(bodies(page, "/api/stop-order")[0].cycling_speed_kmh > 0);
 });
 
+test("a speed kept for one ride type plans that ride type only", async () => {
+  const sent = async (type: string) => {
+    const page = await openApp({ mode: "plan", stored: { "routemaker.speeds": '{"cargo":8}' }, hash: FOUR.replace(/preset=[a-z-]+/, `preset=${type}`), answer: site() });
+    const body = await page.until(() => bodies(page, "/api/route")[0]);
+    assert.equal(body.preset, type);
+    return body.cycling_speed_kmh;
+  };
+  assert.equal(await sent("cargo"), 12.9);
+  assert.equal(await sent("road-bike"), undefined);
+});
+
 test("a RouteMaker file opened again has its stop's name and details; another app's description of a point is left out", async () => {
   const page = await openApp({ mode: "plan", answer: site() });
   const input = await page.until(() => page.container.querySelector<HTMLInputElement>('input[type="file"][accept*="gpx"]'));
@@ -221,4 +232,23 @@ test("a Group Ride changed after its link went out is asked about before it goes
   await share();
   assert.ok(!asked(), "another plan, whose link has not gone out");
   assert.equal(sent.length, 2);
+});
+
+test("an empty plan has Use my location beside its start box, at the top of a phone's sheet: pressed, it is the start", async (t) => {
+  const was = [Object.getOwnPropertyDescriptor(navigator, "geolocation"), Object.getOwnPropertyDescriptor(window, "isSecureContext")];
+  t.after(() => {
+    for (const [on, key, kept] of [[navigator, "geolocation", was[0]], [window, "isSecureContext", was[1]]] as const) {
+      if (kept) Object.defineProperty(on, key, kept);
+      else delete (on as any)[key];
+    }
+  });
+  const fix = { coords: { latitude: 38.9, longitude: -77.04, accuracy: 10 }, timestamp: Date.now() };
+  Object.defineProperty(navigator, "geolocation", { configurable: true, value: { getCurrentPosition: (found: (at: unknown) => void) => found(fix) } });
+  Object.defineProperty(window, "isSecureContext", { configurable: true, value: true });
+  const page = await openApp({ mode: "plan", answer: site() });
+  const beside = (await page.until(() => page.all("button", "Use my location")[0])).closest(".place-search-row")!;
+  assert.match(nameOf(beside.querySelector("input")!), /^Start and finish/);
+  await press(page, "Use my location");
+  await page.until(points);
+  assert.equal(page.all("button", "Start at current location").length, 0);
 });

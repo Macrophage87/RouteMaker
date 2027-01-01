@@ -8,6 +8,7 @@
 import { wholePercents, type StressMetres } from "./stressBar.ts";
 import type { StressSpan } from "./api.ts";
 import { FACILITIES, facilityColour, HIGH_STRESS_LANE_MIN_TIER } from "../stressStyle.js";
+import { tEs } from "./i18n.ts";
 
 export type FacilityKey = "path" | "protected" | "lane" | "none" | "unknown";
 export type FacilityMetres = Partial<Record<FacilityKey, number>>;
@@ -84,7 +85,7 @@ export function facilityRows(
 ): FacilityRow[] {
   const shown = facilityMetresShown(facility, spans, showHighStressLanes);
   if (!shown) return [];
-  const rows = FACILITY_CLASSES.map((row) => ({ ...row, metres: metresOf(shown, row.key) }));
+  const rows = FACILITY_CLASSES.map((row) => ({ ...row, label: tEs(row.label), hint: tEs(row.hint), metres: metresOf(shown, row.key) }));
   const total = rows.reduce((sum, row) => sum + row.metres, 0);
   const rated = total - rows[rows.length - 1].metres;
   if (!(total > 0) || !(rated > 0)) return [];

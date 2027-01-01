@@ -147,7 +147,7 @@ export const PAGE_NOTES: { list: readonly RouteNote[] } = { list: [] };
 /** What Ride says and shows for a note: "Caution: busy crossing, no light." or "Note: mural on the left." */
 export function noteRideText(note: Pick<RouteNote, "kind" | "text">): string {
   // The rider's own full stop is the template's; a question or an exclamation stays as written.
-  const words = note.text.replace(/[.。]+$/u, "");
+  const words = note.text.replace(/[.。۔]+$/u, "");
   const said = note.kind === "caution" ? t("Caution: {note}.", { note: words }) : t("Note: {note}.", { note: words });
-  return said.replace(/([!?！？])[.。।።]$/u, "$1");
+  return said.replace(/([!?！？])[.。।።۔]$/u, "$1");
 }

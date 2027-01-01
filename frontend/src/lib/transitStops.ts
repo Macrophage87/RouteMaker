@@ -35,6 +35,7 @@ import { OTHER_RAIL, OUTLINE, OUTLINE_DARK_MAP, rasterise, hexToRgb, nearPath, t
 import { darkMapOn } from "../stressStyle.js";
 import { t } from "./i18n.ts";
 import { SLOW_MS } from "./plannerOut.ts";
+import { serverSaid } from "./serverSaid.ts";
 
 export const STOPS_SOURCE = "transit-stops";
 export const [RAIL_STOPS, BUS_STOPS, STOP_NAMES, COMMUTER_STOPS, STREET_STOPS] = STOP_LAYERS;
@@ -118,7 +119,7 @@ export interface MapStop {
 export function systemLabel(stop: Pick<MapStop, "system" | "bike" | "rule">): string {
   if (stop.bike === "no") return `${stop.system} · ${t("No bikes")}`;
   if (stop.bike === "unclear") return `${stop.system} · ${t("Bike rule unclear")}`;
-  return stop.rule ? `${stop.system} · ${stop.rule.replace(/\.$/, "")}` : stop.system;
+  return stop.rule ? `${stop.system} · ${serverSaid(stop.rule).replace(/\.$/, "")}` : stop.system;
 }
 
 /** The colours of a station's diamond that are drawn: valid "#rrggbb" only, each once. */
