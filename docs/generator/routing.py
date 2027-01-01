@@ -144,12 +144,14 @@ the middle; Go takes the one route found {c("rm_routing")}.</li>
 ROUTE_TIME = f"""<h2 id="route-time">How a route's time is worked out</h2>
 <p>A route's time is the ride type's speed on flat, smooth road {c("valhalla_bicyclecost")} (11.2 mph [18 km/h] on Everyday), slowed for
 climbs and rough surfaces, plus the waits at junctions {c("valhalla")}. A whole ride usually averages slower. To use your own
-speed, set <strong>Riding speed</strong> (Ride settings, under Advanced).</p>
-<p><strong>Riding speed.</strong> From 6 to 30 mph [10 to 48 km/h]. Climbs still slow you and junction waits still
+speed, set <strong>Riding speed</strong> (under the ride type in Plan, or in Ride settings under Advanced).</p>
+<p><strong>Riding speed.</strong> From 6 to 30 mph [10 to 48 km/h]; until you move it, the ride type's own. It changes the
+route as well as its time. The faster you ride, the more a stop or a slow turn costs beside the riding itself, so a fast
+rider's route may stop less, sometimes on busier streets. Climbs still slow you and junction waits still
 count, so the route's time, its arrival time and the ride's times to go all follow it, and Own Bike + transit ranks
 and times its trips at it. Mass Ride and the share bikes keep their own pace. It is kept on this device, and with your
-account when you are signed in. It is never in a plan's link, so someone opening your link sees times at their own
-speed; a saved route or a Featured routes post keeps the times it was planned with.</p>
+account when you are signed in. It is never in a plan's link, so someone opening your link gets the route and times at
+their own speed; a saved route or a Featured routes post keeps the times it was planned with.</p>
 
 <p><strong>Grade.</strong> The engine multiplies the flat pace by a fixed factor for each stretch's
 grade {c("valhalla_bicyclecost")}: slower up, faster down. On Everyday:</p>

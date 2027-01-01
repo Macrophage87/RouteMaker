@@ -109,6 +109,8 @@ test("every ride type's (i) has its cards or, on foot, what it does; the rider's
   const climbs = (stress: number) => rideFactors("mountain-goat", { ...startDials("mountain-goat"), stress })[1];
   assert.equal(climbs(40).line, "Will add up to 50% more distance to find the most climbing.");
   assert.equal(climbs(40).value, undefined, "words, no number");
+  assert.equal(rideFactors("mountain-goat", { ...startDials("mountain-goat"), hills: 0 })[1].line, "Adds no distance to find climbs.");
+  assert.equal(rideFactors("mountain-goat", { ...startDials("mountain-goat"), hills: -5 })[1].name, "Climb tolerance");
   assert.equal(climbs(100).line, "Climbs only choose between equally calm routes.");
   assert.deepEqual(rideSpecials("gravel", { ...startDials("gravel"), trailsOff: true }), ["Roads only, no trails."]);
   assert.ok(!rideSpecials("trailmaxxing", { ...startDials("trailmaxxing"), stress: 40 }).join().includes("target"));

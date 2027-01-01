@@ -518,13 +518,13 @@ export const RouteSection = planScoped(function RouteSection(props: RouteSection
       <h2 id="route-heading" ref={routeHeadingRef} tabIndex={-1} className={goMode || part ? "visually-hidden" : undefined}>
         {t("Route")}
       </h2>
-      {status.kind === "loading" && <p className="loading">{announcement}</p>}
-      {status.kind === "loading" && <progress className="planning" aria-label={t("Planning the route")} />}
-      {/* What the route's live region says (routeStatus, outside the panel), shown here; a screen
-          reader hears it there, so it is not read twice. */}
+      {/* Plan's wait is its popup (app/PlanSteps.tsx). What the route's live region says (routeStatus, outside the
+          panel), shown here; a screen reader hears it there, so it is not read twice. */}
+      {goMode && status.kind === "loading" && <p className="loading">{announcement}</p>}
+      {goMode && status.kind === "loading" && <progress className="planning" aria-label={t("Planning the route")} />}
       <div className="status-shown" aria-hidden="true">
-        {status.kind === "loading" && slow && <p className="loading">{stillPlanningSaid(preset, dials)}</p>}
-        {status.kind === "waiting" && <p className="loading">{announcement}</p>}
+        {goMode && status.kind === "loading" && slow && <p className="loading">{stillPlanningSaid(preset, dials)}</p>}
+        {goMode && status.kind === "waiting" && <p className="loading">{announcement}</p>}
       </div>
       {/* Read where it stands, not spoken: it never changes while shown (recheck N-new-2). */}
       {status.kind === "idle" && points.length < 2 && !goMode && <p className="hint">{t("No route yet.")}</p>}
