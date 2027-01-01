@@ -1290,7 +1290,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Details and sources": "विवरण और स्रोत",
   "Press and hold the map for the road there: its stress, speed and whether bikes may ride, and buttons to start, end or stop there.": "वहाँ की सड़क जानने के लिए नक्शे को दबाकर रखें: उसका तनाव, रफ़्तार और साइकिल की इजाज़त है या नहीं, साथ ही वहाँ शुरू, ख़त्म या रुकने के बटन।",
   "Right-click the map for the road there: its stress, speed and whether bikes may ride, and buttons to start, end or stop there.": "वहाँ की सड़क जानने के लिए नक्शे पर राइट-क्लिक करें: उसका तनाव, रफ़्तार और साइकिल की इजाज़त है या नहीं, साथ ही वहाँ शुरू, ख़त्म या रुकने के बटन।",
-  "More: Street View, Edit in OSM; Details and sources has every figure and where it came from.": "और: Street View, OSM में बदलें; विवरण और स्रोत हर आंकड़ा और उसका स्रोत दिखाता है।",
+  "More: Edit in OSM; Details and sources has every figure and where it came from.": "और: OSM में बदलें; विवरण और स्रोत हर आंकड़ा और उसका स्रोत दिखाता है।",
   "End set here. Loop off: the ride ends here.": "मंज़िल यहाँ रखी गई। लूप बंद है: सवारी यहाँ ख़त्म होती है।",
   "Looking up this road…": "यह सड़क ढूँढ रहे हैं…",
   "Federal land:": "संघीय ज़मीन:",

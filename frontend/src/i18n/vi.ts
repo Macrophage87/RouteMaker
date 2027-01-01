@@ -1290,7 +1290,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Details and sources": "Chi tiết và nguồn",
   "Press and hold the map for the road there: its stress, speed and whether bikes may ride, and buttons to start, end or stop there.": "Nhấn giữ trên bản đồ để xem đường ở đó: mức căng thẳng, tốc độ và xe đạp có được đi không, cùng các nút để bắt đầu, kết thúc hoặc dừng ở đó.",
   "Right-click the map for the road there: its stress, speed and whether bikes may ride, and buttons to start, end or stop there.": "Nhấp chuột phải trên bản đồ để xem đường ở đó: mức căng thẳng, tốc độ và xe đạp có được đi không, cùng các nút để bắt đầu, kết thúc hoặc dừng ở đó.",
-  "More: Street View, Edit in OSM; Details and sources has every figure and where it came from.": "Thêm: Street View, Sửa trên OSM; Chi tiết và nguồn cho thấy mọi con số và nguồn của nó.",
+  "More: Edit in OSM; Details and sources has every figure and where it came from.": "Thêm: Sửa trên OSM; Chi tiết và nguồn cho thấy mọi con số và nguồn của nó.",
   "End set here. Loop off: the ride ends here.": "Đã đặt điểm cuối ở đây. Vòng lặp đã tắt: chuyến kết thúc ở đây.",
   "Looking up this road…": "Đang tìm đường này…",
   "Federal land:": "Đất liên bang:",

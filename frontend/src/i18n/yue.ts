@@ -1290,7 +1290,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Details and sources": "詳情同來源",
   "Press and hold the map for the road there: its stress, speed and whether bikes may ride, and buttons to start, end or stop there.": "長按地圖睇嗰度條路：壓力、速度、可唔可以踩單車，仲有喺嗰度出發、結束或者停嘅按鈕。",
   "Right-click the map for the road there: its stress, speed and whether bikes may ride, and buttons to start, end or stop there.": "喺地圖撳右鍵睇嗰度條路：壓力、速度、可唔可以踩單車，仲有喺嗰度出發、結束或者停嘅按鈕。",
-  "More: Street View, Edit in OSM; Details and sources has every figure and where it came from.": "更多: Street View, 喺 OSM 編輯；「詳情同來源」顯示每個數字同佢嘅來源。",
+  "More: Edit in OSM; Details and sources has every figure and where it came from.": "更多: 喺 OSM 編輯；「詳情同來源」顯示每個數字同佢嘅來源。",
   "End set here. Loop off: the ride ends here.": "終點擺咗喺呢度。環線閂咗：行程喺呢度完。",
   "Looking up this road…": "搵緊呢條路…",
   "Federal land:": "聯邦土地：",

@@ -90,7 +90,7 @@ test("a route's junctions, listed and on their card", async () => {
   const body = cards.junctionCardBody(item);
   const lines = [...body.children].map((el) => el.textContent);
   assert.deepEqual(lines, [
-    "Estrés muy alto", "Cruce de una calle de 4 carriles y 35 mph (56 km/h)", "Señal de alto de su lado", "A 1.2 mi (1.9 km)",
+    "Estrés muy alto", "Cruce de una calle de 4 carriles y 35 mph (56 km/h)", "Señal de alto de su lado", "A 1.2 mi (1.9 km)", "Street View",
     "Cuesta 0.74 mi tranquilas (1.19 km tranquilos)", "Más en hora pico", "Arrastre la ruta lejos de la intersección para evitarla.",
   ]);
   const { container } = await render(<IntersectionList route={route} onSelect={() => {}} />);

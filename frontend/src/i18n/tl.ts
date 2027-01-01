@@ -1290,7 +1290,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Details and sources": "Mga detalye at pinagkunan",
   "Press and hold the map for the road there: its stress, speed and whether bikes may ride, and buttons to start, end or stop there.": "Pindutin nang matagal ang mapa para sa kalsada roon: stress, bilis at kung puwede ang bike, at mga button para magsimula, magtapos o huminto roon.",
   "Right-click the map for the road there: its stress, speed and whether bikes may ride, and buttons to start, end or stop there.": "I-right-click ang mapa para sa kalsada roon: stress, bilis at kung puwede ang bike, at mga button para magsimula, magtapos o huminto roon.",
-  "More: Street View, Edit in OSM; Details and sources has every figure and where it came from.": "Iba pa: Street View, I-edit sa OSM; nasa Mga detalye at pinagkunan ang bawat numero at kung saan ito galing.",
+  "More: Edit in OSM; Details and sources has every figure and where it came from.": "Iba pa: I-edit sa OSM; nasa Mga detalye at pinagkunan ang bawat numero at kung saan ito galing.",
   "End set here. Loop off: the ride ends here.": "Dito itinakda ang dulo. Naka-off ang loop: dito nagtatapos ang ride.",
   "Looking up this road…": "Hinahanap ang kalsadang ito…",
   "Federal land:": "Lupang pederal:",

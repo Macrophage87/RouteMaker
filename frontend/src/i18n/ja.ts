@@ -1290,7 +1290,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Details and sources": "詳細と出典",
   "Press and hold the map for the road there: its stress, speed and whether bikes may ride, and buttons to start, end or stop there.": "地図を長押しするとその道の情報：ストレス、速度、自転車が通れるか、そこを出発・到着・立ち寄りにするボタン。",
   "Right-click the map for the road there: its stress, speed and whether bikes may ride, and buttons to start, end or stop there.": "地図を右クリックするとその道の情報：ストレス、速度、自転車が通れるか、そこを出発・到着・立ち寄りにするボタン。",
-  "More: Street View, Edit in OSM; Details and sources has every figure and where it came from.": "その他: Street View, OSM で編集。「詳細と出典」で各数値と出典が見られます。",
+  "More: Edit in OSM; Details and sources has every figure and where it came from.": "その他: OSM で編集。「詳細と出典」で各数値と出典が見られます。",
   "End set here. Loop off: the ride ends here.": "ここを到着地にしました。周回はオフ：ここでライド終了です。",
   "Looking up this road…": "この道を探しています…",
   "Federal land:": "連邦の土地：",
