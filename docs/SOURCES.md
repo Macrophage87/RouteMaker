@@ -2800,9 +2800,9 @@ what goes in are those of 2026-12-27, above. Each system waits for its `area`. E
   ask for indemnity; PVTA and MassDOT ask for credit. None of their logos is used.
 - **Other terms.** The MTA's are above. CDTA asks to be clearly credited, and it and NFTA bar their trademarks.
   The other feeds' terms were not read one by one.
-- **Put to the owner 2026-12-31, not yet answered:** the Pocono Pony's terms (<https://www.gomcta.com/developerapi.php>) and New York
+- **Also accepted by the owner 2026-12-31** ("Accept both"): the Pocono Pony's terms (<https://www.gomcta.com/developerapi.php>) and New York
   State's open data terms (<https://data.ny.gov/download/77gx-ii52/application/pdf>), which ask for indemnity too. The state's may cover
-  the timetables fetched from its 511NY copies. Settle both before those areas go on.
+  the timetables fetched from its 511NY copies.
 - **NICE Bus is saved by hand.** Its page, <https://www.nicebus.com/opendata>, says a download accepts its terms, and the
   file's address changes (docs/OPERATIONS.md, "Files saved by hand").
 - **The two light rails in northern New Jersey** come from NJ TRANSIT's rail file, already saved by hand, with no live times.
