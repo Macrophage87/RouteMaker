@@ -3,6 +3,7 @@ routemaker.street_model; the owner, 2026-12-31), and what the map's surfaces say
 
 from __future__ import annotations
 
+import gzip
 import json
 import lzma
 from types import SimpleNamespace
@@ -18,7 +19,9 @@ from routemaker.stress import (
     RURAL_FLOOR_RULE,
     Stress,
     StressAdjustment,
+    beside_busy_road_step,
     classify,
+    level_of,
 )
 
 QUIET = {"highway": "residential", "maxspeed": "25 mph", "lanes": "2"}
@@ -197,3 +200,39 @@ def test_the_panel_and_the_open_data_say_who_rated_it() -> None:
 
 def test_the_writer_keeps_how_far_off_it_may_be() -> None:
     assert writers.SEGMENT_COLUMNS.endswith("estimate_miss")
+
+
+PATH = {"highway": "cycleway"}
+
+
+def first_pass(tmp_path, *lines: str) -> dict:
+    with gzip.open(tmp_path / street_estimates.FIRST_PASS, "wt") as out:
+        out.write("\n".join(["osm_way,highway,level", *lines]))
+    return street_estimates.load_first_pass(tmp_path / street_estimates.FIRST_PASS)
+
+
+def test_a_first_pass_level_is_used_while_the_way_keeps_its_class(tmp_path) -> None:
+    levels = first_pass(tmp_path, "1,residential,3.5", "2,secondary,3.5", "3,residential,4.0")
+    plain = classify(QUIET, urban=True)
+    rated = {1: plain, 2: plain, 3: plain}
+    ways = [way(i, QUIET) for i in rated]
+    street_estimates.apply(ways, rated, {}, {1, 2, 3}, {}, {3}, levels)
+    assert (rated[1].tier, rated[1].half) == (Stress.LTS3, True)
+    assert rated[1].rule.endswith(ESTIMATED_RULE) and rated[1].estimate_miss > 0
+    assert int(rated[2].tier) <= 2  # now another class: the model reads it afresh
+    assert rated[3] is plain  # a rater's row
+
+
+def test_a_side_path_keeps_its_first_pass_level_beside_a_busy_road(tmp_path) -> None:
+    levels = first_pass(tmp_path, "1,cycleway,1.0", "2,cycleway,2.5")
+    rated = {i: classify(PATH, urban=True) for i in (1, 2, 3)}
+    ways = [way(i, PATH) for i in rated]
+    assert street_estimates.apply(ways, rated, {}, set(), {}, (), levels) == 2
+    beside = {i: level_of(beside_busy_road_step(rated[i], 4.0)) for i in rated}
+    assert beside == {1: 1.0, 2: 2.5, 3: 2.0}
+
+
+def test_no_first_pass_file_is_fine_and_a_level_off_the_scale_is_not(tmp_path) -> None:
+    assert street_estimates.load_first_pass(tmp_path / "none.csv.gz") == {}
+    with pytest.raises(ValueError, match="way 1"):
+        first_pass(tmp_path, "1,residential,2.3")

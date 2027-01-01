@@ -11,13 +11,20 @@ model's level there, marked `ESTIMATED_RULE`, with how far from a rater's it is 
 Only a street the plain formula rated: never one with a row of ours, an agency's level, a named
 corridor, or a rule of its own (an expressway, a road closed to cars). The owner's rural floor
 stands over the model's level as over an agency's.
+
+Where a new area was rated outside the build, `reference/first-pass-levels.csv.gz` holds the
+model's levels from that pass. It saw local records the build cannot carry, and a side path model
+the build does not have, so its level is used while the way keeps its class.
 """
 
 from __future__ import annotations
 
+import csv
+import gzip
 import logging
 from collections.abc import Collection, Iterable, Mapping
 from dataclasses import replace
+from pathlib import Path
 
 from routemaker import facility, setting, street_model
 from routemaker.geo import haversine_lonlat
@@ -35,6 +42,21 @@ logger = logging.getLogger(__name__)
 PLAIN = ("mixed traffic", "bike lane", "paved shoulder")
 CURATED_LANE = "curated lane at"
 METRES_PER_MILE = 1609.344
+FIRST_PASS = "first-pass-levels.csv.gz"
+
+
+def load_first_pass(path: Path) -> dict[int, tuple[str, float]]:
+    """Way id -> (highway, level), from a file of `osm_way,highway,level` lines; empty if absent."""
+    if not path.exists():
+        return {}
+    found = {}
+    with gzip.open(path, "rt", newline="") as lines:
+        for row in csv.DictReader(lines):
+            level = float(row["level"])
+            if level not in street_model.LEVELS:
+                raise ValueError(f"{path.name}: way {row['osm_way']} has level {row['level']}")
+            found[int(row["osm_way"])] = (row["highway"], level)
+    return found
 
 
 def _group(way, tags: Mapping[str, str], rated: StressResult, urban: bool, census, traffic) -> dict:
@@ -101,10 +123,17 @@ def apply(
     urban_ways: Collection[int],
     setting_by_way: Mapping[int, list],
     pinned: Collection[int] = (),
+    first_pass: Mapping[int, tuple[str, float]] | None = None,
 ) -> int:
     """Put the model's level on each street only the formula has rated; returns how many.
-    `pinned`: the ways with a row of ours, a floor the formula already met among them."""
+    `pinned`: the ways with a row of ours, a floor the formula already met among them.
+    `first_pass`: `load_first_pass`."""
     ways = list(ways)
+
+    def first(way) -> float | None:
+        highway, level = (first_pass or {}).get(way.osm_id, (None, None))
+        return level if highway == tags_of.get(way.osm_id, way.tags).get("highway") else None
+
     model = street_model.model()
     asked = []
     for way in ways:
@@ -122,7 +151,7 @@ def apply(
         urban, census = way.osm_id in urban_ways, setting_by_way.get(way.osm_id)
         group = _group(way, tags, rated, urban, census, None)
         chances = model.chances(group, roads.others(way.osm_id, group))
-        level = street_model.best_level(chances)
+        level = first(way) or street_model.best_level(chances)
         # The formula's reasons ("a main road, so rated at least this") are not the model's.
         read_as = ", ".join(rated.rule.split(", ")[:2])
         estimated = replace(
@@ -134,8 +163,27 @@ def apply(
             estimate_miss=round(street_model.expected_miss(chances, level), 3),
         )
         stress_by_way[way.osm_id] = rural_floor(estimated, tags, urban=urban)
-    logger.info("streets no rater has read, given the trained model's level: %d", len(asked))
-    return len(asked)
+    paths = 0
+    for way in ways if first_pass else ():
+        rated, tags = stress_by_way.get(way.osm_id), tags_of.get(way.osm_id, way.tags)
+        if rated is None or rated.adjustment is not None or way.osm_id in pinned:
+            continue
+        level = None if model.reads(tags.get("highway")) else first(way)
+        # A side path the formula has at a flat LTS 1; a rule that put it higher stands.
+        if level is not None and rated.tier is Stress.LTS1 and not rated.half:
+            stress_by_way[way.osm_id] = replace(
+                rated,
+                tier=Stress(int(level)),
+                half=level != int(level),
+                rule=f"{rated.rule}, {ESTIMATED_RULE}",
+            )
+            paths += 1
+    logger.info(
+        "ways no rater has read, given the trained model's level: %d streets, %d side paths",
+        len(asked),
+        paths,
+    )
+    return len(asked) + paths
 
 
 def with_traffic(
