@@ -9412,7 +9412,8 @@ export function App() {
         )}
         <div id="panel-body" className="panel-body" hidden={!panelOpen}>
           <AppStatusBar status={appStatus} offline={offlineLine({ offline: appStatus.offline && !shown?.phone_plan, routeShown: shown !== null, errorSaysIt: offlineError })} server={serverLine} />
-          {phoneRouteShown && !goMode && view === "planner" && <FallbackNote text={offlineLib?.OFFLINE_ROUTE_SAID ?? ""} />}
+          {/* On a computer the route card stays on every tab, and its caveat with it. */}
+          {phoneRouteShown && !goMode && (!narrow || view === "planner") && <FallbackNote text={offlineLib?.OFFLINE_ROUTE_SAID ?? ""} />}
           {packOutOfDate && view === "planner" && !onBike && <RegionPackNotice />}
           {homeAsk && (
             <section className="home-offer" aria-labelledby="home-offer-heading">
