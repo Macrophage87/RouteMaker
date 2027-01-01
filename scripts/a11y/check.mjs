@@ -464,7 +464,7 @@ if (mine(4)) for (const [label, size] of [["phone", { width: 390, height: 844, m
   check(`plan bar (${label}): pressing Update route hands the focus to Save route in its place`, handed, await p.eval("document.activeElement?.textContent?.trim() || document.activeElement?.tagName"));
   check(`plan bar (${label}): signed in, the route up to date shows Save route big in Update route's place; it opens the name form (focused, named, whole on the screen; GPX is the route row's since #1398), Escape and Cancel return to it, and a change brings Update route back in its place`,
     JSON.stringify(upToDate) === JSON.stringify(["Save route", size.mobile ? "Start ride" : "Simulate ride", "Manual mode", "Clear the plan"]) && big?.h >= 52 && big.top <= 16 && big.expanded === "false" &&
-      form.open && form.focused && !!form.name && form.expanded === "true" && JSON.stringify(form.buttons) === JSON.stringify(["About Fixed route", "Save", "Cancel"]) && back &&
+      form.open && form.focused && !!form.name && form.expanded === "true" && JSON.stringify(form.buttons) === JSON.stringify(["About Fixed route", "Save", "Cancel", "Share", "Garmin"]) && back &&
       JSON.stringify(changed) === JSON.stringify(["Update route", "Manual mode", "Clear the plan"]),
     JSON.stringify({ upToDate, big, form, back, changed }));
   await p.close();
@@ -1661,6 +1661,26 @@ if (mine(9)) {
   await p.eval("document.querySelector('#sheet-settings .sheet-back').click(); true");
   await sleep(300);
   check("plan: Back still returns the focus to the bar button that opened the sheet", await p.eval("document.activeElement?.classList.contains('bar-button') && document.activeElement.textContent.startsWith('Settings')"), await focused(p));
+  await p.close();
+}
+// The route card on the map's right stays on every bar tab (Stephen, 2027-01-01), the tab's sheet alone in the left column;
+// under 1200 px there is no card, and a tab hides the route with the planner.
+if (mine(5)) {
+  const p = await open({ ride: false });
+  const seen = `(() => {
+    const box = (s) => { const r = document.querySelector(s)?.getBoundingClientRect(); return r && r.width > 0 && r.height > 0 ? { left: Math.round(r.left), right: Math.round(r.right), top: Math.round(r.top) } : null; };
+    return { card: box('.route-section .summary'), start: box('.route-section .totals'), points: box('#points-search'), sheet: box('.sheet:not([hidden])') }; })()`;
+  const planned = await p.eval(seen);
+  for (const label of ["Layers", "Reports", "Save & load", "Settings"]) {
+    await openSheet(p, label);
+    const on = await p.eval(seen);
+    check(`tabs: ${label} keeps the route card where it was, beside its own sheet and without the planner's fields`, on.card && on.start && on.card.left === planned.card.left && on.card.top === planned.card.top && !on.points && on.sheet && on.sheet.right <= on.card.left, JSON.stringify(on));
+    await p.shot(`${SHOTS}/route_card_${label.toLowerCase().replace(/[^a-z]+/g, "_")}.png`);
+  }
+  await p.s("Emulation.setDeviceMetricsOverride", { width: 1100, height: 900, deviceScaleFactor: 1, mobile: false });
+  await sleep(300);
+  const narrower = await p.eval(seen);
+  check("tabs: at 1100 px, with no card on the right, a tab shows its sheet alone", !narrower.card && !narrower.points && narrower.sheet, JSON.stringify(narrower));
   await p.close();
 }
 if (mine(6)) for (const [width, height] of [[320, 700], [375, 812]]) {
