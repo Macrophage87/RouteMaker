@@ -13,9 +13,11 @@ import type { SightPlace } from "./places.ts";
 
 export const ROUTE_HERE = t("Ride here");
 export const ADD_AS_STOP = t("Add as stop");
+/** A ferry's crossing (lib/ferries.ts): two stops and the line between, so not "a stop". */
+export const ADD_TO_ROUTE = t("Add to route");
 
 export interface StopAction {
-  text: typeof ROUTE_HERE | typeof ADD_AS_STOP;
+  text: typeof ROUTE_HERE | typeof ADD_AS_STOP | typeof ADD_TO_ROUTE;
   run(): void;
 }
 

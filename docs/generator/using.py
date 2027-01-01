@@ -366,7 +366,7 @@ finds none. This can take half a minute. The best is planned at once; pick anoth
 to plan that one. Undo goes back to the start alone. The planned loop is an ordinary route with via points, so
 it saves, shares and exports like any other. Plan only (owner's choice). The start, the distance and your
 settings are sent to plan it; the server keeps nothing, and this device remembers the last distance. Not on Mass
-Ride, Bikeshare, transit ride types or Run. While this box shows, Ride settings' Target distance is hidden.</li>
+Ride, Bikeshare, transit ride types or Run. While this box shows, Target distance is hidden.</li>
 <li>While you plan, bold lines with arrows join your points in the order you'll ride them. A loop also
 shows its way back to the start. Drag a line to add a via point in that leg, the same as on a planned
 route.</li>
@@ -388,7 +388,8 @@ router won't take; turning it on during a loop turns the loop off, and "Loop off
 <h3>How it rides</h3>
 <ul>
 <li><strong>Ride type</strong> and its <strong>traffic</strong> and <strong>hills</strong> sliders:
-<a href="/about/ride-types.html">Ride types</a>. In Plan, <strong>Adjust</strong> on the Ride settings line (on a phone with a route, the button such as "Now, hills 6%"), and in Go <strong>Settings</strong> under <strong>Ride type</strong>, open
+<a href="/about/ride-types.html">Ride types</a>. In Plan, a ride type's own settings, such as target distance or hardest trail, show under it; on a phone
+with a route, they are in Ride settings. In Plan, <strong>Adjust</strong> on the Ride settings line (on a phone with a route, the button such as "Now, hills 6%"), and in Go <strong>Settings</strong> under <strong>Ride type</strong>, open
 every ride setting on a screen of its own, titled with the ride type: on a computer a full-height panel beside the
 sidebar, with the map and Route still in reach; on a phone the whole screen. Traffic, Hills, Surface and When come
 first; Riding speed, Waiting at lights and stops, Sharp turns, Fewer turns, Keep to roads and Share ride settings are
@@ -1114,7 +1115,8 @@ the map: big parks such as Rock Creek Park from further out, cemeteries, smaller
 bars bikes there, except on the few routes a national park opens, such as Old Ingraham Highway in the Everglades. New
 York State bars them in its Adirondack and Catskill wilderness too.{WILDERNESS_ROUTES}</li>
 <li><strong>Ferries</strong> are dashed lines, marked "No bikes" where OpenStreetMap says so. Routes use only some.
-{next_map("0.54.0", "From the next map update, routes", "Routes")} may walk your bike along a dock's footpath. Check the schedule.</li>
+{next_map("0.54.0", "From the next map update, routes", "Routes")} may walk your bike along a dock's footpath. Tap one for its
+landings, its website and, where bikes may board, <strong>Add to route</strong>. Check the schedule.</li>
 <li><strong>Gray land</strong> has no routes.</li>
 <li><strong>Ghost bikes</strong>: white bikes, close in, where cyclists were killed. An outline means the bike may be
 gone. Tap for the name, a few words and any news; during a ride, only the name.</li>
