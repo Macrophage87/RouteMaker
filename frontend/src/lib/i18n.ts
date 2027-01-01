@@ -366,6 +366,15 @@ export function t(english: string, vars?: Readonly<Record<string, string | numbe
 }
 
 /**
+ * A phrase in English and Spanish only (the owner, 2026-12-31: Plan's own notes and the road and junction cards in
+ * Spanish): the draft languages read its English, wherever it shows, and their catalogs do not hold it. For words Go and
+ * Ride show every rider, use t.
+ */
+export function tEs(english: string, vars?: Readonly<Record<string, string | number>>): string {
+  return t(english, vars, current === "es" ? "es" : "en");
+}
+
+/**
  * A short label and the rest of it, for a button that shows only its first word on a narrow screen ("Save" and
  * " route"), in the language in force: "Guardar" and " ruta".
  */

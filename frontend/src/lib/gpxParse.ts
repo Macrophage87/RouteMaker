@@ -13,10 +13,20 @@
 import type { LonLat } from "./geo.ts";
 import { GPX_NS_10, GPX_NS_11, MAX_GPX_BYTES, MAX_GPX_POINTS, type GpxPoint, type GpxTrack, type GpxRoute, type GpxFile } from "./gpx.ts";
 
+/** A sentence in English with {places}, and their values. */
+export interface Phrase {
+  english: string;
+  vars?: Readonly<Record<string, string | number>>;
+}
+export const filled = ({ english, vars }: Phrase): string => english.replace(/\{(\w+)\}/g, (all, key: string) => String(vars?.[key] ?? all));
+
 export class GpxError extends Error {
   readonly code: "not-gpx" | "malformed" | "doctype" | "too-big" | "too-many-points";
-  constructor(code: GpxError["code"], message: string) {
-    super(message);
+  /** The sentence before its places were filled, and the places: the page words it (gpxImport.ts worded). */
+  readonly phrase: Phrase;
+  constructor(code: GpxError["code"], english: string, vars?: Phrase["vars"]) {
+    super(filled({ english, vars }));
+    this.phrase = { english, vars };
     this.code = code;
     this.name = "GpxError";
   }
@@ -32,7 +42,7 @@ function decodeEntities(text: string): string {
       return Number.isFinite(code) && code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : whole;
     }
     const named = ENTITIES[ref];
-    if (named === undefined) throw new GpxError("malformed", `Unknown XML entity &${ref};.`);
+    if (named === undefined) throw new GpxError("malformed", "Unknown XML entity {entity}.", { entity: `&${ref};` });
     return named;
   });
 }
@@ -120,7 +130,7 @@ export function parseGpx(text: string): GpxFile {
   const countPoint = () => {
     points += 1;
     if (points > MAX_GPX_POINTS) {
-      throw new GpxError("too-many-points", `The file has more than ${MAX_GPX_POINTS.toLocaleString("en-US")} points.`);
+      throw new GpxError("too-many-points", "The file has more than {count} points.", { count: MAX_GPX_POINTS.toLocaleString("en-US") });
     }
   };
 

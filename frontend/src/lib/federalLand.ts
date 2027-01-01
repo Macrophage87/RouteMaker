@@ -16,6 +16,7 @@
  */
 import type { PresetId } from "./presets.ts";
 import type { Raster } from "./stationIcons.ts";
+import { tEs } from "./i18n.ts";
 
 export type FederalKind = "capitol" | "military" | "nps" | "reservation" | "federal";
 
@@ -29,7 +30,7 @@ export const federalOutlineLayer = (kind: FederalKind) => `federal-land-outline-
 export const federalImageId = (kind: FederalKind) => `federal-pattern-${kind}`;
 
 /** The one line the owner asked the map to say (items 238, 239). */
-export const FEDERAL_NOTE = "Federal land - permit rules may differ (information, not legal advice)";
+export const FEDERAL_NOTE = tEs("Federal land - permit rules may differ (information, not legal advice)");
 
 export interface FederalKindStyle {
   label: string;
@@ -416,5 +417,5 @@ export interface FederalCard {
 
 /** What the popup says about a tapped area. */
 export function federalCard(props: { kind: FederalKind; name: string; agency?: string }): FederalCard {
-  return { title: props.name, kind: FEDERAL_STYLE[props.kind].label, agency: props.agency ?? null, note: FEDERAL_NOTE };
+  return { title: props.name, kind: tEs(FEDERAL_STYLE[props.kind].label), agency: props.agency ?? null, note: FEDERAL_NOTE };
 }

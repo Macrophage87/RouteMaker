@@ -494,7 +494,7 @@ on your device.</p>
 bar, and the route's <strong>Turns</strong>, its <strong>Waiting at
 lights and stops</strong> (part of the moving time) and its <strong>Surface</strong>: "All paved", or the paved,
 gravel and dirt miles, from 0.05 mi [80 m] of unpaved riding, and the miles whose surface isn't mapped where they are
-a tenth or more of the route (our defaults). These figures and Other routes' lines are in English for now.</p>
+a tenth or more of the route (our defaults).</p>
 <p>Under the route are its folds: <strong>Elevation and climbs</strong> (its key behind <strong>Key</strong>), <strong>Stress and
 facilities</strong>, <strong>Directions</strong> (one line a step, with <strong>Full detail</strong> for the full sentences, a copy or
 download as text, and the route's notices in one closed line before step 1, such as "8 alerts on this
@@ -1345,7 +1345,9 @@ and work-zone lines, steep grades, climbs, Calm walk-your-bike lines and Avoid-r
 notices. Street, trail and place names and agency notices stay as
 written, and miles stay first. Go, Ride, Roam, Settings, the place search, Plan and the route's summary (the elevation chart and
 its key, stress figures, junction lists and the directions' controls), Suggest, My routes and shared links are in
-Spanish. Ride type names and descriptions are in Spanish too; these guides are still in English. Choosing a different language reloads the page.</li>
+Spanish. The road and junction cards, closures, error messages and cue
+sheets are in Spanish too, as are ride type names and descriptions. The reasons raters wrote for a road's level and
+these guides are still in English. Choosing a different language reloads the page.</li>
 <li><strong>The other 25 languages</strong> cover Go, Ride, Roam and Settings; Plan stays in English. The route's
 own sentences from the server, such as the Directions and the hazard, work zone and steep grade lines, come in the
 language too. Where the phone has no voice for the language (Amharic or Tigrinya on many phones), the cues are shown

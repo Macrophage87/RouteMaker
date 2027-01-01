@@ -20,12 +20,14 @@ import { MAX_POINTS, type LonLat } from "./geo.ts";
 import { formatRadius, unitsFirstDeep } from "./format.ts";
 import { mapToolsWays } from "./accessMode.ts";
 import { applyPlace, choicesFor, type PlaceChoice } from "./geocode.ts";
-import { pointName } from "./summary.ts";
-import { t } from "./i18n.ts";
+import { wayWords } from "./navigate.ts";
+import { language, t, tEs } from "./i18n.ts";
 
+/** `lang` on a value: "en" where a Spanish card kept it in English (a rater's note; core/cards_es.py). */
 export interface InfoRow {
   label: string;
   value: string;
+  lang?: string;
   source: string | null;
 }
 
@@ -40,6 +42,7 @@ export interface SummaryRow {
   id: string;
   label: string;
   value: string;
+  lang?: string;
 }
 
 /**
@@ -52,10 +55,12 @@ export interface RoadFact {
   id: string;
   label: string;
   value: string;
+  lang?: string;
   kind: "record" | "estimated";
   source: string | null;
   date: string | null;
   detail: string | null;
+  detail_lang?: string;
   input: boolean;
 }
 
@@ -246,6 +251,9 @@ export interface SegmentInfo {
   evidence?: RoadEvidence | null;
   /** Why the road has its level, in plain words (the owner, 2026-11-13); absent from an older API. */
   narrative?: string | null;
+  /** "es" on an answer worded in Spanish, and then `narrative`'s own: "en" for a rater's note. */
+  lang?: string;
+  narrative_lang?: string;
 }
 
 /** Where the panel was asked for: a spot the rider pointed at, or the map's centre by keyboard. */
@@ -294,20 +302,20 @@ export interface TrailRider {
 export function trailNotRouted(info: SegmentInfo | null, rider: TrailRider): string | null {
   if (info?.mtb_trail !== true) return null;
   const open = info.trail_open ?? null;
-  if (open === null) return "No ride type's routes use this trail.";
+  if (open === null) return tEs("No ride type's routes use this trail.");
   if (open === "atv") {
     // Shared with ATVs and dirt bikes (the owner, 2026-12-24): Mountain Bike with ATV trails on, at no level of its own.
-    if (rider.rideType === "mountain-bike") return rider.atvTrails === true ? null : "Mountain Bike routes skip this trail: ATV trails is off.";
-    return "Only Mountain Bike routes with ATV trails on use this trail.";
+    if (rider.rideType === "mountain-bike") return rider.atvTrails === true ? null : tEs("Mountain Bike routes skip this trail: ATV trails is off.");
+    return tEs("Only Mountain Bike routes with ATV trails on use this trail.");
   }
   if (rider.rideType === "mountain-bike") {
     const level = info.trail_level ?? null;
     return level !== null && rider.mtbLevel !== null && level > rider.mtbLevel
-      ? "Mountain Bike routes skip this trail: it is above the level you chose."
+      ? tEs("Mountain Bike routes skip this trail: it is above the level you chose.")
       : null;
   }
   if (open === "offroad" && (rider.rideType === "gravel" || rider.rideType === "mountain-goat")) return null;
-  return open === "offroad" ? "Only Gravel, Mountain Goat and Mountain Bike routes use this trail." : "Only Mountain Bike routes use this trail.";
+  return open === "offroad" ? tEs("Only Gravel, Mountain Goat and Mountain Bike routes use this trail.") : tEs("Only Mountain Bike routes use this trail.");
 }
 
 /**
@@ -360,7 +368,7 @@ export const UNNAMED_TITLES: readonly string[] = [
 ];
 /** How far the API looks for a way (core.segment_info.SNAP_RADIUS_M). */
 export const SNAP_RADIUS_M = 30;
-export const NO_ROAD_HINT = `No road or path within about ${formatRadius(SNAP_RADIUS_M)} of this spot.`;
+export const NO_ROAD_HINT = tEs("No road or path within about {distance} of this spot.", { distance: formatRadius(SNAP_RADIUS_M) });
 export const STREET_VIEW_TEXT = "Street View";
 /** Street View's one-line privacy note, its link's description. */
 export const STREET_VIEW_NOTE = t("Opens in a new tab. Google gets this spot only if you open it.");
@@ -388,8 +396,10 @@ export function infoHelp(accessMode: boolean, go = false, touch = false): string
     touch && !accessMode
       ? []
       : [
-          `From the keyboard: with the map focused, press I for the road at the center of the map, or ${ways.roadAndAdd}.`,
-          `With NVDA or JAWS, I reaches the map only in focus mode (in browse mode it moves to the next list item); ${accessMode ? "" : "in accessibility mode, "}${MAP_TOOLS_LABEL} works in either.`,
+          tEs("From the keyboard: with the map focused, press I for the road at the center of the map, or {ways}.", { ways: ways.roadAndAdd }),
+          accessMode
+            ? tEs("With NVDA or JAWS, I reaches the map only in focus mode (in browse mode it moves to the next list item); {tools} works in either.", { tools: tEs("Map tools") })
+            : tEs("With NVDA or JAWS, I reaches the map only in focus mode (in browse mode it moves to the next list item); in accessibility mode, {tools} works in either.", { tools: tEs("Map tools") }),
         ];
   return [
     touch
@@ -439,9 +449,9 @@ export interface SpotAction {
 }
 
 export const SPOT_ACTION_TEXT: Record<PlaceChoice, string> = {
-  start: "Set as start",
-  end: "Set as end",
-  via: "Add as stop",
+  start: tEs("Set as start"),
+  end: tEs("Set as end"),
+  via: tEs("Add as stop"),
 };
 
 /**
@@ -459,10 +469,10 @@ export function spotActions(points: number, loop: boolean, startKnown = false): 
   const open = [...choicesFor(count, full, loop), ...(loop && count >= 1 && !full ? (["end"] as const) : [])];
   const why = (choice: PlaceChoice): string | null => {
     if (open.includes(choice)) return null;
-    if (choice === "end" && count === 0) return "Set a start first.";
-    if (full) return `The route has the most points it can (${MAX_POINTS}).`;
-    if (count === 0) return "Set a start first.";
-    return "Set an end first.";
+    if (choice === "end" && count === 0) return tEs("Set a start first.");
+    if (full) return tEs("The route has the most points it can ({count}).", { count: MAX_POINTS });
+    if (count === 0) return tEs("Set a start first.");
+    return tEs("Set an end first.");
   };
   return (["start", "end", "via"] as const).map((choice) => ({ choice, text: SPOT_ACTION_TEXT[choice], unavailable: why(choice) }));
 }
@@ -481,19 +491,26 @@ export function placeAtSpot(
   if (loop && choice === "end" && points.length >= 1) return { next: [...points, point], said: LOOP_ENDED_SAID, loopOff: true };
   const next = applyPlace(points, point, choice, loop);
   const index = next.indexOf(point);
-  return { next, said: `${pointName(index, next.length, loop)} set here.` };
+  const last = !loop && index === next.length - 1 && next.length > 1;
+  if (index === 0) return { next, said: loop ? tEs("Start and finish set here.") : tEs("Start set here.") };
+  return { next, said: last ? tEs("End set here.") : tEs("Stop {number} set here.", { number: index }) };
+}
+
+/** The cards' language in their requests: asked for in Spanish only, the one language the server words them in. */
+export function cardLang(): string {
+  return language() === "es" ? "&lang=es" : "";
 }
 
 /** The request for a spot; the coordinates go in the query only, never in a log (OWNER-DECISIONS 395). */
 export function segmentInfoUrl(origin: string, [lon, lat]: LonLat, trail = false): string {
-  return `${origin}/api/segment-info?lat=${lat.toFixed(6)}&lon=${lon.toFixed(6)}${trail ? "&trail=true" : ""}`;
+  return `${origin}/api/segment-info?lat=${lat.toFixed(6)}&lon=${lon.toFixed(6)}${trail ? "&trail=true" : ""}${cardLang()}`;
 }
 
 /** What the API's refusals mean to a rider. */
 export function infoError(status: number): string {
-  if (status === 400) return "This spot is outside the area RouteMaker covers.";
-  if (status === 429) return "Too many look-ups at once; wait a moment and try again.";
-  return "The road information is not available right now; try again shortly.";
+  if (status === 400) return tEs("This spot is outside the area RouteMaker covers.");
+  if (status === 429) return tEs("Too many look-ups at once; wait a moment and try again.");
+  return tEs("The road information is not available right now; try again shortly.");
 }
 
 /** Ask the API about a spot. */
@@ -528,11 +545,26 @@ export function shownSections(info: SegmentInfo, massRide: boolean): InfoSection
   return info.sections.filter((s) => s.id !== "mass" || massRide);
 }
 
+/** A title that says what the way is; any other is a street's or trail's own name ("Path Valley Road"). */
+const COMMON_TITLE = /^(?:(?:path|sidewalk|service road|alley|parking aisle)(?: beside .+)?|unnamed (?:trail|path|road)|.+ bike lane)$/i;
+
+/**
+ * A way's title as the cards show it. The API's stays English, a key other code reads (UNNAMED_TITLES): in Spanish
+ * "Path beside Kemp Mill Road" is "Sendero junto a Kemp Mill Road", worded as a turn is (navigate.ts wayWords).
+ */
+export function titleWords(title: string): string {
+  if (language() !== "es" || !COMMON_TITLE.test(title)) return title;
+  const as = [title, title.charAt(0).toLowerCase() + title.slice(1)].find((name) => wayWords(name) !== name);
+  if (!as) return title;
+  const said = wayWords(as).replace(/^(?:el|la|una) /, "");
+  return said.charAt(0).toUpperCase() + said.slice(1);
+}
+
 /** The dialog's heading. */
 export function infoHeading(state: InfoState): string {
   if (state.kind === "loading") return INFO_TITLE_LOADING;
   if (state.kind === "error") return t("Road info");
-  return state.info.found ? state.info.title : NO_ROAD;
+  return state.info.found ? titleWords(state.info.title) : NO_ROAD;
 }
 
 /**
@@ -587,7 +619,7 @@ export function closedToBikes(info: SegmentInfo | null): boolean {
  * row in Details and sources (the owner, 2026-12-26: "if they are, it's extra info"). */
 export function cardLines(info: SegmentInfo | null, rows: SummaryRow[]): { first: SummaryRow[]; rest: SummaryRow[] } {
   const closed = closedToBikes(info);
-  const lines = rows.filter((r) => r.id !== "stress" && r.id !== "why" && !(r.id === "bikes" && r.value === "Allowed"));
+  const lines = rows.filter((r) => r.id !== "stress" && r.id !== "why" && !(r.id === "bikes" && ["Allowed", "Permitidas"].includes(r.value)));
   const first = lines.filter((r) => r.id === "walk" || r.id === "hazard" || (closed && r.id === "bikes"));
   const bikesFirst = (a: SummaryRow, b: SummaryRow) => Number(b.id === "bikes") - Number(a.id === "bikes");
   return { first: first.sort(bikesFirst), rest: lines.filter((r) => !first.includes(r)).sort(bikesFirst) };
@@ -599,8 +631,8 @@ export const FACT_KIND_WORDS: Record<RoadFact["kind"], string> = {
   estimated: t("estimated"),
 };
 
-/** Values that already say there is no record, so "estimated" is not said beside them. */
-export const NO_RECORD_VALUES: readonly string[] = ["Not counted", "Not known"];
+/** Values that already say there is no record, so "estimated" is not said beside them; in Spanish as lang_es_plan.py. */
+export const NO_RECORD_VALUES: readonly string[] = ["Not counted", "Not known", "Sin conteo", "No se sabe"];
 
 /** The line under a fact: its source and date, "DDOT count, 2023". */
 export function factSourceLine(fact: RoadFact): string {
@@ -611,7 +643,7 @@ export function factSourceLine(fact: RoadFact): string {
 export function factNote(fact: RoadFact): string {
   const source = factSourceLine(fact);
   const detail = fact.detail ?? "";
-  return !source || detail.startsWith("Source:") ? detail : `${source}. ${detail}`.trim();
+  return !source || /^(?:Source|Fuente):/.test(detail) ? detail : `${source}. ${detail}`.trim();
 }
 
 /** The (i) button's name: "About Traffic". */
@@ -631,7 +663,7 @@ export function shownSummary(info: SegmentInfo, massRide: boolean): SummaryRow[]
 
 /** Where the spot is, in a few words. */
 export function originText(origin: InfoOrigin): string {
-  return origin === "centre" ? "nearest the map center" : "nearest the spot you picked";
+  return origin === "centre" ? tEs("nearest the map center") : tEs("nearest the spot you picked");
 }
 
 /** The line under the heading: the kind ("Main road"), and where for the keyboard's map center or with no kind. */
@@ -650,9 +682,9 @@ export function valueParts(value: string): string[] {
 /** The way's id and how far it is from the spot, for the details: US units first. */
 export function wayRows(info: SegmentInfo): InfoRow[] {
   const rows: InfoRow[] = [];
-  if (info.osm_way_id != null) rows.push({ label: "OpenStreetMap way", value: String(info.osm_way_id), source: null });
+  if (info.osm_way_id != null) rows.push({ label: tEs("OpenStreetMap way"), value: String(info.osm_way_id), source: null });
   if (info.distance_m != null) {
-    rows.push({ label: "Distance from the spot", value: formatRadius(info.distance_m), source: null });
+    rows.push({ label: tEs("Distance from the spot"), value: formatRadius(info.distance_m), source: null });
   }
   return rows;
 }
@@ -677,9 +709,10 @@ export function infoSaid(state: InfoState): string {
   if (state.kind === "error") return state.message;
   const { info } = state;
   if (!info.found) return `${NO_ROAD}.`;
-  if (closedToBikes(info)) return `${info.title}: Bikes not allowed here.`;
+  const title = titleWords(info.title);
+  if (closedToBikes(info)) return tEs("{road}: Bikes not allowed here.", { road: title });
   const stress = stressPhrase(info);
-  return `${info.title}${stress ? `: ${stress}` : ""}.`;
+  return `${title}${stress ? `: ${stress}` : ""}.`;
 }
 
 /**
