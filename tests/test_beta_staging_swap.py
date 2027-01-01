@@ -489,7 +489,7 @@ def test_a_try_after_a_lock_timeout_loads_the_ratings_whole(many, tmp_path: Path
     assert psql(BETA_DB, "select count(*) from override") == str(ROWS)
 
 
-def test_the_ratings_are_never_written_plain_or_to_the_root_disk(many, tmp_path: Path) -> None:
+def test_the_ratings_are_never_written_plain_or_to_a_temporary_folder(many, tmp_path: Path) -> None:
     """Sizes as the swap runs: the temporary folder, and what is beside the bundle."""
     temp = tmp_path / "temporary"
     temp.mkdir()
@@ -544,10 +544,12 @@ def first_restore(tmp_path: Path, **env: str) -> subprocess.CompletedProcess:
 
 
 def test_no_room_for_the_new_ratings_is_said_before_the_graphs_move(many, tmp_path: Path) -> None:
-    """Asked at the staging step too, which reuses what it staged: the graphs follow it."""
+    """Asked at the staging step too, which reuses what it staged: the graphs follow it. Room for
+    the text alone is not enough: indexes, WAL and the safety dump come too."""
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
-    (bin_dir / "df").write_text("#!/usr/bin/env bash\necho Avail\necho 1000000\n")
+    text = (tmp_path / "incoming" / "db" / "blanked" / "override.copy").stat().st_size
+    (bin_dir / "df").write_text(f"#!/usr/bin/env bash\necho Avail\necho {text * 3 // 2}\n")
     (bin_dir / "df").chmod(0o755)
     for step in (["--stage-only"], []):
         done = many(*step, PATH=f"{bin_dir}:{os.environ['PATH']}")

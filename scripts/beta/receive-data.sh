@@ -586,10 +586,14 @@ blanked_sql() {
 # Packed because it is read while the served tables are locked. It took 34 times less room
 # (measured on real ratings); asked for here, 10 (our default).
 packed="$bundle/.swap.sql.gz"
-packed_room() { # before anything changes: for the packed SQL, and the rows it loads beside the old ones
+# Before anything changes: room for the packed SQL, the safety dump (about the bundle's own) and the
+# new ratings beside the old. Twice their text for the last (our default, unmeasured): the table and
+# its indexes take about 1.2 times the text (scaled from real rows), and loading them writes WAL.
+packed_room() {
 	local raw pack
 	raw=$(find "$bundle/db/blanked" -maxdepth 1 -name '*.copy' -printf '%s\n' 2>/dev/null | awk '{ s += $1 } END { printf "%d", s }')
 	pack=$((raw / 10))
+	raw=$((raw * 2 + $(stat -c %s "$bundle/db/routemaker.dump")))
 	if [ "$(stat -c %d "$bundle")" = "$(stat -c %d "$data_root")" ]; then raw=$((raw + pack)); else room_or_die "$pack" "$bundle"; fi
 	room_or_die "$raw"
 }
