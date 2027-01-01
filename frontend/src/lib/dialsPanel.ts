@@ -42,14 +42,15 @@ import {
   seeksClimbs,
   offersAssist,
   offersStopsAndTurns,
-  showsFewerTurns,
+  TURN_SECONDS_MAX,
+  TURN_SECONDS_STEP,
+  fitTurnSeconds,
+  turnSecondsOf,
   fitWaitWeight,
   ownWaitWeight,
   waitWeightOf,
   WAIT_WEIGHT_MAX,
   fitSharpTurnWeight,
-  sharpTurnWeightOf,
-  SHARP_TURN_WEIGHT_MAX,
   WEIGHT_STEP,
   offersTargetDistance,
   startDials,
@@ -78,6 +79,8 @@ export interface SliderView {
    */
   scale?: { toSlider: (value: number) => number; fromSlider: (position: number) => number };
   words: string;
+  /** What a screen reader hears for the value, where `words` leaves something only the eye sees. */
+  spoken?: string;
   ends: [string, string, string];
   disabled: boolean;
   /** Its description, under it: kept short (DESCRIPTION_MAX_CHARS) where it can be. */
@@ -114,21 +117,10 @@ export interface PanelView {
   surface: SurfaceView | null;
   /** "Waiting at lights and stops" (the owner, 2026-11-20), on a bike of the rider's own; null on any other ride type. */
   waits: SliderView | null;
-  /** "Sharp turns" (the owner, 2026-11-20), on the same ride types; null on any other. */
-  sharpTurns: SliderView | null;
-  /** "Fewer turns" (2026-11-20, in the Ride settings popup, Plan and Go), on the same ride types; null on any other. */
-  fewerTurns: FewerTurnsView | null;
+  /** "Turns at junctions", on the same ride types; null on any other. */
+  turns: SliderView | null;
   /** Where "Back to this ride type's settings" goes, or null when already there. */
   reset: Dials | null;
-}
-
-/** The "Fewer turns" switch: off by default. */
-export interface FewerTurnsView {
-  label: string;
-  checked: boolean;
-  hint: string;
-  how: string;
-  howAbout: string;
 }
 
 /**
@@ -139,20 +131,11 @@ export const WAITS_LABEL = (): string => t("Waiting at lights and stops");
 export const WAITS_NOTE = (): string => t("1 second waiting counts as this many riding.");
 export const WAITS_HOW = (): string =>
   t("Covers signals, stop signs and gaps in traffic. Higher means fewer stops, even if a little longer. Wait times shown stay the real ones. Starts at the ride type's own weight. At 5x, a red light counts its most.");
-/**
- * Sharp turns (the owner, 2026-11-20: "I find sharp turns pretty fun, but I hate standing at lights"). API
- * `sharp_turn_weight`, link `sharpturns`.
- */
-export const SHARP_TURNS_LABEL = (): string => t("Sharp turns");
-export const SHARP_TURNS_NOTE = (): string => t("How much sharp turns count.");
-export const SHARP_TURNS_HOW = (): string =>
-  t("Covers sharp turns, U-turns and braking for any turn. Braking costs most on fast, flat roads. At 0, a sharp turn costs no more than any other turn. Starts at the ride type's own weight. Waits at lights and stops are set separately.");
-export const FEWER_TURNS_LABEL = (): string => t("Fewer turns");
-export const FEWER_TURNS_HINT = (): string => t("Turns cost more, sharp turns and zigzags most.");
-/** The (i) button's subject, in English: InfoButton words it in the page's language. */
-export const FEWER_TURNS_HOW_ABOUT = (): string => "fewer turns";
-export const FEWER_TURNS_HOW = (): string =>
-  t("Each turn counts as 30 seconds of riding, not 15. Sharp turns, U-turns and turns close together always count extra.");
+/** One slider for every turn (Stephen, 2027-01-01: "the turns slider should be for all turn tolerance", "turns at junction"), on roads and trails alike. API `turn_cost_s`, link `turns`. */
+export const TURNS_LABEL = (): string => t("Turns at junctions");
+export const TURNS_NOTE = (): string => t("A turn counts as this much more riding.");
+export const TURNS_HOW = (): string =>
+  t("Higher means fewer turns, even if a little longer. Sharp turns and U-turns count more. At 0, turns are free. Starts at the ride type's own.");
 
 /** "2x": the weight as the slider says it. */
 export function waitsWords(weight: number): string {
@@ -177,16 +160,16 @@ export function waitsView(preset: PresetId, weight: number): SliderView {
   };
 }
 
-export function sharpTurnsView(weight: number): SliderView {
+export function turnsView(seconds: number): SliderView {
   return {
     min: 0,
-    max: SHARP_TURN_WEIGHT_MAX,
-    step: WEIGHT_STEP,
-    words: t("{weight}x the expected slowdown", { weight }),
-    ends: [waitsWords(0), "", waitsWords(SHARP_TURN_WEIGHT_MAX)],
+    max: TURN_SECONDS_MAX,
+    step: TURN_SECONDS_STEP,
+    words: t("{n} sec", { n: seconds }),
+    ends: [t("{n} sec", { n: 0 }), "", t("{n} sec", { n: TURN_SECONDS_MAX })],
     disabled: false,
-    note: SHARP_TURNS_NOTE(),
-    how: SHARP_TURNS_HOW(),
+    note: TURNS_NOTE(),
+    how: TURNS_HOW(),
   };
 }
 
@@ -435,12 +418,13 @@ export function panelView(preset: PresetId, dials: Dials, draft: Dials = dials):
   // (OWNER-DECISIONS 374): there it is no moved setting, and Reset keeps it.
   const hiddenLoop = preset === "mass-ride" && dials.loop === true;
   // Every other choice (the trails, the surface, Leave at, the party, how an e-bike ends) stays as the rider set it.
-  const { waitWeight: _w, sharpTurnWeight: _s, fewerTurns: _f, targetDistanceM: _t, rideSize: _r, loop: _l, outAndBack: _o, ...kept } = dials;
+  const { waitWeight: _w, sharpTurnWeight: _s, fewerTurns: _f, turnSeconds: _u, targetDistanceM: _t, rideSize: _r, loop: _l, outAndBack: _o, ...kept } = dials;
   const start: Dials = { ...kept, stress: plain.stress, hills: plain.hills, ...(hiddenLoop ? { loop: true } : {}) };
   const moved =
     fitWaitWeight(preset, dials.waitWeight) !== undefined ||
     fitSharpTurnWeight(preset, dials.sharpTurnWeight) !== undefined ||
     (dials.fewerTurns === true && offersStopsAndTurns(preset)) ||
+    fitTurnSeconds(preset, dials.turnSeconds) !== undefined ||
     dials.stress !== start.stress ||
     dials.hills !== start.hills ||
     dials.targetDistanceM !== undefined ||
@@ -502,10 +486,7 @@ export function panelView(preset: PresetId, dials: Dials, draft: Dials = dials):
     },
     surface: surfaceView(preset, dials),
     waits: offersStopsAndTurns(preset) ? waitsView(preset, waitWeightOf(preset, draft)) : null,
-    sharpTurns: offersStopsAndTurns(preset) ? sharpTurnsView(sharpTurnWeightOf(preset, draft)) : null,
-    fewerTurns: showsFewerTurns(preset)
-      ? { label: FEWER_TURNS_LABEL(), checked: dials.fewerTurns === true, hint: FEWER_TURNS_HINT(), how: FEWER_TURNS_HOW(), howAbout: FEWER_TURNS_HOW_ABOUT() }
-      : null,
+    turns: offersStopsAndTurns(preset) ? turnsView(turnSecondsOf(preset, draft)) : null,
     reset: moved ? start : null,
   };
 }
@@ -533,6 +514,28 @@ export function surfaceView(preset: PresetId, dials: Dials): SurfaceView | null 
       ...(trails && !open ? [[EASY_MTB_LABEL(), EASY_MTB_LOCKED_HINT()] as const] : []),
       ...(open ? [[EASY_MTB_LABEL(), easyHow] as const, ...levels.map((option) => [mtbUpTo(option.label), option.hint] as const)] : []),
     ],
+  };
+}
+
+/** Mountain Bike's hardest trail, on Plan's main page (DialsPanel.tsx RideTypeSettings). */
+export const HARDEST_TRAIL_LABEL = (): string => t("Hardest trail");
+/** The (i) button's subject, in English: InfoButton words it in the page's language. */
+export const HARDEST_TRAIL_ABOUT = "hardest trail";
+
+/**
+ * Surface's trail choices by their level alone ("Level 2 (blue)"), which fits a phone's line. A ride set to no trails
+ * in Ride settings' Surface (Paved only) keeps that as the choice shown.
+ */
+export function hardestTrailView(surface: SurfaceView | null): SurfaceView | null {
+  if (!surface) return null;
+  const levels = new Map<Surface, (typeof MTB_LEVEL_OPTIONS)[number]>(
+    MTB_LEVEL_OPTIONS.map((option) => [option.level === 1 ? "easy-mtb" : (`mtb-${option.level}` as Surface), option]),
+  );
+  const options = surface.options.filter(([id]) => levels.has(id) || id === surface.value);
+  return {
+    value: surface.value,
+    options: options.map(([id, words]) => [id, levels.get(id)?.label ?? words] as const),
+    info: MTB_LEVEL_OPTIONS.map((option) => [option.label, option.hint] as const),
   };
 }
 

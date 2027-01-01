@@ -91,16 +91,22 @@ test("an Avoid road, and a path with no facts, keep the reason with the level", 
   inOrder((await card({ ...ROAD, tier: 1, step: 1, facts: [] })).text(), ["LTS 1", WHY, "Surface"]);
 });
 
-test("the card shows Start, End and Stop, and keeps the rest behind More", async () => {
+test("the card shows Start, End, Stop and Street View, and keeps the rest behind More", async () => {
   const screen = await card(ROAD);
   const visible = () => [...screen.container.querySelectorAll("button, a")].filter(inView).map((el) => el.textContent);
-  const waits = ["Street View", "Edit in OSM", "Log for 311"];
-  for (const name of ["Set as start", "Set as end", "Add as stop", "More"]) assert.ok(visible().includes(name), name);
+  const waits = ["Edit in OSM", "Log for 311"];
+  for (const name of ["Set as start", "Set as end", "Add as stop", "Street View", "More"]) assert.ok(visible().includes(name), name);
   assert.deepEqual(visible().filter((name) => waits.includes(name)), []);
   assert.equal(screen.button("More").getAttribute("aria-expanded"), "false");
   await click(screen.button("More"));
   assert.equal(screen.button("More").getAttribute("aria-expanded"), "true");
   assert.deepEqual(visible().filter((name) => waits.includes(name)), waits);
+  const look = screen.all("link", "Street View");
+  assert.equal(look.length, 1, "once, not in More too");
+  assert.equal(look[0].nextElementSibling, screen.button("More"), "beside More");
+  assert.equal(look[0].getAttribute("href"), "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=38.900000,-77.000000");
+  assert.equal(look[0].getAttribute("rel"), "noopener noreferrer");
+  assert.equal(look[0].getAttribute("title"), "Opens in a new tab. Google gets this spot only if you open it.");
 });
 
 test("a mountain bike trail links to its keeper's page, outside More, in a new tab", async () => {

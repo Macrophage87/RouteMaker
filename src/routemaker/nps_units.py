@@ -22,6 +22,14 @@ the Allegheny Portage Railroad's moved to it, from western Maryland and Pittsbur
 stop short of it. Left out by the same rule: Philadelphia's single buildings (Edgar Allan Poe,
 Gloria Dei, Thaddeus Kosciuszko) and the national historic trails (Washington-Rochambeau, Captain
 John Smith).
+
+The next map (2027-01-01; areas `northern-pennsylvania`, `new-york-city`, `new-england` and
+`upstate-new-york`): the units on the NPS's page of each state (www.nps.gov/state/ny and so on),
+each code opened that day. Left out by the same rule: single buildings and house museums (New
+York City's, Adams, Longfellow, Springfield Armory, Van Buren, Cole, Tubman, Women's Rights,
+Edison, Sagamore Hill and the like), Liberty and Ellis Islands, Saint Croix Island and Roosevelt
+Campobello (Canada), and the Washington-Rochambeau trail. A unit in two areas' boxes is read with
+the one that goes on first.
 """
 
 from __future__ import annotations
@@ -36,6 +44,10 @@ VIRGINIA_REST = "virginia-rest"
 WEST_VIRGINIA = "west-virginia"
 MARYLAND_DELAWARE = "maryland-delaware"
 PENNSYLVANIA_SOUTH_JERSEY = "pennsylvania-south-jersey"
+NORTHERN_PENNSYLVANIA = "northern-pennsylvania"
+NEW_YORK_CITY = "new-york-city"
+NEW_ENGLAND = "new-england"
+UPSTATE_NEW_YORK = "upstate-new-york"
 
 
 @dataclass(frozen=True)
@@ -189,6 +201,51 @@ UNITS = (
     NpsUnit(
         "pine", "New Jersey Pinelands National Reserve", PENNSYLVANIA_SOUTH_JERSEY, "New Jersey"
     ),
+    # Northern Pennsylvania (2027-01-01): read once served.
+    NpsUnit("stea", "Steamtown National Historic Site", NORTHERN_PENNSYLVANIA, "Pennsylvania"),
+    NpsUnit(
+        "dewa", "Delaware Water Gap National Recreation Area", NORTHERN_PENNSYLVANIA, "Pennsylvania"
+    ),
+    NpsUnit(
+        "upde",
+        "Upper Delaware Scenic and Recreational River",
+        NORTHERN_PENNSYLVANIA,
+        "Pennsylvania",
+    ),
+    # New York City, Long Island and North Jersey (2027-01-01): read once served.
+    NpsUnit("gate", "Gateway National Recreation Area", NEW_YORK_CITY, "New York"),
+    NpsUnit("fiis", "Fire Island National Seashore", NEW_YORK_CITY, "New York"),
+    NpsUnit("gois", "Governors Island National Monument", NEW_YORK_CITY, "New York"),
+    NpsUnit("morr", "Morristown National Historical Park", NEW_YORK_CITY, "New Jersey"),
+    NpsUnit("pagr", "Paterson Great Falls National Historical Park", NEW_YORK_CITY, "New Jersey"),
+    # New England and the lower Hudson (2027-01-01): read once served.
+    NpsUnit("acad", "Acadia National Park", NEW_ENGLAND, "Maine"),
+    NpsUnit("kaww", "Katahdin Woods and Waters National Monument", NEW_ENGLAND, "Maine"),
+    NpsUnit("caco", "Cape Cod National Seashore", NEW_ENGLAND, "Massachusetts"),
+    NpsUnit("boha", "Boston Harbor Islands National Recreation Area", NEW_ENGLAND, "Massachusetts"),
+    NpsUnit("bost", "Boston National Historical Park", NEW_ENGLAND, "Boston, Massachusetts"),
+    NpsUnit("lowe", "Lowell National Historical Park", NEW_ENGLAND, "Massachusetts"),
+    NpsUnit("mima", "Minute Man National Historical Park", NEW_ENGLAND, "Massachusetts"),
+    NpsUnit("nebe", "New Bedford Whaling National Historical Park", NEW_ENGLAND, "Massachusetts"),
+    NpsUnit("sama", "Salem Maritime National Historical Park", NEW_ENGLAND, "Massachusetts"),
+    NpsUnit("sair", "Saugus Iron Works National Historic Site", NEW_ENGLAND, "Massachusetts"),
+    NpsUnit(
+        "blrv", "Blackstone River Valley National Historical Park", NEW_ENGLAND, "Rhode Island"
+    ),
+    NpsUnit("rowi", "Roger Williams National Memorial", NEW_ENGLAND, "Rhode Island"),
+    NpsUnit("colt", "Coltsville National Historical Park", NEW_ENGLAND, "Connecticut"),
+    NpsUnit("neen", "New England National Scenic Trail", NEW_ENGLAND, "Connecticut"),
+    NpsUnit("wefa", "Weir Farm National Historical Park", NEW_ENGLAND, "Connecticut"),
+    NpsUnit("mabi", "Marsh-Billings-Rockefeller National Historical Park", NEW_ENGLAND, "Vermont"),
+    NpsUnit("saga", "Saint-Gaudens National Historical Park", NEW_ENGLAND, "New Hampshire"),
+    NpsUnit(
+        "hofr", "Home of Franklin D. Roosevelt National Historic Site", NEW_ENGLAND, "New York"
+    ),
+    NpsUnit("elro", "Eleanor Roosevelt National Historic Site", NEW_ENGLAND, "New York"),
+    NpsUnit("vama", "Vanderbilt Mansion National Historic Site", NEW_ENGLAND, "New York"),
+    # Upstate New York (2027-01-01): read once served.
+    NpsUnit("fost", "Fort Stanwix National Monument", UPSTATE_NEW_YORK, "New York"),
+    NpsUnit("sara", "Saratoga National Battlefield Park", UPSTATE_NEW_YORK, "New York"),
     # Southwest Florida, Sarasota to Naples and Shark Valley.
     NpsUnit("bicy", "Big Cypress National Preserve", SOUTHWEST_FLORIDA, "Florida"),
     NpsUnit("ever", "Everglades National Park", SOUTHWEST_FLORIDA, "Florida"),

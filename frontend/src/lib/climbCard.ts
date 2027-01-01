@@ -23,8 +23,9 @@ import type { RouteProfile } from "./api.ts";
 import { formatClimb, formatDistance, unitsFirstDeep } from "./format.ts";
 import { MAX_POINTS, haversineM, type LonLat } from "./geo.ts";
 import { GRADE_BAND_FILL, elevationArea, elevationLine, elevationRange, gradeBandShapes, linear, axisDistance, type Plot } from "./profileChart.ts";
+import { tEs } from "./i18n.ts";
 import { pointName } from "./summary.ts";
-import { CLIMB_CAUTION, SHAPE_STEEPNESS, categoryName, climbShape, climbShown, type Climb, type ClimbCategory } from "./climbs.ts";
+import { CLIMB_CAUTION, SHAPE_STEEPNESS, categoryClimb, categoryName, climbNameSaid, climbShape, climbShown, type Climb, type ClimbCategory } from "./climbs.ts";
 import { ClimbSwatch } from "./climbsLegend.ts";
 
 /** GET /api/climbs/{id}/profile (core.api.ClimbProfileOut). */
@@ -45,12 +46,12 @@ export interface ClimbProfile {
 /** The profile's state on the card. */
 export type ProfileState = { kind: "loading" } | { kind: "ready"; profile: ClimbProfile } | { kind: "none" } | { kind: "error" };
 
-export const RIDE_CLIMB_TEXT = "Ride this climb";
+export const RIDE_CLIMB_TEXT = tEs("Ride this climb");
 /** The road panel's way to the card (RoadInfoDialog.tsx). */
-export const CLIMB_DETAILS_TEXT = "Climb details";
-export const PROFILE_LOADING = "Loading the elevation profile…";
-export const PROFILE_NONE = "There is no elevation profile for this climb.";
-export const PROFILE_ERROR = "The elevation profile is not available right now.";
+export const CLIMB_DETAILS_TEXT = tEs("Climb details");
+export const PROFILE_LOADING = tEs("Loading the elevation profile…");
+export const PROFILE_NONE = tEs("There is no elevation profile for this climb.");
+export const PROFILE_ERROR = tEs("The elevation profile is not available right now.");
 
 // --- Words -----------------------------------------------------------------------
 
@@ -59,17 +60,20 @@ export const PROFILE_ERROR = "The elevation profile is not available right now."
  * "Sugarloaf Mountain climb", "Climb near Thurmont"), else "Category 4 climb".
  */
 export function climbTitle(c: Pick<Climb, "name" | "category">): string {
-  return c.name ?? `${categoryName(c.category)} climb`;
+  return c.name ? climbNameSaid(c.name) : categoryClimb(c.category);
 }
 
 /**
  * A climb's end as a place in the plan: "Top of the climb on Foxville Road up Catoctin Mountain", "Top of the Sugarloaf
  * Mountain climb", "Bottom of the climb near Thurmont", "Bottom of a Category 4 climb".
  */
-export function climbEndName(c: Pick<Climb, "name" | "category">, end: string): string {
-  if (!c.name) return `${end} of a ${categoryName(c.category)} climb`;
-  if (c.name.startsWith("Climb ")) return `${end} of the c${c.name.slice(1)}`;
-  return c.name.endsWith(" climb") ? `${end} of the ${c.name}` : `${end} of the climb on ${c.name}`;
+export function climbEndName(c: Pick<Climb, "name" | "category">, end: "Bottom" | "Top" | "the top"): string {
+  const said = end === "Bottom" ? tEs("Bottom") : end === "Top" ? tEs("Top") : tEs("the top");
+  const { name, category } = c;
+  if (!name) return category === "HC" ? tEs("{end} of a Hors catégorie (HC) climb", { end: said }) : tEs("{end} of a Category {category} climb", { end: said, category });
+  if (name.startsWith("Climb near ")) return tEs("{end} of the climb near {place}", { end: said, place: name.slice(11) });
+  if (name.endsWith(" climb")) return tEs("{end} of the {hill} climb", { end: said, hill: name.slice(0, -6) });
+  return tEs("{end} of the climb on {road}", { end: said, road: climbNameSaid(name) });
 }
 
 /** A grade to a tenth, without a needless ".0": "9%", "5.4%". */
@@ -87,15 +91,15 @@ export interface ClimbFact {
 export function climbFacts(c: Climb, state: ProfileState): ClimbFact[] {
   const out: ClimbFact[] = [
     // An unnamed climb's title is its category.
-    ...(c.name ? [{ label: "Category", value: categoryName(c.category).replace("Category ", "") }] : []),
-    { label: "Length", value: formatDistance(c.lengthM) },
-    { label: "Elevation gain", value: formatClimb(c.gainM) },
-    { label: "Average grade", value: gradeText(c.gradePct) },
+    ...(c.name ? [{ label: tEs("Category"), value: c.category === "HC" ? categoryName("HC") : c.category }] : []),
+    { label: tEs("Length"), value: formatDistance(c.lengthM) },
+    { label: tEs("Elevation gain"), value: formatClimb(c.gainM) },
+    { label: tEs("Average grade"), value: gradeText(c.gradePct) },
   ];
   if (state.kind === "ready" && state.profile.max_grade_pct !== null) {
-    out.push({ label: "Steepest", value: gradeText(state.profile.max_grade_pct) });
+    out.push({ label: tEs("Steepest"), value: gradeText(state.profile.max_grade_pct) });
   } else if (state.kind === "loading") {
-    out.push({ label: "Steepest", value: "loading…" });
+    out.push({ label: tEs("Steepest"), value: tEs("loading…") });
   }
   return out;
 }
@@ -103,8 +107,10 @@ export function climbFacts(c: Climb, state: ProfileState): ClimbFact[] {
 /** The chart's text alternative: "Climbs 240 ft (73 m) over 0.8 mi (1.3 km), steepest 9%." */
 export function profileSummary(c: Pick<Climb, "gainM" | "lengthM">, profile: Pick<ClimbProfile, "max_grade_pct"> | null): string {
   const steepest = profile?.max_grade_pct;
-  const tail = steepest === null || steepest === undefined ? "" : `, steepest ${gradeText(steepest)}`;
-  return `Climbs ${formatClimb(c.gainM)} over ${formatDistance(c.lengthM)}${tail}.`;
+  const vars = { climb: formatClimb(c.gainM), distance: formatDistance(c.lengthM) };
+  return steepest === null || steepest === undefined
+    ? tEs("Climbs {climb} over {distance}.", vars)
+    : tEs("Climbs {climb} over {distance}, steepest {grade}.", { ...vars, grade: gradeText(steepest) });
 }
 
 // --- The profile -----------------------------------------------------------------
@@ -174,6 +180,12 @@ export function climbEnds(c: Pick<Climb, "line">): { bottom: LonLat; top: LonLat
   return { bottom: round(pointAlong(c.line, inset)), top: round(pointAlong(c.line, total - inset)) };
 }
 
+/** pointName's words ("Start", "Stop 2", "End", "Start and finish") in the language in force. */
+function pointSaid(index: number, count: number, loop: boolean): string {
+  const name = pointName(index, count, loop);
+  return name === `Stop ${index}` ? tEs("Stop {number}", { number: index }) : tEs(name);
+}
+
 export type RideClimbEdit = { next: LonLat[]; said: string } | { refused: string };
 
 /**
@@ -183,11 +195,11 @@ export type RideClimbEdit = { next: LonLat[]; said: string } | { refused: string
  * they are the last two stops before the ride closes on its start. Refused past the 25-point cap.
  */
 export function rideClimbEdit(points: readonly LonLat[], ends: { bottom: LonLat; top: LonLat }, loop: boolean): RideClimbEdit {
-  if (points.length + 2 > MAX_POINTS) return { refused: `A route can have at most ${MAX_POINTS} points; this climb needs two.` };
+  if (points.length + 2 > MAX_POINTS) return { refused: tEs("A route can have at most {max} points; this climb needs two.", { max: MAX_POINTS }) };
   const { bottom, top } = ends;
   const next = loop || points.length < 2 ? [...points, bottom, top] : [...points.slice(0, -1), bottom, top, points[points.length - 1]];
   const i = next.indexOf(bottom);
-  const said = `${pointName(i, next.length, loop)} set at the bottom of the climb, ${pointName(i + 1, next.length, loop)} at its top.`;
+  const said = tEs("{bottom} set at the bottom of the climb, {top} at its top.", { bottom: pointSaid(i, next.length, loop), top: pointSaid(i + 1, next.length, loop) });
   return { next, said };
 }
 
@@ -277,10 +289,13 @@ export interface ProfileEnds {
 
 const COMPASS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"] as const;
 const COMPASS_WORDS: Record<(typeof COMPASS)[number], string> = {
-  N: "north", NE: "northeast", E: "east", SE: "southeast", S: "south", SW: "southwest", W: "west", NW: "northwest",
+  N: tEs("north"), NE: tEs("northeast"), E: tEs("east"), SE: tEs("southeast"), S: tEs("south"), SW: tEs("southwest"), W: tEs("west"), NW: tEs("northwest"),
 };
+/** The letters in the markers at each end, on the chart and the map: west is "O" in Spanish. */
+const COMPASS_LETTERS: Partial<Record<(typeof COMPASS)[number], string>> = { W: tEs("W"), SW: tEs("SW"), NW: tEs("NW") };
 
-export function profileEnds(start: LonLat, end: LonLat, minM = 50): ProfileEnds | null {
+/** `oneWay`: the words of a trail ridden that way only (lib/trailProfile.ts). */
+export function profileEnds(start: LonLat, end: LonLat, minM = 50, oneWay = false): ProfileEnds | null {
   if (haversineM(start, end) < minM) return null;
   // The bearing from the start to the end, on a local flat projection (fine at a trail's or a climb's scale).
   const dx = (end[0] - start[0]) * Math.cos((((start[1] + end[1]) / 2) * Math.PI) / 180);
@@ -289,7 +304,12 @@ export function profileEnds(start: LonLat, end: LonLat, minM = 50): ProfileEnds 
   const point = (deg: number) => COMPASS[Math.round(((deg + 360) % 360) / 45) % 8];
   const to = point(bearing);
   const from = point(bearing + 180);
-  return { start: from, end: to, words: `Runs ${COMPASS_WORDS[from]} to ${COMPASS_WORDS[to]}.` };
+  const vars = { from: COMPASS_WORDS[from], to: COMPASS_WORDS[to] };
+  return {
+    start: COMPASS_LETTERS[from] ?? from,
+    end: COMPASS_LETTERS[to] ?? to,
+    words: oneWay ? tEs("One way: ridden {from} to {to}.", vars) : tEs("Runs {from} to {to}.", vars),
+  };
 }
 
 const BADGE_R = 8.5;
@@ -362,7 +382,7 @@ export function ElevationProfileChart({ profile, summary, uid, ends = null, capt
     ),
     // Shown for the eye; the picture's own name says it, so it is not read twice.
     caption && h("figcaption", { id: `${uid}-profile-text`, className: "climb-profile-text", "aria-hidden": "true" }, summary),
-    h("p", { className: "hint climb-profile-key" }, "Dotted: 5% to 8%. Hatched: 8% or more.", h("br"), "Elevation: USGS 3DEP."),
+    h("p", { className: "hint climb-profile-key" }, tEs("Dotted: 5% to 8%. Hatched: 8% or more."), h("br"), tEs("Elevation: USGS 3DEP.")),
   );
 }
 
@@ -398,9 +418,9 @@ export function ClimbCardView({ climb, state, uid, onRide, focusOnMount = false 
       "p",
       { className: "climb-steepness" },
       h(ClimbSwatch, { shape, number: climb.category }),
-      h("span", null, h("span", { className: "visually-hidden" }, `Map marker: ${shape}. `), SHAPE_STEEPNESS[shape]),
+      h("span", null, h("span", { className: "visually-hidden" }, `${shape === "circle" ? tEs("Map marker: circle.") : shape === "square" ? tEs("Map marker: square.") : tEs("Map marker: diamond.")} `), SHAPE_STEEPNESS[shape]),
     ),
-    climb.unpaved ? h("p", { className: "climb-detail" }, "Mostly unpaved.") : null,
+    climb.unpaved ? h("p", { className: "climb-detail" }, tEs("Mostly unpaved.")) : null,
     state.kind === "ready"
       ? h(ClimbProfileChart, { climb, profile: state.profile, uid })
       : h(

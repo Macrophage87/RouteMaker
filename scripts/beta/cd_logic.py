@@ -227,7 +227,7 @@ PLAIN_PATH = re.compile(r"[A-Za-z0-9._/+@=,~-]+")
 # Paths that never affect the server (documentation, reports, CI, the phone app): ignored entirely.
 INERT_PREFIXES = ("docs/", "reports/", ".github/", "fixtures/", "mobile/")
 INERT_SUFFIXES = (".md",)
-COMPOSE_FILES = ("compose.yaml", "compose.beta.yaml")
+COMPOSE_FILES = ("compose.yaml", "compose.beta.yaml", "compose.beta.routers.yaml")
 # A FORMAT_VERSION change in either tile module needs no data from home: the tile cache is
 # keyed on the version, so the release deploys and the agent runs the pre-draw (OWNER-DECISIONS
 # 436). The one pre-draw command (predraw_stress_tiles) draws both the stress and the Mass Ride tiles.
@@ -590,7 +590,10 @@ def gate(
             result["frontend"] = True
             if path in ("frontend/package-lock.json", "frontend/package.json"):
                 result["lockfile_changed"] = True
-        if path in COMPOSE_FILES:
+        # The shared graphs' file (used only with BETA_SHARED_GRAPHS=1 in .env): a change makes the
+        # routers again, but it is not read for a new DATA_ROOT path, which would hold the release:
+        # it binds only tiles/, which is there.
+        if path in COMPOSE_FILES or path == "compose.beta.shared-graphs.yaml":
             result["compose_changed"] = True
         if path in AGENT_FILES:
             result["agent_changed"] = True

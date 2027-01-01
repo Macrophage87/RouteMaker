@@ -155,14 +155,14 @@ The file also has `"also"`, naming the Throne list as the second source.
 
 ## Status
 
-Latest refresh (2026-12-27, `scripts/refresh_places.py` run on the cloud box by release/v0.53.0 at 4136380a, from the 2026-12-27 extract of build 20261227T015857Z: Pennsylvania and South Jersey added to the areas before; DDOT's and BCDOT's racks kept from 2026-12-20), taken whole from the run's `after-build.tar`. ghost-bikes.json was then made again the same day by `scripts/refresh_ghost_bikes.py`, with the hand list's Pennsylvania and South Jersey entries. The dated figures below each section are their first builds.
+Latest refresh (2026-12-27, `scripts/refresh_places.py` run on the cloud box by release/v0.53.0 at 4136380a, from the 2026-12-27 extract of build 20261227T015857Z: Pennsylvania and South Jersey added to the areas before; DDOT's and BCDOT's racks kept from 2026-12-20), taken whole from the run's `after-build.tar`. ghost-bikes.json was then made again the same day by `scripts/refresh_ghost_bikes.py`, with the hand list's Pennsylvania and South Jersey entries. On 2027-01-01 it was made again with northern Pennsylvania, New York City and North Jersey, New England and upstate New York. The dated figures below each section are their first builds.
 
 | File | Entries | Bytes | sha256 |
 |---|---|---|---|
 | water-restrooms.json | 7,746 | 513,601 | `56365b81a52e54cf533e202f991e62053bc8265ea330ac1b2a84ff7ff6b448f0` |
 | food.json | 48,889 | 7,012,475 | `17c3b4dfbe5a50938db79a47ae4d7b4826bbc5a88a15e4af4b4a0cef304487c9` |
 | places.json (2026-12-27, less a DC boundary stone) | 7,737 | 1,196,355 | `95459409906030b098942d7f9e7863e90beaf73b1647101cf954dd488de4a232` |
-| ghost-bikes.json (2026-12-27, Overpass) | 116 | 67,215 | `dfb2cced7281310dd24e2ddff3131cd73215077da53a9d67aa18be3b4c510069` |
+| ghost-bikes.json (2027-01-01, Overpass) | 303 | 104,866 | `da16fb39c303bd2d5ce097a63fd5e647e89e203af601650211bae164124efaa6` |
 | trail-miles.json | 305 markers | 118,932 | `0a907f267f37bf495f0a3b2f9663251e95bff14b522f3b90c75b6f624fe2af4b` |
 | bike-parking.json | 10,169 | 540,026 | `13575271727f9d7df7407f01651b12f6c33b54caf10570ea8256b0fc67e1c942` |
 | campsites.json | 814 | 122,561 | `0d10439b9538dd1d53e4659db348750a19c9e72006069a32535c88274eeeff62` |
@@ -325,8 +325,8 @@ A peak is kept only when at least 3 wikis cover it (`PEAK_WIKIS`, our default, u
 2026-12-26), one per line: `id`, `x`, `y`, `n` (the person's name), `a` (a short text) and `l` (links:
 `u` address, `t` title, `p` publisher, `d` date), the last three left out where not known, and `g` on one
 drawn as an outline (`r` removed, `u` not confirmed), and `q`, `1` where the place is approximate. Of the
-84 on 2026-12-26, 43 are OpenStreetMap's and 41 are from the hand list (4 removed, 20 not confirmed); 80 have a
-name and 80 a text.
+303 on 2027-01-01, 150 are OpenStreetMap's and 153 are from the hand list (20 removed, 98 not confirmed); 246
+have a name and 213 a text.
 
 `ghost-bikes-found.json` is kept by hand (the owner, 2026-12-26: "See if you can extend the ghost bikes",
 "news articles, etc, maybe a short summary"). `scripts/ghost_bikes.py` checks it and lays it over

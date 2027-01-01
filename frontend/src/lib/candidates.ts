@@ -7,7 +7,7 @@
 import { climbKnown } from "./climbKnown.ts";
 import type { RouteResponse } from "./api.ts";
 import { formatClimb, formatDistance, formatDistanceOneUnit, formatDuration, unbroken } from "./format.ts";
-import { t } from "./i18n.ts";
+import { t, tEs } from "./i18n.ts";
 import { NEIGHBOUR_NAME } from "./neighbours.ts";
 import { busyShort, turnTotal, unpavedMetres } from "./quickFigures.ts";
 import { overTarget, type AnnounceHow } from "./summary.ts";
@@ -80,10 +80,6 @@ export function statsOf(route: RouteResponse, rank: number): CandidateStats {
   };
 }
 
-function count(n: number, one: string, many: string): string {
-  return `${n} ${n === 1 ? one : many}`;
-}
-
 /** Below this (metres) a length reads as 0.0 mi, and is left out of the line. */
 const SAID_AS_ZERO_M = 80;
 
@@ -95,19 +91,19 @@ const SAID_AS_ZERO_M = 80;
  */
 export function statsLine(stats: CandidateStats): string {
   const parts: string[] = [];
-  if (stats.overTargetM !== null) parts.push(`${formatDistance(stats.overTargetM)} over your target`);
-  if (stats.lts4M >= SAID_AS_ZERO_M) parts.push(`${formatDistance(stats.lts4M)} of heavy-traffic or best-avoided roads`);
-  if (stats.lts3M >= SAID_AS_ZERO_M) parts.push(`${formatDistance(stats.lts3M)} of busy roads`);
-  if (stats.red > 0) parts.push(count(stats.red, "very high stress junction", "very high stress junctions"));
-  if (stats.orange > 0) parts.push(count(stats.orange, "higher stress junction", "higher stress junctions"));
+  if (stats.overTargetM !== null) parts.push(tEs("{distance} over your target", { distance: formatDistance(stats.overTargetM) }));
+  if (stats.lts4M >= SAID_AS_ZERO_M) parts.push(tEs("{distance} of heavy-traffic or best-avoided roads", { distance: formatDistance(stats.lts4M) }));
+  if (stats.lts3M >= SAID_AS_ZERO_M) parts.push(tEs("{distance} of busy roads", { distance: formatDistance(stats.lts3M) }));
+  if (stats.red > 0) parts.push(stats.red === 1 ? tEs("1 very high stress junction") : tEs("{count} very high stress junctions", { count: stats.red }));
+  if (stats.orange > 0) parts.push(stats.orange === 1 ? tEs("1 higher stress junction") : tEs("{count} higher stress junctions", { count: stats.orange }));
   // The turn burden (the backlog's "fewer turns" item, 2026-11-12): two routes that differ mainly in fiddliness
   // used to read the same here.
-  if (stats.turns) parts.push(count(stats.turns, "turn", "turns"));
-  if (stats.waitS !== null && stats.waitS >= 30) parts.push(`${formatDuration(stats.waitS)} waiting at lights and stops`);
-  if (stats.trailM >= SAID_AS_ZERO_M) parts.push(`${formatDistance(stats.trailM)} on paths and protected lanes`);
-  if (stats.unpavedM !== null && stats.unpavedM >= SAID_AS_ZERO_M) parts.push(`${formatDistance(stats.unpavedM)} unpaved`);
-  if (stats.climbM) parts.push(`climb ${formatClimb(stats.climbM)}`);
-  if (stats.effortM !== null) parts.push(`effort equal to ${formatDistance(stats.effortM)} on the flat`);
+  if (stats.turns) parts.push(stats.turns === 1 ? tEs("1 turn") : tEs("{count} turns", { count: stats.turns }));
+  if (stats.waitS !== null && stats.waitS >= 30) parts.push(tEs("{time} waiting at lights and stops", { time: formatDuration(stats.waitS) }));
+  if (stats.trailM >= SAID_AS_ZERO_M) parts.push(tEs("{distance} on paths and protected lanes", { distance: formatDistance(stats.trailM) }));
+  if (stats.unpavedM !== null && stats.unpavedM >= SAID_AS_ZERO_M) parts.push(tEs("{distance} unpaved", { distance: formatDistance(stats.unpavedM) }));
+  if (stats.climbM) parts.push(tEs("climb {climb}", { climb: formatClimb(stats.climbM) }));
+  if (stats.effortM !== null) parts.push(tEs("effort equal to {distance} on the flat", { distance: formatDistance(stats.effortM) }));
   return parts.join(", ");
 }
 
@@ -126,14 +122,15 @@ export function calmestOf(first: CandidateStats, all: readonly CandidateStats[])
 
 /** What a rank is called, always ending in a separator: "Route 2:", or "Route 1, the calmest:" where it is. */
 export function rankName(rank: number, calmest = false): string {
-  return rank === 1 && calmest ? "Route 1, the calmest:" : `Route ${rank}:`;
+  return rank === 1 && calmest ? tEs("Route 1, the calmest:") : tEs("Route {rank}:", { rank });
 }
 
 /** "0.4 mi (0.6 km) more than Route 1", "... less than Route 1", or "the same distance as Route 1". */
 export function distanceAgainstFirst(distanceM: number, firstM: number): string {
   const diff = distanceM - firstM;
-  if (Math.abs(diff) < SAID_AS_ZERO_M) return "the same distance as Route 1";
-  return `${formatDistance(Math.abs(diff))} ${diff > 0 ? "more" : "less"} than Route 1`;
+  if (Math.abs(diff) < SAID_AS_ZERO_M) return tEs("the same distance as Route 1");
+  const distance = formatDistance(Math.abs(diff));
+  return diff > 0 ? tEs("{distance} more than Route 1", { distance }) : tEs("{distance} less than Route 1", { distance });
 }
 
 export interface CandidateRow {
@@ -194,11 +191,11 @@ export function shortRows(answer: RouteResponse | null): ShortRow[] {
 
 /** "Route 2, via W&OD Trail:" for another corridor with a name; the rank's name otherwise. */
 function corridorName(name: string, way: string | null | undefined): string {
-  return way ? `${name.slice(0, -1)}, via ${way}:` : name;
+  return way ? tEs("{route}, via {way}:", { route: name.slice(0, -1), way }) : name;
 }
 
 /** The rider's own route's name where the others are only More direct and Calmer. */
-export const YOUR_SETTING = "Your setting:";
+export const YOUR_SETTING = tEs("Your setting:");
 
 /** The hint the group is described by, read once on entering it: the target only where one is set. */
 export function candidatesHint(answer: RouteResponse | null): string {
@@ -209,15 +206,16 @@ export function candidatesHint(answer: RouteResponse | null): string {
   const first = !calm
     ? ""
     : target
-      ? "Each is about as calm as the first, and no further over your target distance. "
-      : "Each is about as calm as the first. ";
+      ? `${tEs("Each is about as calm as the first, and no further over your target distance.")} `
+      : `${tEs("Each is about as calm as the first.")} `;
   const notch = routes.some((r) => r.neighbour) ? `${NEIGHBOURS_HINT} ` : "";
-  return `${first}${notch}The map shows the one chosen, and the route description below follows it.`;
+  return `${first}${notch}${tEs("The map shows the one chosen, and the route description below follows it.")}`;
 }
 
 /** What More direct and Calmer are, in the group's hint (read once, on entering the group). */
-export const NEIGHBOURS_HINT =
-  "More direct is planned more traffic tolerant than your traffic setting, and Calmer at the calmest setting. Choosing one rides it and keeps your setting.";
+export const NEIGHBOURS_HINT = tEs(
+  "More direct is planned more traffic tolerant than your traffic setting, and Calmer at the calmest setting. Choosing one rides it and keeps your setting.",
+);
 
 /**
  * How the route is announced (summary.ts announceRoute): chosen by the rider ("Route 2

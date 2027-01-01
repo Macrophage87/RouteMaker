@@ -59,6 +59,7 @@ STUB_DOCKER = """#!/bin/sh
 case "$1" in
   inspect) case "$*" in
       *State.Pid*) cat "$STUB_DIR/inspect-oom" 2>/dev/null ;;
+      *CgroupParent*) cat "$STUB_DIR/inspect-parent" 2>/dev/null ;;
       *) cat "$STUB_DIR/inspect" 2>/dev/null ;;
     esac ;;
   info) echo /var/lib/docker ;;
@@ -1244,6 +1245,74 @@ def test_a_worker_killed_for_memory_inside_its_container_is_posted_at_once(
     assert len(posts) == 1 and "worker: 1 kill(s) for memory" in posts[0], posts
     box.run("watch", **env)
     assert len(box.posts()) == 1
+
+
+ROUTER_SLICE = "system-rmrouters.slice"
+
+
+def test_a_router_killed_in_its_own_container_is_counted_inside_the_slice(box: Box) -> None:
+    env = cgroup_box(box, {"api": 1})
+    scope = f"/system.slice/{ROUTER_SLICE}/docker-{API_ID}.scope"
+    (box.tmp / "inspect-oom").write_text(f"{API_ID} 402 valhalla-standard\n")
+    (box.tmp / "proc" / "402" / "cgroup").write_text(f"0::{scope}\n")
+    folder = box.tmp / "cg" / scope.lstrip("/")
+    folder.mkdir(parents=True)
+    for n in (4, 6):
+        (folder / "memory.events").write_text(f"oom 9\noom_kill {n}\noom_group_kill 0\n")
+        box.run("watch", **env)
+    assert "oom-valhalla-standard 2" in (box.state / "alerts" / "events").read_text()
+
+
+def test_the_routers_running_out_of_their_shared_limit_is_told_from_one_routers_own(
+    box: Box,
+) -> None:
+    box.hook()
+    env = cgroup_box(box, {})
+    folder = box.tmp / "cg" / "system.slice" / ROUTER_SLICE
+    folder.mkdir(parents=True)
+
+    def counts(local: int, below: int) -> None:
+        # memory.events adds up what is below it; only the .local file is the slice's own limit.
+        (folder / "memory.events").write_text(f"oom {below}\noom_kill {below}\n")
+        (folder / "memory.events.local").write_text(f"max 9\noom {local}\noom_kill 0\n")
+
+    counts(2, 5)
+    box.run("watch", **env)  # the first check only records
+    counts(2, 6)  # a router at its own cap
+    box.run("watch", **env)
+    assert box.posts() == []
+    counts(5, 9)
+    box.run("watch", **env)
+    box.run("watch", **env)
+    (post,) = box.posts()
+    assert "ran out of their shared 5 GiB" in post
+    assert not box.bodies()[0]["content"].startswith("@everyone")  # the restart's post tags
+    counts(1, 1)  # a reboot starts the count again
+    box.run("watch", **env)
+    assert len(box.posts()) == 2
+    box.run("daily", **env)
+    assert "the routers' shared 5 GiB ran out in 2 check(s)" in box.posts()[-1]
+
+
+def test_routers_on_larger_caps_without_their_limit_are_posted(box: Box) -> None:
+    box.hook()
+    env = cgroup_box(box, {})
+    check = box.tmp / "router-limit"
+    check.write_text('#!/bin/sh\necho "not in force: REASON"\nexit 1\n')
+    check.chmod(0o755)
+    env["RM_ALERT_ROUTER_LIMIT"] = str(check)
+    (box.tmp / "inspect-parent").write_text("\n\n")  # no router depends on it
+    box.run("watch", **env)
+    box.run("watch", **env)
+    assert box.posts() == []
+    (box.tmp / "inspect-parent").write_text(f"\n{ROUTER_SLICE}\n")
+    box.run("watch", **env)
+    box.run("watch", **env)
+    (post,) = box.posts()
+    assert "shared limit is not in force" in post and "REASON" in post
+    check.write_text("#!/bin/sh\nexit 0\n")
+    box.run("watch", **env)
+    assert len(box.posts()) == 2
 
 
 def test_a_container_without_a_readable_count_is_passed_over(box: Box) -> None:

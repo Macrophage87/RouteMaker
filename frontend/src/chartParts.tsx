@@ -13,7 +13,6 @@ import { NOTO_ICON_URLS } from "./app/iconArt.tsx";
 import {
   AVOID_FRAME,
   FLOW_BANDS,
-  PARTIAL_JUNCTIONS,
   bottleneckRows,
   calmRows,
   climbRows,
@@ -25,7 +24,7 @@ import {
   type ChartKind,
   type CorkerLoad,
 } from "./lib/profileChart.ts";
-import { t } from "./lib/i18n.ts";
+import { t, tEs } from "./lib/i18n.ts";
 import { metricFirst } from "./lib/units.ts";
 
 export const WIDTH = 360;
@@ -331,8 +330,8 @@ export function Tables({
         ) : crossings.length === 0 ? (
           <p className="hint">
             {crossingsPartial(profile)
-              ? `No ${PARTIAL_JUNCTIONS}s on this route; the other busy-road intersections were not checked, so there may be some.`
-              : "No major intersections on this route."}
+              ? tEs("No higher or very high stress junctions on this route; the other busy-road intersections were not checked, so there may be some.")
+              : tEs("No major intersections on this route.")}
           </p>
         ) : (
           <div className="pc-table-wrap">

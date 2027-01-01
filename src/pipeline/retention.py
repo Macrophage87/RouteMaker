@@ -47,6 +47,9 @@ BUILD_ID = re.compile(r"^\d{8}T\d{6}Z(-\d+)?$")
 
 BUILD_ID_FORMAT = "%Y%m%dT%H%M%SZ"
 
+# Beside the variants: one folder per build, the store its graphs share (scripts/pack_graphs.py).
+SHARED = "shared"
+
 # The dumps `perform_backup` writes, by name: `.dump.age`, encrypted to the owner's public key,
 # and `.dump`, the plain dumps written before that, which are matched so that they are pruned.
 DUMP_NAME = re.compile(r"^routemaker-(\d{8}T\d{6}Z)\.dump(\.age)?$")
@@ -98,7 +101,7 @@ def taken_build_ids(tiles_dir: Path | str) -> set[str]:
     return {
         entry.name
         for variant in root.iterdir()
-        if variant.is_dir() and not variant.is_symlink()
+        if variant.is_dir() and not variant.is_symlink() and variant.name != SHARED
         for entry in variant.iterdir()
         if entry.is_dir() and not entry.is_symlink() and BUILD_ID.match(entry.name)
     }
@@ -156,16 +159,29 @@ def prune_tile_builds(
     Variants are read off the filesystem rather than from the variant enum, so a
     variant that has been renamed or retired still has its old directory pruned
     instead of being kept forever by the one mechanism that could remove it.
+
+    The store a build's graphs share goes only after the last graph of that build: an
+    older map still served, or still the rollback, reads it, and `shared` has no links
+    of its own that would say so.
     """
     root = Path(tiles_dir)
     if not root.is_dir():
         return {}
     protect = set(protect)
-    return {
-        variant.name: prune_builds(variant, keep=keep, protect=protect)
-        for variant in sorted(root.iterdir())
-        if variant.is_dir() and not variant.is_symlink()
+    variants = [
+        entry
+        for entry in sorted(root.iterdir())
+        if entry.is_dir() and not entry.is_symlink() and entry.name != SHARED
+    ]
+    pruned = {
+        variant.name: prune_builds(variant, keep=keep, protect=protect) for variant in variants
     }
+    if (root / SHARED).is_dir():
+        linked = {build for variant in variants for build in builds_in_use(variant)}
+        pruned[SHARED] = prune_builds(
+            root / SHARED, keep=0, protect=protect | taken_build_ids(root) | linked
+        )
+    return pruned
 
 
 def prune_backups(

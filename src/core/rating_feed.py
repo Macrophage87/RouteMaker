@@ -64,6 +64,10 @@ def entry(draft, before: list[float], site: str = "", point: tuple | None = None
     changed, old = basis(draft.asked or "")
     if draft.source == draft.Source.SURVEY:
         changed = "riders' survey answers"
+    elif draft.source == draft.Source.NEW_LANE:
+        changed = "bike lane or side path, never rated before"
+    elif draft.source == draft.Source.ESTIMATED:
+        changed = "first read by a rater; the level before was our trained model's estimate"
     changed = changed.replace(NOTE_DISAGREES, "our old note did not match the map")
     if len(old) > OLD_MAX:
         old = old[: OLD_MAX - 1].rstrip() + "…"
@@ -102,9 +106,12 @@ def summary(night, changed: int, now, done: bool = True) -> str:
     words.append(f"{changed:,} changed level" if changed else "no levels changed")
     if night.disputed:
         words.append(f"{night.disputed:,} disputed")
-    if night.later:
-        words.append(f"{night.later:,} left for later nights")
+    left = {why: n for why, n in night.left.items() if n}
+    if left:
+        words.append(f"{sum(left.values()):,} left for later nights")
     lines = [f"**Nightly re-rate, {day:%a %b} {day.day}**: {', '.join(words)}."]
+    if left:
+        lines.append("Left: " + ", ".join(f"{n:,} {why}" for why, n in left.items()) + ".")
     if night.usd:
         lines.append(f"${night.usd:.2f} tonight, ${night.month_usd:.2f} this month.")
     if night.failed:

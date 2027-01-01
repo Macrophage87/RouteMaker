@@ -123,6 +123,9 @@ class RawJunction:
     # never one of its vertices (a vertex at a node would exclude every edge
     # there, the cross street's too, when a re-plan excludes it).
     approach: tuple[float, float] | None = None
+    # The middle of the edge the route leaves by: excluded alone, it closes this movement and
+    # leaves the junction open to every other (`core.refine`).
+    leave: tuple[float, float] | None = None
     # The directed edge the route leaves by, which ties it to `/locate`'s.
     out_edge_id: int | None = None
     # The compass headings the route arrives and leaves on.
@@ -380,6 +383,7 @@ def read_edges(
                     out_class=there.get("road_class"),
                     other_classes=other_classes,
                     approach=middle(index),
+                    leave=middle(index + 1),
                     out_edge_id=edge_id_of(there),
                     in_heading=float(in_heading),
                     out_heading=float(out_heading),

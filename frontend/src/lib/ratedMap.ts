@@ -9,7 +9,7 @@
  */
 import type { RatedMove } from "./api.ts";
 import { haversineM, type LonLat } from "./geo.ts";
-import { movementIconSvg, movesList, ratedDotSvg, ratedLines, type Movement } from "./intersectionMarkers.ts";
+import { movementIconSvg, movesList, ratedDotSvg, ratedLines, streetViewLink, type Movement } from "./intersectionMarkers.ts";
 import { ratedLevelText } from "./ratedDot.ts";
 import { t } from "./i18n.ts";
 
@@ -257,7 +257,7 @@ export function ratedMapCardBody(junction: RatedMapJunction): HTMLDivElement {
   body.className = "junction-card";
   const title = document.createElement("strong");
   title.textContent = ratedMapName(junction);
-  body.append(title, movesList(ratedLines({ moves: junction.moves })));
+  body.append(title, streetViewLink([junction.lon, junction.lat]), movesList(ratedLines({ moves: junction.moves })));
   if (!junction.routeMove) {
     const hint = document.createElement("p");
     hint.className = "hint rated-dot-hint";

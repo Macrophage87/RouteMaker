@@ -388,6 +388,7 @@ def _no_live_data_keys(settings):
     settings.WMATA_API_KEY = ""
     settings.MAPILLARY_ACCESS_TOKEN = ""
     settings.SWIFTLY_API_KEY = ""
+    settings.BIKESHARE_FEEDS = {}
     settings.MTA_BUS_API_KEY = ""
     settings.NJTRANSIT_USERNAME = settings.NJTRANSIT_PASSWORD = ""
 

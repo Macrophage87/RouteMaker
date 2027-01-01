@@ -11,7 +11,9 @@
  */
 import type { RouteResponse } from "./api.ts";
 import { haversineM, type LonLat } from "./geo.ts";
+import { serverSaid } from "./serverSaid.ts";
 import { call, suggestionLine, type ReviewAction, type ReviewTallies, type SuggestionItem } from "./suggestions.ts";
+import { tEs } from "./i18n.ts";
 
 /** The levels, as the poll says them (core/suggestion_post.py JUNCTION_WORDS). 5 is Avoid. */
 export const JUNCTION_LEVELS: readonly { level: 2 | 3 | 4 | 5; words: string }[] = [
@@ -30,24 +32,24 @@ export const SHOWN_LEVELS: Readonly<Record<Shown, number>> = { none: 2, orange: 
 
 /** What the map shows there, in words, for the form's "Now:" line. */
 export const SHOWN_WORDS: Readonly<Record<Shown, string>> = {
-  none: "no marker on your route",
-  orange: "an orange marker, higher stress",
-  red: "a red marker, very high stress",
-  avoid: "rated Avoid",
+  none: tEs("no marker on your route"),
+  orange: tEs("an orange marker, higher stress"),
+  red: tEs("a red marker, very high stress"),
+  avoid: tEs("rated Avoid"),
 };
 
-export const JUNCTION_SUGGEST_TEXT = "Suggest a junction change";
-export const JUNCTION_SUGGEST_HEADING = "Suggest a danger level for this junction";
-export const JUNCTION_LEVEL_LEGEND = "How dangerous is it? (optional)";
-export const JUNCTION_DIRECTION_LEGEND = "Compared with what the map shows (optional)";
+export const JUNCTION_SUGGEST_TEXT = tEs("Suggest a junction change");
+export const JUNCTION_SUGGEST_HEADING = tEs("Suggest a danger level for this junction");
+export const JUNCTION_LEVEL_LEGEND = tEs("How dangerous is it? (optional)");
+export const JUNCTION_DIRECTION_LEGEND = tEs("Compared with what the map shows (optional)");
 export const DIRECTION_WORDS: Readonly<Record<Direction, string>> = {
   more: "More dangerous than shown",
   less: "Less dangerous than shown",
 };
 export const JUNCTION_PRIVACY: readonly string[] = [
-  "An admin reviews it before anything changes.",
-  "A public poll may show the junction's location and your reason.",
-  "Never shared: your name or the spot you clicked.",
+  tEs("An admin reviews it before anything changes."),
+  tEs("A public poll may show the junction's location and your reason."),
+  tEs("Never shared: your name or the spot you clicked."),
 ];
 export const JUNCTION_REASON_MAX = 500;
 
@@ -132,25 +134,25 @@ export function junctionProblem(
   shown: Shown | null,
 ): { field: "level" | "direction" | "reason"; message: string } | null {
   if (level === null && direction === null) {
-    return { field: "level", message: "Choose a level or a comparison." };
+    return { field: "level", message: tEs("Choose a level or a comparison.") };
   }
   const current = SHOWN_LEVELS[shown ?? "none"];
   if (level !== null && direction === null && level === current) {
-    return { field: "level", message: "The map already shows that." };
+    return { field: "level", message: tEs("The map already shows that.") };
   }
   if (level !== null && direction !== null && (direction === "more" ? level < current : level > current)) {
-    return { field: "direction", message: "The level and the comparison disagree. Change one." };
+    return { field: "direction", message: tEs("The level and the comparison disagree. Change one.") };
   }
   if (level === null && direction === "more" && current >= 5) {
-    return { field: "direction", message: "The map already rates it Avoid, the most dangerous level." };
+    return { field: "direction", message: tEs("The map already rates it Avoid, the most dangerous level.") };
   }
   if (level === null && direction === "less" && current <= 2) {
-    return { field: "direction", message: "The map already shows it as easy, the least dangerous level." };
+    return { field: "direction", message: tEs("The map already shows it as easy, the least dangerous level.") };
   }
   const text = reason.trim();
-  if (!text) return { field: "reason", message: "Say why, in a sentence or two." };
+  if (!text) return { field: "reason", message: tEs("Say why, in a sentence or two.") };
   if (text.length > JUNCTION_REASON_MAX) {
-    return { field: "reason", message: `The reason is at most ${JUNCTION_REASON_MAX} characters.` };
+    return { field: "reason", message: tEs("The reason is at most {max} characters.", { max: JUNCTION_REASON_MAX }) };
   }
   return null;
 }
@@ -170,7 +172,7 @@ export async function sendJunctionSuggestion(
   run: Fetch = fetch,
 ): Promise<{ kind: "sent"; message: string } | { kind: "refused"; status: number; message: string; field: string | null }> {
   const r = await call<{ message: string }>(`${origin}/api/junction-suggestions`, { method: "POST", body: JSON.stringify(request) }, csrf, run);
-  return r.ok ? { kind: "sent", message: r.body.message } : { kind: "refused", status: r.status, message: r.message, field: r.field };
+  return r.ok ? { kind: "sent", message: serverSaid(r.body.message) } : { kind: "refused", status: r.status, message: r.message, field: r.field };
 }
 
 /** GET /api/junction-suggestions/open (instance admin). */
@@ -196,7 +198,7 @@ export const UNNAMED_JUNCTION = "An unnamed junction";
 
 /** The road panel's note for its Suggest a junction change button: which junction it is for. */
 export function junctionNote(name: string): string {
-  return name === UNNAMED_JUNCTION ? "for this unnamed junction." : `for the junction of ${name}.`;
+  return name === UNNAMED_JUNCTION ? tEs("for this unnamed junction.") : tEs("for the junction of {name}.", { name });
 }
 
 /** A junction suggestion in one line for its heading: "Junction of Oak Street and Elm Street: from Takes patience to Hard". */
