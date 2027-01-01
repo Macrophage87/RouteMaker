@@ -13,7 +13,7 @@ import pytest
 
 from core import segment_info
 from pipeline import street_estimates, writers
-from routemaker import agency_lts, open_data, street_model
+from routemaker import agency_lts, facility, open_data, street_model
 from routemaker.stress import (
     ESTIMATED_RULE,
     RURAL_FLOOR_RULE,
@@ -240,3 +240,109 @@ def test_no_first_pass_file_is_fine_and_a_level_off_the_scale_is_not(tmp_path) -
     assert street_estimates.load_first_pass(tmp_path / "none.csv.gz") == {}
     with pytest.raises(ValueError, match="way 1"):
         first_pass(tmp_path, "1,residential,2.3")
+
+
+# --- Side paths: the path model (the owner, 2027-01-01) ------------------------------------------
+
+
+def side_path_map(street_level: int = 4, path_tags: dict | None = None, **path):
+    """Way 2 runs beside way 1, a busy road."""
+    from dataclasses import replace
+
+    street = replace(classify(BUSY, urban=True), volume_aadt=24000)
+    street = replace(street, tier=Stress(street_level), half=False)
+    tags = path_tags or {"highway": "cycleway", "surface": "asphalt"}
+    rated = {1: street, 2: replace(classify(tags, urban=True), **path)}
+    found = {2: facility.SideStreet("Busy Road side path", {1: 500.0})}
+    return [way(1, BUSY), way(2, tags)], rated, found
+
+
+def sure_of(monkeypatch, level: float) -> None:
+    chances = [float(x == level) for x in street_model.LEVELS]
+    monkeypatch.setattr(street_model.path_model(), "chances", lambda unit: chances, raising=False)
+
+
+def test_the_path_reader_gives_lightgbms_own_answers() -> None:
+    lightgbm = pytest.importorskip("lightgbm")
+    model = street_model.path_model()
+    (text,) = json.loads(lzma.decompress(street_model.PATH_TREES.read_bytes()))
+    booster = lightgbm.Booster(model_str=text)
+    for tags in (PATH, {"highway": "path", "width": "3", "foot": "no", "oneway": "yes"}):
+        for street in ({}, {"highway": "primary", "aadt": 24000, "speed_mph": 40, "oneway": True}):
+            unit = model.features.side_path_from_map(1, tags, "39,-77", 0.3, True, street)
+            row = np.array([model.features.side_path(unit)], dtype=float)
+            assert model.chances(unit) == pytest.approx(booster.predict(row)[0], abs=1e-9)
+
+
+def test_an_unread_side_path_gets_the_path_models_level(monkeypatch) -> None:
+    sure_of(monkeypatch, 2.5)
+    ways, rated, found = side_path_map()
+    rated[2] = beside_busy_road_step(rated[2], 4.0)
+    done, rows = street_estimates.side_paths(ways, rated, found, {}, {1, 2})
+    assert (done, rows) == (1, [])
+    assert level_of(rated[2]) == 2.5 and rated[2].estimate_miss == 0
+    words = "Path beside a busy road (LTS 4), estimated by our trained model"
+    assert segment_info.rule_words(rated[2].rule) == words
+
+
+def test_the_path_model_is_told_the_path_and_the_street_beside_it(monkeypatch) -> None:
+    told = []
+    model = street_model.path_model()
+    monkeypatch.setattr(
+        model, "chances", lambda unit: told.append(unit) or [1.0] + [0.0] * 8, raising=False
+    )
+    ways, rated, found = side_path_map()
+    street_estimates.side_paths(ways, rated, found, {}, {1, 2})
+    (unit,) = told
+    (street,) = unit["beside_street_facts"]
+    assert (street["highway"], street["aadt"], street["speed_mph"]) == ("secondary", 24000, 45)
+    assert unit["tags"]["surface"] == {"asphalt": unit["miles"]}
+    assert unit["town_or_country"] == "town"
+
+
+def test_a_read_path_an_ordinary_sidewalk_and_a_higher_rule_keep_their_level(monkeypatch) -> None:
+    sure_of(monkeypatch, 3.0)
+    row = StressAdjustment(
+        computed_tier=Stress.LTS1,
+        tier=Stress.LTS2,
+        category="other",
+        visibility="public",
+        annotation_status="approved",
+        adjustment_id="rate-x-a1",
+        public_note="Driveways.",
+    )
+    sidewalk = {"highway": "footway", "footway": "sidewalk", "bicycle": "yes"}
+    for tags, path in (
+        (None, {"adjustment": row, "tier": Stress.LTS2}),
+        (sidewalk, {}),
+        (None, {"tier": Stress.LTS4, "rule": "sidewalk ridden where nothing else connects"}),
+    ):
+        ways, rated, found = side_path_map(path_tags=tags, **path)
+        before = rated[2]
+        assert street_estimates.side_paths(ways, rated, found, {}, set())[0] == 0
+        assert rated[2] is before
+    # A floor of ours that the formula already met leaves no mark on the result.
+    ways, rated, found = side_path_map()
+    assert street_estimates.side_paths(ways, rated, found, {}, set(), {2})[0] == 0
+
+
+def test_a_first_pass_side_path_keeps_its_level_and_learns_how_sure_it_is(monkeypatch) -> None:
+    sure_of(monkeypatch, 2.5)
+    rule = f"trail-class way (cycleway), {ESTIMATED_RULE}"
+    ways, rated, found = side_path_map(tier=Stress.LTS1, half=True, rule=rule)
+    assert street_estimates.side_paths(ways, rated, found, {}, set())[0] == 1
+    assert level_of(rated[2]) == 1.5 and rated[2].estimate_miss == 1.0
+    assert rated[2].rule == rule
+
+
+@pytest.mark.parametrize(
+    ("row_id", "listed"), [("rate-pasj-a1", True), ("rerate-ways-md-sidepaths-1", False)]
+)
+def test_the_build_lists_rated_side_paths_for_the_model_to_learn_from(row_id, listed) -> None:
+    from types import SimpleNamespace as Row
+
+    ways, rated, found = side_path_map(
+        tier=Stress.LTS2, adjustment=Row(adjustment_id=row_id, half=True)
+    )
+    _, rows = street_estimates.side_paths(ways, rated, found, {}, set())
+    assert [r["level"] for r in rows] == ([2.5] if listed else [])

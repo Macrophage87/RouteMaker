@@ -29,6 +29,7 @@ from core.models import (
     StressEdit,
     SurveyAnswer,
 )
+from routemaker.stress import ESTIMATED_RULE
 
 db = pytest.mark.django_db(transaction=True)
 
@@ -404,6 +405,25 @@ def test_a_live_map_with_the_old_words_still_gives_one_lane(new_lane) -> None:
         )
     lane, _far = agent.new_lanes(new_lane)
     assert (lane.ways, lane.beside_level) == ([LANE, LANE + 1], 3)
+
+
+@db
+def test_the_side_paths_the_model_is_less_sure_of_are_asked_about_worst_first(new_lane) -> None:
+    rule = f"trail-class way (cycleway), {ESTIMATED_RULE}"
+    lane = dict(rule=rule, is_trail_class=True, facility="path")
+    for n, miss in enumerate((0.1, 0.25, 0.6)):
+        make_segment(new_lane, 9400 + n, 1, lat=LAT + 0.02 * (n + 1), sidepath_name=f"s{n}", **lane)
+        with connection.cursor() as cursor:
+            cursor.execute(
+                f"UPDATE {new_lane}.segment SET estimate_miss = %s WHERE osm_way_id = %s",
+                [miss, 9400 + n],
+            )
+    asked = [road for road in agent.new_lanes(new_lane) if road.way >= 9400]
+    assert [road.way for road in asked] == [9402, 9401]
+    assert asked[0].beside_level is None
+    # The map names no level for the road beside it: the one along most of it.
+    make_segment(new_lane, 9500, 2, lat=LAT + 0.0601)
+    assert agent.road_beside(new_lane, [9402], None) == 9500
 
 
 def test_a_long_lane_is_several_items_along_it() -> None:

@@ -13,8 +13,12 @@ corridor, or a rule of its own (an expressway, a road closed to cars). The owner
 stands over the model's level as over an agency's.
 
 Where a new area was rated outside the build, `reference/first-pass-levels.csv.gz` holds the
-model's levels from that pass. It saw local records the build cannot carry, and a side path model
-the build does not have, so its level is used while the way keeps its class.
+model's levels from that pass. It saw local records the build cannot carry, so its level is used
+while the way keeps its class.
+
+A side path or protected lane drawn apart from its street has a model of its own (`side_paths`;
+the owner, 2027-01-01: "validate and improve the model as we've done with streets and junctions then
+incorporate into the code and nightly reratings").
 """
 
 from __future__ import annotations
@@ -29,10 +33,12 @@ from pathlib import Path
 from routemaker import facility, setting, street_model
 from routemaker.geo import haversine_lonlat
 from routemaker.stress import (
+    BESIDE_BUSY_ROAD_RULE,
     ESTIMATED_RULE,
     Stress,
     StressResult,
     inferred_unpaved,
+    level_of,
     rural_floor,
 )
 
@@ -43,6 +49,11 @@ PLAIN = ("mixed traffic", "bike lane", "paved shoulder")
 CURATED_LANE = "curated lane at"
 METRES_PER_MILE = 1609.344
 FIRST_PASS = "first-pass-levels.csv.gz"
+RATED_PATHS = "rated-side-paths.jsonl"
+# Our raters' rows (`core.rating_export.RATERS`), but not the November 2026 runs over DC, Maryland
+# and Virginia: those put side paths about a quarter of a level higher than every run since.
+RATERS = ("rate-", "rerate-")
+OLDER_RATERS = ("rerate-ways-", "rerate-sidewalks-")
 
 
 def load_first_pass(path: Path) -> dict[int, tuple[str, float]]:
@@ -216,3 +227,78 @@ def with_traffic(
             model.chances(group, roads.others(way.osm_id, group)), level
         )
         stress_by_way[way.osm_id] = replace(rated, estimate_miss=round(miss, 3))
+
+
+def _side_path(way, tags, found, tags_of, stress_by_way, urban: bool) -> dict:
+    """The side path as `features.side_path` reads one. Its street's facts are those of the
+    street's way it runs along the furthest."""
+    beside = max(found.metres_by_way, key=found.metres_by_way.__getitem__)
+    street = stress_by_way.get(beside)
+    facts = {"highway": tags_of.get(beside, {}).get("highway")}
+    if street is not None:
+        facts |= {
+            "speed_mph": street.speed_mph,
+            "legal_default_mph": street.default_speed_mph,
+            "through_lanes_each_way": street.lanes,
+            "oneway": street.graph_oneway or None,
+            "aadt": street.volume_aadt,
+        }
+    line = way.coordinates
+    metres = sum(haversine_lonlat(a, b) for a, b in zip(line, line[1:], strict=False))
+    lon, lat = line[0]
+    return street_model.path_model().features.side_path_from_map(
+        way.osm_id,
+        dict(tags),
+        f"{lat:.5f},{lon:.5f}",
+        max(metres / METRES_PER_MILE, 0.001),
+        urban,
+        facts,
+    )
+
+
+def side_paths(
+    ways: Iterable,
+    stress_by_way: dict[int, StressResult],
+    side_streets: Mapping[int, facility.SideStreet],
+    tags_of: Mapping[int, Mapping[str, str]],
+    urban_ways: Collection[int],
+    pinned: Collection[int] = (),
+) -> tuple[int, list[dict]]:
+    """Put the path model's level on each side path only the formula has rated, over the step its
+    street gave it (`stress.beside_busy_road_step`). One with a first-pass level keeps it. Returns
+    how many were set or kept, and the ones our raters have rated, with their levels, for the model
+    to learn from."""
+    model = street_model.path_model()
+    ways = list(ways)
+    wanted = {street for found in side_streets.values() for street in found.metres_by_way}
+    own_tags = {w.osm_id: tags_of.get(w.osm_id, w.tags) for w in ways if w.osm_id in wanted}
+    estimated, rated_ones = 0, []
+    for way in ways:
+        found, rated = side_streets.get(way.osm_id), stress_by_way.get(way.osm_id)
+        if found is None or rated is None or rated.tier is None:
+            continue
+        unit = _side_path(
+            way, way.tags, found, own_tags, stress_by_way, urban=way.osm_id in urban_ways
+        )
+        if not model.features.is_side_path(unit):
+            continue
+        row = getattr(rated.adjustment, "adjustment_id", None) or ""
+        if row.startswith(RATERS) and not row.startswith(OLDER_RATERS):
+            rated_ones.append(unit | {"level": level_of(rated)})
+        first = ESTIMATED_RULE in rated.rule
+        flat = rated.tier is Stress.LTS1 and not rated.half
+        # A rule of its own that put it higher stands, as does a row of ours.
+        plain = first or flat or rated.rule.startswith(BESIDE_BUSY_ROAD_RULE)
+        if rated.adjustment is not None or way.osm_id in pinned or not plain:
+            continue
+        chances = model.chances(unit)
+        level = level_of(rated) if first else street_model.best_path_level(chances)
+        stress_by_way[way.osm_id] = replace(
+            rated,
+            tier=Stress(int(level)),
+            half=level != int(level),
+            rule=rated.rule if first else f"{rated.rule}, {ESTIMATED_RULE}",
+            estimate_miss=round(street_model.expected_miss(chances, level), 3),
+        )
+        estimated += 1
+    return estimated, rated_ones

@@ -782,6 +782,8 @@ def _rule_words(rule: str) -> str:
             if road
             else (" (Avoid)" if "road rated Avoid" in rule else "")
         )
+        if ESTIMATED_RULE in rule:
+            return f"Path beside a busy road{level}, estimated by our trained model"
         crossed = re.search(r"crossings score (\d+) a mile", rule)
         extra = ["many or busy street and driveway crossings"] if crossed else []
         if "crosses a slip lane" in rule:

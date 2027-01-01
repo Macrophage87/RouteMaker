@@ -1,9 +1,9 @@
 """The facts the rating model reads, as numbers, from the same records the AI raters read.
 
-`street` takes one street group (a line of a rating run's units.jsonl) and `junction` one junction
-(a line of its items.jsonl). A fact nobody recorded is NaN, which the model handles itself. Names
-are read only to find the other stretches of a road. The order of the numbers is the model's: change
-it only with a new training run.
+`street` takes one street group (a line of a rating run's units.jsonl), `side_path` one of its side
+path groups, and `junction` one junction (a line of its items.jsonl). A fact nobody recorded is NaN,
+which the model handles itself. Names are read only to find the other stretches of a road. The order
+of the numbers is the model's: change it only with a new training run.
 """
 
 from __future__ import annotations
@@ -310,6 +310,79 @@ def street(unit: dict) -> list[float]:
         wide,
         parking,
         listed,
+    ]
+
+
+# --- Side paths and protected lanes drawn apart from their street ---
+
+
+def side_path_from_map(way: int, tags: dict, near: str, miles: float, town: bool, street: dict):
+    """One piece of side path as a rating run's group of them. `street`: the facts of the street
+    it runs beside, as a run's `beside_street_facts` names them."""
+    return {
+        "id": f"A{way}",
+        "kind": FROM_MAP,
+        "near": near,
+        "miles": miles,
+        "ways": 1,
+        "way_kinds": {tags.get("highway"): 1},
+        "tags": {key: {value: miles} for key, value in tags.items()},
+        "town_or_country": "town" if town else "country",
+        "beside_street_facts": [{k: v for k, v in street.items() if v is not None}],
+    }
+
+
+def is_side_path(unit: dict) -> bool:
+    """A cycleway, a path or a walk signed for bikes; not a sidewalk or crosswalk bikes may merely
+    use, which the map prices by rules of its own (`routemaker.sidewalks`), nor steps."""
+    kinds, tags = unit.get("way_kinds") or {}, unit.get("tags") or {}
+    half = unit.get("miles", 0) / 2
+    main = max(kinds, key=kinds.get, default="steps")
+    walk = tags.get("footway") or {}
+    sidewalk = walk.get("sidewalk", 0) >= half > 0
+    crossing = main != "cycleway" and walk.get("crossing", 0) >= half > 0
+    signed = (tags.get("bicycle") or {}).get("designated", 0) >= half
+    return main != "steps" and (signed or not (sidewalk or crossing))
+
+
+def side_path(unit: dict) -> list[float]:
+    miles = unit.get("miles") or 0.01
+    kinds, tags = unit.get("way_kinds") or {}, unit.get("tags") or {}
+    ways = sum(kinds.values()) or 1
+    street = (unit.get("beside_street_facts") or [{}])[0]
+
+    def share(key: str, *values: str) -> float:
+        return sum((tags.get(key) or {}).get(value, 0) for value in values) / miles
+
+    widths = tags.get("width")
+    count = (
+        street.get("aadt")
+        or (street.get("counts_in_group") or {}).get("median_aadt")
+        or (street.get("traffic_estimate") or {}).get("aadt")
+    )
+    return [
+        math.log1p(miles),
+        ways,
+        kinds.get("cycleway", 0) / ways,
+        kinds.get("footway", 0) / ways,
+        kinds.get("path", 0) / ways,
+        share("footway", "sidewalk"),
+        share("footway", "crossing", "traffic_island"),
+        share("bicycle", "designated"),
+        share("bicycle", "yes", "permissive"),
+        share("foot", "no"),
+        share("segregated", "yes"),
+        share("segregated", "no"),
+        share("surface", "asphalt"),
+        share("surface", "concrete", "paving_stones"),
+        share("oneway", "yes"),
+        _number(max(widths, key=widths.get).replace("'", " ")) if widths else NAN,
+        unit.get("town_or_country") == "town",
+        ROAD_CLASS.get((street.get("highway") or "").removesuffix("_link"), NAN),
+        _number(street.get("speed_mph") or street.get("legal_default_mph")),
+        _number(street.get("through_lanes_each_way")),
+        _log(count),
+        bool(street.get("oneway")),
     ]
 
 

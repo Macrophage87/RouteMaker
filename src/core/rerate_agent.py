@@ -30,9 +30,9 @@ read by hand.
   (`like_counts`), and the rater is given each way's count, never a range; the spot's other
   ways are split off into items of their own by count (`count_groups`), each keyed by its
   first way, so each is rated and none is lost (the count split off is logged).
-- **New bike lanes.** Also every bike way beside a busy road that no rater has rated
-  (`new_lanes`; the owner, 2026-12-31). A lane's pieces are rated as one, up to
-  `NEW_LANES_FIRST` lanes a night ahead of the changed roads, with the facts of the road beside
+- **New bike lanes and side paths.** Also those no rater has rated and the path model is less
+  sure of (`new_lanes`; the owner, 2026-12-31 and 2027-01-01). A lane's pieces are rated as
+  one, up to `NEW_LANES_FIRST` lanes a night ahead of the changed roads, with the facts of the road beside
   it and not the formula's level. A disputed one is not asked again: it is in
   `manage.py rerate_drafts`, not in Review.
 - **Batches.** The owner, 2026-12-27: "Also do a batch submission". A night's roads are asked as
@@ -133,7 +133,7 @@ LANE_ROAD_M = 25
 # A lane longer than this, or of more pieces, is several items (our defaults, unmeasured).
 LANE_MOST_M = 1600
 LANE_MOST_WAYS = 100
-# The road's level in the formula's words (`stress.beside_busy_road_step`); none is Avoid.
+# The road's level in the formula's words (`stress.beside_busy_road_step`).
 LANE_ROAD_LEVEL = r"road at LTS ([0-9](?:\.[0-9])?)"
 # The OpenStreetMap tags that say what a lane is like, given to its rater.
 LANE_TAGS = re.compile(r"(separation|cycleway|surface|smoothness|width|oneway|foot|segregated)\b")
@@ -488,6 +488,9 @@ def note_problem(level: str, why: str) -> str | None:
 # A street only the model has rated is read where the model expects a rater to differ by this much
 # or more: about the least certain tenth of streets (our default).
 ESTIMATE_MISS_MIN = 0.3
+# The same for side paths: about the least certain 40%, which held 60% or more of the model's
+# misses of a level or more (our default; docs/stress/rating-model.md).
+PATH_MISS_MIN = 0.2
 
 # --- Finding the roads ---------------------------------------------------------------------
 
@@ -685,36 +688,39 @@ def survey_roads(schema: str, today, done: set) -> list[Road]:
 
 
 def new_lanes(schema: str, asking: Collection[int] = ()) -> list[Road]:
-    """The bike ways beside a busy road whose level is still the build's formula
-    (`stress.BESIDE_BUSY_ROAD_RULE`), with no rater's row, no draft and
-    not being asked about (`asking`): a lane's pieces near each
-    other are one item, by its name and the level of its road, a long lane several
-    (`_lengths`). The highest levels first. A piece added to a lane already rated is an item of
-    its own."""
+    """The side paths and protected lanes no rater has read, with no row, no draft and not being
+    asked about (`asking`), that the path model is less sure of (`PATH_MISS_MIN`); on a map built
+    before v0.56.0, those beside a busy road (`stress.BESIDE_BUSY_ROAD_RULE`). A lane's pieces near
+    each other are one item, by its name and the level of its road, a long lane several
+    (`_lengths`). The most worth asking about first (`rerate_triage.worth`). A piece added to a
+    lane already rated is an item of its own."""
     from routemaker.stress import BESIDE_BUSY_ROAD_RULE
 
     columns = stress_review._columns(schema)
     if not {"sidepath_name", "stress_adjustment_id"} <= columns:
         return []
+    miss = "estimate_miss" if "estimate_miss" in columns else "NULL::real"
     with connection.cursor() as cursor:
         cursor.execute(
             f"""
             WITH piece AS (
-                SELECT osm_way_id, COALESCE(sidepath_name, '') AS name, geometry,
-                       substring(stress_rule from %s) AS road,
+                SELECT osm_way_id, COALESCE(sidepath_name, '') AS name, geometry, {miss} AS miss,
+                       CASE WHEN strpos(stress_rule, 'road rated Avoid') > 0 THEN '5'
+                            ELSE substring(stress_rule from %s) END AS road,
                        {stress_review._step_sql(columns)} AS step
                 FROM {schema}.segment
-                WHERE stress_rule LIKE %s AND stress_adjustment_id IS NULL
+                WHERE stress_adjustment_id IS NULL
+                  AND (is_trail_class AND {miss} >= %s OR {miss} IS NULL AND stress_rule LIKE %s)
             ), lane AS (
                 SELECT *, ST_ClusterDBSCAN(ST_Transform(geometry, 3857), %s, 1)
                            OVER (PARTITION BY name, road) AS n
                 FROM piece
             )
             SELECT name, road, n, osm_way_id, max(step), sum(ST_Length(geometry::geography)),
-                   avg(ST_X(ST_Centroid(geometry))), avg(ST_Y(ST_Centroid(geometry)))
+                   avg(ST_X(ST_Centroid(geometry))), avg(ST_Y(ST_Centroid(geometry))), max(miss)
             FROM lane GROUP BY name, road, n, osm_way_id ORDER BY osm_way_id
             """,
-            [LANE_ROAD_LEVEL, f"{BESIDE_BUSY_ROAD_RULE}%", LANE_GAP_M],
+            [LANE_ROAD_LEVEL, PATH_MISS_MIN, f"{BESIDE_BUSY_ROAD_RULE}%", LANE_GAP_M],
         )
         found: dict[tuple, list[tuple]] = {}
         for name, road, n, *piece in cursor.fetchall():
@@ -738,7 +744,9 @@ def new_lanes(schema: str, asking: Collection[int] = ()) -> list[Road]:
         for pieces in _lengths([piece for piece in every if piece[0] not in held]):
             ways = sorted(int(piece[0]) for piece in pieces)
             held.update(ways)
-            miles = sum(piece[2] for piece in pieces) / 1609.344
+            metres = sum(piece[2] for piece in pieces)
+            step = float(max(piece[1] for piece in pieces))
+            missed = [piece[5] for piece in pieces if piece[5] is not None]
             out.append(
                 Road(
                     key=f"n:{ways[0]}:{hashlib.sha256(str(ways).encode()).hexdigest()[:12]}",
@@ -746,14 +754,15 @@ def new_lanes(schema: str, asking: Collection[int] = ()) -> list[Road]:
                     way=ways[0],
                     ways=ways,
                     name=name,
-                    old_step=float(max(piece[1] for piece in pieces)),
+                    old_step=step,
                     old_why="",
-                    changed=f"new on the map, never rated; about {miles:.2f} mi",
+                    changed=f"new on the map, never rated; about {metres / 1609.344:.2f} mi",
                     facts=[],
-                    beside_level=float(road) if road else 5.0,
+                    beside_level=float(road) if road else None,
+                    worth=rerate_triage.worth("", step, metres, max(missed, default=None)),
                 )
             )
-    out.sort(key=lambda road: (-road.old_step, road.way))
+    out.sort(key=lambda road: (-road.worth, road.way))
     return out
 
 
@@ -777,10 +786,11 @@ def _lengths(pieces: list[tuple]) -> list[list[tuple]]:
     return runs
 
 
-def road_beside(schema: str, ways: list[int], level: float) -> int | None:
+def road_beside(schema: str, ways: list[int], level: float | None) -> int | None:
     """The road along a lane, within `LANE_ROAD_M` of it: the nearest in level to the
-    road the build read for the lane (so not a service road between them), then the one along
-    most of it. A road closed to bikes counts: its traffic is beside the lane all the same."""
+    road the build read for the lane (so not a service road between them; `level` is None where
+    the map doesn't say), then the one along most of it. A road closed to bikes counts: its
+    traffic is beside the lane all the same."""
     step = stress_review._step_sql(stress_review._columns(schema))
     with connection.cursor() as cursor:
         cursor.execute(
@@ -793,7 +803,7 @@ def road_beside(schema: str, ways: list[int], level: float) -> int | None:
                 ON ST_Intersects(s.geometry, lane.near)
             WHERE NOT s.is_trail_class AND s.map_class IN ('road', 'barred')
             GROUP BY s.osm_way_id
-            ORDER BY min(abs(COALESCE({step}, 5) - %s)),
+            ORDER BY COALESCE(min(abs(COALESCE({step}, 5) - %s::numeric)), 0),
                      sum(ST_Length(ST_Intersection(s.geometry, lane.near)::geography)) DESC,
                      s.osm_way_id
             LIMIT 1

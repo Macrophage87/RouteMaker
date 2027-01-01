@@ -109,7 +109,8 @@ recorded in `assumed` (`stress.py:135-137`).
    flat LTS 1 takes a level from that street: 1.5 beside LTS 3 or 3.5, 2 beside LTS 4 or
    above (the street's busiest way that runs along at least 30% of the path,
    `BESIDE_BUSY_ROAD_MIN_SHARE`). What the path crosses is not counted: junctions are rated on
-   their own (the owner, 2026-12-31). Our defaults, not measured. A named trail, a way an owner row set
+   their own (the owner, 2026-12-31). Our defaults, not measured. From v0.56.0 the trained path model's level then replaces this one
+   where no rater has read the path (`street_estimates.side_paths`, docs/stress/rating-model.md). A named trail, a way an owner row set
    and a way already above 1 are left alone; the junctions are still priced by the road's
    own traffic (`intersections.traffic_level`). It runs after step 6 and after the ridden
    sidewalks are raised (`raise_ridden_sidewalks`), so a way either of those already moved

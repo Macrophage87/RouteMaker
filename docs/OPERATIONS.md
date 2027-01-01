@@ -12569,7 +12569,8 @@ the panel's facts and what its Why line says now (`noteless-ratings.jsonl.gz`, c
 
 Every run also sends `out/rated-roads.jsonl.gz` (`rating_export --rated`) and `out/rated-junctions.jsonl.gz`
 (`junction_export --rated`): the streets, and a fifth of the junctions, our AI raters have rated on this map, with their facts
-and levels, for the rating model to learn from. A failure is a warning. What to do with it:
+and levels, for the rating model to learn from. A failure is a warning. The rated side paths are in `out/reports.tar`
+(`reports/rated-side-paths.jsonl`). What to do with them:
 docs/stress/rating-model.md, "Improve it after each map build".
 
 ### The change report from the box
