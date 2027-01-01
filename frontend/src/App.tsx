@@ -3969,7 +3969,7 @@ export function App() {
     // One of the rider's own in use: a press on the ride type it is made from is that ride type as it comes.
     if (id === rideInUse && !ownInUse) return;
     const to = partsOf(id).preset;
-    choosePreset(to, mtbChosen(preset, to, chooseRideType(id, carries(to) ? "cargo" : null, dials)));
+    choosePreset(to, mtbChosen(preset, to, chooseRideType(id, carries(to) ? "cargo" : null, dials, preset)));
     announceExtra(`${presetSaid(id)}.`);
     // Go's sheet back to its totals, where the new ride type's time shows (P3; Mass Ride's was off-screen).
     if (modeRef.current === "go" && viewNow.current === "planner") scrollPanelToTop();
@@ -8464,13 +8464,13 @@ export function App() {
       // The busy stretch to hop past (v0.11.0), for this trip only, as a chosen transit option is.
       const hop = noviceHopOf(shown);
       setNoviceHopPick(hop ? { trip: optionsKey(points, id), hop } : null);
-      choosePreset(id, { ...chooseRideType(id, null, dials), noviceLegs: true });
+      choosePreset(id, { ...chooseRideType(id, null, dials, preset), noviceLegs: true });
       const label = NOVICE_TRANSIT_CHOICES.find((c) => c.preset === id)?.label ?? presetSaid(id);
       announce(noviceTransitSaid(label));
     },
     noviceTrips: noviceTripsShown,
     onGroupRideNoTrails: () => {
-      choosePreset("group-ride", { ...chooseRideType("group-ride", null, dials), trailsOff: true });
+      choosePreset("group-ride", { ...chooseRideType("group-ride", null, dials, preset), trailsOff: true });
       // One press, as a transit pick is: in Plan too it plans at once rather than waiting for Route.
       sendNow.current = true;
       if (planFirst) setRouteAsk((n) => n + 1);

@@ -63,9 +63,9 @@ export function tripKept(preset: PresetId, current: Dials): Partial<Dials> {
  * point after the start was placed as a loop's stop. Mass Ride has no loop
  * (loop.loopStops), so there the flag is kept unused, and the next ride type
  * brings the loop back. An e-bike type starts with its motor on, its regular one with it off; Cargo's Electric assist
- * stays between its two loads. `from` is the ride type left, where known.
+ * stays between its two loads. `from` is the ride type left.
  */
-export function choose(id: RideId, carrying: Carrying | null, current: Dials, from: PresetId | null = null): Dials {
+export function choose(id: RideId, carrying: Carrying | null, current: Dials, from: PresetId | null): Dials {
   const { preset, ebike } = partsOf(id);
   const assist = ebike || (carries(preset) && current.carrying !== null && current.assist);
   const start = startDials(preset, carrying, current.when, assist, ebike ? "ebike" : null);

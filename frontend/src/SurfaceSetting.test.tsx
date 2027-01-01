@@ -115,8 +115,8 @@ test("MTB level 3 on Direct: Easy MTB trails with the level, in the request, the
   assert.equal(again.commits.at(-1)!.mtbLevel, undefined);
   assert.equal(again.commits.at(-1)!.easyMtb, true);
   // Kept through a change to another ride type that takes it, dropped on one that does not.
-  assert.equal(choose("trailmaxxing", null, dials).mtbLevel, 3);
-  assert.equal(fitDials("ebike", choose("ebike", null, dials)).mtbLevel, undefined);
+  assert.equal(choose("trailmaxxing", null, dials, null).mtbLevel, 3);
+  assert.equal(fitDials("ebike", choose("ebike", null, dials, null)).mtbLevel, undefined);
 });
 
 test("Gravel and Paved only on Mountain Bike plan with no mountain-bike trails (level 0), and hide the preferred level", async () => {
@@ -171,8 +171,8 @@ test("with Keep to roads on, the trail choices are not offered and the (i) says 
 
 test("it is the rider's: kept through a change of ride type where taken, and by Back to this ride type's settings", async () => {
   const paved = { ...startDials("default"), paved: true };
-  assert.equal(choose("fast", null, paved).paved, true);
-  assert.equal(fitDials("road-bike", choose("road-bike", null, paved)).paved, undefined, "Road Bike is paved anyway");
+  assert.equal(choose("fast", null, paved, null).paved, true);
+  assert.equal(fitDials("road-bike", choose("road-bike", null, paved, null)).paved, undefined, "Road Bike is paved anyway");
   const { screen, commits } = await section("default", true, { ...paved, stress: 20 });
   await click(screen.all("button", "Back to this ride type's settings").at(-1)!);
   assert.equal(commits.at(-1)!.paved, true);
