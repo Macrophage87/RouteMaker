@@ -10,6 +10,7 @@ import { layers as protomapsLayers } from "@protomaps/basemaps";
 import { lightColours } from "../lib/lightGround.ts";
 import type { RouteProfile } from "../lib/api.ts";
 import type { LonLat } from "../lib/geo.ts";
+import { tEs } from "../lib/i18n.ts";
 import { BASEMAP_SOURCE_ID, buildStyle } from "../lib/mapStyle.ts";
 import { mapGlyphRequest } from "../lib/mapGlyphAssets.ts";
 import {
@@ -184,9 +185,9 @@ function drawProfile(ctx: CanvasRenderingContext2D, box: Rect, profile: RoutePro
   ctx.font = `400 ${fontPx}px ${FONT}`;
   ctx.textAlign = "left";
   ctx.textBaseline = "top";
-  ctx.fillText(`High ${strip.maxLabel}`, box.x + inset, box.y + inset);
+  ctx.fillText(tEs("High {height}", { height: strip.maxLabel }), box.x + inset, box.y + inset);
   ctx.textBaseline = "bottom";
-  ctx.fillText(`Low ${strip.minLabel}`, box.x + inset, box.y + box.h - inset);
+  ctx.fillText(tEs("Low {height}", { height: strip.minLabel }), box.x + inset, box.y + box.h - inset);
   return strip;
 }
 

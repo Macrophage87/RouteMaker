@@ -2617,6 +2617,7 @@ def test_the_calm_search_swaps_the_routers_climbing_charge_for_the_riders():
     )
     ctx = type("Ctx", (), {})()
     ctx.rate, ctx.weight, ctx.quiet_cost, ctx.wait_weight = 0.0, 1.0, 0.44, 1.0
+    ctx.maxcalm = False
     assert read.score(ctx) == pytest.approx(600.0 + 0.44 * (2000.0 - 1300.0))
 
 
@@ -3268,6 +3269,8 @@ class TestRoadBike:
             ({"hills": -60}, False),
             ({"paved": True}, False),
             ({"fewer_turns": True}, False),
+            ({"turn_cost_s": 5}, True),
+            ({"turn_cost_s": 45}, False),
             ({"sharp_turn_weight": 1}, True),
             ({"sharp_turn_weight": 5}, False),
         ],
@@ -3286,6 +3289,34 @@ class TestRoadBike:
         router(standard_router())
         assert post(client, good_body("default") | dials).status_code == 200
         assert {ctx.faster_way for ctx in seen} == {asks}
+
+    @pytest.mark.parametrize("seconds", [0, 45])
+    def test_the_riders_turns_reach_the_router_the_ranking_and_the_answer(
+        self, client, facility_segments, router, monkeypatch, seconds
+    ):
+        seen = []
+
+        class Seen(refine.Context):
+            def __init__(self, *a, **k):
+                super().__init__(*a, **k)
+                seen.append(self)
+
+        monkeypatch.setattr(refine, "Context", Seen)
+        valhalla = router(standard_router())
+        body = good_body("default") | {"turn_cost_s": seconds, "fewer_turns": True}
+        answer = post(client, body)
+        assert answer.status_code == 200
+        assert answer.json()["dials"]["turn_cost_s"] == seconds
+        assert {(ctx.turn_cost_s, ctx.turn_scale) for ctx in seen} == {(seconds, seconds / 15)}
+        asked = [sent for url, sent in valhalla.calls if url.endswith("/route")]
+        assert asked and {
+            sent["costing_options"]["bicycle"]["maneuver_penalty"] for sent in asked
+        } == {seconds}
+
+    def test_turns_out_of_range_are_refused(self, client):
+        for seconds in (-5, 61):
+            body = good_body("default") | {"turn_cost_s": seconds}
+            assert post(client, body).status_code == 400
 
     @pytest.mark.parametrize(
         ("name", "long"), [("cargo", True), ("tandem", True), ("default", False)]

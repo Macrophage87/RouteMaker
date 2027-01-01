@@ -285,7 +285,7 @@ def test_the_reads_give_the_roads_and_crossings_in_the_box(segment_schemas):
     from routemaker import open_data
 
     line = "ST_GeomFromText('LINESTRING(%s 38.8, %s 38.81)', 4326)"
-    linked = sorted(open_data.LINKED_ROAD_AGENCIES)[0]
+    linked = "penndot"
     with connection.cursor() as c:
         for way, lon, tier, half, reason, count_from, speed_from in (
             (1, -77.05, 2, True, None, "ddot", "osm"),
@@ -322,7 +322,7 @@ def test_the_reads_give_the_roads_and_crossings_in_the_box(segment_schemas):
         ("1", 2.5, "f", "900", "25"),
         # An agency's count or speed that we may use but not hand on.
         ("2", 4.0, "t", "", ""),
-        ("3", 1.0, "f", "900", "25"),
+        ("3", 1.0, "f", "", "25"),
     ]
     assert tuple(read["j"][0]) == sql.JUNCTIONS
     assert [(r["node"], r["cross_lts"], r["lon"]) for r in read["j"]] == [("11", "", "-77.05")]

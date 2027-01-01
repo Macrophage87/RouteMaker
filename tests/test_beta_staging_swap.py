@@ -41,6 +41,10 @@ case "$1" in
     shift  # the service
     # docker hands the command a pipe, not the file: a dump can be read forward only
     if [ "$1" = pg_restore ]; then cat | "$@"; exit "${PIPESTATUS[1]}"; fi
+    # What becomes of the packed SQL on its way in: STREAM is a filter, or nothing
+    if [ -n "${STREAM:-}" ] && [[ "$*" == *"gzip -dc"* ]]; then
+      bash -c "$STREAM" | "$@"; exit "${PIPESTATUS[1]}"
+    fi
     exec "$@" ;;
   *) echo "stub: $*" >&2 ;;
 esac
@@ -411,6 +415,148 @@ def test_a_step_failing_inside_the_swap_rolls_the_rename_back_and_is_not_tried_a
     assert psql(BETA_DB, "select count(*) from stress_tile_cache") == "1"
 
 
+ROWS = 30_000
+
+
+@pytest.fixture
+def many(beta, tmp_path: Path):
+    """The update with enough override rows that a stream cut half way has whole ones before it."""
+    copy = tmp_path / "incoming" / "db" / "blanked" / "override.copy"
+    rows = "".join(
+        f"{n}\t{hashlib.sha256(str(n).encode()).hexdigest()}\n" for n in range(1, ROWS + 1)
+    )
+    copy.write_text("id\tkind\n" + rows)
+    resum(tmp_path)
+    assert beta("--stage-only").returncode == 0
+    return beta
+
+
+def packed(tmp_path: Path) -> Path:
+    return tmp_path / "incoming" / ".swap.sql.gz"
+
+
+def nothing_swapped() -> bool:
+    kinds = psql(BETA_DB, "select string_agg(kind, ',') from override")
+    return kinds == "beta's own" and segments("live") == ["old road"] and "live_next" in schemas()
+
+
+@pytest.mark.parametrize(
+    "stream",
+    [
+        "head -c 600000",  # cut inside the rows
+        "head -c -1",  # all the SQL, and its checksum not whole
+        "head -c -8; printf 12345678",  # a checksum that does not match
+        "true",  # nothing came
+        "head -c 600000; sleep 1; kill -9 $PPID",  # the connection died
+    ],
+)
+def test_a_broken_stream_never_commits_part_of_the_swap(many, tmp_path: Path, stream) -> None:
+    done = many(STREAM=stream)
+
+    assert done.returncode != 0
+    assert "the swap is committed" not in done.stderr
+    assert "trying again" not in done.stderr
+    assert nothing_swapped()
+    assert not packed(tmp_path).exists() or "kill" in stream
+
+    done = many()  # and the next try, with a whole stream, is the whole swap
+    assert done.returncode == 0, done.stderr
+    assert psql(BETA_DB, "select count(*) from override") == str(ROWS)
+    assert segments("live") == ["new road", "newer road", "newest road"]
+    assert not packed(tmp_path).exists()
+
+
+def test_a_try_after_a_lock_timeout_loads_the_ratings_whole(many, tmp_path: Path) -> None:
+    reader = Reader("live.segment")
+    tries = tmp_path / "tries"
+    log = f"echo x >>{tries}; cat"
+    box: list[subprocess.CompletedProcess] = []
+    update = threading.Thread(
+        target=lambda: box.append(many(STREAM=log, RECEIVE_DATA_LOCK_TIMEOUT_MS="300"))
+    )
+    update.start()
+    try:
+        deadline = time.monotonic() + 60
+        while not (tries.exists() and len(tries.read_text().split()) >= 2):
+            assert time.monotonic() < deadline, "no second try"
+            time.sleep(0.05)
+    finally:
+        reader.release()
+    update.join()
+
+    assert box[0].returncode == 0, box[0].stderr
+    assert "trying again" in box[0].stderr and "broke off" not in box[0].stderr
+    assert psql(BETA_DB, "select count(*) from override") == str(ROWS)
+
+
+def test_the_ratings_are_never_written_plain_or_to_a_temporary_folder(many, tmp_path: Path) -> None:
+    """Sizes as the swap runs: the temporary folder, and what is beside the bundle."""
+    temp = tmp_path / "temporary"
+    temp.mkdir()
+    sizes = tmp_path / "sizes"
+    look = f"du -sb --apparent-size {temp} {packed(tmp_path)} | cut -f1 >{sizes}; cat"
+    plain = (tmp_path / "incoming" / "db" / "blanked" / "override.copy").stat().st_size
+    done = many(STREAM=look, TMPDIR=str(temp))
+    assert done.returncode == 0, done.stderr
+    in_temp, beside = (int(n) for n in sizes.read_text().split())
+    assert in_temp < 20_000 < beside < plain
+
+
+def test_an_update_killed_during_the_swap_is_run_again(many, tmp_path: Path) -> None:
+    started = tmp_path / "started"
+    kill = f"pkill -9 -f 'receive-data[.]sh --bundle {tmp_path / 'incoming'}'"
+    done = many(STREAM=f"head -c 600000; touch {started}; {kill}")
+    assert started.exists() and done.returncode != 0
+    assert nothing_swapped()
+
+    done = many()
+    assert done.returncode == 0, done.stderr
+    assert psql(BETA_DB, "select count(*) from override") == str(ROWS)
+    assert not packed(tmp_path).exists()
+
+
+@pytest.mark.parametrize("stream", ["", "head -c 600000"])
+def test_a_first_restore_loads_the_ratings_whole_or_not_at_all(many, tmp_path, stream) -> None:
+    psql("postgres", f"drop database {BETA_DB} with (force)")
+    psql("postgres", f"create database {BETA_DB}")
+    psql(HOME_DB, PUBLIC)
+    psql(HOME_DB, "truncate override, app_user cascade")
+    dump = tmp_path / "incoming" / "db" / "routemaker.dump"
+    subprocess.run(["pg_dump", "-d", HOME_DB, "--format=custom", "-f", str(dump)], check=True)
+    resum(tmp_path)
+
+    done = first_restore(tmp_path, STREAM=stream)
+
+    assert (done.returncode == 0) is (stream == ""), done.stderr
+    assert ("restore again with: db --replace-db" in done.stderr) is (stream != "")
+    assert psql(BETA_DB, "select count(*) from override") == ("0" if stream else str(ROWS))
+    assert segments("live") == ["new road", "newer road", "newest road"]
+    assert not packed(tmp_path).exists()
+
+
+def first_restore(tmp_path: Path, **env: str) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        ["bash", str(SCRIPT), "--bundle", str(tmp_path / "incoming"),
+         "--env-file", str(tmp_path / "checkout" / ".env"), "--allow-sha-mismatch", "db"],
+        capture_output=True, text=True, check=False, timeout=300,
+        env={**os.environ, "RECEIVE_DATA_REPO": str(tmp_path / "checkout"), **env},
+    )  # fmt: skip
+
+
+def test_no_room_for_the_new_ratings_is_said_before_the_graphs_move(many, tmp_path: Path) -> None:
+    """Asked at the staging step too, which reuses what it staged: the graphs follow it. Room for
+    the text alone is not enough: indexes, WAL and the safety dump come too."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    text = (tmp_path / "incoming" / "db" / "blanked" / "override.copy").stat().st_size
+    (bin_dir / "df").write_text(f"#!/usr/bin/env bash\necho Avail\necho {text * 3 // 2}\n")
+    (bin_dir / "df").chmod(0o755)
+    for step in (["--stage-only"], []):
+        done = many(*step, PATH=f"{bin_dir}:{os.environ['PATH']}")
+        assert done.returncode == 2 and "not enough room" in done.stderr, done.stderr
+        assert nothing_swapped()
+
+
 def test_a_dump_cut_short_is_refused_and_nothing_is_staged(beta, tmp_path: Path) -> None:
     dump = tmp_path / "incoming" / "db" / "routemaker.dump"
     data = dump.read_bytes()
@@ -460,6 +606,28 @@ def test_not_enough_room_to_stage_is_refused_and_changes_nothing(beta, tmp_path:
     assert schemas() == {"live"}
     assert no_scratch()
     assert psql(BETA_DB, "select count(*) from override") == "1"
+
+
+def test_the_room_asked_for_is_the_new_maps_not_the_served_ones(beta, tmp_path: Path) -> None:
+    """The bundle says how large its tables are (ship-data.sh); the served map may be smaller."""
+    manifest = tmp_path / "incoming" / "MANIFEST.txt"
+    manifest.write_text(manifest.read_text() + f"live_bytes={10**15}\n")
+
+    done = beta()
+
+    assert done.returncode == 2, done.stderr
+    assert f"need about {3 * 10**15 // 2**20} MiB" in done.stderr
+    assert segments("live") == ["old road"]
+    assert schemas() == {"live"}
+
+
+def test_the_bundle_says_how_large_its_maps_tables_are(beta) -> None:
+    ship = (REPO / "scripts" / "beta" / "ship-data.sh").read_text()
+    sql = re.search(r'live_bytes=\$\(dc exec .* -c "(.+)"\)', ship).group(1)
+    assert 'echo "live_bytes=$live_bytes"' in ship
+    said = psql(HOME_DB, sql.replace("$live_schema", "live"))
+    sizes = "pg_total_relation_size('live.segment') + pg_total_relation_size('live.node')"
+    assert int(said) == int(psql(HOME_DB, f"select {sizes}")) > 0
 
 
 # The rated junctions (--junction-ratings; 2026-12-23): off unless asked for, switched in with the

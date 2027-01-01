@@ -128,8 +128,9 @@ def test_docks_fetches_the_bureaus_list_and_covers_every_docks_file(tmp_path, mo
     pbf, calls, run = _setup(tmp_path, monkeypatch)
     mod.main(["--pbf", str(pbf), "--docks"], run=run)
     assert {c[0]: c[2] for c in calls if c[2]} == {"bikeshare-docks": ["--bts"]}
-    named = {mod.DOCKS, *mod.BTS_DOCKS}
-    assert named == set(mod.DOCKS.parent.glob("docks-*.json")) and len(named) == 8
+    written = {mod.DOCKS, *mod.BTS_DOCKS}
+    assert written | mod.HAND_DOCKS == set(mod.DOCKS.parent.glob("docks-*.json"))
+    assert len(written) == 14 and not written & mod.HAND_DOCKS
 
 
 def test_zones_fetches_dcs_no_parking_zones_only_when_asked(tmp_path, monkeypatch):

@@ -338,7 +338,7 @@ class TestAgentClosures:
         from routemaker import ridetime
 
         assert row.end.astimezone(ridetime.ZONE).date().isoformat() == days(1)
-        assert [c["title"] for c in workzones.closures_on(ALONG)["closures"]] == ["Closed"]
+        assert [c["title"] for c in workzones.closures_on(ALONG)["closures"]] == ["Downed trees"]
         # A ride planned for tomorrow does not route round it...
         tomorrow = timezone.now() + timedelta(days=1)
         assert workzones.closures_on(ALONG, at=tomorrow)["closures"] == []
@@ -638,6 +638,8 @@ class TestRouteAnswer:
         one_day = closure(22, 23)
         assert wz.when_text(one_day, now, True) == "Closed tomorrow"
         assert wz.citation(one_day).endswith(", through Oct 22.")
+        # On the day itself (the owner, 2026-12-31: "it's only for one day").
+        assert wz.when_text(closure(21, 22), now, False) == "Closed today"
         later = closure(24, 31)
         assert wz.when_text(later, now, True) == "Closed from Oct 24 through Oct 30"
         assert wz.when_text(closure(1, 31), now, False) == "Closed through Oct 30"
@@ -696,6 +698,87 @@ class TestAreaClosures:
         assert {z.winter for z in plan.excluded} == {True, False}
         zone = next(z for z in plan.excluded if z.winter)
         assert wz.Zone.from_json(zone.to_json()).winter
+
+    def test_closures_later_today_or_tomorrow_are_marked_and_only_when_asked(
+        self, monkeypatch
+    ) -> None:
+        """The owner, 2026-12-31: "put a different icon and color for a closure that would be
+        either later that day or the next one"."""
+        from datetime import datetime
+
+        from core import api
+        from routemaker import ridetime
+
+        def at(day: int, hour: int = 0) -> datetime:
+            return datetime(2026, 10, day, hour, tzinfo=ridetime.ZONE)
+
+        def zone(zone_id: str, start, end, kind=wz.CLOSED, source="reviewer", daily=None):
+            line = ((LON, LAT), (LON + 0.002, LAT))
+            return wz.Zone(
+                zone_id, source, kind, 60.0, line, "Oak St", None, start, end, daily=daily
+            )
+
+        zones = (
+            zone("on", at(22), at(24)),
+            zone("tonight", at(23, 21), at(24, 5), source="mpd"),
+            zone("nights", at(20, 21), at(30, 5), source="md", daily=(21, 0, 5, 0)),
+            zone("event", at(24), at(25)),
+            zone("lane", at(24), at(25), kind=wz.LANE),
+            zone("later", at(25), at(26)),
+            zone("over", at(20), at(21)),
+            zone("works", at(24), at(25), kind=wz.PENALTY, source="md"),
+            zone("permit", at(24), at(25), source="dc"),
+        )
+        monkeypatch.setattr(workzones, "snapshot", lambda: workzones.Snapshot(zones, {}))
+        box = (LON - 0.01, LAT - 0.01, LON + 0.01, LAT + 0.01)
+        assert [r["id"] for r in workzones.area_rows(box, now=at(23, 12))] == ["on"]
+        rows = workzones.area_rows(box, now=at(23, 12), soon=True, permits=True)
+        assert {r["id"]: r.get("soon") for r in rows} == {
+            "on": None,
+            "tonight": "today 9 pm",
+            "nights": "today 9 pm",
+            "event": "tomorrow",
+            "lane": "tomorrow",
+        }
+        assert rows[0]["id"] == "on"  # those in force first
+        event = next(r for r in rows if r["id"] == "event")
+        assert (event["when_text"], event["effect_text"]) == ("Closed tomorrow", "Open until then.")
+        assert api.ClosureOut(**event).soon == "tomorrow"
+        # A week of nights: in force at night; on its last morning no more of it is to come.
+        nights = zones[2]
+        assert wz.soon(nights, at(23, 22)) is None
+        assert wz.soon(nights, at(30, 6)) is None
+        assert wz.soon(nights, at(19, 12)) == "tomorrow 9 pm"
+
+    def test_an_agents_closure_names_its_street_and_a_one_day_event_its_hours(self, live) -> None:
+        """The owner, 2026-12-31, of L Street NW: its card said "Road closed" and nothing more."""
+        from core import closure_agent
+
+        found = {"first_day": days(1), "last_day": days(1), "hours": "06:30-19:00"}
+        assert closure_agent._hours(found) == "06:30-19:00"
+        for odd in ({"hours": "6:30 am"}, {"hours": "19:00-06:30"}, {"last_day": days(2)}):
+            assert closure_agent._hours({**found, **odd}) == "", odd
+        row = reviewed_closures.create(
+            reviewed_closures.WORKER,
+            line=ALONG[4:9],
+            reason="L Street NW closed: Swearing-In Ceremony (DC Metropolitan Police Department)",
+            start=days(1),
+            end=days(1),
+            agent_key="a:mpd:1",
+            hours="06:30-19:00",
+        )
+        box = (LON - 0.01, LAT - 0.01, LON + 0.01, LAT + 0.01)
+        (sign,) = workzones.area_rows(box, soon=True)
+        assert sign["title"] == "L Street NW: Swearing-In Ceremony"
+        assert sign["soon"] == "tomorrow 6:30 am"
+        assert sign["when_text"] == "Closed tomorrow 6:30 am to 7 pm"
+        # Read again, it keeps them.
+        again = reviewed_closures.extend(
+            reviewed_closures.WORKER, row.pk, days(1), days(1), False, "06:30-19:00"
+        )
+        assert (again.start, again.end) == (row.start, row.end)
+        assert not reviewed_closures.over(days(1), "06:30-19:00")
+        assert reviewed_closures.over(days(-1), "06:30-19:00")
 
     def test_construction_is_orange_and_permits_only_when_asked(self, monkeypatch) -> None:
         from datetime import UTC, datetime

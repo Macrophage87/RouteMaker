@@ -117,7 +117,7 @@ AREA_STATES: dict[str, tuple[str, ...]] = {
     "west-virginia": ("WV",),
     # Delaware and the rest of Maryland (2026-12-22): Delaware's is the extract it adds.
     "maryland-delaware": ("MD", "DE"),
-    # Pennsylvania to Maine (2026-12-24), in the order they go on.
+    # Pennsylvania to Maine (2026-12-24); the last four go on in one build (2026-12-31).
     "pennsylvania-south-jersey": ("PA", "NJ"),
     "northern-pennsylvania": ("PA", "NJ"),
     "new-york-city": ("NY", "NJ"),

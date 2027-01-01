@@ -7,6 +7,7 @@
  * from) and railLayer.ts puts the result on the map.
  */
 import { MAX_POINTS, addPoint, haversineM, type LonLat } from "./geo.ts";
+import { tEs } from "./i18n.ts";
 
 /** Metro's six lines, in the order a station's pie is drawn, and MARC's Penn Line. */
 export const LINE_KEYS = ["red", "orange", "blue", "green", "yellow", "silver", "penn"] as const;
@@ -291,11 +292,14 @@ export function lineStyle(line: LineKey, pennColor: string): LineStyle {
 
 /** "Red, Orange and Silver lines", "MARC Penn Line", "Red line, plus MARC Penn Line". */
 export function linesLabel(lines: readonly LineKey[]): string {
-  const metro = lines.filter((line) => line !== "penn").map((line) => METRO_LINES[line as MetroLine].label);
+  const metro = lines.filter((line) => line !== "penn").map((line) => tEs(METRO_LINES[line as MetroLine].label));
   const parts: string[] = [];
   if (metro.length > 0) {
-    const list = metro.length === 1 ? metro[0] : `${metro.slice(0, -1).join(", ")} and ${metro[metro.length - 1]}`;
-    parts.push(`${list} line${metro.length === 1 ? "" : "s"}`);
+    parts.push(
+      metro.length === 1
+        ? tEs("{line} line", { line: metro[0] })
+        : tEs("{lines} and {last} lines", { lines: metro.slice(0, -1).join(", "), last: metro[metro.length - 1] }),
+    );
   }
   if (lines.includes("penn")) parts.push(PENN_LABEL);
   return parts.join(", plus ");
@@ -403,15 +407,15 @@ export function stationMoves(points: readonly LonLat[], stations: readonly Stati
 export function entranceNote(kind: BikeEntrance["kind"]): string {
   switch (kind) {
     case "elevator":
-      return "Bike way in: elevator.";
+      return tEs("Bike way in: elevator.");
     case "osm-elevator":
-      return "Bike way in: elevator (from OpenStreetMap).";
+      return tEs("Bike way in: elevator (from OpenStreetMap).");
     case "entrance":
-      return "No elevator listed. Bike way in: nearest entrance.";
+      return tEs("No elevator listed. Bike way in: nearest entrance.");
     case "station":
-      return "No elevator or entrance listed. Routes use the station itself.";
+      return tEs("No elevator or entrance listed. Routes use the station itself.");
     case "walk":
-      return "On foot: nearest entrance.";
+      return tEs("On foot: nearest entrance.");
   }
 }
 
@@ -424,7 +428,7 @@ export function entranceNote(kind: BikeEntrance["kind"]): string {
  */
 export function stationPlaceName(station: Pick<Station, "name" | "metro" | "system">): string {
   if (station.system || /\bstation$/i.test(station.name)) return station.name;
-  return station.metro.length > 0 ? `${station.name} Metro station` : `${station.name} MARC station`;
+  return station.metro.length > 0 ? tEs("{name} Metro station", { name: station.name }) : tEs("{name} MARC station", { name: station.name });
 }
 
 /** The point's longer label: which way in it is, in words, so it is not only shown on the map. */
@@ -433,10 +437,10 @@ export function stationPlaceLabel(station: Pick<Station, "name" | "metro" | "sys
   switch (kind) {
     case "elevator":
     case "osm-elevator":
-      return `${name}, at its elevator`;
+      return tEs("{station}, at its elevator", { station: name });
     case "entrance":
     case "walk":
-      return `${name}, at its nearest entrance`;
+      return tEs("{station}, at its nearest entrance", { station: name });
     case "station":
       return name;
   }
@@ -549,7 +553,7 @@ export function railFeatures(
         kind: "station",
         id: station.id,
         // Words as well as grey: "Union Station (closed)" (railClosures.ts).
-        name: closed ? `${stationMapName(station)} (closed)` : stationMapName(station),
+        name: closed ? tEs("{station} (closed)", { station: stationMapName(station) }) : stationMapName(station),
         icon: closed ? closedIconId(iconShape(lines)) : iconId(lines),
         // An open station is drawn over a closed one beside it.
         sort: closed ? 0 : lines.length,

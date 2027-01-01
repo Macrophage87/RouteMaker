@@ -4,28 +4,32 @@
  * number as a bar on its own scale ("graphical weights are also needed"), then what the ride type does besides. Read from the dials it starts at, so an own ride type's cards are its
  * own. The figures are core/presets.py's (tests/test_presets.py holds the ones written here to it).
  */
-import { LT1_GRADE_MAX_PCT, WAIT_WEIGHT_MAX, hillsGradePosition, offersStopsAndTurns, offersTargetDistance, seeksClimbs, sharpTurnWeightOf, showsFewerTurns, stressWords, trailsAreOff, waitWeightOf, type Dials } from "./dials.ts";
+import { TURNS_LABEL } from "./dialsPanel.ts";
+import { LT1_GRADE_MAX_PCT, WAIT_WEIGHT_MAX, hillsGradePosition, offersTargetDistance, seeksClimbs, sharpTurnWeightOf, TURN_SECONDS_MAX, turnSecondsOf, stressWords, trailsAreOff, waitWeightOf, type Dials } from "./dials.ts";
 import { t } from "./i18n.ts";
+import type { GraphId } from "./rideFigures.ts";
 import { onFoot, runs, type PresetId } from "./presets.ts";
 import { levelOf, offersTrails, surfaceOf } from "./surface.ts";
 
 export interface Factor {
+  id: GraphId | "trails";
+  /** It has a graph of what it costs (RideTypeGraph.tsx). Not a climb seeker's hills, nor what a Mass Ride or a run weighs its own way. */
+  graph?: true;
   name: string;
   /** The weight itself, as the planner uses it: "70 of 100", "Up to 8%", "30 sec", "3×". */
   value?: string;
   /** The same weight on its own scale, 0 to 1, for the bar. */
   share: number;
   line: string;
-  /** Mountain Goat's climb seeking, a color of its own (Stephen, 2026-12-28: "that's uncommon"). */
+  /** Mountain Goat's climb seeking: its (i) says how far it goes for climbs, no graph of costs. In a color of its own (Stephen, 2026-12-28: "that's uncommon"). */
   climbs?: true;
 }
 
+/** Steps of Mountain Goat's hills setting to each 1% of extra distance (core/presets.py seek_distance_ratio). */
+export const SEEK_PER_PCT = 2;
+
 /** From this grade a ride type is "more climb tolerant than most" (Stephen, 2026-12-28, of 8%). */
 const TOLERANT_PCT = 8;
-
-/** The turn charges in seconds (core/presets.py CALM_MANEUVER_PENALTY_S and HIGH_MANEUVER_PENALTY_S). */
-const TURN_S = 15;
-const FEWER_TURNS_S = 30;
 
 /** Each ride type's `avoid_bad_surfaces`, where it is not Everyday's 0.25. */
 export const SURFACES: Partial<Record<PresetId, number>> = {
@@ -61,18 +65,18 @@ function traffic(preset: PresetId, stress: number): Factor {
     : stress === 100 ? t("The least stressful route.")
     : stress >= 75 && stress <= 80 ? t("Low-stress, unless much longer.")
     : stressWords(stress);
-  return { name: t("Avoiding traffic"), value: ofHundred(stress), share: stress / 100, line };
+  return { id: "traffic", ...(preset !== "mass-ride" && { graph: true }), name: t("Avoiding traffic"), value: ofHundred(stress), share: stress / 100, line };
 }
 
 function hills(preset: PresetId, at: number, stress: number): Factor {
-  if (seeksClimbs(preset) && at > 10) {
+  if (seeksClimbs(preset) && at >= 0) {
     // In words, no number (Stephen, 2026-12-28: "take the number off and put that description on the card"): core/presets.py
     // seek_distance_ratio, but at the top of the traffic slider the calm search decides (lib/dialsPanel.ts SEEK_CALM_NOTE).
-    const line = stress === 100 ? t("Climbs only choose between equally calm routes.") : t("Will add up to {n}% more distance to find the most climbing.", { n: Math.round(at / 2) });
-    return { name: t("Seeking climbs"), share: stress === 100 ? 0 : at / 100, line, climbs: true };
+    const line = at === 0 ? t("Adds no distance to find climbs.") : stress === 100 ? t("Climbs only choose between equally calm routes.") : t("Will add up to {n}% more distance to find the most climbing.", { n: Math.round(at / SEEK_PER_PCT) });
+    return { id: "hills", name: t("Seeking climbs"), share: stress === 100 ? 0 : at / 100, line, climbs: true };
   }
   const grade = hillsGradePosition(at);
-  return { name: t("Climb tolerance"), value: t("Up to {grade}%", { grade }), share: grade / LT1_GRADE_MAX_PCT, line: grade >= TOLERANT_PCT ? t("More than most riders.") : t("Steeper climbs count extra.") };
+  return { id: "hills", graph: true, name: t("Climb tolerance"), value: t("Up to {grade}%", { grade }), share: grade / LT1_GRADE_MAX_PCT, line: grade >= TOLERANT_PCT ? t("More than most riders.") : t("Steeper climbs count extra.") };
 }
 
 function surface(preset: PresetId, dials: Dials): Factor {
@@ -85,27 +89,27 @@ function surface(preset: PresetId, dials: Dials): Factor {
     : share <= 0.6 ? t("Avoids rough surfaces.")
     : share < PAVED ? t("Strongly prefers pavement.")
     : t("Avoids gravel and dirt.");
-  return { name: t("Smooth pavement"), value: ofHundred(share * 100), share, line };
+  return { id: "surface", graph: true, name: t("Smooth pavement"), value: ofHundred(share * 100), share, line };
 }
 
 function turns(preset: PresetId, dials: Dials): Factor {
-  const seconds = dials.fewerTurns === true || (offersStopsAndTurns(preset) && !showsFewerTurns(preset)) ? FEWER_TURNS_S : TURN_S;
+  const seconds = turnSecondsOf(preset, dials);
   const sharp = sharpTurnWeightOf(preset, dials);
   const each = t("Each turn counts as this much more.");
-  return { name: t("Fewer turns"), value: t("{n} sec", { n: seconds }), share: seconds / FEWER_TURNS_S, line: sharp === 1 ? each : `${each} ${t("Sharp turns: {n}× the extra.", { n: sharp })}` };
+  return { id: "turns", graph: true, name: TURNS_LABEL(), value: t("{n} sec", { n: seconds }), share: seconds / TURN_SECONDS_MAX, line: sharp === 1 || seconds === 0 ? each : `${each} ${t("Sharp turns: {n}× the extra.", { n: sharp })}` };
 }
 
 function waits(weight: number): Factor {
-  return { name: t("Waiting at lights and stops"), value: `${weight}×`, share: weight / WAIT_WEIGHT_MAX, line: weight === 1 ? t("No extra weight.") : t("Each minute counts as {n}.", { n: weight }) };
+  return { id: "waits", name: t("Waiting at lights and stops"), value: `${weight}×`, share: weight / WAIT_WEIGHT_MAX, line: weight === 1 ? t("No extra weight.") : t("Each minute counts as {n}.", { n: weight }) };
 }
 
 /** The factor cards, in one order for every ride type, so two are easy to compare; a walk has none. */
 export function rideFactors(preset: PresetId, dials: Dials): Factor[] {
   if (onFoot(preset)) return [];
-  if (runs(preset)) return [{ name: t("Trails over streets"), value: `${Math.round((1 - RUN_TRAIL) * 100)}%`, share: 1 - RUN_TRAIL, line: t("Trail time counts this much less.") }, waits(RUN_WAIT)];
+  if (runs(preset)) return [{ id: "trails", name: t("Trails over streets"), value: `${Math.round((1 - RUN_TRAIL) * 100)}%`, share: 1 - RUN_TRAIL, line: t("Trail time counts this much less.") }, waits(RUN_WAIT)];
   const all = [traffic(preset, dials.stress), hills(preset, dials.hills, dials.stress), surface(preset, dials), turns(preset, dials)];
   // Mass Ride's own search (road capacity) weighs no waits.
-  return preset === "mass-ride" ? all : [...all, waits(waitWeightOf(preset, dials))];
+  return preset === "mass-ride" ? all : [...all, { ...waits(waitWeightOf(preset, dials)), graph: true }];
 }
 
 const longBike = () => t("Plans around steps, stiles and narrow gaps.");

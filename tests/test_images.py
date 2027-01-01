@@ -419,6 +419,30 @@ def test_no_dockerfile_bakes_a_secret_into_a_layer(service: str) -> None:
     assert not baked, f"{dockerfile.path.name} declares secret variables: {baked}"
 
 
+def test_the_pipeline_image_holds_what_the_worker_reads_as_it_starts(tmp_path: Path) -> None:
+    """The app loads from the copied files alone. On 2027-01-01 a list the search reads was
+    missing from the image: the worker restarted every two seconds and no build could start."""
+    for _, rest in Dockerfile(REPO / "docker" / "pipeline.Dockerfile").of("COPY"):
+        words = [w for w in rest.split() if not w.startswith("--")]
+        if "--from=" in rest or words[-1].startswith("/"):
+            continue
+        for source in words[:-1]:
+            target = tmp_path / words[-1]
+            if (REPO / source).is_dir():
+                shutil.copytree(REPO / source, target, ignore=shutil.ignore_patterns("__pycache__"))
+            else:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy(REPO / source, target)
+    loaded = subprocess.run(
+        [sys.executable, "-c", "import django; django.setup(); import config.urls"],
+        cwd=tmp_path,
+        env={**os.environ, "PYTHONPATH": "src", "DJANGO_SETTINGS_MODULE": "config.settings"},
+        capture_output=True,
+        text=True,
+    )
+    assert loaded.returncode == 0, loaded.stderr[-2000:]
+
+
 @pytest.mark.parametrize("package", sorted(PIPELINE_REQUIRED_PACKAGES))
 def test_the_pipeline_image_installs_the_binaries_the_rebuild_shells_out_to(
     package: str,

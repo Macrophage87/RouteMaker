@@ -26,7 +26,8 @@ test("a crossing and a road with no name are in the rider's language", async () 
       const screen = await render(<RouteDescription route={ROUTE} fold />);
       const list = screen.container.querySelector(".description-list")?.textContent ?? "";
       assert.match(list, /Lee Highway/, lang);
-      assert.doesNotMatch(list, /the road|service road|unnamed/i, `${lang}: ${list}`);
+      // Tagalog says "service road" as English does.
+      assert.doesNotMatch(list, lang === "tl" ? /the road|unnamed/i : /the road|service road|unnamed/i, `${lang}: ${list}`);
       await screen.unmount();
     }
   } finally {

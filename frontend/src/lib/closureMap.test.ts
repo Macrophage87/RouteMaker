@@ -14,6 +14,7 @@ import {
   viewInside,
   mergeClosures,
   parseAreaClosures,
+  soonLabel,
   bypassFor,
   bypassPlanKey,
   closureCard,
@@ -149,6 +150,25 @@ test("a closure whose source says only \"Closed\" says it once, on its card and 
   const bare = item({ title: "Closed", when_text: "Closed through Dec 28", effect: "none", can_bypass: false, effect_text: "Routes go round it." });
   assert.deepEqual([closureCard(bare).heading, closureCard(bare).what], ["Road closed through Dec 28", ""]);
   assert.equal(closureMarkerName(bare), "Road closed. Routes go round it");
+});
+
+test("a closure that starts later today or tomorrow says so, in its own color (Stephen, 2026-12-31)", () => {
+  const event = item({ soon: "tomorrow", title: "L Street NW: closed", when_text: "Closed tomorrow", effect: "none", effect_text: "Open until then.", can_bypass: false });
+  const card = closureCard(event);
+  assert.deepEqual([card.heading, card.what, card.when, card.effect, card.action], ["Road closes tomorrow", "L Street NW", "", "Open until then.", null]);
+  assert.equal(closureMarkerName(event), "Road closes tomorrow: L Street NW. Open until then");
+  const tonight = { ...event, soon: "today 9 pm", when_text: "Closed today 9 pm to 11 pm" };
+  assert.deepEqual([closureCard(tonight).heading, closureCard(tonight).when], ["Road closes later today", "Closed today 9 pm to 11 pm"]);
+  assert.deepEqual([event, tonight, item()].map(soonLabel), ["Tomorrow", "Today 9 pm", ""]);
+  const pieces = [0, 1].map((n) => ({ ...event, id: `reviewer-57-${n}` }));
+  const planned = item({ id: "reviewer-57-0", effect: "routed_round" });
+  assert.deepEqual(mergeClosures([planned], pieces), [planned], "one sign, not two, on a ride planned for its day");
+  assert.equal(closureCard({ ...event, kind: "lane", severity: "amber", when_text: "Bike lane blocked tomorrow" }).heading, "Bike lane blocked from tomorrow");
+  const drawn = closureFeatures([event]).features[0].properties;
+  assert.deepEqual([drawn.severity, drawn.maybe], ["soon", 1], "violet and dashed: not closed yet");
+  assert.notEqual(closuresKey([event]), closuresKey([{ ...event, soon: null }]), "once it closes it is drawn again");
+  const lane = item({ id: "lane", kind: "lane", severity: "amber", effect: "none" });
+  assert.deepEqual(closureGroups([event, lane], 14).map((g) => g[0].id), ["lane"], "one in force stands for both");
 });
 
 test("a winter closure says so, and shows zoomed out only where it changes the route (Stephen, 2026-12-25)", () => {
@@ -303,14 +323,14 @@ test("the view's closures are asked for zoomed in only, cut to the server's larg
   assert.notEqual(areaClosuresPath(view, 12), null);
   const small = { west: -77.11, south: 39.1, east: -77.09, north: 39.12 };
   // Padded to twice the view, so a nudge asks nothing more.
-  assert.equal(areaClosuresPath(small, 14), `/api/closures/map?bbox=${encodeURIComponent("-77.12,39.09,-77.08,39.13")}`);
+  assert.equal(areaClosuresPath(small, 14), `/api/closures/map?bbox=${encodeURIComponent("-77.12,39.09,-77.08,39.13")}&soon=true`);
   const ask = areaClosuresAsk(small, 14)!;
   assert.ok(viewInside({ west: -77.105, south: 39.105, east: -77.085, north: 39.125 }, ask.box));
   assert.ok(!viewInside({ west: -77.2, south: 39.105, east: -77.085, north: 39.125 }, ask.box));
   assert.ok(!viewInside(small, null));
-  assert.ok(areaClosuresPath(view, 14, true)!.endsWith("&permits=true"));
+  assert.ok(areaClosuresPath(view, 14, true)!.endsWith("&soon=true&permits=true"));
   const wide = areaClosuresPath({ west: -78, south: 38, east: -76, north: 40 }, 12)!;
-  const [w, s, e, n] = decodeURIComponent(wide.split("bbox=")[1]).split(",").map(Number);
+  const [w, s, e, n] = decodeURIComponent(wide.split("bbox=")[1].split("&")[0]).split(",").map(Number);
   assert.ok(e - w <= 0.4 && n - s <= 0.3, wide);
   assert.ok(Math.abs((w + e) / 2 + 77) < 1e-6 && Math.abs((s + n) / 2 - 39) < 1e-6);
 });

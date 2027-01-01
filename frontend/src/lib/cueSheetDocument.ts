@@ -8,6 +8,8 @@ import { cueRows, cueSheetTitle, rowDistance, sheetCredit, sheetWarnings, summar
 import { formatMileMarkerUnits, markerFigure } from "./format.ts";
 import { CREATOR } from "./gpx.ts";
 import { exportName } from "./gpxText.ts";
+import { language, locale, tEs } from "./i18n.ts";
+import { wayWords } from "./navigate.ts";
 import { TaggedPdf, textWidth, wrapText, type PdfFont, type StructElement } from "./pdf.ts";
 import { metricFirst } from "./units.ts";
 import { BLAZE_LABEL } from "../stressStyle.js";
@@ -16,7 +18,17 @@ type SheetRoute = Pick<RouteResponse, "preset" | "distance_m" | "duration_s" | "
   Partial<RouteResponse>;
 
 /** The distance column's head, the rider's units first (lib/units.ts). */
-const markerHead = (): string => (metricFirst() ? "Km (miles)" : "Miles (km)");
+const markerHead = (): string => (metricFirst() ? tEs("Km (miles)") : tEs("Miles (km)"));
+
+/** The file's language tag: the sheet is in Spanish or English. */
+const sheetLang = (): string => locale(language() === "es" ? "es" : "en");
+
+/** The road in full: a way the API names by what it is ("sidewalk beside ...") in the sheet's language, a street's name as it is. */
+function roadSaid(row: CueRow): string {
+  if (row.own || language() !== "es") return row.road;
+  const said = wayWords(row.road);
+  return said === row.road ? said : said.charAt(0).toUpperCase() + said.slice(1);
+}
 
 type Part = { text: string; size: number; font: PdfFont };
 
@@ -85,12 +97,11 @@ class Flow {
   }
 }
 
-/** The mark wide enough for any page count a cue sheet reaches, to keep room for it beside the credit. */
-const WIDEST_MARK = "Page 888 of 888";
+const pageMark = (n: number, count: number): string => tEs("Page {n} of {count}", { n, count });
 
-/** The footer's credit lines, wrapped beside the page mark. */
+/** The footer's credit lines, wrapped beside the page mark at the widest any page count makes it. */
 function footerLines(width: number, side: number, size: number, credit: string): string[] {
-  return wrapText(credit, "regular", size, width - 2 * side - textWidth(WIDEST_MARK, "regular", size) - 8);
+  return wrapText(credit, "regular", size, width - 2 * side - textWidth(pageMark(888, 888), "regular", size) - 8);
 }
 
 /** The footer's height above its baseline `y`, so the page's bottom margin is set from it and never overlaps it. */
@@ -102,7 +113,7 @@ function footerTop(width: number, side: number, y: number, size: number, credit:
 function footers(pdf: TaggedPdf, side: number, y: number, size: number, credit: string): void {
   const lines = footerLines(pdf.width, side, size, credit);
   for (let page = 0; page < pdf.pageCount; page += 1) {
-    const mark = `Page ${page + 1} of ${pdf.pageCount}`;
+    const mark = pageMark(page + 1, pdf.pageCount);
     lines.forEach((line, i) => pdf.text(page, null, side, y + (lines.length - 1 - i) * size * 1.2, size, "regular", line));
     pdf.text(page, null, pdf.width - side - textWidth(mark, "regular", size), y, size, "regular", mark);
   }
@@ -244,13 +255,13 @@ export function cueSheetDocument(route: SheetRoute, kind: CueSheetKind, vias: re
   const credit = sheetCredit(route);
   if (kind === "sheet") {
     const foot = { side: 54, y: 36, size: 8 };
-    const pdf = new TaggedPdf(LETTER.width, LETTER.height, { title, creator: CREATOR, lang: "en-US" });
+    const pdf = new TaggedPdf(LETTER.width, LETTER.height, { title, creator: CREATOR, lang: sheetLang() });
     const flow = new Flow(pdf, { top: 54, bottom: footerTop(LETTER.width, foot.side, foot.y, foot.size, credit) + 12, side: 54 });
     flow.para(pdf.element("H1"), exportName(route), 18, "bold", 4);
-    flow.para(pdf.element("P"), `Rider cue sheet. ${summaryLine(route)}`, 11, "regular", 10);
+    flow.para(pdf.element("P"), `${tEs("Rider cue sheet.")} ${summaryLine(route)}`, 11, "regular", 10);
     const warnings = sheetWarnings(route);
     if (warnings.length) {
-      flow.para(pdf.element("H2"), "Warnings", 13, "bold", 2, 10.5 * 1.25);
+      flow.para(pdf.element("H2"), tEs("Warnings"), 13, "bold", 2, 10.5 * 1.25);
       for (const w of warnings) flow.para(pdf.element("P"), w, 10.5, "regular", 4);
       flow.y -= 6;
     }
@@ -258,27 +269,29 @@ export function cueSheetDocument(route: SheetRoute, kind: CueSheetKind, vias: re
       rows,
       [
         { head: markerHead(), width: 96, cell: rowDistance, font: "bold" },
-        { head: "Turn", width: 64, cell: (r) => r.turn, font: "bold" },
-        { head: "Road", width: 164, cell: (r) => r.road, font: "regular", blazed: true },
-        { head: "Notes", width: LETTER.width - 108 - 96 - 64 - 164, cell: (r) => r.notes, font: "regular" },
+        { head: tEs("Turn"), width: 64, cell: (r) => r.turn, font: "bold" },
+        { head: tEs("Road"), width: 164, cell: roadSaid, font: "regular", blazed: true },
+        { head: tEs("Notes"), width: LETTER.width - 108 - 96 - 64 - 164, cell: (r) => r.notes, font: "regular" },
       ],
       10,
       10,
       4,
     );
-    flow.para(pdf.element("H2"), "Cues", 13, "bold", 2, tableKeep(t));
+    flow.para(pdf.element("H2"), tEs("Cues"), 13, "bold", 2, tableKeep(t));
     drawTable(flow, t);
     flow.y -= 12;
-    flow.para(pdf.element("H2"), "Credits", 13, "bold", 2, 10 * 1.25);
+    flow.para(pdf.element("H2"), tEs("Credits"), 13, "bold", 2, 10 * 1.25);
     flow.para(pdf.element("P"), credit, 10, "regular", 0);
     footers(pdf, foot.side, foot.y, foot.size, credit);
     return { bytes: pdf.bytes(), pages: pdf.pageCount };
   }
   const foot = { side: 12, y: 14, size: 6 };
-  const pdf = new TaggedPdf(STRIP.width, STRIP.height, { title, creator: CREATOR, lang: "en-US" });
+  const pdf = new TaggedPdf(STRIP.width, STRIP.height, { title, creator: CREATOR, lang: sheetLang() });
   const flow = new Flow(pdf, { top: 18, bottom: footerTop(STRIP.width, foot.side, foot.y, foot.size, credit) + 8, side: 12 });
   flow.para(pdf.element("H1"), exportName(route), 11, "bold", 2);
-  flow.para(pdf.element("P"), `Handlebar cue strip. ${summaryLine(route)}`, 7.5, "regular", 4);
+  flow.para(pdf.element("P"), `${tEs("Handlebar cue strip.")} ${summaryLine(route)}`, 7.5, "regular", 4);
+  // "Izquierda" is longer than "Right": a little more room, so it stays large.
+  const turn = language() === "es" ? 60 : 50;
   const t = layoutTable(
     rows,
     [
@@ -291,8 +304,8 @@ export function cueSheetDocument(route: SheetRoute, kind: CueSheetKind, vias: re
         ],
         font: "bold",
       },
-      { head: "Turn", width: 50, cell: stripTurn, font: "bold" },
-      { head: "Road", width: STRIP.width - 24 - 54 - 50, cell: stripRoad, font: "regular", blazed: true },
+      { head: tEs("Turn"), width: turn, cell: stripTurn, font: "bold" },
+      { head: tEs("Road"), width: STRIP.width - 24 - 54 - turn, cell: stripRoad, font: "regular", blazed: true },
     ],
     13,
     8,

@@ -19,16 +19,7 @@ from routemaker import coverage, deer_closures, describe
 
 KNOWN_AREAS = (*config_settings.KNOWN_COVERAGE_AREAS, *config_settings.KNOWN_JOINED_AREAS)
 # An area on purpose without a page for the closure agent to read, with why.
-LEVEL_1 = "level 1: closure sources wait for level 4 (docs/OPERATIONS.md)"
-NO_CLOSURE_PAGES: dict[str, str] = dict.fromkeys(
-    (
-        "northern-pennsylvania",
-        "new-york-city",
-        "new-england",
-        "upstate-new-york",
-    ),
-    LEVEL_1,
-)
+NO_CLOSURE_PAGES: dict[str, str] = {}
 # Only what has its sample trip, or its name and states: the test of each list names the rest once.
 TRIPS = [a for a in KNOWN_AREAS if a in AREAS]
 FEEDS = [f for f in workzones.FEEDS if f in workzones.NAMES and f in workzones.SOURCE_STATES]

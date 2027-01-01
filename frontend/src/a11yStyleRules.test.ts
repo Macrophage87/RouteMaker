@@ -179,7 +179,7 @@ test("App: 'Planning...' is shown but not said, and the route is said once it se
   const live = region.slice(0, end);
   assert.ok(live.length > 0);
   assert.doesNotMatch(live, /\{announcement\}<\/p>\}[\s\S]*status\.kind === "loading"|status\.kind === "loading" && <p[^>]*>\{announcement\}/, "'Planning...' is not in the live region");
-  assert.match(app, /\{status\.kind === "loading" && <p className="loading">\{announcement\}<\/p>\}\s*\{status\.kind === "loading" && <progress className="planning" aria-label=\{t\("Planning the route"\)\} \/>\}\s*(?:\{\/\*[\s\S]*?\*\/\}\s*)?<div className="status-shown" aria-hidden="true">/, "shown, with a labelled progress bar, before the shown copy of the live region");
+  assert.match(app, /\{goMode && status\.kind === "loading" && <p className="loading">\{announcement\}<\/p>\}\s*\{goMode && status\.kind === "loading" && <progress className="planning" aria-label=\{t\("Planning the route"\)\} \/>\}\s*(?:\{\/\*[\s\S]*?\*\/\}\s*)?<div className="status-shown" aria-hidden="true">/, "shown, with a labelled progress bar, before the shown copy of the live region");
   // Only a slow plan is said, once (the a11y review's SF1).
   assert.match(live, /\{status\.kind === "loading" && slow && <p>\{stillPlanningSaid\(preset, dials\)\}<\/p>\}/);
   assert.match(app, /const slow = useLongerThan\(status\.kind === "loading", STILL_PLANNING_AFTER_MS\)/);

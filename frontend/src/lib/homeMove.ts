@@ -5,7 +5,7 @@
  * for that Home, so the question is not asked again on every load.
  */
 import { DEVICE_KEY, parseMyGo, type Home } from "./myGo.ts";
-import { t } from "./i18n.ts";
+import { t, tEs } from "./i18n.ts";
 
 /** The device Home a rider answered (Move or Keep) about, so it is asked once. */
 export const HOME_OFFER_KEY = "routemaker.home-offer";
@@ -52,7 +52,7 @@ export interface HomeOffer {
 }
 
 function named(home: Home): string {
-  return home.label.trim() || "the spot you picked";
+  return home.label.trim() || tEs("the spot you picked");
 }
 
 /**
@@ -70,16 +70,16 @@ export function homeOffer(device: Home | null, account: Home | null, store: Stor
     ? {
         device,
         account,
-        question: `This device has a Home (${named(device)}). Replace your account's Home (${named(account)}) with it?`,
-        move: "Use this device's Home",
-        keep: "Keep my account's Home",
+        question: tEs("This device has a Home ({here}). Replace your account's Home ({there}) with it?", { here: named(device), there: named(account) }),
+        move: tEs("Use this device's Home"),
+        keep: tEs("Keep my account's Home"),
       }
     : {
         device,
         account,
-        question: `This device has a Home (${named(device)}). Move it into your account, so it follows you to other devices?`,
-        move: "Move Home to my account",
-        keep: "Not now",
+        question: tEs("This device has a Home ({here}). Move it into your account, so it follows you to other devices?", { here: named(device) }),
+        move: tEs("Move Home to my account"),
+        keep: tEs("Not now"),
       };
 }
 

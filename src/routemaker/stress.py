@@ -126,7 +126,7 @@ from .tags import (
     lanes_fewer_direction,
     lanes_per_direction,
     maxspeed_is_unitless,
-    open_to_buses,
+    open_to_commercial_traffic,
     parse_maxspeed_mph,
     parse_width_m,
     posted_maxspeed,
@@ -718,6 +718,9 @@ class StressResult:
     # the way even where the row's floor (`at_least`) left the way's own tier and rule
     # standing (`pipeline.overrides.apply_stress`): not stress, so it never moves the tier.
     walkers: str | None = None
+    # Where the level is the trained model's (`ESTIMATED_RULE`): how far from a rater's it is
+    # likely to be, in levels.
+    estimate_miss: float | None = None
 
     @property
     def is_top_tier(self) -> bool:
@@ -1175,6 +1178,11 @@ def rural_floor(result: StressResult, tags: dict[str, str], urban: bool) -> Stre
 # `core.segment_info` and `pipeline.writers`.
 SERVICE_ROAD_RULE = "service road step"
 
+# Ends the rule of a street no rater has read, whose level is the trained model's
+# (`pipeline.street_estimates`). READ BACK by `core.segment_info`, `pipeline.writers`,
+# `routemaker.open_data` and `core.rerate_agent`.
+ESTIMATED_RULE = "estimated by our trained model"
+
 
 def service_road_step(result: StressResult, tags: dict[str, str]) -> StressResult:
     """The owner's service-road step (`SERVICE_ROAD_RULE`) over a way's tier: a
@@ -1209,13 +1217,7 @@ BESIDE_BUSY_ROAD_STEPS = ((4.0, 2.0), (3.0, 1.5))
 # The share of a path's length beside one of the street's ways for that way's level to count,
 # so a few metres along a busier carriageway's end do not set the whole path. Our default.
 BESIDE_BUSY_ROAD_MIN_SHARE = 0.3
-# Half a level more for every CROSSING_SCORE_STEP of crossing score a mile along the path's run
-# (`facility.side_path_crossings`: each crossing weighted by how bad it is) and for a slip lane
-# the way crosses, up to 4.5: nothing is Avoid (the owner, 2026-11-12). 20 a mile is about ten
-# street crossings at LTS 2, or five across roads at LTS 4. Our defaults, not measured.
-BESIDE_BUSY_ROAD_CROSSINGS_STEP = 0.5
-CROSSING_SCORE_STEP = 20.0
-BESIDE_BUSY_ROAD_MAX = 4.5
+# Crossings are not counted: junctions are rated on their own (the owner, 2026-12-31).
 
 
 def level_of(result) -> float:
@@ -1226,43 +1228,23 @@ def level_of(result) -> float:
     return int(result.tier) + (0.5 if half else 0.0)
 
 
-def beside_busy_road_step(
-    result: StressResult,
-    road_level: float | None,
-    *,
-    crossing_score: float | None = None,
-    slip_lane: bool = False,
-) -> StressResult:
+def beside_busy_road_step(result: StressResult, road_level: float | None) -> StressResult:
     """The side-path step (`BESIDE_BUSY_ROAD_RULE`) over a trail-class way at a flat LTS 1,
-    from the level of the street it runs beside (None where it runs beside none), half a level
-    more for every `CROSSING_SCORE_STEP` of crossing score a mile along its run (each crossing
-    weighted by how bad it is) and for a slip lane the way crosses (the owner, 2026-11-12:
-    "If there are lots of intersections, especially sliplanes it could get an even larger
-    bump"). A way an owner row set (`result.adjustment`) and a way already above LTS 1 are
-    left alone."""
+    from the level of the street it runs beside (None where it runs beside none). A way an
+    owner row set (`result.adjustment`), one the side path model rated and a way already
+    above LTS 1 are left alone."""
     if road_level is None or getattr(result, "adjustment", None) is not None:
         return result
-    if result.tier is not Stress.LTS1 or result.half:
+    if result.tier is not Stress.LTS1 or result.half or ESTIMATED_RULE in result.rule:
         return result
     for at_least, level in BESIDE_BUSY_ROAD_STEPS:
         if road_level >= at_least:
-            why = ["road rated Avoid" if road_level >= 5 else f"road at LTS {road_level:g}"]
-            # Half a level for every CROSSING_SCORE_STEP, with no cap of its own (the owner,
-            # 2026-11-12: "no upper limit. There could be some really terrible bike paths"),
-            # and half a level for a slip lane; never past 4.5 ("nothing is avoid").
-            score = crossing_score or 0.0
-            steps = int(score // CROSSING_SCORE_STEP)
-            if steps:
-                why.append(f"crossings score {round(score):d} a mile")
-            if slip_lane:
-                why.append("crosses a slip lane")
-                steps += 1
-            level = min(BESIDE_BUSY_ROAD_MAX, level + steps * BESIDE_BUSY_ROAD_CROSSINGS_STEP)
+            why = "road rated Avoid" if road_level >= 5 else f"road at LTS {road_level:g}"
             return replace(
                 result,
                 tier=Stress(int(level)),
                 half=level % 1 == 0.5,
-                rule=f"{BESIDE_BUSY_ROAD_RULE} ({'; '.join(why)}), {result.rule}",
+                rule=f"{BESIDE_BUSY_ROAD_RULE} ({why}), {result.rule}",
             )
     return result
 
@@ -2180,8 +2162,8 @@ def motor_restriction(tags: dict[str, str]) -> tuple[Stress, str] | None:
     RL-1, and is read as open here), or, with no bicycle
     tag, an `access` or `vehicle` that is not a public value (`vehicle` covers
     bicycles, as `facility.closed_to_motor_traffic` reads it).
-    A road open to buses (`tags.open_to_buses`) is not capped: buses are motor
-    traffic (FOLLOWUP-BUS-ROADS).
+    A road open to buses, trucks or taxis (`tags.open_to_commercial_traffic`) is not
+    capped: they are motor traffic (FOLLOWUP-BUS-ROADS).
     Stress only: whether a bicycle may ride the way is the access rules' alone.
     """
     if tags.get("highway") in MOTOR_ONLY:
@@ -2200,9 +2182,9 @@ def motor_restriction(tags: dict[str, str]) -> tuple[Stress, str] | None:
         # Closed to bicycles as well (access=private or vehicle=no with no
         # bicycle tag): there is no ride to state a stress for.
         return None
-    if open_to_buses(tags):
-        # Buses are motor traffic (FOLLOWUP-BUS-ROADS): `motor_vehicle=no` +
-        # `bus=yes` is a bus road, rated as its class and speed make it.
+    if open_to_commercial_traffic(tags):
+        # Buses and trucks are motor traffic (FOLLOWUP-BUS-ROADS): `motor_vehicle=no` +
+        # `bus=yes` or `hgv=designated` is rated as its class and speed make it.
         return None
     for key in MOTOR_RESTRICTION_KEYS:
         value = tags.get(key)

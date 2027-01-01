@@ -9,7 +9,7 @@
  */
 import { Bullets } from "./bullets.ts";
 import { createElement as h, type ReactElement } from "react";
-import { t } from "./i18n.ts";
+import { t, tEs } from "./i18n.ts";
 import {
   FEDERAL_KINDS,
   FEDERAL_NOTE,
@@ -25,25 +25,25 @@ import { LayerSection } from "./layerSection.ts";
 
 export type FederalStatus = "loading" | "ready" | "unavailable";
 
-export const FEDERAL_HEADING = "Federal land";
+export const FEDERAL_HEADING = tEs("Federal land");
 /**
  * The help, in two short paragraphs, the ownership caveat on its own (the a11y
  * review's SF6). No promise of callouts to come, and no "above": the legend is
  * hidden while the switch is off.
  */
-export const FEDERAL_HELP =
-  "Tap an area, or press I on the map, for its name and manager. The list under the switch names the areas your points are on.";
-export const FEDERAL_OWNERSHIP =
-  "Shaded: owned or kept by the federal government. That is not police jurisdiction: most roads there are still city roads. " +
-  "It matters most for stopping, and for the parkways.";
+export const FEDERAL_HELP = tEs(
+  "Tap an area, or press I on the map, for its name and manager. The list under the switch names the areas your points are on.",
+);
+export const FEDERAL_OWNERSHIP = tEs(
+  "Shaded: owned or kept by the federal government. That is not police jurisdiction: most roads there are still city roads. It matters most for stopping, and for the parkways.",
+);
 /**
  * What the route's own warnings look like (item 239; lib/federalStops.ts): the badge on a marker
  * and in the points list, and the Directions' lines.
  */
-export const FEDERAL_BADGE =
-  "! marks your points on federal land. Directions names them, and any National Park Service parkway you ride.";
-export const FEDERAL_UNAVAILABLE = "Federal land shading is unavailable for now. The map and your route are not affected.";
-export const FEDERAL_LOADING = "Loading federal land…";
+export const FEDERAL_BADGE = tEs("! marks your points on federal land. Directions names them, and any National Park Service parkway you ride.");
+export const FEDERAL_UNAVAILABLE = tEs("Federal land shading is unavailable for now. The map and your route are not affected.");
+export const FEDERAL_LOADING = tEs("Loading federal land…");
 
 export function FederalSwatch({ kind }: { kind: FederalKind }): ReactElement {
   const style = FEDERAL_STYLE[kind];
@@ -79,7 +79,7 @@ export function FederalSwatch({ kind }: { kind: FederalKind }): ReactElement {
 export function FederalLegend(): ReactElement {
   return h(
     "ul",
-    { className: "legend federal-legend", "aria-label": "Federal land legend" },
+    { className: "legend federal-legend", "aria-label": tEs("Federal land legend") },
     FEDERAL_KINDS.filter((kind) => kind !== "federal").map((kind) =>
       h(
         "li",
@@ -88,8 +88,8 @@ export function FederalLegend(): ReactElement {
         h(
           "span",
           { className: "stress-label" },
-          h("strong", { className: "federal-kind" }, FEDERAL_STYLE[kind].label),
-          `: ${FEDERAL_STYLE[kind].describe}, shaded with ${FEDERAL_STYLE[kind].cue}`,
+          h("strong", { className: "federal-kind" }, tEs(FEDERAL_STYLE[kind].label)),
+          tEs(": {what}, shaded with {pattern}", { what: tEs(FEDERAL_STYLE[kind].describe), pattern: tEs(FEDERAL_STYLE[kind].cue) }),
         ),
       ),
     ),
@@ -97,12 +97,13 @@ export function FederalLegend(): ReactElement {
 }
 
 /** The heading of the list of the plan's points on federal land. */
-export const FEDERAL_POINTS_HEADING = "Your points on federal land:";
+export const FEDERAL_POINTS_HEADING = tEs("Your points on federal land:");
 export const FEDERAL_POINTS_NONE = t("None of your points is on federal land.");
 
 /** "Stop 2 – The Mall (National Park Service)"; "Stop 2 – next to The Mall (...)" within 20 m of its edge. */
 export function federalPointText(point: FederalPoint, name: string): string {
-  return `${name} – ${point.near ? "next to " : ""}${point.name} (${point.manager})`;
+  const vars = { point: name, area: point.name, manager: tEs(point.manager) };
+  return point.near ? tEs("{point} – next to {area} ({manager})", vars) : tEs("{point} – {area} ({manager})", vars);
 }
 
 /**
@@ -161,7 +162,7 @@ interface Props {
  * the points list and the note, then, while the layer is on, its key and help (FederalKey; the owner, 2026-10-19:
  * "include the legend within the accordion settings in layers").
  */
-export function FederalLandSection({ on, onChange, status, points = null, pointCount = 0, nameOf = (i) => `Point ${i + 1}` }: Props): ReactElement {
+export function FederalLandSection({ on, onChange, status, points = null, pointCount = 0, nameOf = (i) => tEs("Point {number}", { number: i + 1 }) }: Props): ReactElement {
   return h(
     LayerSection,
     {

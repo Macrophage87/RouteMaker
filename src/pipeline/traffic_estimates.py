@@ -41,6 +41,7 @@ from pathlib import Path
 
 from routemaker import agency_roads, divided, facility, hpms, mdot_aadt
 from routemaker.streets import street_key
+from routemaker.tags import open_to_cars
 
 from . import conflation
 from .chunks import STATE_FIPS
@@ -129,6 +130,8 @@ def public(way, stress=None) -> bool:
         return False
     if str(getattr(stress, "rule", None) or "").startswith("closed to motor traffic"):
         return False
+    if open_to_cars(tags):
+        return True  # `access=no` + `motor_vehicle=yes` (US 60 in Huntington WV)
     return not any(
         part.strip() in NOT_PUBLIC for key in MOTOR_KEYS for part in tags.get(key, "").split(";")
     )

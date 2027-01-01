@@ -58,7 +58,7 @@ test("a starred commute type joins Plan's first view", async () => {
 });
 
 /** The open (i)'s cards: name, number, how far the bar is filled, line. */
-const cards = (screen: { container: Element }) => [...screen.container.querySelectorAll(".ride-factors li")].map((li) => [...li.children].map((el) => (el.firstElementChild as HTMLElement | null)?.style.width.replace(/\.\d+/, "") || el.textContent));
+const cards = (screen: { container: Element }) => [...screen.container.querySelectorAll(".ride-factors li")].map((li) => [...li.children].filter((el) => el.tagName !== "BUTTON").map((el) => (el.firstElementChild as HTMLElement | null)?.style.width.replace(/\.\d+/, "") || el.textContent));
 
 test("a tile's (i) opens what its ride type weighs, a card per factor; Back gives the focus back, Use this picks", async () => {
   const { screen, chosen, open } = await picker();
@@ -70,7 +70,7 @@ test("a tile's (i) opens what its ride type weighs, a card per factor; Back give
     ["Avoiding traffic", "40 of 100", "40%", "Balanced"],
     ["Climb tolerance", "Up to 8%", "53%", "More than most riders."],
     ["Smooth pavement", "90 of 100", "90%", "Avoids gravel and dirt."],
-    ["Fewer turns", "30 sec", "100%", "Each turn counts as this much more. Sharp turns: 3× the extra."],
+    ["Turns at junctions", "30 sec", "50%", "Each turn counts as this much more. Sharp turns: 3× the extra."],
     ["Waiting at lights and stops", "3×", "60%", "Each minute counts as 3."],
   ]);
   assert.match(screen.text(), /Avoids winding trails\./);
@@ -109,6 +109,8 @@ test("every ride type's (i) has its cards or, on foot, what it does; the rider's
   const climbs = (stress: number) => rideFactors("mountain-goat", { ...startDials("mountain-goat"), stress })[1];
   assert.equal(climbs(40).line, "Will add up to 50% more distance to find the most climbing.");
   assert.equal(climbs(40).value, undefined, "words, no number");
+  assert.equal(rideFactors("mountain-goat", { ...startDials("mountain-goat"), hills: 0 })[1].line, "Adds no distance to find climbs.");
+  assert.equal(rideFactors("mountain-goat", { ...startDials("mountain-goat"), hills: -5 })[1].name, "Climb tolerance");
   assert.equal(climbs(100).line, "Climbs only choose between equally calm routes.");
   assert.deepEqual(rideSpecials("gravel", { ...startDials("gravel"), trailsOff: true }), ["Roads only, no trails."]);
   assert.ok(!rideSpecials("trailmaxxing", { ...startDials("trailmaxxing"), stress: 40 }).join().includes("target"));

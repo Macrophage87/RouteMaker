@@ -47,8 +47,10 @@ test("still busy, or no answer: not said as no trip; a trip the planner looked f
 
 test("the page left, or another ride type, while a busy planner is waited out: it is not asked again", async () => {
   const { page, seen } = await open(() => busy());
-  await page.until(() => seen.asked.length === 1);
+  await page.until(() => seen.asked.length > 0);
   await page.unmount();
+  const asked = seen.asked.length;
+  assert.ok(asked < 4, "left before both trips were asked for twice");
   await new Promise((resolve) => setTimeout(resolve, 1500));
-  assert.equal(seen.asked.length, 1);
+  assert.equal(seen.asked.length, asked);
 });

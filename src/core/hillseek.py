@@ -255,6 +255,8 @@ def load(path: Path | str | None = None) -> Rows | None:
         climbs = None
     if climbs is None:
         logger.warning("the climbs file %s could not be read; the hill seek is off", path)
+    else:
+        climbs = climbs.mapped()
     _cache[str(path)] = (key, climbs)
     return climbs
 
@@ -546,17 +548,27 @@ def ridden(
     return sorted(out, key=lambda r: r.start_m)
 
 
+def route_box(coordinates: Sequence[LonLat]) -> compact.Box:
+    """A box holding every climb the route rides: its own, with twice `ridden`'s tolerance."""
+    west, south, east, north = Line(coordinates).box
+    low = compact.around((west, south), 2 * ON_CLIMB_M)
+    high = compact.around((east, north), 2 * ON_CLIMB_M)
+    return min(low[0], high[0]), low[1], max(low[2], high[2]), high[3]
+
+
 def candidates_for_naming(
-    climbs: Iterable[Climb], start: LonLat, end: LonLat, route_m: float
+    climbs: Iterable[Climb], start: LonLat, end: LonLat, route_m: float, *boxes: compact.Box
 ) -> list[Climb]:
     """The climbs a route of `route_m` from `start` to `end` could ride: a route
     passes its climbs' feet and summits in order, so they lie within its own length's
     ellipse (the straight lines are no longer than the route between them), give or
-    take the tolerance at each end."""
+    take the tolerance at each end. `boxes`: only the climbs touching each (`route_box`)."""
     reach = route_m + 2 * ON_CLIMB_M
     return [
         c
-        for c in compact.near(climbs, compact.around(start, reach), compact.around(end, reach))
+        for c in compact.near(
+            climbs, compact.around(start, reach), compact.around(end, reach), *boxes
+        )
         if _metres(start, c.foot) + _metres(c.foot, c.summit) + _metres(c.summit, end) <= reach
     ]
 
@@ -906,15 +918,18 @@ def seek_legs(
         out.limited = "no_climbs"
         return out
     per_leg: list[list[tuple[int, tuple[Climb, ...]]]] = []
+    seen: dict[str, Climb] = {}  # every leg's corridor, each climb once
     for leg in legs:
         near = in_corridor(climbs, leg.start, leg.end, leg.budget_m, avoid_gravel, leg.circuity)
-        out.near.extend(c for c in near if all(c.id != n.id for n in out.near))
+        for c in near:
+            seen.setdefault(c.id, c)
         taken = {r.climb.id for line in leg.already for r in ridden(line, near)}
         fresh = [c for c in near if c.id not in taken]
         for why, count in unasked(fresh, leg.start, leg.end, leg.budget_m, leg.circuity).items():
             out.drop(why, count)
         proposals = propose(fresh, leg.start, leg.end, leg.budget_m, limit, leg.circuity)
         per_leg.append([(leg.index, p) for p in proposals])
+    out.near = list(seen.values())
     # Best first, the legs in turn.
     asks: list[tuple[int, tuple[Climb, ...]]] = []
     for rank in range(max((len(p) for p in per_leg), default=0)):

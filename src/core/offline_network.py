@@ -247,20 +247,23 @@ def level_factors(
         carrying = None
     dial = presets.stress_start(preset_name, carrying) if stress is None else int(stress)
     exposure = presets.exposure_for(preset_name, carrying)
-    factors = [*_by_level(dial, exposure), *junction_prices(dial)]
+    # No price for LTS 4.5 of its own on Mass Ride, whose routes are not ranked, nor on Novice.
+    lts45_extra = preset_name != "mass-ride" and not exposure.lts4_as_avoid
+    factors = [*_by_level(dial, exposure, lts45_extra), *junction_prices(dial)]
     if not presets.maxcalm_for(dial):
         for busier in GUARD_STRESS:
             if busier < dial:
-                factors += _by_level(busier, exposure)
+                factors += _by_level(busier, exposure, lts45_extra)
     return factors
 
 
-def _by_level(dial: int, exposure: presets.Exposure) -> list[float]:
+def _by_level(dial: int, exposure: presets.Exposure, lts45_extra: bool) -> list[float]:
     pricing = calm.Pricing(
         use_roads=presets.use_roads_for(dial),
         rate=presets.calm_rate_for(dial),
         weights=(exposure.lts3, exposure.lts4, exposure.avoid),
         maxcalm=presets.maxcalm_for(dial),
+        lts45_extra=lts45_extra,
     )
     factors = [1.0, 1.0]
     for level2 in range(2, AVOID_LEVEL2 + 1):

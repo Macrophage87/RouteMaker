@@ -20,7 +20,7 @@ import { formatDistance, formatExtra, milesFigure } from "./format.ts";
 import { haversineM, type LonLat } from "./geo.ts";
 import { nearPath, signIcon, type Glyph, type Raster } from "./stationIcons.ts";
 import { WATER_ICON_PADDING } from "./waterRestrooms.ts";
-import { t } from "./i18n.ts";
+import { t, tEs } from "./i18n.ts";
 import { hoursText, openAt } from "./openingHours.ts";
 
 export interface RepairPlace {
@@ -91,19 +91,19 @@ export function openNow(hours: string, at: Date): boolean | null {
 
 // --- Words -------------------------------------------------------------------
 
-const KIT_WORDS: Record<string, string> = { p: "pump", t: "tools", c: "chain tool" };
+const KIT_WORDS: Record<string, string> = { p: tEs("pump"), t: tEs("tools"), c: tEs("chain tool") };
 
 /** A stand's kit in words: "Pump and tools", "Pump, tools and chain tool"; "" when none is mapped. */
 export function kitWords(kit: string | undefined): string {
   const parts = [...(kit ?? "")].map((k) => KIT_WORDS[k]).filter(Boolean);
   if (parts.length === 0) return "";
-  const list = parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
+  const list = parts.length === 1 ? parts[0] : tEs("{list} and {last}", { list: parts.slice(0, -1).join(", "), last: parts[parts.length - 1] });
   return list.charAt(0).toUpperCase() + list.slice(1);
 }
 
 /** "Repair stand", "Repair stand, Union Station", "Bike shop, Spokes Etc". */
 export function repairTitle(p: RepairPlace): string {
-  const kind = p.kind === "stand" ? "Repair stand" : "Bike shop";
+  const kind = p.kind === "stand" ? tEs("Repair stand") : tEs("Bike shop");
   return p.name ? `${kind}, ${p.name}` : kind;
 }
 
@@ -112,12 +112,12 @@ export function repairDetails(p: RepairPlace, at: Date): string[] {
   const out: string[] = [];
   if (p.kind === "stand") {
     const kit = kitWords(p.kit);
-    out.push(kit ? `${kit}.` : "Tools not listed.");
-    if (p.fee === "no") out.push("Free.");
-    if (p.fee === "yes") out.push("Fee to use.");
+    out.push(kit ? `${kit}.` : tEs("Tools not listed."));
+    if (p.fee === "no") out.push(tEs("Free."));
+    if (p.fee === "yes") out.push(tEs("Fee to use."));
     return out;
   }
-  if (!p.hours) return ["Hours not listed."];
+  if (!p.hours) return [tEs("Hours not listed.")];
   return [`${hoursText(p.hours, at)}.`];
 }
 
@@ -164,9 +164,9 @@ export function nearestRepair(
 /** How far, short: "0.3 mi (0.5 km) away", or with a route "+0.4 mi (0.6 km) detour, turning off at …" or "on your route at …". */
 export function repairHowFar(item: RepairNearby): string {
   const d = item.detour;
-  if (!d) return `${formatDistance(item.metres)} away`;
-  if (d.extraM === 0 || milesFigure(d.extraM) === "0.0") return `on your route at ${formatDistance(d.alongM)}`;
-  return `${formatExtra(d.extraM)} detour, turning off at ${formatDistance(d.alongM)}`;
+  if (!d) return tEs("{distance} away", { distance: formatDistance(item.metres) });
+  if (d.extraM === 0 || milesFigure(d.extraM) === "0.0") return tEs("on your route at {distance}", { distance: formatDistance(d.alongM) });
+  return tEs("{extra} detour, turning off at {distance}", { extra: formatExtra(d.extraM), distance: formatDistance(d.alongM) });
 }
 
 /** One line of the list: "Repair stand, Union Station: 0.3 mi (0.5 km) away. Pump and tools. Free." */
@@ -181,10 +181,11 @@ export const REPAIR_NOTE = t("Estimates; check hours (OpenStreetMap).");
 
 /** The status line once the list is in. */
 export function repairFoundSaid(items: readonly RepairNearby[], fromHere: boolean): string {
-  const from = fromHere ? "you" : "the map's center";
   if (items.length === 0) return REPAIR_NONE;
-  if (items[0].detour) return `Least detour off your route: ${repairTitle(items[0].place)}, ${repairHowFar(items[0])}.`;
-  return `Nearest to ${from}: ${repairTitle(items[0].place)}, ${formatDistance(items[0].metres)}.`;
+  const place = repairTitle(items[0].place);
+  if (items[0].detour) return tEs("Least detour off your route: {place}, {far}.", { place, far: repairHowFar(items[0]) });
+  const said = { place, distance: formatDistance(items[0].metres) };
+  return fromHere ? tEs("Nearest to you: {place}, {distance}.", said) : tEs("Nearest to the map's center: {place}, {distance}.", said);
 }
 
 // --- The map's icon (stands only) ---------------------------------------------

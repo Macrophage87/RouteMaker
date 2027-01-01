@@ -14,7 +14,7 @@
  * words, so colour is never the only cue; the drawing is hidden from screen readers, which hear the list.
  */
 import type { RatedMove } from "./api.ts";
-import { evidenceMarks, FACT_KIND_WORDS, factInfoLabel, factSourceLine, type RoadEvidence, type RoadFact } from "./roadInfo.ts";
+import { cardLang, evidenceMarks, FACT_KIND_WORDS, factInfoLabel, factSourceLine, titleWords, type RoadEvidence, type RoadFact } from "./roadInfo.ts";
 import { ratedDotFill, ratedLevelText } from "./ratedDot.ts";
 import { RATED_MOVE_WORDS } from "./intersectionMarkers.ts";
 import type { JunctionControl } from "./ratedMap.ts";
@@ -42,6 +42,8 @@ export interface JunctionFacts {
   evidence: RoadEvidence | null;
   assumed: string;
   rated?: string | null;
+  /** "es" where the server worded the facts in Spanish. */
+  lang?: string;
 }
 
 export const FACTS_HEADING = t("What the rating rests on");
@@ -71,7 +73,7 @@ export function headingWords(arm: number): string {
 type Fetcher = (url: string, init?: RequestInit) => Promise<{ ok: boolean; json(): Promise<unknown> }>;
 
 export function junctionFactsPath(lon: number, lat: number): string {
-  return `/api/junctions/facts?lon=${lon.toFixed(6)}&lat=${lat.toFixed(6)}`;
+  return `/api/junctions/facts?lon=${lon.toFixed(6)}&lat=${lat.toFixed(6)}${cardLang()}`;
 }
 
 /** GET what the junction at the spot rests on; null when it could not be asked or none is rated there. */
@@ -381,14 +383,14 @@ function roadNames(roads: readonly JunctionRoad[]): string[] {
     seen.add(road.name);
     // The arm furthest from the compass rose in the top right corner.
     const arm = [...road.arms].sort((a, b) => apart(b, 45) - apart(a, 45))[0];
-    const label = escapeXml(shortRoadName(road.name));
+    const label = escapeXml(shortRoadName(titleWords(road.name)));
     // Beside the road, not on it, centred as far out along the arm as the drawing leaves room for the whole name.
     const [dx, dy] = dir(arm);
     const edge = Math.min(dx ? (dx > 0 ? W - CX : CX) / Math.abs(dx) : Infinity, dy ? (dy > 0 ? H - CY : CY) / Math.abs(dy) : Infinity);
     const width = road.path ? ROAD_WIDTH.path : road === roads[0] ? ROAD_WIDTH.main : ROAD_WIDTH.road;
     // A name longer than its arm has room for is set smaller, down to 10 px (our default; 8 was too small to read, a11y review).
     const room = edge - width - 6;
-    const full = shortRoadName(road.name).length * 3.7;
+    const full = shortRoadName(titleWords(road.name)).length * 3.7;
     const size = Math.max(10, Math.min(11, (11 * room) / (2 * full)));
     const half = (full * size) / 11;
     const [x, y] = at(at([CX, CY], arm, Math.max(width, edge - half - 6)), arm + 90, width / 2 + 9);
@@ -469,7 +471,7 @@ export function junctionDiagram(
     const words = (move: RatedMove["move"]) => (main ? movementWords(move, main) : t(RATED_MOVE_WORDS[move]));
     const said = (way: number) => {
       const name = roads.find((road) => road.arms.some((arm) => apart(arm, way) < 1))?.name;
-      const heading = name ? `${headingWords(way)}, ${name}` : headingWords(way);
+      const heading = name ? `${headingWords(way)}, ${titleWords(name)}` : headingWords(way);
       const shown = [
         ...new Set(
           arrows
@@ -540,13 +542,14 @@ function setControlLine(body: HTMLElement, control: JunctionControl): void {
   const had = body.querySelector(".junction-control");
   // A route's card already says this route's own control ("Stop sign on your side"): not the same thing twice.
   const own = body.querySelector(".junction-card-control")?.textContent;
-  if (own && (own.startsWith(line.textContent ?? "") || (control === "none" && own.startsWith("No signal")))) return;
+  if (own && (own.startsWith(line.textContent ?? "") || (control === "none" && /^(?:No signal|Sin semáforo)/.test(own)))) return;
   if (had) had.replaceWith(line);
   else if (body.firstElementChild) body.firstElementChild.after(line);
   else body.prepend(line);
 }
 
-function factRow(fact: RoadFact, uid: string): HTMLLIElement {
+/** `lang`: the words' own language, the answer's. */
+function factRow(fact: RoadFact, uid: string, lang: string): HTMLLIElement {
   const row = document.createElement("li");
   row.className = `road-facts-row road-facts-row-${fact.kind}`;
   const mark = document.createElement("span");
@@ -555,13 +558,14 @@ function factRow(fact: RoadFact, uid: string): HTMLLIElement {
   const text = document.createElement("span");
   text.className = "road-facts-text";
   const words = document.createElement("span");
-  words.lang = "en";
+  words.lang = lang;
   const label = document.createElement("span");
   label.className = "road-info-label";
   label.textContent = `${fact.label}:`;
   const value = document.createElement("span");
   value.className = "road-facts-value";
   value.textContent = fact.value;
+  if (fact.lang) value.lang = fact.lang;
   words.append(label, " ", value);
   text.append(words);
   if (fact.kind === "estimated") {
@@ -579,7 +583,7 @@ function factRow(fact: RoadFact, uid: string): HTMLLIElement {
   if (source) {
     const line = document.createElement("span");
     line.className = "road-facts-source";
-    line.lang = "en";
+    line.lang = lang;
     const pause = document.createElement("span");
     pause.className = "visually-hidden";
     pause.textContent = ", ";
@@ -592,7 +596,7 @@ function factRow(fact: RoadFact, uid: string): HTMLLIElement {
     const note = document.createElement("span");
     note.className = "road-facts-detail";
     note.id = noteId;
-    note.lang = "en";
+    note.lang = lang;
     note.textContent = fact.detail;
     note.hidden = true;
     text.append(note);
@@ -617,6 +621,7 @@ let uidCount = 0;
 /** The closed "What the rating rests on": the evidence line, the control, each road's facts, what was assumed. */
 export function junctionFactsSection(facts: JunctionFacts): HTMLDetailsElement {
   const uid = `jf${(uidCount += 1)}`;
+  const lang = facts.lang ?? "en";
   const details = document.createElement("details");
   details.className = "junction-facts road-facts";
   const summary = document.createElement("summary");
@@ -636,7 +641,7 @@ export function junctionFactsSection(facts: JunctionFacts): HTMLDetailsElement {
       marks.append(mark);
     }
     const words = document.createElement("span");
-    words.lang = "en";
+    words.lang = lang;
     words.textContent = facts.evidence.words;
     line.append(marks, words);
     summary.append(line);
@@ -646,7 +651,7 @@ export function junctionFactsSection(facts: JunctionFacts): HTMLDetailsElement {
   if (facts.control) {
     const list = document.createElement("ul");
     list.className = "road-facts-list";
-    list.append(factRow(facts.control, uid));
+    list.append(factRow(facts.control, uid, lang));
     lists.push(list);
   }
   facts.roads.forEach((road, n) => {
@@ -654,14 +659,15 @@ export function junctionFactsSection(facts: JunctionFacts): HTMLDetailsElement {
     block.className = "junction-facts-road";
     const name = document.createElement("p");
     name.className = "junction-facts-road-name";
-    name.lang = "en";
-    name.textContent = `${road.name} · ${road.level}`;
+    const said = titleWords(road.name);
+    if (said === road.name) name.lang = "en";
+    name.textContent = `${said} · ${road.level}`;
     block.append(name);
     if (road.facts.length) {
       const list = document.createElement("ul");
       list.className = "road-facts-list";
-      list.setAttribute("aria-label", road.name);
-      for (const fact of road.facts) list.append(factRow(fact, `${uid}-${n}`));
+      list.setAttribute("aria-label", said);
+      for (const fact of road.facts) list.append(factRow(fact, `${uid}-${n}`, lang));
       block.append(list);
     }
     lists.push(block);
@@ -671,7 +677,7 @@ export function junctionFactsSection(facts: JunctionFacts): HTMLDetailsElement {
   once.textContent = HARDEST_APPROACH_NOTE;
   const assumed = document.createElement("p");
   assumed.className = "hint";
-  assumed.lang = "en";
+  assumed.lang = lang;
   assumed.textContent = facts.assumed;
   details.append(once, ...lists, assumed);
   return details;
@@ -690,7 +696,7 @@ export function movementWords(move: RatedMove["move"], road: string): string {
 /** The busiest road's short name, where it has one: the movements are rated against it. */
 function busiestRoad(roads: readonly JunctionRoad[]): string | null {
   const main = roads[0];
-  return main && !main.path && main.name && !/^Unnamed /.test(main.name) ? shortRoadName(main.name) : null;
+  return main && !main.path && main.name && !/^Unnamed /.test(main.name) ? shortRoadName(titleWords(main.name)) : null;
 }
 
 /**
@@ -722,8 +728,8 @@ export async function attachJunctionFacts(
     note.textContent = ONE_RATING_NOTE;
     // The ways-in group already carries this sentence as its name: read once, not twice.
     note.setAttribute("aria-hidden", "true");
-    // Under the title, its control line and where it is.
-    const above = body.querySelector(".junction-card-where") ?? body.querySelector(".junction-control") ?? body.firstElementChild;
+    // Under the title, its control line, where it is and Street View, which so stays put as the drawing comes.
+    const above = body.querySelector(".junction-card-street-view") ?? body.querySelector(".junction-card-where") ?? body.querySelector(".junction-control") ?? body.firstElementChild;
     if (above) above.after(figure);
     else body.prepend(figure);
     // A route's own junction has two lists: its own movement, then the others behind a fold, where the impossible go.
