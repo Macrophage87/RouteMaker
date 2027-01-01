@@ -107,7 +107,7 @@ test("Riding speed is on the page, at the ride type's own until moved, and back 
   assert.equal(seen.mph, null);
 });
 
-test("a speed the rider set holds on another ride type, and arrow keys set it", async () => {
+test("a speed the rider set shows, and arrow keys set it", async () => {
   const { seen, onPage } = await plan("cargo", startDials("cargo"), { mph: 18 });
   const slider = onPage<HTMLInputElement>('input[type="range"]')[0];
   assert.equal(slider.value, "18");
@@ -117,6 +117,24 @@ test("a speed the rider set holds on another ride type, and arrow keys set it", 
     await new Promise((done) => setTimeout(done, KEY_SETTLE_MS + 50));
   });
   assert.equal(seen.mph, 19);
+});
+
+test("a key pressed just before the ride type changes sets the one it was pressed on, and is not shown on the next", async () => {
+  const set: [string, number | null][] = [];
+  const pick: { ride?: (id: PresetId) => void } = {};
+  function Page() {
+    const [preset, setPreset] = useState<PresetId>("road-bike");
+    pick.ride = setPreset;
+    return <RideSection preset={preset} dials={startDials(preset)} choosePreset={() => {}} commitDials={() => {}} route={null} typeCard popout ridingSpeed={{ mph: null, onChange: (mph) => set.push([preset, mph]) }} />;
+  }
+  await render(<Page />);
+  const slider = () => document.querySelector<HTMLInputElement>('.ride-type-settings input[type="range"]')!;
+  await typeIn(slider(), "17");
+  await act(async () => void slider().dispatchEvent(new window.KeyboardEvent("keyup", { key: "ArrowRight", bubbles: true }) as unknown as Event));
+  await act(async () => pick.ride?.("cargo"));
+  assert.equal(slider().value, "9");
+  await act(async () => void (await new Promise((done) => setTimeout(done, KEY_SETTLE_MS + 50))));
+  assert.deepEqual(set, [["road-bike", 17]]);
 });
 
 test("Riding speed comes after the ride type's own settings", async () => {

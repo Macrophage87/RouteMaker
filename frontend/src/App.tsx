@@ -147,7 +147,6 @@ import { shownNear } from "./lib/junctionSuggest.ts";
 import { CHECKING_CLOSURES, CLOSURE_SLOW_MS, START_NOTE_MS, RIDE_ENDED_FROM_HERE_NOTE, RIDE_ENDED_NO_FIX_NOTE, RIDE_ENDED_SAID, RIDE_NEEDS_SIGNAL, primeRideVoice, startRideGesture, voiceTurnedOn, type EndedPlan, type EndedRiding, type RideView } from "./rideStart.ts";
 import { rideCodeWaiter } from "./lib/rideCodeWait.ts";
 import { Icon } from "./Icon.tsx";
-import { RideSummaryCard } from "./RideSummaryCard.tsx";
 import type { RebalanceDocked } from "./lib/rebalanceDock.ts";
 import { REBALANCE_ENDS_AT_DOCK, REBALANCE_NEXT_SAID, readDay, recordTrip, restoreDay, tripOf, type RebalanceDay } from "./lib/rebalanceDay.ts";
 import type { RideStats } from "./lib/rideStats.ts";
@@ -157,7 +156,7 @@ import { bikeshareOf } from "./lib/bikeshare.ts";
 import { carries, easyMtbOn, fitTrailLevel, hillsWords, offersParty, partyOf, plainPreset, rideStart, seeksClimbs, stressMax, stressWords, trailsAreOff, type Bike, type Dials, type Ending } from "./lib/dials.ts";
 import { PartySize } from "./PartySize.tsx";
 import { WeightStore, defaultSplit, withWeight, type StoredWeight } from "./lib/weight.ts";
-import { readSpeed, withSpeed, writeSpeed } from "./lib/ridingSpeed.ts";
+import { keepSpeed, readSpeeds, speedFor, withSpeed } from "./lib/ridingSpeed.ts";
 import { stationEdit, stationMoves, stationPlaceLabel, stationPlaceName, type RailVisibility, type Station, type StationRole } from "./lib/railStations.ts";
 import { legFrom, lonLatKey, quickerWayIn, wayInChecks, wayInKey, wayInPlaces, wayInSaid, type WayInMove } from "./lib/stationWayIn.ts";
 import { RAIL_STATIONS, WMATA_SLUGS, stationEntranceForPlace } from "./lib/railData.ts";
@@ -331,9 +330,10 @@ import { routeLightMarks, sameLightMarks, type LightMark } from "./lib/lightTime
 import { fitStart, offersStartTime, startMs } from "./lib/startTime.ts";
 import { LoopWays, PlanTips, PointsSection, RideSection } from "./app/Planner.tsx";
 import { characterKey, dialogShown, keyFreeAt, planKeyFor, planKeySaid, pointRowAt, readPlanKeys, stepPoint, writePlanKeys, type PlanKey } from "./lib/planKeys.ts";
-import { RouteSection, SheetTime, startWords, type Status } from "./app/RoutePanel.tsx";
+import { ElevationChart, RouteSection, SheetTime, startWords, type Status } from "./app/RoutePanel.tsx";
 import { REPORTS_WHERE, openCount, outstandingSaid, report311Log } from "./lib/report311Log.ts";
-import { EditRouteSheet, FoodChips, FoodSheet, GpxSheet, RoutesSheet, LayersSheet, NearestSheet, RideSheet, RideTypeButton, SettingsSheet, SuggestSheet, type SheetNav } from "./app/Sheets.tsx";
+import { EditRouteSheet, FoodChips, FoodSheet, GpxSheet, RoutesSheet, LayersSheet, NearestSheet, RideSheet, RideTypeButton, SettingsSheet, SuggestSheet } from "./app/PopupSheets.tsx";
+import type { SheetNav } from "./app/Sheets.tsx";
 import { FallbackNote, GoAddStop, GoRouteCard, GoSheet, GoTopBar, LocateButton, ModeSwitch, PlanMapChips, SheetHandle, type GoSheetSize } from "./app/Go.tsx";
 import { useSharedLaunch } from "./app/sharedLaunch.ts";
 import { NearestFinder } from "./lib/nearestFinder.ts";
@@ -357,6 +357,8 @@ setKeptDocks((path) => loadOfflinePlan().then((m) => m.keptDocks(path)));
 // voice's unlock inside the press, the start and end sentences) is in rideStart.ts. A Start or Resume before the code
 // is in waits for it (beginRide, resumeLeft), so a ride never shows without its screen.
 const RideMode = later(() => import("./RideMode.tsx").then((m) => m.RideMode));
+// From Ride mode's own code, so a ride that ends with no signal has its summary already.
+const RideSummaryCard = later(() => import("./RideMode.tsx").then((m) => m.RideSummaryCard));
 /** A simulated ride as the ride screen starts it (lib/simWindow.ts): kept nowhere. */
 const simStart = ({ ride }: SimRide) => {
   const leg = rideLegOf(ride.route, ride.points, ride.loop);
@@ -641,8 +643,10 @@ export function App() {
   usePreloadLater();
   // The road's panel is asked for at once, not when idle, and stays mounted from then on (closed), as it was before it
   // was split out: a tap or long press then opens it straight away (the first-load budget keeps it out of App, v0.39.0).
+  // The route's chart too, so it is in before a route is.
   useEffect(() => {
     void RoadInfoDialog.load().catch(() => undefined);
+    void ElevationChart.load().catch(() => undefined);
   }, []);
   const [points, setPoints] = useState<LonLat[]>(initialPlan.points);
   const [preset, setPreset] = useState<PresetId>(GO_START?.preset ?? initialPlan.preset);
@@ -697,8 +701,9 @@ export function App() {
   const weightStore = useRef<WeightStore | null>(null);
   if (weightStore.current === null) weightStore.current = new WeightStore();
   const [weight, setWeight] = useState<StoredWeight | null>(() => weightStore.current?.load() ?? null);
-  // The rider's riding speed (lib/ridingSpeed.ts), in Settings: like the weight, added only to the request.
-  const [ridingSpeed, setRidingSpeed] = useState<number | null>(() => readSpeed());
+  // The rider's riding speed for this ride type (lib/ridingSpeed.ts): like the weight, added only to the request.
+  const [ridingSpeeds, setRidingSpeeds] = useState(() => readSpeeds());
+  const ridingSpeed = speedFor(ridingSpeeds, rideInUse);
   // The stations the rider chose from the nearest-stations lists (OWNER-DECISIONS 466a), each
   // forgotten when its point moves; added to the request only, never to the link.
   const [stationPins, setStationPins] = useState<Pins>({});
@@ -2584,7 +2589,8 @@ export function App() {
         weightStore.current?.save(step.doc.weight);
         setWeight(step.doc.weight);
       }
-      if (step.doc.speed !== undefined) setRidingSpeed(step.doc.speed);
+      const { speed, speeds } = step.doc;
+      if (speed !== undefined || speeds) setRidingSpeeds((now) => ({ all: speed === undefined ? now.all : speed, by: speeds ?? now.by }));
       // The account's units, where this page was opened in the other (a reload, once: the device now keeps them). In
       // a ride or Roam, no reload, which would stop the cues: they switch at once, the reload owed for the ride's end.
       if (step.doc.units && step.doc.units !== units()) {
@@ -5065,7 +5071,7 @@ export function App() {
       });
     }, SAVE_SETTLE_MS);
     return () => window.clearTimeout(timer);
-  }, [me.signed_in, settingsSynced, preset, dials, waterPrefs, climbsOn, climbsFrom, showTopoLines, favoriteRides, ownRides, views.saved, views.rides, weight, ridingSpeed]);
+  }, [me.signed_in, settingsSynced, preset, dials, waterPrefs, climbsOn, climbsFrom, showTopoLines, favoriteRides, ownRides, views.saved, views.rides, weight, ridingSpeeds]);
   const answerHome = (move: boolean) => {
     const offer = homeAsk;
     if (!offer) return;
@@ -8653,10 +8659,7 @@ export function App() {
           // The rider's own speed, under Hills (the owner, 2026-10-27: "next to hill speed or max grade").
           ridingSpeed: {
             mph: ridingSpeed,
-            onChange: (mph: number | null) => {
-              writeSpeed(mph);
-              setRidingSpeed(mph);
-            },
+            onChange: (mph: number | null) => setRidingSpeeds((now) => keepSpeed(now, rideInUse, mph)),
           },
         }}
       />

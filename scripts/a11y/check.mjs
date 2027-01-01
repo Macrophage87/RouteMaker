@@ -140,6 +140,8 @@ async function open({ route = S_DEFAULT, hash = hashFor("default", 70), width = 
   const ready = (await p.waitFor("!!document.querySelector('.summary') && document.querySelectorAll('.junction-item').length > 0", 40000)) && (await zoomToMarkers(p));
   if (!ready) throw new Error("the app did not show a route");
   await sleep(800);
+  // The route's chart and the Layers sheet are loaded after the first screen (frontend/src/app/later.tsx).
+  await p.waitFor("(!document.querySelector('.elevation-fold') || !!document.querySelector('.elevation-chart')) && !!document.querySelector('#sheet-layers .rail-legend, #sheet-layers .layers-fold, #sheet-layers .layer-section')", 15000);
   // The settings are a popup over the map (the owner, 2026-11-20; Go too since 2026-11-21), opened by the checks that
   // use them (openRide).
   if (ride) {

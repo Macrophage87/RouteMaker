@@ -1814,3 +1814,31 @@ def test_the_table_still_orders_what_the_model_cannot_read() -> None:
     assert rerate_triage.worth(count, 2.0, 100) == rerate_triage.worth(count, 2.0, 100, None) > 0
     assert rerate_triage.worth(count, 2.0, 100, 0.9) == pytest.approx(90)
     assert rerate_triage.worth(count, 2.0, 1e6, 0.5) == 0.5 * rerate_triage.LENGTH_CAP_M
+
+
+@db
+@pytest.mark.parametrize("kind", ["estimated", "lane"])
+def test_a_survey_draft_is_not_lost_to_the_same_ways_other_listing(
+    request, segment_schemas, monkeypatch, tmp_path, kind
+) -> None:
+    schema, _ = segment_schemas
+    if kind == "lane":
+        request.getfixturevalue("new_lane")
+        way, reads = LANE, lane_osm()
+    else:
+        way, reads = WAY, osm()
+        unread(schema, WAY, 2, 0.6)
+    spots = tmp_path / "spots.json"
+    spots.write_text(json.dumps({"spots": [{"id": "s1", "point_way": way, "road": "Oak"}]}))
+    monkeypatch.setattr(survey_spots, "SPOTS_FILE", spots)
+    SurveyAnswer.objects.create(spot_id="s1", day=NOW.date(), answers={"feel": "scary"})
+    claude = Claude()
+    claude.create = lambda **kw: SimpleNamespace(
+        stop_reason="end_turn",
+        content=[SimpleNamespace(type="text", text=json.dumps({**RATED, "agree": True}))],
+        usage=SimpleNamespace(input_tokens=1000, output_tokens=800),
+    )
+    claude.beta.messages.create = claude.create
+    agent.run(client=claude, get_json=reads, now=NOW)
+    draft = RerateDraft.objects.get(source=RerateDraft.Source.SURVEY)
+    assert draft.status == RerateDraft.Status.APPLIED

@@ -87,7 +87,7 @@ limits of the trails' hiker-biker campsites</td><td>U.S. public domain (NPS); fa
 <tr><th scope="row"><a href="https://wilderness.net/">Wilderness Connect, University of Montana</a></th><td>Federal
 Wilderness areas on the map</td><td>Free for any use; credit requested</td></tr>
 <tr><th scope="row"><a href="https://doi.org/10.5066/P96WBCHS">U.S. Geological Survey, PAD-US 4.1</a></th><td>New York
-State's wilderness in the Adirondacks and Catskills</td><td>U.S. public domain</td></tr>
+State's wilderness in the Adirondacks and Catskills{area_map("upstate-new-york", ", once the map reaches upstate New York", "")}</td><td>U.S. public domain</td></tr>
 <tr><th scope="row"><a href="https://www.naturalearthdata.com/">Natural Earth</a></th><td>Shores outside the United States, past the
 map's edge</td><td>Public domain</td></tr>
 <tr><th scope="row"><a href="https://www.usgs.gov/3d-elevation-program">USGS 3D Elevation Program</a></th><td>Elevation, climbs, the Hills slider, contour lines</td><td>U.S. public domain</td></tr>

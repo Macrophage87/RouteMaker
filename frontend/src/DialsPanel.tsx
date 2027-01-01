@@ -17,7 +17,7 @@
 import { InfoButton, SettingRow, SettingSelect } from "./SettingRow.tsx";
 import { SPEED_LABEL, ownSpeedMph, speedSliderView, takesRiderSpeed, type RidingSpeedControl } from "./lib/ridingSpeed.ts";
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { onFoot, runs, type PresetId } from "./lib/presets.ts";
+import { onFoot, rideIdOf, runs, type PresetId } from "./lib/presets.ts";
 import { AvoidStairsSwitch } from "./AvoidStairsSwitch.tsx";
 import { RunPaceSelect } from "./RunPaceSelect.tsx";
 import { RIDE_SIZE_DEFAULT, WHENS, fitRideSize, fitSharpTurnWeight, fitWaitWeight, offersAtvTrails, rideSizeOf, fitTurnSeconds, turnSecondsOf, waitWeightOf, type Dials, type When } from "./lib/dials.ts";
@@ -438,7 +438,7 @@ export const RideTypeSettings = planScoped(function RideTypeSettings({ preset, d
           />
         )}
         {target && <TargetDial preset={preset} dials={dials} view={target} onCommit={onCommit} line />}
-        {speed && <SpeedSlider speed={speed} own={ownSpeedMph(preset, dials.assist)} />}
+        {speed && <SpeedSlider key={rideIdOf(preset, dials)} speed={speed} own={ownSpeedMph(preset, dials.assist)} />}
       </div>
     </Compact.Provider>
   );
@@ -751,7 +751,7 @@ export const DialsPanel = planScoped(function DialsPanel({ preset, dials, onComm
       {/* The rider's own speed, under Hills (the owner, 2026-10-27: "Some people who ride much faster than the
           defaults would like to be able to override the speed as an advanced feature", "next to hill speed or max
           grade"). Not on a ride type that keeps its own pace (Mass Ride, a share bike). */}
-      {ridingSpeed && takesRiderSpeed(preset) && <SpeedSlider speed={ridingSpeed} own={ownSpeedMph(preset, dials.assist)} />}
+      {ridingSpeed && takesRiderSpeed(preset) && <SpeedSlider key={rideIdOf(preset, dials)} speed={ridingSpeed} own={ownSpeedMph(preset, dials.assist)} />}
       {/* Stops and turns (the owner, 2026-11-20), in the Ride settings popup (Plan and Go): how much a wait counts, then a turn. */}
       {stopsAndTurns && view.waits && (
         <Slider
@@ -813,7 +813,7 @@ export const DialsPanel = planScoped(function DialsPanel({ preset, dials, onComm
       {/* The rider's own speed, under Hills (the owner, 2026-10-27: "Some people who ride much faster than the
           defaults would like to be able to override the speed as an advanced feature", "next to hill speed or max
           grade"). Not on a ride type that keeps its own pace (Mass Ride, a share bike). */}
-      {ridingSpeed && takesRiderSpeed(preset) && <SpeedSlider speed={ridingSpeed} own={ownSpeedMph(preset, dials.assist)} />}
+      {ridingSpeed && takesRiderSpeed(preset) && <SpeedSlider key={rideIdOf(preset, dials)} speed={ridingSpeed} own={ownSpeedMph(preset, dials.assist)} />}
       {/* The rider and bike weight is in Settings (the owner, 2026-10-18: "somewhere hidden, and probably belongs in settings"). */}
       {/* Roads, not trails: a riding choice, which a walk does not take. */}
       {!onFoot(preset) && !runs(preset) && (

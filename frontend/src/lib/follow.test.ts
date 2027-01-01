@@ -114,5 +114,5 @@ test("an opened file fitted round by round is said once, at the end; its progres
   const app = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
   assert.match(app, /const settledSaid = useSettled\(status\.kind === "ok" && !gpxFitting \? announcement : "", ANNOUNCE_SETTLE_MS\);/);
   assert.match(app, /refineImported, onFitting: setGpxFitting,/);
-  assert.match(readFileSync(new URL("../app/Sheets.tsx", import.meta.url), "utf8"), /onRefine=\{refineImported\}\s*onFitting=\{onFitting\}/);
+  assert.match(readFileSync(new URL("../app/PopupSheets.tsx", import.meta.url), "utf8"), /onRefine=\{refineImported\}\s*onFitting=\{onFitting\}/);
 });

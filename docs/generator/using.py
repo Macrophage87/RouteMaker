@@ -6,7 +6,7 @@ lib/deviceProfiles.ts, lib/offlineRoutes.ts, lib/savedRoutes.ts, lib/corridor.ts
 lib/rideDock.ts, lib/rideGroup.ts).
 """
 
-from common import Refs, next_map, page
+from common import Refs, area_map, next_map, page
 from figures import using as fig
 
 REFS = Refs([
@@ -421,8 +421,8 @@ file, and Go plans with them too. See
 <a href="/about/routing.html#junction-time">time lost at junctions</a>.</li>
 <li><strong>Riding speed</strong>, under the ride type in Plan and under Advanced: your pace on the flat, 6 to 30 mph
 [10 to 48 km/h]. It starts at the ride type's own; move it back there to follow the ride type again. The faster you
-ride, the more each stop costs, so your route may have fewer. Times follow it too. Not on Mass Ride or the share-bike types, which keep their own pace. Kept on
-this device, and with your account when you are signed in; never in a shared link (see
+ride, the more each stop costs, so your route may have fewer. Times follow it too. Mass Ride and
+share bikes keep their own pace. Each ride type keeps its own speed, on this device and in your account when signed in; never in a shared link (see
 <a href="/about/routing.html#route-time">how a route's time is worked out</a>).</li>
 <li><strong>When:</strong> <strong>Now</strong>, the default, which names the time it is, such as "Now
 (Weekday rush)"; or Weekend, Weekday rush, Weekday off-hours, or Night, 9 PM to 7 AM. Rush
@@ -1112,8 +1112,8 @@ communities are shaded warm brown from zoom 14, and a start, stop or end inside 
 moved to its gate. Every named green place is named on
 the map: big parks such as Rock Creek Park from further out, cemeteries, smaller parks and golf courses close in.</li>
 <li><strong>Wilderness areas</strong> are tinted green-gray with a dashed edge and named with "No bikes". Federal law
-bars bikes there, except on the few routes a national park opens, such as Old Ingraham Highway in the Everglades. New
-York State bars them in its Adirondack and Catskill wilderness too.{WILDERNESS_ROUTES}</li>
+bars bikes there, except on the few routes a national park opens, such as Old Ingraham Highway in the Everglades.{area_map("upstate-new-york", "", """ New
+York State bars them in its Adirondack and Catskill wilderness too.""")}{WILDERNESS_ROUTES}</li>
 <li><strong>Ferries</strong> are dashed lines, marked "No bikes" where OpenStreetMap says so. Routes use only some.
 {next_map("0.54.0", "From the next map update, routes", "Routes")} may walk your bike along a dock's footpath. Tap one for its
 landings, its website and, where bikes may board, <strong>Add to route</strong>. Check the schedule.</li>

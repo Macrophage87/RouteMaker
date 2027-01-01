@@ -2,9 +2,9 @@
 // would like to be able to override the speed as an advanced feature"): kept, sent, synced, never linked.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { SPEED_MAX_MPH, SPEED_MIN_MPH, SPEED_OWN, SPEED_STORAGE_KEY, readSpeed, ownSpeedMph, speedKmh, speedOf, speedSetting, speedSliderView, takesRiderSpeed, withSpeed, writeSpeed } from "./ridingSpeed.ts";
+import { SPEEDS_STORAGE_KEY, SPEED_MAX_MPH, SPEED_MIN_MPH, SPEED_OWN, SPEED_STORAGE_KEY, keepSpeed, ownSpeedMph, readSpeeds, speedFor, speedKmh, speedOf, speedSliderView, takesRiderSpeed, withSpeed } from "./ridingSpeed.ts";
 import { dialFields, type Dials } from "./dials.ts";
-import { applyToDevice, deviceSettings, parseSettings, planSetting } from "./accountSettings.ts";
+import { applyToDevice, deviceSettings, parseSettings, planSetting, signInLate } from "./accountSettings.ts";
 
 function memory(): { getItem(k: string): string | null; setItem(k: string, v: string): void; removeItem(k: string): void; data: Map<string, string> } {
   const data = new Map<string, string>();
@@ -19,16 +19,42 @@ test("only whole mph in the picker's range is a speed", () => {
   for (const bad of [SPEED_MIN_MPH - 1, SPEED_MAX_MPH + 1, 18.5, "", "fast", null, undefined, true]) assert.equal(speedOf(bad), null);
 });
 
-test("it is kept, and set back to the ride type's own as a marker the account carries", () => {
+test("each ride type keeps its own; one set back to its own says so", () => {
   const store = memory();
-  assert.equal(readSpeed(store), null);
-  writeSpeed(20, store);
-  assert.equal(readSpeed(store), 20);
-  writeSpeed(null, store);
-  assert.equal(store.data.get(SPEED_STORAGE_KEY), SPEED_OWN);
-  assert.equal(readSpeed(store), null);
-  assert.equal(speedSetting(SPEED_OWN), null);
-  assert.equal(speedSetting(null), undefined);
+  keepSpeed(readSpeeds(store), "road-bike", 20, store);
+  assert.equal(speedFor(readSpeeds(store), "road-bike"), 20);
+  assert.equal(speedFor(readSpeeds(store), "cargo"), null);
+  keepSpeed(readSpeeds(store), "cargo", 8, store);
+  keepSpeed(readSpeeds(store), "road-bike", null, store);
+  assert.deepEqual(readSpeeds(store), { all: null, by: { "road-bike": null, cargo: 8 } });
+});
+
+test("Own E-bike + transit keeps its own, and a second tab's change is not lost", () => {
+  const store = memory();
+  const tab = readSpeeds(store);
+  keepSpeed(readSpeeds(store), "bike-transit:ebike", 15, store);
+  keepSpeed(tab, "cargo", 8, store);
+  assert.deepEqual(readSpeeds(store).by, { "bike-transit:ebike": 15, cargo: 8 });
+  assert.equal(speedFor(readSpeeds(store), "bike-transit"), null);
+});
+
+test("the one speed kept before holds on every ride type until that one is set", () => {
+  const store = memory();
+  store.setItem(SPEED_STORAGE_KEY, "18");
+  assert.equal(speedFor(readSpeeds(store), "default"), 18);
+  keepSpeed(readSpeeds(store), "cargo", null, store);
+  assert.equal(speedFor(readSpeeds(store), "cargo"), null);
+  assert.equal(speedFor(readSpeeds(store), "road-bike"), 18);
+  store.setItem(SPEED_STORAGE_KEY, SPEED_OWN);
+  assert.equal(speedFor(readSpeeds(store), "road-bike"), null);
+});
+
+test("a kept value that is not a speed is left out", () => {
+  const store = memory();
+  for (const bad of ["{", "[20]", "null", '{"cargo":99,"Road Bike":12,"tandem":"fast"}']) {
+    store.setItem(SPEEDS_STORAGE_KEY, bad);
+    assert.deepEqual(readSpeeds(store), { all: null, by: {} }, bad);
+  }
 });
 
 test("the request carries it in km/h; the ride type's own sends nothing", () => {
@@ -52,20 +78,25 @@ test("electric assist moves the ride type's own speed", () => {
   assert.deepEqual([ownSpeedMph("cargo", false), ownSpeedMph("cargo", true), ownSpeedMph("default", true)], [9, 11, 11]);
 });
 
-test("signed in it syncs, a set-back included", () => {
-  const store = memory();
-  writeSpeed(22, store);
-  assert.equal(deviceSettings(null, store, undefined).speed, 22);
-  writeSpeed(null, store);
-  assert.equal(deviceSettings(null, store, undefined).speed, null);
-  assert.equal(parseSettings({ v: 1, speed: 25 })?.speed, 25);
-  assert.equal(parseSettings({ v: 1, speed: null })?.speed, null);
+test("signed in they sync, a set-back included", () => {
+  const phone = memory();
+  phone.setItem(SPEED_STORAGE_KEY, "18");
+  keepSpeed(keepSpeed(readSpeeds(phone), "road-bike", 22, phone), "cargo", null, phone);
+  const doc = parseSettings(JSON.parse(JSON.stringify(deviceSettings(null, phone, undefined))));
+  assert.deepEqual([doc?.speed, doc?.speeds], [18, { "road-bike": 22, cargo: null }]);
+  const laptop = memory();
+  applyToDevice(doc!, laptop);
+  assert.deepEqual(readSpeeds(laptop), readSpeeds(phone));
+  applyToDevice({ v: 1, speed: null }, laptop);
+  assert.equal(readSpeeds(laptop).all, null);
   assert.equal(parseSettings({ v: 1, speed: 99 })?.speed, undefined);
-  const other = memory();
-  applyToDevice({ v: 1, speed: 25 }, other);
-  assert.equal(readSpeed(other), 25);
-  applyToDevice({ v: 1, speed: null }, other);
-  assert.equal(readSpeed(other), null);
+});
+
+test("an account read late keeps the ride type set here and another device's others", () => {
+  const late = signInLate({ v: 1, speeds: { cargo: 8, tandem: 15 } }, { v: 1, speeds: { cargo: 8, "road-bike": 20 } }, { v: 1, speeds: { cargo: 8 } });
+  assert.deepEqual(late.doc.speeds, { cargo: 8, tandem: 15, "road-bike": 20 });
+  const none = signInLate({ v: 1, topo: true }, { v: 1, speeds: { cargo: 8, "road-bike": 20 } }, { v: 1, speeds: { cargo: 8 } });
+  assert.deepEqual(none.doc.speeds, { cargo: 8, "road-bike": 20 }, "an account with none takes all of them");
 });
 
 test("offered on own-bike ride types only", () => {
