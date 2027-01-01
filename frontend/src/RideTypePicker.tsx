@@ -128,7 +128,7 @@ export const RideTypePicker = planScoped(function RideTypePicker({ preset, dials
   const chosen = (id: RideId, load: Carrying | null = carries(partsOf(id).preset) ? "cargo" : null) => {
     const to = partsOf(id).preset;
     // Mountain Bike starts as a loop from the start (slice 6; lib/mtbMode.ts mtbChosen).
-    return { preset: to, dials: mtbChosen(preset, to, choose(id, load, dials)) };
+    return { preset: to, dials: mtbChosen(preset, to, choose(id, load, dials, preset)) };
   };
   const pick = (id: RideId, load?: Carrying) => {
     const setup = chosen(id, load);

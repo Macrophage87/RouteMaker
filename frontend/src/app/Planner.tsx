@@ -458,14 +458,13 @@ const PointBoxes = planScoped(function PointBoxes(props: PointBoxesProps) {
         afterPick.current = variant;
         pickPlace(place, choice);
       }}
-      // "Use my location" beside the box a plan needs (To, or From when changing the start); Add a stop has "Your
-      // location" in its list.
+      // "Use my location" beside the box a plan needs (From and To); Add a stop has "Your location" in its list. An
+      // empty plan's From too: a phone's sheet shows it, and "Start at current location" (PlanPanel) is below the screen.
       locate={{
         support: locateReady,
         busy: locating,
         note: locateNote,
-        // An empty plan's From: "Start at current location" is in Route's place (PlanPanel), so here it is in the list only.
-        listOnly: variant === "add" || (variant === "from" && points.length === 0),
+        listOnly: variant === "add",
         onLocate: (choice) => {
           setChanging(null);
           afterPick.current = variant;

@@ -6,7 +6,7 @@
 #   router-limit.sh install   the owner's one step (asks for his sudo password once): checks the
 #                             host, adds the slice, moves the routers into it with their larger
 #                             caps (compose.beta.routers.yaml) and tests them. Each router is away for a
-#                             few seconds. Anything that fails puts everything back.
+#                             few seconds. Anything that fails, and Ctrl-C, puts everything back.
 #   router-limit.sh undo      the routers back to their own smaller caps, then the slice removed
 #                             (asks for sudo)
 #   router-limit.sh check     is the limit in force? No sudo, changes nothing. 0: yes. 1: no, with
@@ -99,7 +99,9 @@ cmd_check() {
 }
 
 # --- install and undo -----------------------------------------------------------------------------
-bc() { "$here/beta-compose.sh" --profile offroad "$@" </dev/null; }
+# In a session of its own: Ctrl-C or a dropped connection must not stop compose between taking a router
+# down and starting the new one. Bash acts on the signal when it has finished.
+bc() { setsid -w "$here/beta-compose.sh" --profile offroad "$@" </dev/null; }
 run_sudo() { ${SUDO-sudo} "$@"; }
 routers() { bc ps -a --services "$@" 2>/dev/null | grep '^valhalla-'; }
 
@@ -107,11 +109,17 @@ routers() { bc ps -a --services "$@" 2>/dev/null | grep '^valhalla-'; }
 # so the two sets of caps are mixed for seconds only; a stopped one is made, and stays stopped.
 remake_routers() {
 	local -a running stopped
-	mapfile -t running < <(routers --status running)
+	# Kept until this script is done: a `up` that broke off leaves some made but not started, and the
+	# way back (or a later `undo`) starts those too.
+	mapfile -t running < <({ cat "$RM_STATE/router-limit.running" 2>/dev/null; routers --status running; } | sort -u)
+	printf '%s\n' "${running[@]}" | grep . >"$RM_STATE/router-limit.running"
 	mapfile -t stopped < <(comm -23 <(routers | sort) <(printf '%s\n' "${running[@]}" | sort))
-	{ [ "${#stopped[@]}" = 0 ] || bc create "${stopped[@]}"; } >"$out" 2>&1 &&
-		{ [ "${#running[@]}" = 0 ] || bc up -d --no-deps "${running[@]}"; } >>"$out" 2>&1 ||
-		{ cat "$out" >&2; return 1; }
+	# A subshell, so that after Ctrl-C the script says what it puts back on the screen and not into "$out".
+	(
+		trap '' INT TERM HUP
+		[ "${#stopped[@]}" = 0 ] || bc create "${stopped[@]}" || exit 1
+		[ "${#running[@]}" = 0 ] || bc up -d --no-deps "${running[@]}"
+	) >"$out" 2>&1 || { cat "$out" >&2; return 1; }
 	moved=("${running[@]}")
 }
 # Containers of any project on this host, running or not, that Docker would start inside the slice.
@@ -179,13 +187,14 @@ back_to_own_caps() {
 	# With the unit's file gone (removed by hand, or never written) there is nothing to disable.
 	[ ! -e "$unit" ] || run_sudo systemctl disable "$SLICE" || return 1
 	! in_force || { echo "router-limit: $SLICE is still enabled" >&2; return 1; }
-	remake_routers && remove_slice
+	remake_routers && remove_slice && rm -f "$RM_STATE/router-limit.running"
 }
 
 changed=0 # install has added the slice and has not finished
 on_exit() {
 	local rc=$?
-	trap '' INT TERM HUP
+	# PIPE: with the log's tee gone, the first message here would end the script before anything is put back.
+	trap '' INT TERM HUP PIPE
 	if [ "$rc" != 0 ] && [ "$changed" = 1 ]; then
 		sf_fail_open
 		note "putting everything back"
@@ -200,14 +209,17 @@ on_exit() {
 	exit "$rc"
 }
 
+on_signals() {
+	trap 'exit 130' INT
+	trap 'exit 143' TERM HUP
+}
 begin() { # command number-of-checks
 	# shellcheck source=scripts/lib/script-format.sh
 	. "$here/../lib/script-format.sh"
 	sf_begin "router-limit.sh $1" "$2"
 	out=$(mktemp) # the last step's own output, shown when it fails
 	trap on_exit EXIT
-	trap 'exit 130' INT
-	trap 'exit 143' TERM HUP
+	on_signals
 
 	sf_test "you are the beta's login user, in the checkout the beta runs from, and Docker answers"
 	[ "$(id -u)" != 0 ] || [ "${SUDO-sudo}" != sudo ] || die "run this as the beta's login user, not root; it asks for sudo itself"
@@ -219,6 +231,12 @@ begin() { # command number-of-checks
 	[ "$(cd "$RM_SRC" && pwd -P)" = "$(cd "$repo" && pwd -P)" ] || die "the beta runs from $RM_SRC; run the script there"
 	dk ps -q >/dev/null 2>&1 || die "docker does not answer (are you in the docker group?)"
 	sf_pass
+}
+# The log's tee starts with the signals ignored: Ctrl-C reaches it too, and what is put back is said through it.
+keep_log() {
+	trap '' INT TERM HUP
+	sf_log_to "$RM_STATE/router-limit.log"
+	on_signals
 }
 take_lock() {
 	sf_test "no deploy, map swap or router restart is running (waits up to 15 minutes)"
@@ -236,7 +254,7 @@ ask_sudo() {
 
 cmd_install() {
 	begin install 12
-	sf_log_to "$RM_STATE/router-limit.log"
+	keep_log
 
 	sf_test "this host can hold a shared limit: systemd, cgroup v2, Docker's systemd driver"
 	[ -d "${RM_LIMIT_SYSTEMD:-/run/systemd/system}" ] || die "systemd does not run this host"
@@ -290,19 +308,24 @@ cmd_install() {
 	smoke "${RM_LIMIT_SMOKE_TRIES:-12}" || die "the smoke tests fail with the routers in the slice"
 	in_force || die "$why"
 	changed=0
+	rm -f "$RM_STATE/router-limit.running"
 	sf_pass
 	note "the eight routers now share 5 GiB. To go back: $here/router-limit.sh undo"
 }
 
+# Routers an install that broke off may have left stopped.
+# shellcheck disable=SC1090
+unfinished() { (. "${RM_VARS:-$HOME/routemaker-beta-state/vars.sh}" && [ -s "$RM_STATE/router-limit.running" ]) 2>/dev/null; }
+
 cmd_undo() {
 	local left
 	# The file removed by hand leaves the routers on the larger caps with no limit: that is undone too.
-	if [ ! -e "$unit" ] && left=$(in_slice) && [ -z "$left" ]; then
+	if [ ! -e "$unit" ] && ! unfinished && left=$(in_slice) && [ -z "$left" ]; then
 		note "nothing to undo: $unit is not there, and no container uses the slice"
 		return 0
 	fi
 	begin undo 5
-	sf_log_to "$RM_STATE/router-limit.log"
+	keep_log
 	take_lock
 	ask_sudo
 	sf_test "every router is back on its own smaller cap, and the slice is gone"

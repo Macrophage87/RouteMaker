@@ -78,12 +78,11 @@ test("a first route folds the points where nothing is typed in them, and the foc
 });
 
 test("Plan's keys for the next and the previous point open the folded points first", async (t) => {
-  // happy-dom lays nothing out: what shows has an offsetParent, and a closed dialog (Settings') no boxes.
+  // happy-dom lays nothing out: what shows has an offsetParent.
   Object.defineProperty(HTMLElement.prototype, "offsetParent", { configurable: true, get(this: HTMLElement) { return this.closest("[hidden]") ? null : this.parentElement; } });
   t.after(() => delete (HTMLElement.prototype as { offsetParent?: unknown }).offsetParent);
   const page = await openApp({ mode: "plan", hash: THREE, answer: site() });
   await drawn(page);
-  for (const dialog of page.container.querySelectorAll("[aria-modal=true]")) dialog.getClientRects = () => [] as unknown as DOMRectList;
   const key = async (name: string) => {
     await pressKey(document.activeElement as HTMLElement, name);
     await page.wait(20);

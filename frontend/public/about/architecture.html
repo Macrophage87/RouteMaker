@@ -376,7 +376,7 @@ the stress tiles.</li>
 <li><strong>Database:</strong> PostgreSQL 16 with PostGIS 3.4 <span class="cite">(<a href="#ref-6" aria-label="Source 6">6</a>)</span>: every rated road segment, accounts,
 saved routes, closures and the job queue.</li>
 <li><strong>Background worker:</strong> Procrastinate <span class="cite">(<a href="#ref-11" aria-label="Source 11">11</a>)</span>, a job queue kept in the same database, for
-closures, feeds, alerts on saved routes and backups (4 jobs at once; the rebuild has a worker of its own, one job
+closures, feeds, alerts on saved routes, nightly re-rating and backups (4 jobs at once; the rebuild has a worker of its own, one job
 at a time).</li>
 <li><strong>Place search:</strong> a self-hosted Photon <span class="cite">(<a href="#ref-13" aria-label="Source 13">13</a>)</span> (2.4.0) index of the region, so searches never
 leave the server.</li>
@@ -501,7 +501,7 @@ back.</p>
 area with Osmium <span class="cite">(<a href="#ref-4" aria-label="Source 4">4</a>)</span>, and converts USGS elevation <span class="cite">(<a href="#ref-5" aria-label="Source 5">5</a>)</span> into the height files Valhalla
 reads. It then rates every road (see <a href="/about/stress.html#which-rating">Which rating
 wins</a>), writes the levels into the map data with a Lua script that Valhalla's graph builder runs, and
-builds each router graph.</p>
+builds each router graph. From the next map update, most streets and side paths no rater has read take our trained model's estimate.</p>
 <ul>
 <li><strong>When.</strong> Scheduled, it runs each Tuesday at 08:00 UTC (our default). The schedule can be paused
 and the rebuild run by hand instead, for example on a rented cloud machine, with the finished map copied in. While
@@ -869,7 +869,9 @@ requests, served by the web server.</li>
 <tr><th scope="row">Fairfax County Park Authority park alerts <span class="cite">(<a href="#ref-41" aria-label="Source 41">41</a>)</span></th><td>Every hour, by the scheduled agent in the next row</td><td>Trail and bridge closures in Fairfax County's parks</td></tr>
 <tr><th scope="row">About 110 park, trail, city and county alert pages <span class="cite">(<a href="#ref-44" aria-label="Source 44">44</a>)</span></th><td>Every
 hour, day and night, a scheduled agent reads every item and closes on the live site the stretches it can place, a
-day at a time, extended while the alert stays and ended when it goes; what it cannot place goes to a reviewer. A page
+day at a time, extended while the alert stays and ended when it goes; what it cannot place is posted to the
+project's Discord for a person to check. It also reads closure notices the site's owner posts or forwards there, and the
+pages they link to. A page
 is read only while its area is served.</td><td>Trail and park closures, from NOVA Parks, the C&amp;O Canal and
 Montgomery Parks to the Great Allegheny Passage and Southwest Florida's parks</td></tr>
 <tr><th scope="row">DC plow routes (DPW) and block conditions (DDOT)</th><td>Every 10 minutes, only when
@@ -1050,6 +1052,8 @@ account number once, and end the connection when you disconnect or delete your a
 removes from Wahoo up to 100 routes RouteMaker sent there.</li>
 <li><strong>Street photos</strong> from Mapillary are fetched through the server by a box around the road, so
 Mapillary sees the server, not you.</li>
+<li><strong>Anthropic's Claude</strong> reads closure pages and forwarded closure notices each hour. Each night it rates
+up to 150 roads, reading riders' survey answers on them, with no account.</li>
 </ul>
 <h3 id="apps-pages">Featured routes, Network and advocacy, sharing</h3>
 <ul>
@@ -1255,8 +1259,8 @@ to do everything. Thousands of automated tests guard each release.</p>
 <li><strong>Accessibility</strong> is a requirement, not an extra: WCAG 2.2 AA <span class="cite">(<a href="#ref-17" aria-label="Source 17">17</a>)</span> for everything outside the
 map canvas, nothing shown by color alone, and a non-map way to do every route-shaping action. Screen-reader users and
 blind stokers on tandems are part of the intended audience. Accessibility mode adds keyboard map tools.</li>
-<li><strong>Tests</strong> (counted on this release's code): about 16,400 Python tests, run against a real PostGIS
-database, and about 6,700 front-end tests in some 600 files, run in Node. A browser check drives the app in Chromium
+<li><strong>Tests</strong> (counted on this release's code): about 16,800 Python tests, run against a real PostGIS
+database, and about 6,800 front-end tests in some 630 files, run in Node. A browser check drives the app in Chromium
 (through Playwright, offline, with the API mocked) for focus order, contrast and screen-reader names.</li>
 <li><strong>Route quality.</strong> A route scorecard plans the same 38 trips between public landmarks at each
 release and each map rebuild, scores them and compares them with the last run <span class="cite">(<a href="#ref-47" aria-label="Source 47">47</a>)</span>. It reports;
