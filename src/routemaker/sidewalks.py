@@ -518,9 +518,9 @@ def _closed_to_public_driving(tags: dict[str, str]) -> bool:
     """A street the public may not drive by its own tags: `highway=pedestrian`, or `no` on
     the most specific of `motorcar`, `motor_vehicle`, `vehicle` and `access` the way carries
     (a list narrowed to its most restrictive part, as the transform reads it; `motor_vehicle=no`
-    is OSM's tag for a street only authorized vehicles use), and no bus on it
-    (`tags.open_to_buses`)."""
-    if osm_tags.open_to_buses(tags):
+    is OSM's tag for a street only authorized vehicles use), and no bus, truck or
+    taxi on it (`tags.open_to_commercial_traffic`)."""
+    if osm_tags.open_to_commercial_traffic(tags):
         return False
     if tags.get("highway") == "pedestrian":
         return True

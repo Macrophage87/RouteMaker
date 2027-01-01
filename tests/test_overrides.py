@@ -999,6 +999,15 @@ def test_a_car_free_correction_makes_the_road_a_path() -> None:
     assert way.tags["bicycle"] == "designated", "who may ride is unchanged"
 
 
+def test_a_car_free_correction_beats_osms_truck_and_car_tags() -> None:
+    from routemaker.facility import Facility, facility
+
+    way = Way(1, highway="unclassified", hgv="designated", motorcar="yes")
+    apply_access([way], [Override("access", 1, {"motor_vehicle": "no"})])
+    assert facility(way.tags) is Facility.PATH
+    assert "taxi" not in way.tags, "only the keys the road carries"
+
+
 def test_motor_vehicle_is_the_only_non_bicycle_key_an_override_may_write() -> None:
     from pipeline.overrides import ACCESS_KEYS, BICYCLE_ACCESS_KEYS
 

@@ -15,6 +15,7 @@
 import { createElement as h, type ReactElement } from "react";
 import type { RouteResponse, SteepGradeSpan } from "./api.ts";
 import { haversineM, type LonLat } from "./geo.ts";
+import { tEs } from "./i18n.ts";
 import { LABEL_FONT } from "./railLayer.ts";
 import { hexToRgb, rasterise, type Raster, type Rgb } from "./stationIcons.ts";
 
@@ -182,9 +183,10 @@ export function steepGradesSaid(route: Partial<Pick<RouteResponse, "steep_grades
   const n = found.length;
   const red = found.filter((s) => s.level === "very_steep").length;
   const steepest = found.reduce((a, b) => (b.grade_pct > a.grade_pct ? b : a));
-  const past8 = red > 0 ? `, ${red} of them past 8%` : "";
-  const way = steepest.direction === "up" ? "uphill" : "downhill";
-  return `${n} steep ${n === 1 ? "grade" : "grades"} past 5%${past8}. Steepest: ${steepest.grade_pct}% ${way}.`;
+  const steep = n === 1 ? tEs("1 steep grade past 5%") : tEs("{count} steep grades past 5%", { count: n });
+  const past8 = red > 0 ? tEs(", {count} of them past 8%", { count: red }) : "";
+  const grade = steepest.grade_pct;
+  return `${steep}${past8}. ${steepest.direction === "up" ? tEs("Steepest: {grade}% uphill.", { grade }) : tEs("Steepest: {grade}% downhill.", { grade })}`;
 }
 
 /** The ride types that warn of steep grades and route round them (routemaker/steep_grades.py RIDE_TYPES). */
@@ -206,14 +208,14 @@ export function steepKeyRows(preset: string) {
   const downOnly = STEEP_GRADE_MARK_ONLY.get(preset) === "down";
   const direction: SteepDirection = downOnly ? "down" : "up";
   const steep = STEEP_GRADE_RIDE_TYPES.has(preset)
-    ? "Over 5%, uphill or downhill. Routes avoid them where they can."
+    ? tEs("Over 5%, uphill or downhill. Routes avoid them where they can.")
     : downOnly
-      ? "Over 5%, downhill only."
-      : "Over 5%, uphill or downhill.";
-  const verySteep = downOnly ? "Over 8%, downhill only." : "Over 8%. The ramp shows uphill or downhill.";
+      ? tEs("Over 5%, downhill only.")
+      : tEs("Over 5%, uphill or downhill.");
+  const verySteep = downOnly ? tEs("Over 8%, downhill only.") : tEs("Over 8%. The ramp shows uphill or downhill.");
   return [
-    { level: "steep" as const, name: "Steep grade", shape: "orange square", text: steep, direction },
-    { level: "very_steep" as const, name: "Very steep grade", shape: "red square", text: verySteep, direction },
+    { level: "steep" as const, name: tEs("Steep grade"), shape: tEs("orange square"), text: steep, direction },
+    { level: "very_steep" as const, name: tEs("Very steep grade"), shape: tEs("red square"), text: verySteep, direction },
   ];
 }
 
@@ -236,7 +238,7 @@ export function SteepGradeSwatch({ level, direction = "up", size = 16 }: { level
 export function SteepGradeKey({ preset = "mass-ride" }: { preset?: string } = {}): ReactElement {
   return h(
     "ul",
-    { className: "route-hazard-key", "aria-label": "Steep grades key" },
+    { className: "route-hazard-key", "aria-label": tEs("Steep grades key") },
     ...steepKeyRows(preset).map((row) =>
       h(
         "li",

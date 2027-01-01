@@ -47,7 +47,9 @@ def make_context(tmp_path, monkeypatch, *, smooth=True) -> RebuildContext:
     )
     context.ways = ways
     context.ways_by_id = {w.osm_id: w for w in ways}
-    context.reference = SimpleNamespace(urban_way_ids={w.osm_id for w in ways}, road_blocks=[])
+    context.reference = SimpleNamespace(
+        urban_way_ids={w.osm_id for w in ways}, road_blocks=[], setting_by_way={}, first_pass={}
+    )
     context.aadt_by_way = {
         r["id"]: Match(
             osm_way_id=r["id"], feature_id="f", aadt=r["aadt"], source="count", year=2024,

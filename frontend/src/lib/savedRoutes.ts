@@ -18,7 +18,7 @@ import { PAGE_NOTES } from "./routeNotes.ts";
 import { FOLLOW_MAX_POINTS, type DescriptionEntry, type RouteResponse } from "./api.ts";
 import { FOLLOW_MAX_M, thinForMatch } from "./gpxMatch.ts";
 import { cumulative } from "./trackMatch.ts";
-import { locale, t } from "./i18n.ts";
+import { locale, t, tEs } from "./i18n.ts";
 import type { Dials } from "./dials.ts";
 import { formatClimb, formatDistance } from "./format.ts";
 import type { LonLat } from "./geo.ts";
@@ -27,6 +27,7 @@ import { VIA_MARKS, viaIndices } from "./pointKinds.ts";
 import { PRESET_ALIASES, presetSaid, withMotor, type PresetId } from "./presets.ts";
 import type { ClosureAlert } from "./closureReview.ts";
 import { csrfFromCookie } from "./stressEditor.ts";
+import { serverSaid } from "./serverSaid.ts";
 
 export const MAX_SAVED = 200;
 export const NAME_MAX = 120;
@@ -197,7 +198,7 @@ export function hasTag(route: Pick<SavedSummary, "tags">, tag: string): boolean 
 
 /** The name a save offers (the plan: "defaults to 'Start to End'"). */
 export function defaultRouteName(start: string | null | undefined, end: string | null | undefined): string {
-  return `${start?.trim() || "Start"} to ${end?.trim() || "End"}`.slice(0, NAME_MAX);
+  return tEs("{from} to {to}", { from: start?.trim() || tEs("Start"), to: end?.trim() || tEs("End") }).slice(0, NAME_MAX);
 }
 
 /** A route's answer as a save keeps it: without the other candidates, and settled (a first route saved before Go's
@@ -296,14 +297,14 @@ export function savedLine(name: string, route: Pick<SavedSummary, "made_room">):
 }
 export const NONE_SAVED = (): string => t("No saved routes yet. Plan a route and press Save route.");
 export const OPENED_SAID = (name: string) => t('Opened "{name}", as it was saved.', { name });
-export const VERSION_SAID = (name: string) => `Saved a new version of "${name}". The old one is in Versions.`;
+export const VERSION_SAID = (name: string) => tEs('Saved a new version of "{name}". The old one is in Versions.', { name });
 /** Saved again with nothing to keep: a file's own text unchanged (what a saved file keeps, whatever the plan on it), or the plan. */
 export const UNCHANGED_SAID = (name: string, source: SavedSource = "plan") =>
-  source === "gpx" ? `"${name}" is saved as it was: this route's file hasn't changed.` : `"${name}" is saved as it is; nothing changed.`;
+  source === "gpx" ? tEs("\"{name}\" is saved as it was: this route's file hasn't changed.", { name }) : tEs('"{name}" is saved as it is; nothing changed.', { name });
 
 /** "12 of 200 saved." */
 export function countLine(n: number, max = MAX_SAVED): string {
-  return `${n} of ${max} saved.`;
+  return tEs("{count} of {max} saved.", { count: n, max });
 }
 
 /**
@@ -332,7 +333,7 @@ export function rowDetails(route: Pick<SavedSummary, "distance_m" | "created_at"
   // A ride type saved under an older name (Riding with kids) is named as it is called now.
   const preset = route.preset ? (PRESET_ALIASES[route.preset] ?? route.preset) : "";
   const ride = route.source !== "gpx" && preset ? ` · ${presetSaid(withMotor(preset as PresetId, route.ebike === true))}` : "";
-  const kind = `${ride}${route.source === "gpx" ? " · GPX file" : ""}${route.fixed ? ` · ${t("Fixed")}` : ""}`;
+  const kind = `${ride}${route.source === "gpx" ? ` · ${tEs("GPX file")}` : ""}${route.fixed ? ` · ${t("Fixed")}` : ""}`;
   return `${figuresLine(route)}${kind}${when}`;
 }
 
@@ -375,14 +376,21 @@ function dateText(iso: string): string {
   return Number.isNaN(date.getTime()) ? "" : date.toLocaleDateString(locale(), { month: "short", day: "numeric", year: "numeric" });
 }
 
+/** What changed ("Stop added, settings changed"): the server's phrases (core/accounts.py change_phrase), one by one. */
+function changeShown(change: string): string {
+  const said = (part: string) => (tEs(part) !== part ? tEs(part) : tEs(part.charAt(0).toLowerCase() + part.slice(1)));
+  const shown = change.split(", ").map(said).join(", ");
+  return shown.charAt(0).toUpperCase() + shown.slice(1);
+}
+
 /** A version's line: "Oct 15, 2026 · 4.7 mi (7.6 km) · Stop added" (US units first). */
 export function versionDetails(v: Pick<SavedVersion, "saved_at" | "distance_m" | "change">): string {
-  return [dateText(v.saved_at), formatDistance(v.distance_m), v.change].filter(Boolean).join(" · ");
+  return [dateText(v.saved_at), formatDistance(v.distance_m), changeShown(v.change)].filter(Boolean).join(" · ");
 }
 
 export const RESTORED_SAID = (name: string, v: Pick<SavedVersion, "saved_at">) =>
-  `Restored the version of "${name}" from ${dateText(v.saved_at) || "before"} as its latest, and opened it.`;
-export const RESTORE_FAILED = "That version was not restored; try again shortly.";
+  tEs('Restored the version of "{name}" from {date} as its latest, and opened it.', { name, date: dateText(v.saved_at) || tEs("before") });
+export const RESTORE_FAILED = tEs("That version was not restored; try again shortly.");
 
 // ---- the API -----------------------------------------------------------------------------------------
 
@@ -407,7 +415,7 @@ export async function saveRoute(origin: string, body: SaveBody, post: Fetch = fe
       full: answer.code === "full",
       ...(answer.code === "not_found" ? { notFound: true } : {}),
       ...(answer.code === "full" && answer.propose && typeof answer.propose.id === "number" ? { propose: answer.propose } : {}),
-      message: answer.error || SAVE_FAILED(),
+      message: serverSaid(answer.error ?? "") || SAVE_FAILED(),
     };
   } catch {
     return { ok: false, full: false, message: SAVE_FAILED() };

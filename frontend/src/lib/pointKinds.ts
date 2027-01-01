@@ -22,7 +22,7 @@
  */
 import { addPoint, type LonLat } from "./geo.ts";
 import { LOOP_START_NAME } from "./loop.ts";
-import { t } from "./i18n.ts";
+import { t, tEs } from "./i18n.ts";
 import { isNoteIcon, type NoteIcon } from "./routeNotes.ts";
 
 export type PointKind = "stop" | "via";
@@ -339,6 +339,10 @@ export function namePoints(points: readonly LonLat[], isVia: (p: LonLat) => bool
 /** A point's name as the points list shows it, in the page's language (`name` stays English: GPX files carry it). */
 export const namingShown = (n: PointNaming): string => (n.number === null ? t(n.name) : t("Stop {number}", { number: n.number }));
 
+/** The same in English and Spanish only, where Plan shows or says it; "A point" where the list has none there. */
+export const namingSaid = (n: PointNaming | undefined): string =>
+  !n ? tEs("A point") : n.number === null ? tEs(n.name) : tEs("Stop {number}", { number: n.number });
+
 /** "End: <note>", "Stop 2: <note>", "Start: <note>", in the app's language (the v0.15.0 end review). */
 export function pointNoted(point: PointNaming | undefined, index: number, note: string): string {
   if (point?.role === "start") return t("Start: {note}", { note });
@@ -364,21 +368,22 @@ export function middleCountSaid(points: readonly LonLat[], isVia: (p: LonLat) =>
 
 /** What a marker or a list row is called by a screen reader: "Via point", "Stop 2, Union Market". */
 export function pointSaid(naming: PointNaming, place: string | undefined): string {
-  if (naming.role === "via") return place ? `Via point, ${place}` : "Via point";
-  return place ? `${naming.name}, ${place}` : naming.name;
+  return place ? `${namingSaid(naming)}, ${place}` : namingSaid(naming);
 }
 
 /** The point menu's switch: what it says for a point of this role, or null on the start and the end. */
 export function kindSwitchLabel(role: PointRole): string | null {
-  if (role === "via") return "Make this a stop";
-  if (role === "stop") return "Make this a via point";
+  if (role === "via") return tEs("Make this a stop");
+  if (role === "stop") return tEs("Make this a via point");
   return null;
 }
 
 /** Said once the switch is made. */
 export function kindSwitchedSaid(to: PointKind, place: string | undefined): string {
-  const where = place ? ` ${place}` : "";
-  return to === "via" ? `Via point${where ? `:${where}` : ""}. It shapes the route; no stop there.` : `Stop added back${where ? `:${where}` : ""}.`;
+  if (to === "via") {
+    return place ? tEs("Via point: {place}. It shapes the route; no stop there.", { place }) : tEs("Via point. It shapes the route; no stop there.");
+  }
+  return place ? tEs("Stop added back: {place}.", { place }) : tEs("Stop added back.");
 }
 
 /**
@@ -468,8 +473,8 @@ export function addStopWhereShortest(points: readonly LonLat[], point: LonLat, l
 
 /** Said when Go's "Add a stop" or a chip adds a stop: "Stop 2, Union Market, added. Undo removes it." */
 export function stopAddedSaid(points: readonly LonLat[], index: number, isVia: (p: LonLat) => boolean, loop: boolean, place: string): string {
-  const name = namePoints(points, isVia, loop)[index]?.name ?? "Stop";
-  return `${name}, ${place}, added. Undo removes it.`;
+  const naming = namePoints(points, isVia, loop)[index];
+  return tEs("{point}, {place}, added. Undo removes it.", { point: naming ? namingSaid(naming) : tEs("Stop"), place });
 }
 
 /** A via point's name: its markers, list rows and its route point in a GPX file (lib/gpx.ts planPointNames). */
@@ -498,9 +503,10 @@ export interface MarkerLabel {
 /** Each marker's label (MapView): a via point is a hollow ring with no number, named "Via point". */
 export function markerLabels(points: readonly LonLat[], isVia: (p: LonLat) => boolean, loop = false): MarkerLabel[] {
   return namePoints(points, isVia, loop).map((n): MarkerLabel => {
-    if (n.role === "start" || n.role === "end") return { text: "", name: n.name, kind: n.role };
-    if (n.role === "via") return { text: "", name: n.name, kind: "through" };
-    return { text: String(n.number), name: n.name, kind: "via" };
+    const name = namingSaid(n);
+    if (n.role === "start" || n.role === "end") return { text: "", name, kind: n.role };
+    if (n.role === "via") return { text: "", name, kind: "through" };
+    return { text: String(n.number), name, kind: "via" };
   });
 }
 
@@ -512,7 +518,9 @@ export function kindSaid(
   loop: boolean,
   what: "added" | "removed",
 ): string {
-  return `${namePoints(points, isVia, loop)[index]?.name ?? "Point"} ${what}.`;
+  const naming = namePoints(points, isVia, loop)[index];
+  const point = naming ? namingSaid(naming) : tEs("Point");
+  return what === "added" ? tEs("{point} added.", { point }) : tEs("{point} removed.", { point });
 }
 
 /** The via indices a link names, those that fit a plan of `count` points (between its ends). */
@@ -708,7 +716,7 @@ export function stopDetailsSaid(details: string | undefined): string {
 
 /** Said once a stop is named, or its name taken away. */
 export function stopNamedSaid(name: string | undefined): string {
-  return name ? `Stop named ${name}.` : "Stop name removed.";
+  return name ? tEs("Stop named {name}.", { name }) : tEs("Stop name removed.");
 }
 
 /**
@@ -720,7 +728,7 @@ export const STOP_EDIT = t("Edit stop");
 export const STOP_NAME_LABEL = t("Name (optional)");
 export const STOP_NAME_ADD = t("Add stop");
 export const STOP_NAME_SAVE = t("Save");
-export const STOP_NAME_CANCEL = "Cancel";
+export const STOP_NAME_CANCEL = t("Cancel");
 
 /** A stop drawn on the ride's map (2026-10-24: "Stops should appear on the map when riding"). */
 export interface RideStopMark {
@@ -740,7 +748,7 @@ export function stopPinName(said: string): string {
 
 /** What a ride stop's marker shows and says: "2" and "Stop 2, Union Market". */
 export function rideStopLabel(stop: RideStopMark): { text: string; said: string } {
-  return { text: String(stop.number), said: stop.name ? `Stop ${stop.number}, ${stop.name}` : `Stop ${stop.number}` };
+  return { text: String(stop.number), said: stop.name ? tEs("Stop {number}, {name}", { number: stop.number, name: stop.name }) : tEs("Stop {number}", { number: stop.number }) };
 }
 
 /**

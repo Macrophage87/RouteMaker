@@ -1,7 +1,7 @@
 /**
  * The ride types' pictures in Go (the owner's pick of 2026-12-23, the "Combined" mockup): one drawn bike in each type's
  * colors, or an emoji for a walk, a run and the ones no bike tells apart. Decoration: the name is always beside it, so
- * all of it is hidden from a screen reader. In a file of its own, loaded on first use (app/Sheets.tsx).
+ * all of it is hidden from a screen reader. In a file of its own, loaded on first use (app/PopupSheets.tsx).
  */
 import type { ReactNode } from "react";
 import "./rideTypeArt.css";

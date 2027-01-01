@@ -71,7 +71,7 @@ interface WalkCue extends Cue {
 /** "Right." and "Cross M Street at the signal." as one; a crossing with a warning after it keeps its sentences whole. */
 function withThen(first: string, then: string): string {
   const lead = withoutFullStop(first);
-  if (/[.!?。።।] ?\S/.test(lead)) return `${first} ${then}`;
+  if (/[.!?。።।۔] ?\S/.test(lead)) return `${first} ${then}`;
   return lead + t(", then {turn}", { turn: then.charAt(0).toLowerCase() + then.slice(1) });
 }
 

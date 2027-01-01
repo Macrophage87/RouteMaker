@@ -30,7 +30,7 @@ import { LOCATE_MESSAGES, LOCATION_OUTSIDE, type Fix, type LocateResult } from "
 import { twoPointsOnly, type PresetId } from "./presets.ts";
 import { entranceNote, stationEntrance, linesLabel, type Station } from "./railStations.ts";
 import { waterDetails, waterTitle, type WaterPoint } from "./waterRestrooms.ts";
-import { t } from "./i18n.ts";
+import { t, tEs } from "./i18n.ts";
 
 export type NearestKind = "water" | "restroom" | "metro";
 
@@ -107,7 +107,9 @@ export function metroPlaces(
         kind: "metro" as const,
         point: entrance.point,
         // A station closed for the day says so: "X Metro station, closed: no Metro service today".
-        title: closedReason(station) ? `${station.name} Metro station, closed: ${closedReason(station)}` : `${station.name} Metro station`,
+        title: closedReason(station)
+          ? tEs("{name} Metro station, closed: {reason}", { name: station.name, reason: closedReason(station)! })
+          : tEs("{name} Metro station", { name: station.name }),
         details: [`${linesLabel(station.metro)}.`, entranceNote(entrance.kind)],
       };
     });

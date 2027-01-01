@@ -8,10 +8,10 @@ How it is found (every figure here is our default, unmeasured):
 - The hills are the Climbs layer's (`core.hillseek`), less the busy ones (most of their roads LTS
   3 or higher), the mountain-bike trails, and what the rider's settings leave out.
 - Which to ride, and in what order, is worked out on paper (`solve`): the most height for the
-  length, less a charge for busy road, for road ridden twice and for turns. A stretch (a climb,
-  or the way from one climb's top to the next one's foot) starts as an estimate and is asked of
-  the router when a loop on paper wants it, so the loops get truer each round until the best
-  rides only stretches the router has ridden.
+  length, less a charge for busy road, for road ridden twice, for turns and for length left over.
+  A stretch (a climb, or the way from one climb's top to the next one's foot) starts as an
+  estimate and is asked of the router when a loop on paper wants it, so the loops get truer each
+  round until the best rides only stretches the router has ridden.
 - A way between two climbs is asked for with both climbs closed to it, or the shortest way on
   is often straight back down.
 - The best loop is then ridden whole through one point a climb, and through one more on each way
@@ -51,6 +51,9 @@ RETRACE_COST = 0.20
 # counts for more), so a loop takes long climbs over a zigzag of short ones (the owner,
 # 2026-12-28, "yes" to charging for turns).
 TURN_COST = 3.0
+# And for a metre of the length asked left unridden, about what a good loop climbs in one: so a
+# loop is filled up with lesser climbs, not left short.
+SHORT_COST = 0.02
 # A loop may run this much over the length asked, and one this much under it is still near it.
 OVER = 1.05
 # What a loop on paper may be: ridden whole it mostly comes out a little shorter.
@@ -141,6 +144,8 @@ class Ride:
     # Metres per stress key; None where it could not be read.
     stress: dict | None = None
     turns: float = 0.0
+    # Metres short of the length asked.
+    short_m: float = 0.0
 
     @property
     def line(self) -> list[LonLat]:
@@ -149,7 +154,7 @@ class Ride:
     @property
     def score(self) -> float:
         given_up = RETRACE_COST * self.retrace_m + busy_cost(self.stress) + TURN_COST * self.turns
-        return self.climb_m - given_up
+        return self.climb_m - given_up - SHORT_COST * self.short_m
 
 
 def heading(ride: Ride) -> float:
@@ -303,6 +308,8 @@ def solve(
             stops = [HOME, *order, HOME]
             pairs = [(k, a, b) for k, (a, b) in enumerate(zip(stops, stops[1:], strict=False))]
             ridden = [key for key in keys_of(order) if key in known] if order else []
+            # The first climb must be worth the ride for itself, not to use up the length.
+            unused = SHORT_COST if order else 0.0
 
             def twice(key: Key, ridden=ridden) -> float:
                 """The charge for riding `key` over what the loop rides already."""
@@ -321,7 +328,7 @@ def solve(
                     m2, w2 = way[c, b]
                     m0, w0 = way[a, b] if a != b else (0.0, 0.0)
                     more = m1 + own_m + m2 - m0
-                    earns = w1 + own_w + w2 - w0
+                    earns = w1 + own_w + w2 - w0 + unused * more
                     if metres + more > limit_m or earns <= 0:
                         continue
                     share = (1.0 + noise * (rng.random() - 0.5)) / max(more, 50.0)
@@ -346,7 +353,8 @@ def solve(
         keys = keys_of(order)
         rows = [up[a] if a == b else way[a, b] for a, b in keys]
         worth = sum(w for _m, w in rows) - RETRACE_COST * paper.twice_m(keys)
-        return sum(m for m, _w in rows), worth
+        metres = sum(m for m, _w in rows)
+        return metres, worth - SHORT_COST * max(0.0, limit_m - metres)
 
     found: dict[tuple[int, ...], float] = {}
     now: list[int] = []
@@ -593,7 +601,8 @@ class Finder:
     def paper_worth(self, order: Sequence[int]) -> float:
         keys = keys_of(order)
         worth = sum(self.paper.known[k].worth for k in keys)
-        return worth - RETRACE_COST * self.paper.twice_m(keys)
+        short = max(0.0, self.target_m - self.paper_m(order))
+        return worth - RETRACE_COST * self.paper.twice_m(keys) - SHORT_COST * short
 
     def whole(self, points: list[LonLat]) -> Ride | None:
         got = self.call(self.payload_of([self.start, *points, self.start]))
@@ -608,6 +617,7 @@ class Finder:
             graph=graph,
             turns=refine.turn_load(trip),
         )
+        ride.short_m = max(0.0, self.target_m - ride.metres)
         ride.retrace_m = retraced(ride.line)
         ride.stress = self.stress_of(parts, graph)
         return ride
@@ -634,7 +644,9 @@ class Finder:
             blind = best is not None and best.stress is not None and ride.stress is None
             if self.near(ride) and not blind and (best is None or ride.score > best.score):
                 best = ride
-            if (best is ride and ride.score >= KEEPS * worth) or self.router.low():
+            if (
+                best is ride and ride.score >= worth - (1 - KEEPS) * abs(worth)
+            ) or self.router.low():
                 break
             _cells, rode = cells_of(ride.line, self.paper.plane)
             left = [(missed(self.paper.known[k], rode, self.paper.plane), k) for k in keys]

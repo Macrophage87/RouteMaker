@@ -1,0 +1,329 @@
+{
+ "source": "Bureau of Transportation Statistics, Bikeshare Docked Stations (public domain), as of 2026-08, by scripts/build_bikeshare_docks.py",
+ "stations": [
+  {
+   "station_id": "bts-169-arcadian-shopping-center",
+   "name": "Arcadian Shopping Center",
+   "lon": -73.863729,
+   "lat": 41.144812
+  },
+  {
+   "station_id": "bts-169-ashford-northfield",
+   "name": "Ashford & Northfield",
+   "lon": -73.850858,
+   "lat": 41.01337
+  },
+  {
+   "station_id": "bts-169-barnhart-park",
+   "name": "Barnhart Park",
+   "lon": -73.86581,
+   "lat": 41.08543
+  },
+  {
+   "station_id": "bts-169-beacon-hill-keller",
+   "name": "Beacon Hill & Keller",
+   "lon": -73.863475,
+   "lat": 41.012208
+  },
+  {
+   "station_id": "bts-169-beacon-hill-ogden",
+   "name": "Beacon Hill & Ogden",
+   "lon": -73.858175,
+   "lat": 41.009585
+  },
+  {
+   "station_id": "bts-169-beekman-cortlandt",
+   "name": "Beekman @ Cortlandt",
+   "lon": -73.862774,
+   "lat": 41.084161
+  },
+  {
+   "station_id": "bts-169-buck-johnson-park",
+   "name": "Buck Johnson Park",
+   "lon": -73.822537,
+   "lat": 41.162465
+  },
+  {
+   "station_id": "bts-169-c-town-markets",
+   "name": "C Town Markets",
+   "lon": -73.857127,
+   "lat": 41.16579
+  },
+  {
+   "station_id": "bts-169-cedar-st-business-strip",
+   "name": "Cedar St Business Strip",
+   "lon": -73.871437,
+   "lat": 41.015259
+  },
+  {
+   "station_id": "bts-169-chauncy-rivertowns-square",
+   "name": "Chauncy / Rivertowns Square",
+   "lon": -73.855664,
+   "lat": 41.004335
+  },
+  {
+   "station_id": "bts-169-children-s-village",
+   "name": "Children's Village",
+   "lon": -73.864891,
+   "lat": 41.00542
+  },
+  {
+   "station_id": "bts-169-croton-ave-pleasantville-road",
+   "name": "Croton Ave & Pleasantville Road",
+   "lon": -73.849306,
+   "lat": 41.166897
+  },
+  {
+   "station_id": "bts-169-croton-free-library",
+   "name": "Croton Free Library",
+   "lon": -73.878624,
+   "lat": 41.208385
+  },
+  {
+   "station_id": "bts-169-dobbs-ferry-cedar-and-main",
+   "name": "Dobbs Ferry Cedar and Main",
+   "lon": -73.873534,
+   "lat": 41.016311
+  },
+  {
+   "station_id": "bts-169-dobbs-ferry-public-library",
+   "name": "Dobbs Ferry Public Library",
+   "lon": -73.876822,
+   "lat": 41.013336
+  },
+  {
+   "station_id": "bts-169-dobbs-park",
+   "name": "Dobbs Park",
+   "lon": -73.882293,
+   "lat": 41.210387
+  },
+  {
+   "station_id": "bts-169-edge-on-hudson",
+   "name": "Edge-on-Hudson",
+   "lon": -73.869061,
+   "lat": 41.083295
+  },
+  {
+   "station_id": "bts-169-gerlach-park",
+   "name": "Gerlach Park",
+   "lon": -73.870577,
+   "lat": 41.192337
+  },
+  {
+   "station_id": "bts-169-gould-park",
+   "name": "Gould Park",
+   "lon": -73.862923,
+   "lat": 41.015002
+  },
+  {
+   "station_id": "bts-169-gourdine-park",
+   "name": "Gourdine Park",
+   "lon": -73.869544,
+   "lat": 41.156724
+  },
+  {
+   "station_id": "bts-169-hudson-hall",
+   "name": "Hudson Hall",
+   "lon": -73.873651,
+   "lat": 41.021499
+  },
+  {
+   "station_id": "bts-169-hudson-hall-west",
+   "name": "Hudson Hall West",
+   "lon": -73.873136,
+   "lat": 41.021475
+  },
+  {
+   "station_id": "bts-169-lot-2-neperan",
+   "name": "Lot 2 @ Neperan",
+   "lon": -73.857688,
+   "lat": 41.075806
+  },
+  {
+   "station_id": "bts-169-lot-5-mckeel",
+   "name": "Lot 5 @ McKeel",
+   "lon": -73.857205,
+   "lat": 41.078548
+  },
+  {
+   "station_id": "bts-169-maple-commons",
+   "name": "Maple Commons",
+   "lon": -73.885619,
+   "lat": 41.20259
+  },
+  {
+   "station_id": "bts-169-market-square",
+   "name": "Market Square",
+   "lon": -73.863594,
+   "lat": 41.160967
+  },
+  {
+   "station_id": "bts-169-memorial-park",
+   "name": "Memorial Park",
+   "lon": -73.878185,
+   "lat": 41.013383
+  },
+  {
+   "station_id": "bts-169-metro-north-plaza",
+   "name": "Metro North - Plaza",
+   "lon": -73.868889,
+   "lat": 41.158557
+  },
+  {
+   "station_id": "bts-169-mta-croton-temp",
+   "name": "MTA Croton (Temp)",
+   "lon": -73.882035,
+   "lat": 41.190646
+  },
+  {
+   "station_id": "bts-169-municipal-parking-lot-lot-7",
+   "name": "Municipal Parking Lot Lot #7",
+   "lon": -73.862522,
+   "lat": 41.162793
+  },
+  {
+   "station_id": "bts-169-nelson-park",
+   "name": "Nelson Park",
+   "lon": -73.862205,
+   "lat": 41.153117
+  },
+  {
+   "station_id": "bts-169-north-highland",
+   "name": "North Highland",
+   "lon": -73.868209,
+   "lat": 41.176373
+  },
+  {
+   "station_id": "bts-169-ossining-public-library",
+   "name": "Ossining Public Library",
+   "lon": -73.860077,
+   "lat": 41.164134
+  },
+  {
+   "station_id": "bts-169-philipse-manor-metro-north",
+   "name": "Philipse Manor/Metro North",
+   "lon": -73.869393,
+   "lat": 41.09498
+  },
+  {
+   "station_id": "bts-169-pierson-park-tt-rec-center",
+   "name": "Pierson Park/TT Rec Center",
+   "lon": -73.867097,
+   "lat": 41.077108
+  },
+  {
+   "station_id": "bts-169-ryder-park",
+   "name": "Ryder Park",
+   "lon": -73.827697,
+   "lat": 41.16715
+  },
+  {
+   "station_id": "bts-169-sally-swope-sitting-park",
+   "name": "Sally Swope Sitting Park",
+   "lon": -73.850879,
+   "lat": 41.1882
+  },
+  {
+   "station_id": "bts-169-senasqua-park",
+   "name": "Senasqua Park",
+   "lon": -73.891167,
+   "lat": 41.203053
+  },
+  {
+   "station_id": "bts-169-sh-village-hall",
+   "name": "SH Village Hall",
+   "lon": -73.859394,
+   "lat": 41.085851
+  },
+  {
+   "station_id": "bts-169-skyes-park",
+   "name": "Skyes Park",
+   "lon": -73.864126,
+   "lat": 41.080384
+  },
+  {
+   "station_id": "bts-169-sleepy-hollow-hotel-temp",
+   "name": "Sleepy Hollow Hotel (Temp)",
+   "lon": -73.862587,
+   "lat": 41.060711
+  },
+  {
+   "station_id": "bts-169-south-riverside-croton",
+   "name": "South Riverside Croton",
+   "lon": -73.883988,
+   "lat": 41.197278
+  },
+  {
+   "station_id": "bts-169-spring-st-cofield",
+   "name": "Spring St, Cofield",
+   "lon": -73.864131,
+   "lat": 41.157227
+  },
+  {
+   "station_id": "bts-169-spring-waller",
+   "name": "Spring & Waller",
+   "lon": -73.86383,
+   "lat": 41.159295
+  },
+  {
+   "station_id": "bts-169-statue-island",
+   "name": "Statue Island",
+   "lon": -73.861546,
+   "lat": 41.089059
+  },
+  {
+   "station_id": "bts-169-tt-metro-north-alt",
+   "name": "TT Metro North Alt",
+   "lon": -73.864244,
+   "lat": 41.077294
+  },
+  {
+   "station_id": "bts-169-upper-village-croton",
+   "name": "Upper Village Croton",
+   "lon": -73.884546,
+   "lat": 41.20866
+  },
+  {
+   "station_id": "bts-169-veterans-memorial-park",
+   "name": "Veterans Memorial Park",
+   "lon": -73.84304,
+   "lat": 41.177681
+  },
+  {
+   "station_id": "bts-169-victory-hall",
+   "name": "Victory Hall",
+   "lon": -73.870883,
+   "lat": 41.021896
+  },
+  {
+   "station_id": "bts-169-warner-library",
+   "name": "Warner Library",
+   "lon": -73.857967,
+   "lat": 41.080028
+  },
+  {
+   "station_id": "bts-169-washington-chestnut",
+   "name": "Washington - Chestnut",
+   "lon": -73.860484,
+   "lat": 41.084009
+  },
+  {
+   "station_id": "bts-169-washington-street-lot",
+   "name": "Washington Street Lot",
+   "lon": -73.859652,
+   "lat": 41.076486
+  },
+  {
+   "station_id": "bts-169-waterfront-park-dobbs-ferry-station",
+   "name": "Waterfront Park/Dobbs Ferry Station",
+   "lon": -73.880105,
+   "lat": 41.012355
+  },
+  {
+   "station_id": "bts-169-wishnie-park",
+   "name": "Wishnie Park",
+   "lon": -73.843597,
+   "lat": 41.162526
+  }
+ ]
+}

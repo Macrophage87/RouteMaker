@@ -1472,6 +1472,8 @@ class TestAKindOfPlace:
             ("city hall", "Old City Hall", ("building", "yes")),
             ("takoma metro", "Takoma", ("railway", "station")),
             ("union station washington", "Union Station", ("railway", "station")),
+            # A state's name too, and a city.
+            ("new york", "New York", ("place", "city")),
         ],
     )
     def test_a_place_so_named_is_where_to_look(self, kinds, place, name, tag) -> None:
@@ -2296,6 +2298,10 @@ class TestStations:
             ("Metro", None),
             ("Takoma", None),
             ("Silver Spring Metro, MD", ("Silver Spring", "Maryland")),
+            ("Albany, NY station", ("Albany", "New York")),
+            ("Providence, RI train station", ("Providence", "Rhode Island")),
+            ("Penn Station, New York", ("Penn", "New York")),
+            ("New York Metro", ("New York", None)),
         ],
     )
     def test_station_part(self, typed, part) -> None:

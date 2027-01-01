@@ -1,7 +1,8 @@
 """gunicorn's settings for the api (docker/api-entrypoint.sh: `-c python:config.gunicorn_conf`).
 
 The app and its committed data files load once in the master and are shared copy-on-write
-(preload_app, when_ready); gc.freeze() keeps workers from copying those pages.
+(preload_app, when_ready); gc.freeze() keeps workers from copying those pages. Four of them
+(closed sites, barriers, climbs, intervals) are in mapped files instead (routemaker.compact.mapped).
 
 A worker holding more than GUNICORN_RECYCLE_OWN_MB of memory of its own (USS: not the pages it
 shares with the master) is retired after its request and a fresh one forked; `--max-requests`
@@ -44,6 +45,7 @@ preload_app = True
 # does that. The transit timetable, installed or from the database, is not kept in the master: it
 # is packed into a file there, which each worker maps, and a worker packs a later one itself.
 SHARED_LOADS = (
+    # The first four go into files the workers map: the master keeps next to nothing of them.
     ("routemaker.restricted_sites", "sites"),  # every plan
     ("core.barriers", "snapshot"),  # every plan
     ("core.hillseek", "load"),  # climbs.json: hill seek, climb guard, climbs_near

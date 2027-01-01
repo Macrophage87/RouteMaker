@@ -1,0 +1,1079 @@
+{
+ "source": "Bureau of Transportation Statistics, Bikeshare Docked Stations (public domain), as of 2026-08, by scripts/build_bikeshare_docks.py",
+ "stations": [
+  {
+   "station_id": "bts-113-113",
+   "name": "113",
+   "lon": -73.77896,
+   "lat": 42.656733
+  },
+  {
+   "station_id": "bts-113-15th-and-sage",
+   "name": "15th and Sage",
+   "lon": -73.677151,
+   "lat": 42.730513
+  },
+  {
+   "station_id": "bts-113-2nd-and-102nd-bus-plus-blue-line",
+   "name": "2nd and 102nd Bus Plus Blue Line",
+   "lon": -73.682575,
+   "lat": 42.756623
+  },
+  {
+   "station_id": "bts-113-2nd-and-111th-bus-plus-blue-line",
+   "name": "2nd and 111th Bus Plus Blue Line",
+   "lon": -73.679451,
+   "lat": 42.769619
+  },
+  {
+   "station_id": "bts-113-2nd-and-115th-bus-plus-blue-liine",
+   "name": "2nd and 115th Bus Plus Blue Liine",
+   "lon": -73.67729,
+   "lat": 42.774705
+  },
+  {
+   "station_id": "bts-113-2nd-and-118th-bus-plus-blue-line",
+   "name": "2nd and 118th Bus Plus Blue Line",
+   "lon": -73.675582,
+   "lat": 42.778303
+  },
+  {
+   "station_id": "bts-113-2nd-and-124th-bus-plus-blue-line",
+   "name": "2nd and 124th Bus Plus Blue Line",
+   "lon": -73.672326,
+   "lat": 42.785168
+  },
+  {
+   "station_id": "bts-113-2nd-and-19th-blue-line-bus-plus",
+   "name": "2nd and 19th Blue Line Bus Plus",
+   "lon": -73.700247,
+   "lat": 42.729101
+  },
+  {
+   "station_id": "bts-113-2nd-and-adams",
+   "name": "2nd and Adams",
+   "lon": -73.693055,
+   "lat": 42.723049
+  },
+  {
+   "station_id": "bts-113-2nd-and-hoffman-bus-plus-blue-line",
+   "name": "2nd and Hoffman Bus Plus Blue Line",
+   "lon": -73.777369,
+   "lat": 42.63893
+  },
+  {
+   "station_id": "bts-113-2nd-and-krank-bus-plus-blue-line",
+   "name": "2nd and Krank Bus Plus Blue Line",
+   "lon": -73.763562,
+   "lat": 42.63843
+  },
+  {
+   "station_id": "bts-113-2nd-and-slingerland-bogart-ter-bus-plus-blue-lin",
+   "name": "2nd and Slingerland/Bogart Ter Bus Plus Blue Line",
+   "lon": -73.77108,
+   "lat": 42.639249
+  },
+  {
+   "station_id": "bts-113-3rd-and-5th-blue-line-bus-plus",
+   "name": "3rd and 5th Blue Line Bus Plus",
+   "lon": -73.70881,
+   "lat": 42.711563
+  },
+  {
+   "station_id": "bts-113-3rd-and-6th-blue-line",
+   "name": "3rd and 6th Blue Line",
+   "lon": -73.707544,
+   "lat": 42.712709
+  },
+  {
+   "station_id": "bts-113-4th-and-congress-blue-line-bus-plus",
+   "name": "4th and Congress Blue Line Bus Plus",
+   "lon": -73.689472,
+   "lat": 42.728248
+  },
+  {
+   "station_id": "bts-113-4th-and-fulton-bus-plus-blue-line",
+   "name": "4th and Fulton Bus Plus Blue Line",
+   "lon": -73.688537,
+   "lat": 42.73271
+  },
+  {
+   "station_id": "bts-113-5th-and-broadway",
+   "name": "5th and Broadway",
+   "lon": -73.6875,
+   "lat": 42.731379
+  },
+  {
+   "station_id": "bts-113-5th-and-broadway-garage",
+   "name": "5th and Broadway Garage",
+   "lon": -73.687996,
+   "lat": 42.730542
+  },
+  {
+   "station_id": "bts-113-6th-and-congress",
+   "name": "6th and Congress",
+   "lon": -73.6872,
+   "lat": 42.728175
+  },
+  {
+   "station_id": "bts-113-6th-and-glen",
+   "name": "6th and Glen",
+   "lon": -73.681169,
+   "lat": 42.752105
+  },
+  {
+   "station_id": "bts-113-80-broadway-bus-plus-blue-line",
+   "name": "80 Broadway Bus Plus Blue Line",
+   "lon": -73.731929,
+   "lat": 42.681795
+  },
+  {
+   "station_id": "bts-113-adams-st",
+   "name": "Adams st,",
+   "lon": -73.835531,
+   "lat": 42.623624
+  },
+  {
+   "station_id": "bts-113-albany-and-hulett",
+   "name": "Albany and Hulett",
+   "lon": -73.936883,
+   "lat": 42.806653
+  },
+  {
+   "station_id": "bts-113-albany-bus-terminal-bus-plus-red-line",
+   "name": "Albany Bus Terminal Bus Plus Red Line",
+   "lon": -73.75169,
+   "lat": 42.646075
+  },
+  {
+   "station_id": "bts-113-albany-college-of-pharmacy-albany-law",
+   "name": "Albany College of Pharmacy/Albany Law",
+   "lon": -73.777553,
+   "lat": 42.65237
+  },
+  {
+   "station_id": "bts-113-albany-medical-center",
+   "name": "Albany Medical Center",
+   "lon": -73.773656,
+   "lat": 42.653235
+  },
+  {
+   "station_id": "bts-113-amtrak-station",
+   "name": "Amtrak Station",
+   "lon": -73.810047,
+   "lat": 43.082888
+  },
+  {
+   "station_id": "bts-113-arbor-hill-library",
+   "name": "Arbor Hill Library",
+   "lon": -73.760461,
+   "lat": 42.661691
+  },
+  {
+   "station_id": "bts-113-bach-library",
+   "name": "Bach Library",
+   "lon": -73.795954,
+   "lat": 42.654979
+  },
+  {
+   "station_id": "bts-113-beach-road",
+   "name": "Beach Road",
+   "lon": -73.709092,
+   "lat": 43.420219
+  },
+  {
+   "station_id": "bts-113-bemen-park",
+   "name": "Bemen Park",
+   "lon": -73.676192,
+   "lat": 42.733921
+  },
+  {
+   "station_id": "bts-113-bethlehem-town-hall",
+   "name": "Bethlehem Town Hall",
+   "lon": -73.839789,
+   "lat": 42.620006
+  },
+  {
+   "station_id": "bts-113-bus-plus-blue-line",
+   "name": "Bus Plus Blue Line",
+   "lon": -73.754834,
+   "lat": 42.645417
+  },
+  {
+   "station_id": "bts-113-campus-center-west",
+   "name": "Campus Center West",
+   "lon": -73.825973,
+   "lat": 42.685177
+  },
+  {
+   "station_id": "bts-113-canal-square-remsen-st-cohoes",
+   "name": "Canal Square, Remsen St Cohoes",
+   "lon": -73.701398,
+   "lat": 42.774928
+  },
+  {
+   "station_id": "bts-113-capital-roots",
+   "name": "Capital Roots",
+   "lon": -73.684901,
+   "lat": 42.742693
+  },
+  {
+   "station_id": "bts-113-caroline-and-grainger",
+   "name": "Caroline and Grainger",
+   "lon": -73.769594,
+   "lat": 43.081776
+  },
+  {
+   "station_id": "bts-113-caroline-street",
+   "name": "Caroline Street",
+   "lon": -73.78359,
+   "lat": 43.081997
+  },
+  {
+   "station_id": "bts-113-cdphp-connect-rx",
+   "name": "CDPHP Connect Rx",
+   "lon": -73.705411,
+   "lat": 42.731365
+  },
+  {
+   "station_id": "bts-113-cdta-110",
+   "name": "CDTA 110",
+   "lon": -73.780071,
+   "lat": 42.679846
+  },
+  {
+   "station_id": "bts-113-cdta-park-and-ride-bus-plus-blue-line",
+   "name": "CDTA PARK AND RIDE Bus Plus Blue Line",
+   "lon": -73.716039,
+   "lat": 42.702334
+  },
+  {
+   "station_id": "bts-113-central-and-manning-bus-plus-red-line",
+   "name": "Central and Manning Bus Plus Red Line",
+   "lon": -73.779738,
+   "lat": 42.67127
+  },
+  {
+   "station_id": "bts-113-central-park-pool",
+   "name": "Central Park Pool",
+   "lon": -73.907781,
+   "lat": 42.798798
+  },
+  {
+   "station_id": "bts-113-city-of-albany-operations",
+   "name": "City of Albany Operations",
+   "lon": -73.758951,
+   "lat": 42.662943
+  },
+  {
+   "station_id": "bts-113-clinton-and-lark",
+   "name": "Clinton and Lark",
+   "lon": -73.75973,
+   "lat": 42.659696
+  },
+  {
+   "station_id": "bts-113-clinton-and-ontario",
+   "name": "Clinton and Ontario",
+   "lon": -73.773848,
+   "lat": 42.668157
+  },
+  {
+   "station_id": "bts-113-clinton-square",
+   "name": "Clinton Square",
+   "lon": -73.750184,
+   "lat": 42.654104
+  },
+  {
+   "station_id": "bts-113-colling-circle-suny",
+   "name": "Colling Circle SUNY",
+   "lon": -73.82297,
+   "lat": 42.688074
+  },
+  {
+   "station_id": "bts-113-congress-and-3rd",
+   "name": "Congress and 3rd",
+   "lon": -73.690913,
+   "lat": 42.728638
+  },
+  {
+   "station_id": "bts-113-corning-preserve",
+   "name": "Corning Preserve",
+   "lon": -73.745181,
+   "lat": 42.653071
+  },
+  {
+   "station_id": "bts-113-crandall-park",
+   "name": "Crandall Park",
+   "lon": -73.662451,
+   "lat": 43.322007
+  },
+  {
+   "station_id": "bts-113-crane-and-francis",
+   "name": "Crane and Francis",
+   "lon": -73.948258,
+   "lat": 42.799904
+  },
+  {
+   "station_id": "bts-113-craner-park",
+   "name": "Craner Park",
+   "lon": -73.706499,
+   "lat": 42.782399
+  },
+  {
+   "station_id": "bts-113-crossgates-commons-bus-plus-purple-line",
+   "name": "Crossgates Commons Bus Plus Purple Line",
+   "lon": -73.847528,
+   "lat": 42.696356
+  },
+  {
+   "station_id": "bts-113-crossgates-mall-bus-plus-purple-line",
+   "name": "Crossgates Mall Bus Plus Purple Line",
+   "lon": -73.850514,
+   "lat": 42.687962
+  },
+  {
+   "station_id": "bts-113-deleware-and-elm",
+   "name": "Deleware and Elm",
+   "lon": -73.768171,
+   "lat": 42.651031
+  },
+  {
+   "station_id": "bts-113-deleware-and-hulbut-library",
+   "name": "Deleware and Hulbut/Library",
+   "lon": -73.777983,
+   "lat": 42.642676
+  },
+  {
+   "station_id": "bts-113-deleware-and-morton",
+   "name": "Deleware and Morton",
+   "lon": -73.771808,
+   "lat": 42.64554
+  },
+  {
+   "station_id": "bts-113-deleware-and-whitehall-bus-plus-blue-line",
+   "name": "Deleware and Whitehall Bus Plus Blue Line",
+   "lon": -73.785598,
+   "lat": 42.640413
+  },
+  {
+   "station_id": "bts-113-desmond-hotel",
+   "name": "Desmond Hotel",
+   "lon": -73.798055,
+   "lat": 42.728908
+  },
+  {
+   "station_id": "bts-113-division-and-broadway",
+   "name": "Division and Broadway",
+   "lon": -73.785905,
+   "lat": 43.081618
+  },
+  {
+   "station_id": "bts-113-ellis-hospital",
+   "name": "Ellis Hospital",
+   "lon": -73.915563,
+   "lat": 42.821669
+  },
+  {
+   "station_id": "bts-113-elm-avenue-pool-area",
+   "name": "Elm Avenue Pool Area",
+   "lon": -73.841194,
+   "lat": 42.600213
+  },
+  {
+   "station_id": "bts-113-empire-commons",
+   "name": "Empire Commons",
+   "lon": -73.828416,
+   "lat": 42.68967
+  },
+  {
+   "station_id": "bts-113-empire-state-plaza-madison-ave",
+   "name": "Empire State Plaza/Madison Ave",
+   "lon": -73.762056,
+   "lat": 42.649295
+  },
+  {
+   "station_id": "bts-113-erie-canalway-trail",
+   "name": "Erie Canalway Trail",
+   "lon": -74.199311,
+   "lat": 42.934482
+  },
+  {
+   "station_id": "bts-113-excelsior-park-apartments",
+   "name": "Excelsior Park Apartments",
+   "lon": -73.754767,
+   "lat": 43.093857
+  },
+  {
+   "station_id": "bts-113-ezra-prentice-homes",
+   "name": "Ezra Prentice Homes",
+   "lon": -73.764442,
+   "lat": 42.631909
+  },
+  {
+   "station_id": "bts-113-franklin-and-lafayette",
+   "name": "Franklin and Lafayette",
+   "lon": -73.937757,
+   "lat": 42.812666
+  },
+  {
+   "station_id": "bts-113-ganser-smith-park",
+   "name": "Ganser Smith Park",
+   "lon": -73.726799,
+   "lat": 42.695473
+  },
+  {
+   "station_id": "bts-113-gateway-park",
+   "name": "Gateway Park",
+   "lon": -73.949078,
+   "lat": 42.815223
+  },
+  {
+   "station_id": "bts-113-gateway-plaza-transit-hub",
+   "name": "Gateway Plaza Transit Hub",
+   "lon": -73.948062,
+   "lat": 42.81513
+  },
+  {
+   "station_id": "bts-113-geyser-park",
+   "name": "Geyser Park",
+   "lon": -73.826239,
+   "lat": 43.060236
+  },
+  {
+   "station_id": "bts-113-geyser-park-bike-trail",
+   "name": "Geyser Park/Bike Trail",
+   "lon": -73.826246,
+   "lat": 43.05841
+  },
+  {
+   "station_id": "bts-113-gidieon-putnam-hotel",
+   "name": "Gidieon Putnam Hotel",
+   "lon": -73.797988,
+   "lat": 43.057398
+  },
+  {
+   "station_id": "bts-113-glens-falls-city-hall",
+   "name": "Glens Falls CIty Hall",
+   "lon": -73.644124,
+   "lat": 43.310714
+  },
+  {
+   "station_id": "bts-113-grand-street-arts-center",
+   "name": "Grand Street Arts Center",
+   "lon": -73.756283,
+   "lat": 42.64613
+  },
+  {
+   "station_id": "bts-113-hackett-and-pinewood",
+   "name": "Hackett and Pinewood",
+   "lon": -73.79521,
+   "lat": 42.649018
+  },
+  {
+   "station_id": "bts-113-hannaford-plaza-bus-plus-red-line",
+   "name": "Hannaford Plaza Bus Plus Red Line",
+   "lon": -73.790778,
+   "lat": 42.680454
+  },
+  {
+   "station_id": "bts-113-harriman-west-etec-bus-plus-purple-line",
+   "name": "Harriman West/ETEC Bus Plus Purple Line",
+   "lon": -73.817334,
+   "lat": 42.680953
+  },
+  {
+   "station_id": "bts-113-high-rock-ave-parking-garage",
+   "name": "High Rock Ave/Parking Garage",
+   "lon": -73.782502,
+   "lat": 43.083857
+  },
+  {
+   "station_id": "bts-113-hilland-liberty",
+   "name": "Hilland Liberty",
+   "lon": -73.690182,
+   "lat": 42.725483
+  },
+  {
+   "station_id": "bts-113-honest-weight-coop",
+   "name": "Honest Weight COOP",
+   "lon": -73.781094,
+   "lat": 42.678561
+  },
+  {
+   "station_id": "bts-113-hoosick-and-river-st",
+   "name": "Hoosick and River st",
+   "lon": -73.685715,
+   "lat": 42.739631
+  },
+  {
+   "station_id": "bts-113-howe-library",
+   "name": "Howe Library",
+   "lon": -73.75819,
+   "lat": 42.641253
+  },
+  {
+   "station_id": "bts-113-hudson-headwaters-glens-falls-hospital",
+   "name": "Hudson Headwaters/Glens Falls Hospital",
+   "lon": -73.646229,
+   "lat": 43.308142
+  },
+  {
+   "station_id": "bts-113-hudson-shores-park",
+   "name": "Hudson Shores Park",
+   "lon": -73.697127,
+   "lat": 42.731833
+  },
+  {
+   "station_id": "bts-113-jewish-community-center",
+   "name": "Jewish Community Center",
+   "lon": -73.806881,
+   "lat": 42.649294
+  },
+  {
+   "station_id": "bts-113-lansingburgh",
+   "name": "Lansingburgh",
+   "lon": -73.676138,
+   "lat": 42.777186
+  },
+  {
+   "station_id": "bts-113-lark-street-madison-ave",
+   "name": "Lark Street/Madison Ave",
+   "lon": -73.767464,
+   "lat": 42.652397
+  },
+  {
+   "station_id": "bts-113-liberty-terrace-apts",
+   "name": "Liberty Terrace Apts",
+   "lon": -73.820793,
+   "lat": 42.678106
+  },
+  {
+   "station_id": "bts-113-livingston-park",
+   "name": "Livingston Park",
+   "lon": -73.767621,
+   "lat": 42.667836
+  },
+  {
+   "station_id": "bts-113-livingston-station-bus-plus-blue-line",
+   "name": "Livingston Station Bus Plus Blue Line",
+   "lon": -73.748364,
+   "lat": 42.657252
+  },
+  {
+   "station_id": "bts-113-lookout-cafe-and-shops",
+   "name": "Lookout Cafe and Shops",
+   "lon": -73.711683,
+   "lat": 43.421498
+  },
+  {
+   "station_id": "bts-113-lou-rossi-memorial-bike-stop",
+   "name": "Lou Rossi Memorial Bike Stop",
+   "lon": -73.747966,
+   "lat": 42.647366
+  },
+  {
+   "station_id": "bts-113-maiden-lane",
+   "name": "Maiden Lane",
+   "lon": -73.750667,
+   "lat": 42.649986
+  },
+  {
+   "station_id": "bts-113-manor-ave-empire-state-trail",
+   "name": "Manor Ave/Empire State Trail",
+   "lon": -73.716343,
+   "lat": 42.786801
+  },
+  {
+   "station_id": "bts-113-mohawk-harbor",
+   "name": "Mohawk Harbor",
+   "lon": -73.93366,
+   "lat": 42.824036
+  },
+  {
+   "station_id": "bts-113-mohawk-hudson-bike-hike-trail-watervliet",
+   "name": "Mohawk Hudson Bike Hike Trail, Watervliet",
+   "lon": -73.704892,
+   "lat": 42.709342
+  },
+  {
+   "station_id": "bts-113-mohawk-hudson-rail-trail",
+   "name": "Mohawk Hudson Rail Trail",
+   "lon": -73.767351,
+   "lat": 42.627301
+  },
+  {
+   "station_id": "bts-113-monument-square",
+   "name": "Monument Square",
+   "lon": -73.692212,
+   "lat": 42.73172
+  },
+  {
+   "station_id": "bts-113-morgan-linen",
+   "name": "Morgan Linen",
+   "lon": -73.729198,
+   "lat": 42.686116
+  },
+  {
+   "station_id": "bts-113-mvp-center",
+   "name": "MVP Center",
+   "lon": -73.754115,
+   "lat": 42.647791
+  },
+  {
+   "station_id": "bts-113-n-allen-and-central-bus-plus-red-line",
+   "name": "N Allen and Central Bus Plus Red Line",
+   "lon": -73.783339,
+   "lat": 42.674056
+  },
+  {
+   "station_id": "bts-113-n-pearl-and-3rd",
+   "name": "N Pearl and 3rd",
+   "lon": -73.738557,
+   "lat": 42.674082
+  },
+  {
+   "station_id": "bts-113-n-pearl-and-state-bus-plus-blue-line",
+   "name": "N. Pearl and State Bus Plus Blue Line",
+   "lon": -73.752376,
+   "lat": 42.650412
+  },
+  {
+   "station_id": "bts-113-nanotech-complex-bus-plus-purple-line",
+   "name": "NanoTech Complex Bus Plus Purple Line",
+   "lon": -73.830918,
+   "lat": 42.690038
+  },
+  {
+   "station_id": "bts-113-nelson-and-wright",
+   "name": "Nelson and Wright",
+   "lon": -73.774354,
+   "lat": 43.072011
+  },
+  {
+   "station_id": "bts-113-north-albany-bus-plus-blue-line",
+   "name": "North Albany Bus Plus Blue Line",
+   "lon": -73.737796,
+   "lat": 42.672288
+  },
+  {
+   "station_id": "bts-113-northside-village",
+   "name": "Northside Village",
+   "lon": -73.91758,
+   "lat": 42.834382
+  },
+  {
+   "station_id": "bts-113-northway-mall-bus-plus-red-line",
+   "name": "Northway Mall Bus Plus Red Line",
+   "lon": -73.820435,
+   "lat": 42.706721
+  },
+  {
+   "station_id": "bts-113-northwoods-apartments",
+   "name": "Northwoods Apartments",
+   "lon": -73.786556,
+   "lat": 43.099988
+  },
+  {
+   "station_id": "bts-113-ontario-and-delaware-empire-state-trail",
+   "name": "Ontario and Delaware/Empire State Trail",
+   "lon": -73.684559,
+   "lat": 42.772139
+  },
+  {
+   "station_id": "bts-113-ontario-and-madison",
+   "name": "Ontario and Madison",
+   "lon": -73.781768,
+   "lat": 42.660902
+  },
+  {
+   "station_id": "bts-113-queensbury-hotel",
+   "name": "Queensbury Hotel",
+   "lon": -73.644725,
+   "lat": 43.312811
+  },
+  {
+   "station_id": "bts-113-railroad-run-trail",
+   "name": "Railroad Run Trail",
+   "lon": -73.792159,
+   "lat": 43.075946
+  },
+  {
+   "station_id": "bts-113-remsen-street",
+   "name": "Remsen Street",
+   "lon": -73.700578,
+   "lat": 42.771711
+  },
+  {
+   "station_id": "bts-113-river-and-glen-bus-plus-blue-line",
+   "name": "River and Glen Bus Plus Blue Line",
+   "lon": -73.682693,
+   "lat": 42.752249
+  },
+  {
+   "station_id": "bts-113-river-and-ingalls",
+   "name": "River and Ingalls",
+   "lon": -73.6832,
+   "lat": 42.7472
+  },
+  {
+   "station_id": "bts-113-rivers-casino",
+   "name": "Rivers Casino",
+   "lon": -73.937968,
+   "lat": 42.822567
+  },
+  {
+   "station_id": "bts-113-riverside-park",
+   "name": "Riverside Park",
+   "lon": -73.947259,
+   "lat": 42.819533
+  },
+  {
+   "station_id": "bts-113-roger-hulland-park-pl",
+   "name": "Roger Hulland Park Pl",
+   "lon": -73.93395,
+   "lat": 42.819325
+  },
+  {
+   "station_id": "bts-113-roosevelt-baths-state-park",
+   "name": "Roosevelt Baths/State Park",
+   "lon": -73.789873,
+   "lat": 43.064871
+  },
+  {
+   "station_id": "bts-113-rosemont-park",
+   "name": "Rosemont Park",
+   "lon": -73.801378,
+   "lat": 42.676532
+  },
+  {
+   "station_id": "bts-113-s-pearl-and-2nd-bus-plus-blue",
+   "name": "S Pearl and 2nd Bus Plus Blue",
+   "lon": -73.760861,
+   "lat": 42.636642
+  },
+  {
+   "station_id": "bts-113-s-pearl-and-morton-bus-plus-blue",
+   "name": "S Pearl and Morton Bus Plus Blue",
+   "lon": -73.756655,
+   "lat": 42.64207
+  },
+  {
+   "station_id": "bts-113-sage-campus-academy-road",
+   "name": "Sage Campus/Academy Road",
+   "lon": -73.784349,
+   "lat": 42.652796
+  },
+  {
+   "station_id": "bts-113-sage-college-troy",
+   "name": "Sage College, Troy",
+   "lon": -73.694113,
+   "lat": 42.726546
+  },
+  {
+   "station_id": "bts-113-saratoga-casino-hotel",
+   "name": "Saratoga Casino Hotel",
+   "lon": -73.774781,
+   "lat": 43.062129
+  },
+  {
+   "station_id": "bts-113-saratoga-hospital",
+   "name": "Saratoga Hospital",
+   "lon": -73.7983,
+   "lat": 43.0857
+  },
+  {
+   "station_id": "bts-113-saratoga-state-park",
+   "name": "Saratoga State Park",
+   "lon": -73.800471,
+   "lat": 43.056138
+  },
+  {
+   "station_id": "bts-113-schenectady-county",
+   "name": "Schenectady County",
+   "lon": -73.945819,
+   "lat": 42.808162
+  },
+  {
+   "station_id": "bts-113-schenectady-public-library",
+   "name": "Schenectady Public Library",
+   "lon": -73.938487,
+   "lat": 42.814566
+  },
+  {
+   "station_id": "bts-113-skidmore-campus-center",
+   "name": "Skidmore Campus Center",
+   "lon": -73.784754,
+   "lat": 43.097186
+  },
+  {
+   "station_id": "bts-113-south-side",
+   "name": "South Side",
+   "lon": -74.195992,
+   "lat": 42.934913
+  },
+  {
+   "station_id": "bts-113-south-troy-4th-st",
+   "name": "South Troy/4th St",
+   "lon": -73.6931,
+   "lat": 42.7152
+  },
+  {
+   "station_id": "bts-113-st-mary-s",
+   "name": "St Mary's",
+   "lon": -74.21657,
+   "lat": 42.953686
+  },
+  {
+   "station_id": "bts-113-st-peters-hospital",
+   "name": "St Peters Hospital",
+   "lon": -73.804899,
+   "lat": 42.656613
+  },
+  {
+   "station_id": "bts-113-state-and-division-bus-plus-red-line",
+   "name": "State and Division Bus Plus Red Line",
+   "lon": -73.924256,
+   "lat": 42.798665
+  },
+  {
+   "station_id": "bts-113-state-and-hawk-nys-capitol-bus-plus-red-line",
+   "name": "State and Hawk/NYS Capitol Bus Plus Red Line",
+   "lon": -73.756644,
+   "lat": 42.653034
+  },
+  {
+   "station_id": "bts-113-state-and-steuben-bus-plus-red-line",
+   "name": "State and Steuben Bus Plus Red Line",
+   "lon": -73.932239,
+   "lat": 42.805087
+  },
+  {
+   "station_id": "bts-113-state-and-swan",
+   "name": "State and Swan",
+   "lon": -73.760012,
+   "lat": 42.65318
+  },
+  {
+   "station_id": "bts-113-state-park-offices",
+   "name": "State Park Offices",
+   "lon": -73.801223,
+   "lat": 43.055695
+  },
+  {
+   "station_id": "bts-113-state-st-bus-plus-red",
+   "name": "State st Bus Plus Red",
+   "lon": -73.753539,
+   "lat": 42.650444
+  },
+  {
+   "station_id": "bts-113-state-street-bus-plus-red-line",
+   "name": "State Street Bus Plus Red Line",
+   "lon": -73.7536,
+   "lat": 42.650027
+  },
+  {
+   "station_id": "bts-113-stateand-eagle-nys-capital",
+   "name": "Stateand Eagle/NYS Capital",
+   "lon": -73.755381,
+   "lat": 42.651005
+  },
+  {
+   "station_id": "bts-113-stateand-jay-proctors-theatre",
+   "name": "Stateand Jay/Proctors Theatre",
+   "lon": -73.94161,
+   "lat": 42.812733
+  },
+  {
+   "station_id": "bts-113-stonehenge-apartments",
+   "name": "Stonehenge Apartments",
+   "lon": -73.807811,
+   "lat": 42.665395
+  },
+  {
+   "station_id": "bts-113-suny-campus-western-ave-purple-line-stop",
+   "name": "SUNY CAMPUS Western Ave, PURPLE LINE STOP",
+   "lon": -73.772081,
+   "lat": 42.660129
+  },
+  {
+   "station_id": "bts-113-suny-central",
+   "name": "SUNY Central",
+   "lon": -73.750706,
+   "lat": 42.648195
+  },
+  {
+   "station_id": "bts-113-suny-downtown-campus",
+   "name": "SUNY Downtown Campus",
+   "lon": -73.773652,
+   "lat": 42.660788
+  },
+  {
+   "station_id": "bts-113-the-hamlet",
+   "name": "The Hamlet",
+   "lon": -73.771083,
+   "lat": 43.090417
+  },
+  {
+   "station_id": "bts-113-the-point",
+   "name": "The Point",
+   "lon": -73.791222,
+   "lat": 42.666512
+  },
+  {
+   "station_id": "bts-113-townsend-park",
+   "name": "Townsend Park",
+   "lon": -73.7653,
+   "lat": 42.658
+  },
+  {
+   "station_id": "bts-113-troy-city-hall-eoc",
+   "name": "Troy City Hall/EOC",
+   "lon": -73.686898,
+   "lat": 42.737199
+  },
+  {
+   "station_id": "bts-113-tru-hotel",
+   "name": "Tru Hotel",
+   "lon": -73.819678,
+   "lat": 42.745203
+  },
+  {
+   "station_id": "bts-113-uncle-sam-bike-path-gurley-ave",
+   "name": "Uncle Sam Bike Path, Gurley Ave",
+   "lon": -73.668629,
+   "lat": 42.772663
+  },
+  {
+   "station_id": "bts-113-union-and-dean",
+   "name": "Union and Dean",
+   "lon": -73.902942,
+   "lat": 42.804245
+  },
+  {
+   "station_id": "bts-113-union-and-east-ave",
+   "name": "Union and East Ave",
+   "lon": -73.770379,
+   "lat": 43.07542
+  },
+  {
+   "station_id": "bts-113-union-and-n-college",
+   "name": "Union and N College",
+   "lon": -73.942461,
+   "lat": 42.816337
+  },
+  {
+   "station_id": "bts-113-union-and-nott-terrace",
+   "name": "Union and Nott Terrace",
+   "lon": -73.933211,
+   "lat": 42.815291
+  },
+  {
+   "station_id": "bts-113-van-schaick-island",
+   "name": "Van Schaick Island",
+   "lon": -73.688489,
+   "lat": 42.766507
+  },
+  {
+   "station_id": "bts-113-vanderheyden",
+   "name": "Vanderheyden",
+   "lon": -73.685489,
+   "lat": 42.740665
+  },
+  {
+   "station_id": "bts-113-veteran-s-park-johnson-street",
+   "name": "Veteran's Park, Johnson Street",
+   "lon": -73.7113,
+   "lat": 42.7749
+  },
+  {
+   "station_id": "bts-113-veterans-park-bus-plus-red-line",
+   "name": "Veterans Park Bus Plus Red Line",
+   "lon": -73.938415,
+   "lat": 42.810375
+  },
+  {
+   "station_id": "bts-113-visitor-center",
+   "name": "Visitor Center",
+   "lon": -73.786102,
+   "lat": 43.078642
+  },
+  {
+   "station_id": "bts-113-waerehouse-district-bus-plus-blue-line",
+   "name": "Waerehouse District Bus Plus Blue Line",
+   "lon": -73.743719,
+   "lat": 42.662699
+  },
+  {
+   "station_id": "bts-113-wamc-central-and-quail",
+   "name": "WAMC/Central and Quail",
+   "lon": -73.773206,
+   "lat": 42.665733
+  },
+  {
+   "station_id": "bts-113-warehouse-district",
+   "name": "Warehouse District",
+   "lon": -73.7452,
+   "lat": 42.6609
+  },
+  {
+   "station_id": "bts-113-warren-county-bikeway",
+   "name": "Warren County Bikeway",
+   "lon": -73.663874,
+   "lat": 43.335776
+  },
+  {
+   "station_id": "bts-113-washington-and-n-allen",
+   "name": "Washington and N Allen",
+   "lon": -73.78741,
+   "lat": 42.670739
+  },
+  {
+   "station_id": "bts-113-washington-avenue-library",
+   "name": "Washington Avenue Library",
+   "lon": -73.762388,
+   "lat": 42.656417
+  },
+  {
+   "station_id": "bts-113-washington-park-new-scotland-ave",
+   "name": "Washington Park/New Scotland Ave",
+   "lon": -73.77184,
+   "lat": 42.655089
+  },
+  {
+   "station_id": "bts-113-watervliet-city-hall",
+   "name": "Watervliet City Hall",
+   "lon": -73.699955,
+   "lat": 42.725481
+  },
+  {
+   "station_id": "bts-113-western-and-partridge-bus-plus-purple-line",
+   "name": "Western and Partridge Bus Plus Purple Line",
+   "lon": -73.781875,
+   "lat": 42.663466
+  },
+  {
+   "station_id": "bts-113-western-and-quail-bus-plus-purple-line",
+   "name": "Western and Quail Bus Plus Purple Line",
+   "lon": -73.777242,
+   "lat": 42.661852
+  },
+  {
+   "station_id": "bts-113-woodlawn-park",
+   "name": "Woodlawn Park",
+   "lon": -73.790732,
+   "lat": 42.657889
+  },
+  {
+   "station_id": "bts-113-woodlawn-plaza-bus-plus-red-line",
+   "name": "Woodlawn Plaza Bus Plus Red Line",
+   "lon": -73.912016,
+   "lat": 42.787256
+  },
+  {
+   "station_id": "bts-113-ymca",
+   "name": "YMCA",
+   "lon": -73.798566,
+   "lat": 43.067282
+  }
+ ]
+}

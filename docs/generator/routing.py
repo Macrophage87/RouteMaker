@@ -117,12 +117,12 @@ each by its calm-mile cost, then excludes the busiest stretches and the worst cr
 (our default) {c("rm_routing")}. It runs on a trip in one piece up to 37 mi [60 km]; only Trailmaxxing at the top of
 the slider is searched leg by leg past 19 mi [30 km]. An ordinary plan has about 40 seconds, one over 93 mi [150 km]
 or searched leg by leg 50, and one that is both up to 90. A route already found gets up to 15 more to be rated, never past 90 in all
-(our defaults).</li>
+(our defaults). At any setting, it also looks for a better turn just past a very high stress junction.</li>
 <li><strong>Much faster route.</strong> On Everyday, where junctions cost 5 minutes or more, a route that saves at
 least 5 minutes and 10% is taken instead. Any added steepness, at your Hills price, comes off the time saved. It may add up
 to a quarter mile [400 m] of LTS 3, but no LTS 4, Avoid or red junctions, and no less LTS 1 (our defaults, unmeasured).
-Only with no stops, up to 19 mi [30 km] apart, Traffic at 80 or below, Hills at 6% or 8%, All paved and Fewer turns
- off, and Sharp turns not raised {c("rm_routing")}.</li>
+Only with no stops, up to 19 mi [30 km] apart, Traffic at 80 or below, Hills at 6% or 8%, All paved off,
+Waiting at lights and stops and Turns at junctions not raised, and not on a plan for ice {c("rm_routing")}.</li>
 <li><strong>Calmer route found.</strong> Where the search ran out of time, did not run on a trip that long, or the
 trip spans over 19 mi [30 km] (not a loop), the route shows at once and a later look carries on at the lowest
 priority, for up to 90 seconds, or 4 minutes on a long trip whose points are all typed or map-picked places (our
@@ -144,12 +144,14 @@ the middle; Go takes the one route found {c("rm_routing")}.</li>
 ROUTE_TIME = f"""<h2 id="route-time">How a route's time is worked out</h2>
 <p>A route's time is the ride type's speed on flat, smooth road {c("valhalla_bicyclecost")} (11.2 mph [18 km/h] on Everyday), slowed for
 climbs and rough surfaces, plus the waits at junctions {c("valhalla")}. A whole ride usually averages slower. To use your own
-speed, set <strong>Riding speed</strong> (Ride settings, under Advanced).</p>
-<p><strong>Riding speed.</strong> From 6 to 30 mph [10 to 48 km/h]. Climbs still slow you and junction waits still
+speed, set <strong>Riding speed</strong> (under the ride type in Plan, or in Ride settings under Advanced).</p>
+<p><strong>Riding speed.</strong> From 6 to 30 mph [10 to 48 km/h]; until you move it, the ride type's own. It changes the
+route as well as its time. The faster you ride, the more a stop or a slow turn costs beside the riding itself, so a fast
+rider's route may stop less, sometimes on busier streets. Climbs still slow you and junction waits still
 count, so the route's time, its arrival time and the ride's times to go all follow it, and Own Bike + transit ranks
-and times its trips at it. Mass Ride and the share bikes keep their own pace. It is kept on this device, and with your
-account when you are signed in. It is never in a plan's link, so someone opening your link sees times at their own
-speed; a saved route or a Featured routes post keeps the times it was planned with.</p>
+and times its trips at it. Mass Ride and the share bikes keep their own pace. Each ride type keeps its own, on this device
+and in your account when signed in. A speed set before version 0.56 applies to each ride type until you change it there. It is never in a plan's link, so someone opening your link gets the route and times at
+their own speed; a saved route or a Featured routes post keeps the times it was planned with.</p>
 
 <p><strong>Grade.</strong> The engine multiplies the flat pace by a fixed factor for each stretch's
 grade {c("valhalla_bicyclecost")}: slower up, faster down. On Everyday:</p>
@@ -369,7 +371,11 @@ about 13 to 16.</p>
 more, up to the top of the range {c("rm_presets")}. A half step (LTS 2.5, 3.5) costs halfway between its two levels.</li>
 <li><strong>LTS 1 and 2</strong> cost 1 calm mile a mile, with a tiny tiebreak toward the calmer one on every ride
 type; Trailmaxxing and Calm lean further toward LTS 1.</li>
-<li><strong>Avoid.</strong> Each entry onto an Avoid road costs about 2.5 calm miles [4 km] on top of its miles.</li>
+<li><strong>Avoid</strong> costs at least as much a mile as LTS 4.5, plus about 2.5 calm miles [4 km] each time you
+enter one.</li>
+<li><strong>LTS 4.5</strong> costs about 5.7 calm miles a mile more than LTS 4 on most rides, with no entry charge
+(owner's choice). Below 100 on the slider, that extra adds at most a quarter to a route, or 1 mi [1.6 km] on a short
+one (our defaults, unmeasured).</li>
 <li><strong>The slider's two halves.</strong> From 0 to 80 the slider sets Valhalla's <code>use_roads</code> {c("valhalla")},
 from 1 at 0 down to 0.10 at 70 and 0 at 80. Past 80, RouteMaker's calm search accepts real extra distance for each
 mile of LTS 3 it avoids: 0.6 mi at 85, 1.8 at 90, 4.4 at 95 and 10 at 100 (our defaults, unmeasured).</li>
@@ -518,7 +524,7 @@ pavement {c("ddot_pci")} costs a little more, and each ride type has its own vie
 <caption>What a turn counts when routes are compared</caption>
 <thead><tr><th scope="col">Turn</th><th scope="col">Counts</th><th scope="col">Corner speed</th></tr></thead>
 <tbody>
-<tr><th scope="row">Plain turn (a change of street)</th><td>15 s; 30 s on Group Ride, Mass Ride, Road Bike, Tandem or with Fewer turns</td><td>11.5 mph [18.5 km/h]</td></tr>
+<tr><th scope="row">Plain turn (a change of street)</th><td>15 s; 30 s on Group Ride, Mass Ride, Road Bike, Tandem or with the Fewer turns option</td><td>11.5 mph [18.5 km/h]</td></tr>
 <tr><th scope="row">Slight bend</th><td>none</td><td>20 mph [32 km/h]</td></tr>
 <tr><th scope="row">Sharp turn</th><td>counts as 2 turns</td><td>8 mph [13 km/h]</td></tr>
 <tr><th scope="row">U-turn</th><td>counts as 3 turns</td><td>5.7 mph [9.2 km/h]</td></tr>
@@ -527,12 +533,12 @@ pavement {c("ddot_pci")} costs a little more, and each ride type has its own vie
 </table>
 </div>
 <p>The counts and corner speeds are our defaults, unmeasured; which ride types count 30 seconds, and that sharp turns
-count apart from waits, are the owner's choice. <strong>Fewer turns</strong> is a switch in the Ride settings, hidden
-on the four ride types that already count 30. Arriving faster than a turn's corner speed, you brake and speed up
+count apart from waits, are the owner's choice. Plan's <strong>Turns at junctions</strong> slider sets a
+plain turn from 0 to 60 seconds, and everything else a turn counts moves in step; at 0 turns cost nothing. Arriving faster than a turn's corner speed, you brake and speed up
 again: a sharp turn costs about 3 seconds at 20 mph [32 km/h] and almost nothing at 11 mph [18 km/h]. Those seconds,
 and the extra count for a sharp turn or U-turn, are multiplied by a sharp-turn weight: 3 on Road Bike, 2 on Tandem
-and Cargo, 1 elsewhere (our defaults) {c("rm_presets")}. Plan's <strong>Sharp turns</strong> slider sets it from 0 to 5;
-at 0 a sharp turn counts as a plain turn and braking costs nothing. A turn where you already stop or wait loses no
+and Cargo, 1 elsewhere (our defaults) {c("rm_presets")}. A bend with no junction, on a road or a trail, is not
+a turn. A turn where you already stop or wait loses no
 extra time, and a switchback on a climb counts as one plain turn. On the 38 test trips of RouteMaker's route
 scorecard {c("rm_scorecard")}, counting 30 seconds cut turns by 4% at the Everyday setting with no more LTS 4, and by
 7% at 25 on the slider for 1.7 mi more LTS 4 in all (measured). The turns shown on the route are a plain count.</p></li>
@@ -956,8 +962,8 @@ your pace, and how hills, waits and turns count. Direct prices a mile of LTS 4 a
 <tbody>
 <tr><th scope="row">Everyday</th><td>70</td><td>2.9 to 5.8</td><td>13 to 16</td><td>1×</td><td>15 s</td><td>1</td></tr>
 <tr><th scope="row">Direct</th><td>10</td><td>1.2 to 1.4</td><td>2.1 to 2.3</td><td>1×</td><td>15 s</td><td>1</td></tr>
-<tr><th scope="row">Group Ride</th><td>40</td><td>1.9 to 2.9</td><td>5.4 to 6.3</td><td>2×</td><td>30 s</td><td>1</td></tr>
-<tr><th scope="row">Road Bike</th><td>-</td><td>1.9 to 2.9</td><td>5.4 to 6.3</td><td>3×</td><td>30 s</td><td>3</td></tr>
+<tr><th scope="row">Group Ride</th><td>40</td><td>1.9 to 2.8</td><td>5.4 to 6.3</td><td>2×</td><td>30 s</td><td>1</td></tr>
+<tr><th scope="row">Road Bike</th><td>-</td><td>1.9 to 2.8</td><td>5.4 to 6.3</td><td>3×</td><td>30 s</td><td>3</td></tr>
 <tr><th scope="row">Tandem</th><td>-</td><td>3.2 to 6.8</td><td>15.6 to 19.4</td><td>2×</td><td>30 s</td><td>2</td></tr>
 <tr><th scope="row">Cargo (cargo)</th><td>-</td><td>2.9 to 5.8</td><td>13 to 16</td><td>2×</td><td>15 s</td><td>2</td></tr>
 <tr><th scope="row">Mass Ride</th><td>-</td><td>1</td><td>1</td><td>1×</td><td>30 s</td><td>1</td></tr>
@@ -1187,7 +1193,9 @@ through" that day), and ends it once the alert is gone;</li>
 that page again each hour, so a fix to the map shows within the hour; a closure already drawn stays while the map is
 unclear;</li>
 <li>reads MPD's traffic advisories hourly too: a street open to local traffic, or only posted no parking, is not
-closed; a road closed to motor vehicles is, unless the page lets bikes through.</li>
+closed; a road closed to motor vehicles is, unless the page lets bikes through;</li>
+<li>also reads the notices RouteMaker's owner forwards to our Discord, and the pages they link to. With no last day, a
+downed tree, ice or high water lasts through the next day; anything else, up to two weeks.</li>
 </ul></li>
 <li><strong>Reviewed closures</strong>, entered or confirmed by a RouteMaker reviewer, are routed
 around and credited to the site their source link names, or to the reviewer without one. Routes saved to your account get an alert in My routes when one affects them.</li>
@@ -1206,7 +1214,8 @@ are never routed round, as for a ride.</li>
 <li><strong>On the map</strong>, from zoom 12, the closures in force now show even with no route (a
 route's own closures show at any zoom): red where a way is closed, orange where a bike lane is blocked or a work zone can be ridden past. Signs
 within 32 px of each other on the screen (44 px with High contrast; our defaults) join into one with a count. Each
-leaves the map once past its end. A way closed only for winter has a snowflake sign and
+leaves the map once past its end. One that starts later today or tomorrow has a violet clock sign, with the day and
+any hour the source gives, and a dashed line; routes go round it only if your ride is then. A way closed only for winter has a snowflake sign and
 shows from zoom 14 (our default, unmeasured), or at any zoom if it changes your route. Routes still go round it.</li>
 <li><strong>DDOT TOPS permits</strong> {c("tops")} are permission to occupy a street some time in the
 coming month. They never move a route, in Go, Plan or anywhere else, and they raise no warnings. Plan
@@ -1552,7 +1561,8 @@ cold alone.</p>
 <figcaption>Ice prices by level, and how a rider's report fades (our defaults, unmeasured {c("rm_ice")}).</figcaption>
 </figure><h3>Levels</h3>
 <p>A plan is for ice when the ride's weather says ice or snow is possible, likely or expected, or riders reported
-snow or ice on the route today or yesterday {c("rm_ice")}. Then steep descents (past 5%) and bridges of 33 ft [10 m]
+snow or ice on the route today or yesterday {c("rm_ice")}. In Plan, a route of about 10 mi [16 km] or more asks
+before it starts, and is not planned again for ice found later unless you ask on the card. Then steep descents (past 5%) and bridges of 33 ft [10 m]
 or more cost more, a descent more the steeper it is, up to four times as much at 11% and beyond.</p>
 <div class="table-wrap" tabindex="0" role="region" aria-label="Ice levels">
 <table>

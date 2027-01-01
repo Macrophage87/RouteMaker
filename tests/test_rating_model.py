@@ -70,7 +70,10 @@ def test_the_kept_model_calls_a_quiet_street_calm_and_a_highway_stressful() -> N
 
 
 def test_the_kept_junction_model_finds_a_highway_hard_to_cross() -> None:
-    items = [junction(), junction("j2", level=1, speed_mph=25, aadt=300, through_lanes_each_way=1)]
+    quiet = junction("j2", level=1, speed_mph=25, aadt=300, through_lanes_each_way=1)
+    for leg in quiet["legs"]:
+        leg["divided"] = False
+    items = [junction(), quiet]
     cross, left = rating_model.predict(
         rating_model.load("junctions"), rating_model.facts("junctions", items)
     )
@@ -96,10 +99,56 @@ def test_a_missing_count_or_speed_is_filled_from_the_local_records_and_never_ove
     assert (known["aadt"], known["speed_mph"]) == (50, 20)
 
 
+def test_a_stretch_with_no_count_is_judged_by_the_rest_of_its_road() -> None:
+    road = {"name": "Main Street", "state": "PA", "highway": "secondary", "near": "41.2,-76.0"}
+    bare = {**street("D1", **road), "miles": 0.05}
+    busy = [
+        street(f"D{n}", **{**road, "near": f"41.2,-76.0{n}"}, aadt=14000, speed_mph=40)
+        for n in (2, 3)
+    ]
+    far = [{**unit, "near": "41.9,-76.0"} for unit in busy]
+
+    def rated(units: list[dict]) -> float:
+        """The bare stretch's expected level: the one given is rounded to a half step."""
+        units = [dict(unit) for unit in units]
+        features.add_other_stretches(units)
+        facts = rating_model.facts("streets", units)
+        chance = rating_model.load("streets")[0].predict(facts)[0][:9]
+        return float((chance * rating_model.LEVELS[:9]).sum() / chance.sum())
+
+    assert rated([bare, *busy]) > rated([bare, *far]) + 0.25
+
+
+def test_the_states_traffic_figure_stands_in_unless_marked_as_an_areas_average() -> None:
+    def traffic(aadt=None, **marks) -> float | None:
+        state = {"aadt": 9000, "source": "hpms", **marks}
+        return features._traffic(street(aadt=aadt, traffic_estimate=state))
+
+    assert (traffic(), traffic(aadt=500)) == (9000, 500)
+    for mark in ("average", "area_average", "maybe_one_figure_for_many_roads"):
+        assert traffic(**{mark: True}) is None
+
+
+def test_the_citys_street_width_parking_and_bike_lane_are_read() -> None:
+    def last_facts(**record) -> list[float]:
+        return features.street(street(agency_records=[record]))[-3:]
+
+    assert last_facts(
+        width_ft=[30, 40], sides_with_parking={"2": 5, "1": 3}, bike_lane="protected"
+    ) == [35, 2, 3]
+    assert last_facts(
+        width_ft=[30, 60],
+        middle_width_ft=34,
+        sides_with_parking=0,
+        bike_lane={"signs only": 1, "painted, buffered": 2},
+    ) == [34, 0, 2]
+    assert np.isnan(last_facts(speed_mph=25)).all()
+
+
 def test_a_missing_fact_is_nan_not_zero() -> None:
     row = features.street(street())
     assert np.isnan(row[3]) and row[4] == 25  # no recorded speed, a legal default
-    assert len(features.junction(junction())) == 86 and len(row) == 45
+    assert len(features.junction(junction())) == 86 and len(row) == 55
 
 
 def write(path: Path, rows: list[dict]) -> str:
@@ -183,6 +232,26 @@ def test_no_model_learns_from_a_hidden_square(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(rating_model, "train", lambda _k, x, _r, _m: learned.append(len(x)) or "")
     rating_model.learn("streets", [pair])
     assert learned == [sum(not rating_model.hidden(i) for i in items)]
+
+
+def test_side_paths_are_learned_from_and_ordinary_sidewalks_are_not(tmp_path) -> None:
+    def path(id_: str, tags: dict) -> dict:
+        unit = features.side_path_from_map(1, tags, "38.700,-77.200", 0.4, True, {"aadt": 20000})
+        return unit | {"id": id_, "level": 2}
+
+    walk = {"highway": "footway", "footway": "sidewalk"}
+    items = [
+        path("A1", {"highway": "cycleway"}),
+        path("A2", walk | {"bicycle": "designated"}),
+        path("A3", walk | {"bicycle": "yes"}),
+        path("A4", {"highway": "steps"}),
+        street("D1", near="38.700,-77.200") | {"level": 2},
+    ]
+    file = write(tmp_path / "u.jsonl", items)
+    found, _ = rating_model.load_pairs("paths", [[file, file]])
+    assert [item["id"] for item in found] == ["A1", "A2"]
+    levels = rating_model.predict(rating_model.load("paths"), rating_model.facts("paths", found))
+    assert all(1 <= level <= 3 for level in levels[0][0])
 
 
 def test_a_map_group_reaching_into_a_hidden_square_is_not_learned_from() -> None:

@@ -82,6 +82,12 @@
         <package android:name="com.bicycletransit.indego" />
         <package android:name="com.kolonishare" />
         <package android:name="com.movatic.userapp" />
+        <package android:name="com.dropmobility.projectmover" />
+        <package android:name="com.dropmobility.newhaven" />
+        <package android:name="com.dropmobility.pioneervalley" />
+        <package android:name="com.dropmobility.cdphp" />
+        <package android:name="com.dropmobility.ithaca" />
+        <package android:name="com.socialbicycles.app" />
     </queries>
 
     <!-- Permissions: the network for the site, the location for a ride, notifications (Android 13+)

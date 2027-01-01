@@ -229,6 +229,107 @@ def test_each_closure_the_agent_opens_or_ends_is_posted_once(live, monkeypatch) 
     assert posts[1] == ("Test Trail closed: tree down (Test Parks)", False, False)
 
 
+@db
+def test_a_one_day_closures_hours_are_kept_and_it_ends_unposted(live, monkeypatch) -> None:
+    """The owner, 2026-12-31: "Put clearly on the map when that closure would start"."""
+    posts = []
+    monkeypatch.setattr(
+        agent.closure_feed, "post", lambda changes, zone: posts.extend(o for _c, o, _u in changes)
+    )
+    event = dict(TREE, reason="ceremony", first_day=today(1), last_day=today(1), hours="")
+    claude = Claude([event])
+    agent.run(get=page("Closed for a ceremony"), client=claude)
+    # Read again with its hours: the same closure, by those hours.
+    claude.closures = [dict(event, hours="06:30-19:00")]
+    agent.run(get=page("Closed for a ceremony 6:30 to 7"), client=claude)
+    row = ReviewedClosure.objects.get()
+    local = [moment.astimezone(ridetime.ZONE) for moment in (row.start, row.end)]
+    assert [f"{m:%Y-%m-%d %H:%M}" for m in local] == [f"{today(1)} 06:30", f"{today(1)} 19:00"]
+    # Past its hours and still listed: ended, and no post says it reopened.
+    monkeypatch.setattr(agent.rc, "over", lambda day, hours: True)
+    agent.run(get=page("Closed for a ceremony 6:30 to 7"), client=claude)
+    row.refresh_from_db()
+    assert row.ended_at is not None and posts == [True]
+
+
+@db
+def test_a_closure_that_cannot_be_placed_is_posted_once(live, monkeypatch) -> None:
+    """The owner, 2026-12-31, yes to a Discord alert for each closure the agent can't place."""
+    posts, up = [], [False]
+
+    def post(rows):
+        posts.extend(rows if up[0] else [])
+        return len(rows) if up[0] else 0
+
+    monkeypatch.setattr(agent.closure_feed, "post_unplaced", post)
+    monkeypatch.setattr(agent, "place", lambda source, found, get_json: None)
+    past = dict(TREE, way="Old Trail", last_day=today(-1))
+    claude = Claude([TREE, past])
+    first = page("Test Trail closed")
+    agent.run(get=first, client=claude)  # Discord is down: told at the next run
+    up[0] = True
+    agent.run(get=first, client=claude)
+    agent.run(get=first, client=claude)
+    text = "Test Trail closed, First Street to Second Street: tree down (Test Parks)"
+    assert posts == [(text, "", "", PAGE)]
+    # The same closure in other words is not posted again; another trail's is.
+    claude.closures = [dict(TREE, to_place="2nd St"), dict(TREE, way="Creek Trail")]
+    agent.run(get=page("Test Trail and Creek Trail closed"), client=claude)
+    assert [row[0].split(" closed")[0] for row in posts] == ["Test Trail", "Creek Trail"]
+    # One the page drops and lists again later is a new closure.
+    claude.closures = []
+    agent.run(get=page("All open"), client=claude)
+    claude.closures = [TREE]
+    agent.run(get=page("Test Trail closed again"), client=claude)
+    assert len(posts) == 3 and posts[2][0] == text
+
+
+def test_an_unplaced_closure_is_told_by_its_way_days_and_places(monkeypatch) -> None:
+    posts, day = [], timezone.now().date()
+    monkeypatch.setattr(
+        agent.closure_feed, "post_unplaced", lambda rows: posts.extend(rows) or len(rows)
+    )
+
+    def tell(told, *found, source=SOURCE):
+        keys = [agent.alert_key(source, item) for item in found]
+        pages = {source.key: {"found": found, "unplaced_since": dict.fromkeys(keys, "")}}
+        posts.clear()
+        return agent.tell_unplaced([source], pages, told, day)
+
+    told = tell({}, TREE)
+    # The next stretch of the same trail is another closure, though the first one went.
+    tell(told, dict(TREE, from_place="Oak Street", to_place="Elm Street"))
+    assert len(posts) == 1
+    tell(told, dict(TREE, to_place="Elm Street", first_day=today(5)))
+    assert len(posts) == 1
+    # A page left out of one run (no key, paused) is not told again.
+    assert agent.tell_unplaced([], {}, told, day) == told
+    bridge = dict(TREE, way="Polly Pond Bridge", to_place="", structure="bridge")
+    tell({}, bridge)
+    assert posts[0][0].startswith("Polly Pond Bridge closed, First Street:")
+    # A forwarded notice links its own page; an undated one past its two weeks is over.
+    note = dict(TREE, link="https://parks.example/n", posted=today(0))
+    tell({}, note, dict(note, way="Old Trail", posted=today(-25)), source=agent.DISCORD)
+    assert [row[3] for row in posts] == ["https://parks.example/n"]
+
+
+@db
+def test_a_closure_still_drawn_from_before_is_not_posted_as_off_the_map(live, monkeypatch) -> None:
+    posts = []
+    monkeypatch.setattr(agent.closure_feed, "post_unplaced", lambda rows: posts.extend(rows) or 0)
+    claude = Claude([TREE])
+    agent.run(get=page("Test Trail closed"), client=claude)
+    monkeypatch.setattr(agent, "place", lambda source, found, get_json: None)
+    agent.run(get=page("Test Trail closed, tree down"), client=claude)
+    assert not posts and ReviewedClosure.objects.get().ended_at is None
+
+
+def test_the_mount_vernon_trail_rebuilds_own_page_is_read() -> None:
+    source = agent.BY_KEY["mvtrehab"]
+    assert source.map_area is None and not source.alerts_only
+    assert source.page.endswith("/mount-vernon-trail-rehabilitation.htm")
+
+
 def test_each_page_has_its_own_short_key_and_montgomery_parks_park_pages_are_read() -> None:
     # BY_KEY is built from the real pages (the fixture stands one in for SOURCES); a key used
     # twice would leave it fewer keys than pages.
@@ -1425,6 +1526,10 @@ def test_every_nps_unit_in_our_areas_is_a_source() -> None:
         "west-virginia",
         "maryland-delaware",
         "pennsylvania-south-jersey",
+        "northern-pennsylvania",
+        "new-york-city",
+        "new-england",
+        "upstate-new-york",
     }
     # The parks the DC notices cover keep their pages; every other unit is read by its alerts.
     assert set(agent.dc_closures.NPS_PARKS) <= set(nps_units.BY_CODE)
@@ -1767,6 +1872,96 @@ def test_pennsylvania_and_south_jerseys_pages_wait_for_their_area(settings) -> N
     # Valley Forge's conditions page is read with its alerts.
     vafo = agent.BY_KEY["vafo"]
     assert not vafo.alerts_only and vafo.page.endswith("/vafo/planyourvisit/conditions.htm")
+
+
+# The next map (2027-01-01): as above, by area in the order they go on.
+NEXT_MAP = {
+    "northern-pennsylvania": {
+        "stea": (-75.67, 41.41),
+        "upde": (-75.05, 41.60),
+        "dewa": (-74.95, 41.15),
+        "lowermac": (-75.57, 40.53),
+        "allentwn": (-75.47, 40.60),
+        "loyalsck": (-76.55, 41.45),
+        "tiogasf": (-77.45, 41.65),
+        "sproul": (-77.75, 41.35),
+    },
+    "new-york-city": {
+        "gate": (-73.89, 40.59),
+        "fiis": (-73.10, 40.65),
+        "gois": (-74.02, 40.69),
+        "morr": (-74.53, 40.77),
+        "pagr": (-74.18, 40.92),
+        "njpalis": (-73.94, 40.88),
+        "westchpk": (-73.77, 41.03),
+        "franktwp": (-74.55, 40.48),
+        "hudrivpk": (-74.01, 40.73),
+    },
+    "new-england": {
+        "acad": (-68.21, 44.39),
+        "caco": (-70.00, 41.90),
+        "boha": (-70.97, 42.30),
+        "bost": (-71.06, 42.37),
+        "lowe": (-71.31, 42.65),
+        "mima": (-71.30, 42.45),
+        "blrv": (-71.49, 41.88),
+        "kaww": (-68.65, 45.90),
+        "mabi": (-72.52, 43.63),
+        "saga": (-72.37, 43.50),
+        "nebe": (-70.92, 41.64),
+        "wefa": (-73.45, 41.26),
+        "hofr": (-73.94, 41.77),
+        "vama": (-73.94, 41.80),
+        "elro": (-73.90, 41.76),
+        "neen": (-72.68, 41.60),
+        "sama": (-70.89, 42.52),
+        "sair": (-71.01, 42.47),
+        "rowi": (-71.41, 41.83),
+        "colt": (-72.66, 41.75),
+        "lexingtn": (-71.22, 42.45),
+        "northamp": (-72.64, 42.33),
+        "concord": (-71.35, 42.46),
+        "malden": (-71.06, 42.43),
+        "amherst": (-72.50, 42.36),
+        "yarmouth": (-70.20, 41.66),
+        "pittsfld": (-73.26, 42.44),
+        "barharbr": (-68.21, 44.39),
+        "simsbury": (-72.81, 41.88),
+        "ridot": (-71.42, 41.79),
+    },
+    "upstate-new-york": {
+        "sara": (-73.63, 43.01),
+        "fost": (-75.46, 43.21),
+        "canals": (-75.47, 43.22),
+        "empiretr": (-73.75, 42.65),
+        "essexny": (-73.79, 44.26),
+        "cattco": (-78.87, 42.34),
+        "chemung": (-76.80, 42.05),
+    },
+}
+
+
+def test_the_next_maps_pages_wait_for_their_area(settings) -> None:
+    from config import settings as config_settings
+
+    on = [*TODAY, *NEXT, "pennsylvania-south-jersey"]
+    for area, places in NEXT_MAP.items():
+        here = {key for key, s in agent.BY_KEY.items() if s.map_area == area}
+        assert here == set(places), area
+        boxes = config_settings._joined_area(area)["boxes"]
+        _next_build_areas(settings, on)
+        for key, (lon, lat) in places.items():
+            assert any(coverage.in_box(box, lon, lat) for box in boxes), key
+            assert not agent.served(agent.BY_KEY[key]), key
+        on.append(area)
+        _next_build_areas(settings, on)
+        for key in places:
+            assert agent.served(agent.BY_KEY[key]), key
+    # These two parks' conditions pages are read with their alerts.
+    for code in ("dewa", "caco"):
+        source = agent.BY_KEY[code]
+        assert not source.alerts_only, code
+        assert source.page.endswith(f"/{code}/planyourvisit/conditions.htm"), code
 
 
 @db

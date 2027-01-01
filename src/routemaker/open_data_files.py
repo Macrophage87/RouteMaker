@@ -401,7 +401,7 @@ class GeoJsonLayer:
 # --- README and LICENSE --------------------------------------------------------------------
 
 
-def about_rows(built: str) -> list[tuple[str, str]]:
+def about_rows(built: str, states: Iterable[str] = ()) -> list[tuple[str, str]]:
     rows = [
         ("built", built),
         ("licence", f"Open Database License 1.0 (ODbL), {open_data.ODBL_URL}"),
@@ -412,7 +412,26 @@ def about_rows(built: str) -> list[tuple[str, str]]:
         ("linked, not included", f"{name}: {url} ({why})")
         for name, url, why in open_data.LINKED_NOT_INCLUDED
     ]
+    rows += [
+        ("linked, not included", _linked_line(row)) for row in open_data.linked_sources(states)
+    ]
     return rows
+
+
+def _linked_line(row: dict[str, str]) -> str:
+    return (
+        f"{row['state']}, {row['publisher']}: {row['name']} ({row['use']}; "
+        f"license: {row['license']}): {row['link']}"
+    )
+
+
+def sources_csv(states: Iterable[str]) -> str:
+    """Every source with its link, one a row, whether its data is in the files or only linked."""
+    out = io.StringIO()
+    writer = csv.writer(out, lineterminator="\n")
+    writer.writerow(open_data.SOURCE_COLUMNS)
+    writer.writerows(open_data.source_rows(states))
+    return out.getvalue()
 
 
 def readme(
@@ -421,12 +440,14 @@ def readme(
     comparison: dict | None = None,
     areas: Sequence[str] | None = None,
     metros: Sequence[tuple[str, str, int]] = (),
+    states: Iterable[str] = (),
 ) -> str:
     """The README that travels with every file: what each layer and field is, the licence,
     the credits, and the sources linked rather than included. `areas` names the map's areas
     in words (the configured ones, `coverage.area_names`, when not given): the export holds
     every live row, so the README says every area it covers. `metros` is each metro area the
-    files are split by: its key in the file names, its name and its road pieces."""
+    files are split by: its key in the file names, its name and its road pieces. `states` are the
+    map's, whose `open_data.linked_sources` are listed."""
     if areas is None:
         from . import coverage
 
@@ -496,7 +517,10 @@ def readme(
         "licence. The two Bike parking layers from DDOT and Baltimore City may also be used "
         "under their own terms (CC BY 4.0; Baltimore City Code Art. 1 §9-1(h)).\n\n"
     )
-    w("## Credits\n\n")
+    w(
+        "## Credits\n\nThese sources' data is in the files. `sources.csv` lists them and the "
+        "linked ones.\n\n"
+    )
     for credit in open_data.CREDITS:
         w(f"- {credit}\n")
     w(f"\nFDOT's disclaimer for its data: {open_data.FDOT_DISCLAIMER}\n")
@@ -509,6 +533,18 @@ def readme(
     )
     for name, url, why in open_data.LINKED_NOT_INCLUDED:
         w(f"- **{name}**: <{url}>. {why}\n")
+    if local := open_data.linked_sources(states):
+        w(
+            "\n### State and local files\n\nOur raters read these, and some of the map's counts "
+            "come from them. Their figures are in no column, but a Why note may cite one, and a "
+            "traffic estimate may average counts from them.\n\n"
+            "| State | Publisher | File | Used for | License |\n|---|---|---|---|---|\n"
+        )
+        for row in local:
+            w(
+                f"| {row['state']} | {row['publisher']} | [{row['name']}]({row['link']}) "
+                f"| {row['use']} | {row['license']} |\n"
+            )
     w(
         "\n## No personal data\n\nNothing here comes from rides, riders or accounts: only the "
         "map's own tables and the public bike-parking file.\n"

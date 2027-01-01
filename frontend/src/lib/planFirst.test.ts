@@ -169,7 +169,8 @@ test("the per-leg details: each leg's length and change, new legs, and legs no l
   assert.deepEqual(legChanges(before, { ...after, route: line([a, b, d], [2]) }, isVia, nameOf), []);
 });
 
-test("an empty plan has Start at current location in Route's place, and From keeps it in its list only", () => {
+// The start box's own button: planActions.test.tsx.
+test("an empty plan has Start at current location in Route's place", () => {
   const panel = readFileSync(new URL("../app/PlanPanel.tsx", import.meta.url), "utf8");
   assert.match(panel, /export const START_HERE_LABEL = t\("Start at current location"\);/);
   assert.match(panel, /\{locate && \([\s\S]{0,400}className="route-button start-here"[\s\S]{0,300}if \(locate\.unavailable === null\) locate\.onLocate\(\);/);
@@ -177,6 +178,4 @@ test("an empty plan has Start at current location in Route's place, and From kee
   assert.match(panel, /<p id=\{routeWhy\} className="visually-hidden plan-route-state">/);
   const app = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
   assert.match(app, /\? \{ onLocate: \(\) => void locateMe\("start"\), busy: locating, unavailable: locateReady\.available \? null : locateReady\.reason \}/);
-  const planner = readFileSync(new URL("../app/Planner.tsx", import.meta.url), "utf8");
-  assert.match(planner, /listOnly: variant === "add" \|\| \(variant === "from" && points\.length === 0\),/);
 });

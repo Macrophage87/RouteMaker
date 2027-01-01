@@ -545,9 +545,12 @@ if want db; then
 	table_count=$(grep -c . <<<"$tables")
 	counted=$(grep -c . "$stage/db/row-counts.tsv")
 	[ "$counted" -ge $((table_count - ${#EXCLUDED_TABLE_DATA[@]} - 1)) ] || die "counted $counted of $table_count tables; the count loop stopped early"
+	# What the map's tables take on disk, for the beta's room checks: its own served ones may be a smaller map's.
+	live_bytes=$(dc exec -T postgis psql -U "$pguser" -d "$pgdatabase" -At -c "select coalesce(sum(pg_total_relation_size(c.oid)), 0)::bigint from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = '$live_schema' and c.relkind in ('r', 'm')")
 	db_version=$(dc exec -T postgis psql -U "$pguser" -d "$pgdatabase" -At -c "select split_part(version(), ' ', 2) || ' postgis ' || postgis_lib_version()")
 else
 	db_version=""
+	live_bytes=""
 fi
 
 # --- no secrets ---------------------------------------------------------------------------------------------
@@ -581,6 +584,7 @@ git_dirty=$(git -C "$repo" status --porcelain 2>/dev/null | wc -l)
 	echo "git_dirty_files=$git_dirty"
 	echo "tiles=${tile_summary# }"
 	echo "live_schema=$live_schema"
+	echo "live_bytes=$live_bytes"
 	echo "database=$pgdatabase"
 	echo "database_server=$db_version"
 	echo "excluded_table_data=${EXCLUDED_TABLE_DATA[*]}"

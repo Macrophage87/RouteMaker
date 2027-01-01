@@ -93,7 +93,7 @@ test("the standing hint names the zooms from STRESS_ZOOMS and the zoom the map i
   assert.doesNotMatch(hint, /where to ride/);
   assert.ok(hint.includes(ROUTE_AT_EVERY_ZOOM));
   assert.match(ROUTE_AT_EVERY_ZOOM, /busy stretches and junction warnings at every zoom/);
-  assert.ok(hint.includes(`Busy roads (LTS 3 and up), quiet streets and footways: from zoom ${STRESS_ZOOMS.quiet}, busy roads faint until zoom 14.`));
+  assert.ok(hint.includes(`Other busy roads (LTS 3 and up), quiet streets and footways: from zoom ${STRESS_ZOOMS.quiet}, busy roads faint until zoom 14.`));
   assert.ok(hint.includes("In dense cities, zoom 12: paths, protected lanes, popular corridors, long calm streets and their links. In dense cities, zoom 13: streets with painted lanes. In dense cities, zoom 14: every other street and path."));
   assert.ok(hint.includes("Bike lane edges and surface marks: from zoom 13.5."));
   assert.ok(hint.includes("Not marked: expressways and other roads closed to bikes, and streets with no stress rating."));
@@ -125,7 +125,7 @@ test("App's legend passes the zoom and whether the overlay is on", () => {
 test("one phrase for what the map shows zoomed out, wherever the legend says it", () => {
   assert.equal(
     ZOOMED_OUT,
-    "Zoomed out, only long-distance trails show: regional or national bike routes, long named trails, and roads closed to cars at set times.",
+    "Zoomed out, only long-distance trails show: regional or national bike routes, long named trails, and roads closed to cars at set times. Country roads: from zoom 10 or 11.",
   );
   assert.ok(stressZoomNotice(11, true)!.endsWith(ZOOMED_OUT));
   assert.ok(stressZoomHint(11).startsWith(ZOOMED_OUT));
