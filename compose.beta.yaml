@@ -300,8 +300,10 @@ services:
   # the compose network every other container shares.
   # The router's own answers are kept in it too since v0.57.0 (core.router_memo), about 1 to 2 MiB
   # a city plan and 6 MiB for DC to Baltimore, and the workers no longer keep up to 8 MB each.
-  # Measured 2027-01-01 off the host: both routing slots busy for 3 minutes used 30 of the 48 MiB,
-  # and no finished route was pushed out.
+  # Those of a plan of picked places stay 30 minutes, so it may run full: room for about 24
+  # 20-mile plans, the oldest answers pushed out first. Filled with made-up items off the host
+  # (2027-01-01) at 24 plans in 2 minutes, every finished route up to 100 KB stayed its 2
+  # minutes; 2 of 45 were lost when a third were 200 to 300 KB.
   # Down, full or restarted, it costs only the repeats it would have answered.
   memcached:
     <<: *beta-yield
@@ -309,8 +311,10 @@ services:
     restart: ${RESTART_POLICY:-unless-stopped}
     # 48 MiB of answers, 2 threads (six workers' gets and sets of a few hundred KB), at most
     # 64 connections (a worker's clients hold 8 at most: settings.caches_for), no UDP. The 64M
-    # cap: 48 MiB of items and memcached's own, 57.4 MiB resident in all when filled (2027-01-01,
-    # memcached 1.6.24 on Ubuntu, not this image).
+    # cap: 48 MiB of items and memcached's own, 52 to 61 MiB resident in all when filled (2027-01-01,
+    # memcached 1.6.24 on Ubuntu, not this image). A size of item first seen once it is full takes
+    # 1 MiB over -m; every size at once came to 85 MiB, where the kernel would stop it and
+    # compose start it again, empty.
     command: ["memcached", "-m", "48", "-t", "2", "-c", "64", "-U", "0"]
     networks: [routecache]
     logging:

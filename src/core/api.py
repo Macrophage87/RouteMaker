@@ -123,6 +123,7 @@ from . import (
     ride_figures,
     ride_places,
     route_cache,
+    router_memo,
     routing,
     run_plan,
     scenic_near,
@@ -8735,11 +8736,19 @@ def _atv_open(body: RouteIn) -> bool:
 
 
 @route_cache.reads_approvals_once
-def _planned(body: RouteIn, dials, started: float | None, *args, **kwargs) -> dict:
+def _planned(
+    body: RouteIn, dials, started: float | None, *args, typed: bool = False, **kwargs
+) -> dict:
     """`_planned_here` with the rider's "ATV trails" switch (`_atv_open`; the owner, 2026-12-24:
     "Have a switch, by default off to add atv trails too")."""
-    with routing.atv_trails(_atv_open(body)):
-        return _planned_here(body, dials, started, *args, **kwargs)
+    with routing.atv_trails(_atv_open(body)), router_memo.keeping(_places_typed(body, typed)):
+        return _planned_here(body, dials, started, *args, typed=typed, **kwargs)
+
+
+def _places_typed(body: RouteIn, typed: bool) -> bool:
+    """Whether the router's answers may be kept longer (`router_memo.keeping`): the request says
+    its points are all picked places (`typed`), and it is no ride's re-plan nor a file's line."""
+    return typed and not body.ride_replan and _follow_line(body) is None
 
 
 def _planned_here(

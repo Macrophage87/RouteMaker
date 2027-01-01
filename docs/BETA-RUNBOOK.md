@@ -1773,7 +1773,8 @@ rollback A, a beta map swap) it serves the old graph until it is restarted. `scr
 (the owner, 2026-10-29) does that restart by itself: a user timer runs `restart-routers.sh check` every 2 minutes,
 and it restarts, one at a time, each **running** router (the four, and each trail router whose `current` is on
 this host) that started before its variant's `current` link last changed, once the link has been still for 5
-minutes (`RM_ROUTER_SETTLE_S`, in seconds, in vars.sh). It starts no router that is stopped, and does nothing while
+minutes (`RM_ROUTER_SETTLE_S`, in seconds, in vars.sh). Since v0.57.0 it then restarts `memcached`, which holds
+router answers up to 30 minutes. It starts no router that is stopped, and does nothing while
 a deploy pass holds the agent's lock. The restart steps above still work as written; a router restarted by hand
 is simply already current. `check_operations` stays the backstop: a router still on an older build an hour after
 the swap is reported, and the alerts post it.

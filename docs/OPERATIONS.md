@@ -657,13 +657,15 @@ where the other plans averaged 9 s. Warm a fresh stack with one short plan befor
   An answer that was cut short (a failed trace, a timed-out search, or a
   check or pass skipped or stopped for want of time) is not kept. Bikeshare
   and transit plans are never kept.
-- The router's own `/route` and `/locate` answers are kept the same 2 minutes, in the same
-  memcached (`core.router_memo`, v0.57.0), so a changed plan asks the router only what is new,
+- The router's own `/route` and `/locate` answers are kept in the same memcached
+  (`core.router_memo`, v0.57.0), 2 minutes, or 30 (`TYPED_TTL_S`, our default, unmeasured) where
+  the request says every point is a picked place, none the rider's location or Home
+  (`X-Calmer-Later: typed`) and it is no ride's re-plan, so a changed plan asks the router only what is new,
   whichever worker takes it; a worker then keeps no copy of its own. Without a memcached each
   worker keeps its own, up to 8 MB (`settings.ROUTER_MEMO_BYTES`). A graph keeps nothing for 25
   minutes after its `valhalla_upstream` row changes (`SETTLE_S`): until the router restarts it
-  still answers from the map before. After a router restart later than that, run
-  `beta-compose.sh restart memcached`.
+  still answers from the map before. `restart-routers.sh` restarts memcached after the routers;
+  after restarting a router by hand later than that, run `beta-compose.sh restart memcached`.
 - `"quick": true` in a request (Go sends it when a ride is not under way) asks
   for the first good route alone: the router's own route, its trace,
   closures, and work zones. It skips the alternates, the calm search, hill

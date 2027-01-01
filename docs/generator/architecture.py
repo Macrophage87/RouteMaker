@@ -73,7 +73,7 @@ search, behind one web server.</li>
 <li><strong>Data:</strong> a map rebuilt from OpenStreetMap and agency data, weekly when scheduled or by hand;
 live feeds read every few minutes.</li>
 <li><strong>Privacy:</strong> a plan made in the app is held in memory for 2 minutes, or 5 while it looks for a
-calmer route between typed places, and never written to
+calmer route between typed places (the router's own answers there, 30), and never written to
 disk unless you save or share it. Sign-in keeps no password or token. Live ride sharing is end-to-end encrypted
 (<a href="#apps">how</a>). More: the <a href="/privacy">privacy page</a>.</li>
 </ul>
@@ -418,8 +418,9 @@ during a ride never wait. An idle server plans long trips at once.</li>
 later look when every point is a searched or picked place, not your location or Home), so asking again (Undo, or
 opening it again) is answered at once. Bikeshare, transit, Walk and Run answers are not kept at all. The workers
 share these answers through a small memory-only cache (48 MB); if it is down, the route is planned again. The
-router's own answers to a plan are kept there too, for 2 minutes, so a changed plan does not ask the router the
-same questions again. Nothing of a plan is written to disk unless you save or share it.</li>
+router's own answers to a plan are kept there too, so a changed plan does not ask the router the same questions again: for 30 minutes (our default,
+unmeasured) where every point was picked this visit by search or on the map and none is near your location or Home,
+and for 2 minutes otherwise, a re-plan during a ride included. Nothing of a plan is written to disk unless you save or share it.</li>
 <li><strong>Reading the stress.</strong> The app server matches the router's line to road ids (Valhalla's
 trace_attributes {c("valhalla")}) and reads each road's level from the database. A part it cannot match is said under the
 route ("... not rated: its traffic stress could not be read").</li>
@@ -595,8 +596,8 @@ internet address or time of day. Connector calls marked as tests and ride links 
 <caption>What the server keeps</caption>
 <thead><tr><th scope="col">What</th><th scope="col">Where</th><th scope="col">How long</th><th scope="col">Source of the number</th></tr></thead>
 <tbody>
-<tr><th scope="row">A plan's answer</th><td>Memory only</td><td>2 min (5 for the later look between typed places);
-Bikeshare, transit, Walk and Run not at all</td><td>Owner's choice</td></tr>
+<tr><th scope="row">A plan's answer</th><td>Memory only</td><td>2 min (5 for the later look between typed places, and 30 for the router's own answers there);
+Bikeshare, transit, Walk and Run not at all</td><td>Owner's choice; the 30, our default</td></tr>
 <tr><th scope="row">Weather and street-photo answers</th><td>Memory only, by rounded point or road</td><td>2 min</td><td>Owner's choice</td></tr>
 <tr><th scope="row">Live ride dots, alerts and paths, sealed</th><td>Memory only</td><td>2 min</td><td>Owner's choice</td></tr>
 <tr><th scope="row">Tide stations and tides</th><td>Memory, by station</td><td>Station list a day; tides 6 h</td><td>Our default</td></tr>

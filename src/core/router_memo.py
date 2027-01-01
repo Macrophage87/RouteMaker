@@ -5,7 +5,10 @@ A plan's `/route` answers (the first route, the direct probe, the search's asks)
 router serves: no slider position, rider or clock changes them. Go's quick route and then its
 full plan, a slider nudge, Undo and a repeat plan ask many of the same questions again, and
 each used to be asked of the router anew. They are kept here, for the answer cache's life
-(`route_cache.ttl_s`, 2 minutes; 0, as in the test suite, keeps nothing).
+(`route_cache.ttl_s`, 2 minutes; 0, as in the test suite, keeps nothing), or `TYPED_TTL_S`, 30
+minutes, for a plan whose points are all picked places (`keeping`). The 2 minutes are for live
+locations, which a planned route is not (the owner, 2027-01-01); a plan that does not say is
+taken as one.
 
 **The key** is the graph's build as the settings table names it (`ValhallaUpstream`: the
 build id and the time the row was written, read once when the plan starts, `begin_plan`),
@@ -32,7 +35,8 @@ one, so a revised plan finds them whichever worker takes it; the worker then kee
 its own. Without one, in the worker's own memory, at most `settings.ROUTER_MEMO_BYTES` (8 MB
 unless set), least recently used first out. Either way as compressed JSON, never pickle
 (anything on the compose network can write to memcached), and for the cache's life from when
-the router answered: a read never makes it longer, and a worker's own are swept when it ends.
+the router answered: a read never makes it longer, whichever plan reads it, and a worker's own
+are swept when it ends.
 A memcached that is down, full or slow is a miss and the router is asked. Nothing is written
 to disk or a log.
 """
@@ -47,8 +51,10 @@ import threading
 import time
 import zlib
 from collections import OrderedDict
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from datetime import timedelta
+from functools import partial
 
 logger = logging.getLogger(__name__)
 
@@ -59,6 +65,8 @@ ENDPOINTS = frozenset({"route", "locate"})
 # before. Beta's restart comes up to about 7 minutes after the swap, in a pass of at most 15
 # (scripts/beta/restart-routers.sh).
 SETTLE_S = 25 * 60
+# How long the answers of a plan of picked places are kept (our default, unmeasured).
+TYPED_TTL_S = 30 * 60
 # A plan asks the shared cache up to a few hundred times, so one that answers, but slowly, is
 # left alone for SHARED_REST_S after SHARED_SLOW_RUN calls in a row over SHARED_SLOW_S. (One
 # that fails is left alone by its client.) Our defaults.
@@ -71,7 +79,7 @@ _lock = threading.Lock()
 # `_pack` made).
 _entries: OrderedDict[str, tuple[float, bytes]] = OrderedDict()
 _bytes = 0
-_sweep_due = False
+_sweep_at: float | None = None
 # This process's client of the shared cache, with the `settings.CACHES` it was made from.
 _client: tuple[object, object] | None = None
 _slow_run = 0
@@ -90,6 +98,10 @@ _replayed: contextvars.ContextVar[list[float] | None] = contextvars.ContextVar(
     "router_memo_replayed", default=None
 )
 
+# Whether the plan running in this context, its pool calls' too, has only picked places
+# (`keeping`).
+_typed: contextvars.ContextVar[bool] = contextvars.ContextVar("router_memo_typed", default=False)
+
 
 def _clock() -> float:
     return time.monotonic()
@@ -99,6 +111,17 @@ def ttl_s() -> float:
     from . import route_cache
 
     return route_cache.ttl_s()
+
+
+@contextmanager
+def keeping(typed: bool) -> Iterator[None]:
+    """Plans made in here, and the later looks they start, keep their answers TYPED_TTL_S where
+    `typed`: every point a picked place, none the rider's location."""
+    token = _typed.set(typed)
+    try:
+        yield
+    finally:
+        _typed.reset(token)
 
 
 def max_bytes() -> int:
@@ -236,7 +259,7 @@ def get_many(names: list[str | None]) -> list:
 
 
 def put_many(answers: dict[str | None, object], took_s: float = 0.0) -> None:
-    """Keep each of `answers` under its name for the cache's life, within its size, with
+    """Keep each of `answers` under its name for the plan's life (`keeping`), within its size, with
     `took_s`, the router's time for it, counted again by each plan that reads it
     (`replayed_s`)."""
     ttl = ttl_s()
@@ -246,6 +269,8 @@ def put_many(answers: dict[str | None, object], took_s: float = 0.0) -> None:
         blobs = {name: _pack(answer, took_s) for name, answer in answers.items() if name}
     except (TypeError, ValueError):  # an answer that cannot be kept is not kept
         return
+    if _typed.get():
+        ttl = TYPED_TTL_S
     client = _shared()
     if client is None:
         _own_put(blobs, ttl)
@@ -356,21 +381,25 @@ def _drop_expired() -> None:
 
 
 def _schedule() -> None:
-    """A sweep when the next answer expires, unless one is due (called with `_lock` held), so a
-    quiet worker keeps none past its life (as `route_cache` sweeps)."""
-    global _sweep_due
+    """A sweep when the next answer expires, unless one is due by then (called with `_lock`
+    held), so a quiet worker keeps none past its life (as `route_cache` sweeps)."""
+    global _sweep_at
     from . import route_cache
 
-    if _entries and not _sweep_due:
-        _sweep_due = True
-        first = min(entry[0] for entry in _entries.values())
-        route_cache._later(max(0.0, first - _clock()), _sweep)
+    if not _entries:
+        return
+    first = min(entry[0] for entry in _entries.values())
+    if _sweep_at is None or first < _sweep_at:
+        _sweep_at = first
+        route_cache._later(max(0.0, first - _clock()), partial(_sweep, first))
 
 
-def _sweep() -> None:
-    global _sweep_due
+def _sweep(at: float) -> None:
+    global _sweep_at
     with _lock:
-        _sweep_due = False
+        if at != _sweep_at:  # an earlier sweep took its place
+            return
+        _sweep_at = None
         _drop_expired()
         _schedule()
 

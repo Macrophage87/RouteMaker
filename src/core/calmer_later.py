@@ -44,7 +44,8 @@ different corridors if they exist"), kept as long as it is.
 rule for a "from my location" start), or about five where every point is a typed or map-picked
 place, none the rider's location (`KEEP_TYPED_S`, `TYPED_BUDGET_S`; the owner, 2026-12-19:
 "Longer for typed places"). Go says so with `X-Calmer-Later: typed`, as the connector does (it
-has no "my location"); any other ask is kept to two minutes. The look is stopped `FINISH_S`
+has no "my location"); any other ask is kept to two minutes. (The router's own answers are kept
+apart, by `core.router_memo`'s rule.) The look is stopped `FINISH_S`
 before then whatever it has made, its points and routes live only in its thread, and what it
 found is kept in the shared route cache's memcached only until then (memcached's own expiry).
 With no shared cache no look is started: Go's asks would reach other workers. The token is

@@ -22,7 +22,17 @@ from test_route_api import (  # noqa: F401 - fixtures
     standard_router,
 )
 
-from core import api, calmer_later, parallel, presets, ratelimit, refine, route_cache, routing
+from core import (
+    api,
+    calmer_later,
+    parallel,
+    presets,
+    ratelimit,
+    refine,
+    route_cache,
+    router_memo,
+    routing,
+)
 
 db = pytest.mark.django_db
 TIMED_OUT = {"rate": 1.0, "rounds": 1, "excluded": 0, "limited": "time"}
@@ -1039,6 +1049,46 @@ class TestTypedOrLocation:
         answered = plan_asking(client, HTTP_X_CALMER_LATER="yes").json()
         assert answered["calm_search"]["later"] is None
         assert held_threads == []
+
+
+@db
+@pytest.mark.parametrize(
+    ("headers", "extra", "longer"),
+    [
+        ({"HTTP_X_CALMER_LATER": "typed"}, {}, True),
+        ({"HTTP_X_CALMER_LATER": "1"}, {}, False),
+        ({}, {}, False),
+        ({"HTTP_X_CALMER_LATER": "typed"}, {"ride_replan": True}, False),
+    ],
+)
+def test_the_router_s_answers_are_kept_longer_for_picked_places_alone(
+    client,
+    segments,  # noqa: F811
+    router,  # noqa: F811
+    monkeypatch,
+    headers,
+    extra,
+    longer,
+) -> None:
+    """`core.router_memo.keeping`, as the plan itself runs: no location's answers among them."""
+    router(standard_router())
+    seen = []
+    real = routing.plan_onward
+
+    def plan(*args, **kwargs):
+        seen.append(router_memo._typed.get())
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(routing, "plan_onward", plan)
+    assert plan_asking(client, {**good_body(), **extra}, **headers).status_code == 200
+    assert seen and set(seen) == {longer}
+    assert not router_memo._typed.get()
+
+
+def test_a_file_s_line_is_not_picked_places(monkeypatch) -> None:
+    monkeypatch.setattr(api, "_follow_line", lambda body: body.line)
+    asks = [SimpleNamespace(ride_replan=False, line=line) for line in (None, ((-77.0, 38.9),))]
+    assert [api._places_typed(ask, True) for ask in asks] == [True, False]
 
 
 def test_an_ask_that_does_not_say_typed_is_the_rider_s_location() -> None:

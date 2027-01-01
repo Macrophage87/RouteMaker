@@ -19,9 +19,10 @@
 # release agent starts them. A router that is not running is left alone (starting one is the
 # deploy's or the owner's call), and so is everything while a deploy pass holds the agent's lock.
 # Restarts go one at a time, each once the one before answers: a few seconds of 502s each for
-# that ride type. Then the routers it restarted are warmed (scripts/beta/warm-routers.sh in
-# RM_SRC: their tiles.tar read on the host, one short route each), within what is left of the
-# unit's 15 minutes; warming never fails the pass, and a checkout without the script skips it.
+# that ride type. Then memcached is restarted, so no answer from the old map is left, and the
+# routers it restarted are warmed (scripts/beta/warm-routers.sh in RM_SRC: their tiles.tar read
+# on the host, one short route each), within what is left of the unit's 15 minutes; neither ever
+# fails the pass, and a checkout without the warming script skips it.
 #
 # Settings: $RM_STATE/vars.sh, as auto-release.sh reads it (RM_VARS names another file):
 # RM_STATE, RM_SRC and RM_DATA. RM_ROUTER_SETTLE_S [300]. RM_ROUTER_WAIT_S [120]: the longest
@@ -126,9 +127,16 @@ cmd_check() {
 			failed=$((failed + 1))
 		fi
 	done
-	[ "$restarted" = 0 ] || echo "restart-routers: restarted $restarted router(s)"
+	[ "$restarted" = 0 ] || { echo "restart-routers: restarted $restarted router(s)"; forget_answers; }
 	[ "${#warm[@]}" = 0 ] || warm_routers "${warm[@]}"
 	[ "$failed" = 0 ]
+}
+
+# The router answers the api's workers share (core.router_memo, up to 30 minutes) are dropped, in
+# case some were asked of a router still on the map before. Best effort: it never fails the pass.
+forget_answers() {
+	[ -n "$(bc ps -q memcached 2>/dev/null </dev/null)" ] || return 0
+	bc restart memcached </dev/null || echo "restart-routers: memcached's restart failed: run it by hand" >&2
 }
 
 # The restarted routers' tiles read on the host and one short route each (warm-routers.sh, which

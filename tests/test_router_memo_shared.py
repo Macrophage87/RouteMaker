@@ -169,6 +169,54 @@ def test_an_answer_lasts_from_when_the_router_gave_it(shared, settings) -> None:
     assert kept == [120]
 
 
+def _lives(client, monkeypatch) -> dict:
+    """{name: [the seconds asked of memcached, each time it is kept]}, filled as answers are."""
+    kept: dict[str, list[int]] = {}
+    real = client.set_many
+
+    def set_many(items, timeout):
+        for name in items:
+            kept.setdefault(name, []).append(timeout)
+        return real(items, timeout)
+
+    monkeypatch.setattr(client, "set_many", set_many)
+    return kept
+
+
+def test_a_plan_of_picked_places_keeps_its_answers_longer(shared, monkeypatch) -> None:
+    """30 minutes, its pool's asks' and its later look's too; any plan after it in the same
+    worker is back to 2, and no read moves an answer from one life to the other."""
+    lives = _lives(shared, monkeypatch)
+    with router_memo.keeping(True):
+        later = copy_context()
+        router_memo.put(_key(1), ANSWER)
+        for asked in [parallel.submit(router_memo.put, _key(n), ANSWER) for n in (2, 3)]:
+            asked.result()
+    look = threading.Thread(target=later.run, args=(router_memo.put, _key(4), ANSWER))
+    look.start()
+    look.join()
+    router_memo.put(_key(5), ANSWER)
+    with router_memo.keeping(True), router_memo.keeping(False):
+        router_memo.put(_key(6), ANSWER)
+    with router_memo.keeping(True):
+        assert router_memo.get(_key(5)) == ANSWER
+    assert router_memo.get(_key(1)) == ANSWER
+    assert [lives[f"router:{_key(n)}"] for n in range(1, 7)] == [[1800]] * 4 + [[120]] * 2
+
+
+def test_a_live_plans_answer_is_gone_when_its_life_ends(shared, settings) -> None:
+    """Memcached's own clock: read by a plan of picked places, it still goes."""
+    settings.ROUTE_CACHE_TTL_S = 2
+    with router_memo.keeping(True):
+        router_memo.put(_key(1), ANSWER)
+    router_memo.put(_key(2), ANSWER)
+    with router_memo.keeping(True):
+        assert router_memo.get(_key(2)) == ANSWER
+        time.sleep(3.1)
+        assert router_memo.get(_key(2)) is None
+    assert router_memo.get(_key(1)) == ANSWER
+
+
 def test_only_json_is_read_and_anything_else_is_a_miss(shared) -> None:
     name = router_memo._shared_name(_key())
     junk = (b"not ours", zlib.compress(b"[1]"), zlib.compress(b'["x", 1]'), zlib.compress(b"\xff"))
@@ -302,7 +350,7 @@ def test_a_workers_own_answers_are_swept_when_they_expire(settings, monkeypatch)
     timers = []
     monkeypatch.setattr(router_memo, "_clock", lambda: now[0])
     monkeypatch.setattr(route_cache, "_later", lambda delay, run: timers.append((delay, run)))
-    monkeypatch.setattr(router_memo, "_sweep_due", False)
+    monkeypatch.setattr(router_memo, "_sweep_at", None)
     router_memo.clear()
     router_memo.put("a", ANSWER)
     now[0] += 60
@@ -315,3 +363,24 @@ def test_a_workers_own_answers_are_swept_when_they_expire(settings, monkeypatch)
     now[0] += 60
     timers.pop()[1]()
     assert router_memo.size() == 0 and timers == []
+
+
+def test_a_workers_own_answers_have_both_lives(settings, monkeypatch) -> None:
+    settings.ROUTE_CACHE_TTL_S = 120
+    now = [1000.0]
+    timers = []
+    monkeypatch.setattr(router_memo, "_clock", lambda: now[0])
+    monkeypatch.setattr(route_cache, "_later", lambda delay, run: timers.append((delay, run)))
+    monkeypatch.setattr(router_memo, "_sweep_at", None)
+    router_memo.clear()
+    with router_memo.keeping(True):
+        router_memo.put("picked", ANSWER)
+    router_memo.put("live", ANSWER)
+    assert [delay for delay, _ in timers] == [1800, 120], "the live one's sweep does not wait"
+    now[0] += 120
+    timers.pop()[1]()
+    assert router_memo.size() == 1 and router_memo.get("picked") == ANSWER
+    now[0] += 1680
+    for _, run in list(timers):
+        run()
+    assert router_memo.size() == 0

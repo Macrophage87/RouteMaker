@@ -210,6 +210,7 @@ class TestPage:
             "Some voices run online",  # rideOutput.ts: the browser's speechSynthesis
             "up to 5 while it looks for a calmer route",  # calmer_later.KEEP_TYPED_S
             "in memory for 2 minutes",  # route_cache
+            "for up to 30 minutes, in memory only",  # router_memo.TYPED_TTL_S
             "shown to everyone on the Mass Ride map",  # mass_hazards.approved_layer
             "posts what you type to the project's Discord",  # core.feedback
             # live_readers: septa-rail asks by station
@@ -227,7 +228,7 @@ class TestPage:
             assert claim in text, claim
         assert "Map tile requests show which area" not in text
         assert "done list" not in text and "e-mail" not in text
-        assert privacy_policy.LAST_UPDATED == ("2026-12-28", "December 28, 2026")
+        assert privacy_policy.LAST_UPDATED == ("2027-01-01", "January 1, 2027")
 
     def test_paragraphs_are_short(self) -> None:
         # Plain and concise: every paragraph and list item outside a details box is short.
