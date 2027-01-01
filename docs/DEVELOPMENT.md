@@ -2462,7 +2462,7 @@ unless named; PLAN.md quotes the owner's words):
   and winding trails (`routemaker.winding`, 40 degrees of turning per 100 m or more) pay the LTS 3
   stress penalty (trail class only, `variants.is_trail_class`; the trail seek drops the same
   ways and no others, so a car-free parkway or a cycle track that bends stays a corridor:
-  `trailseek.corridor_segments`, T3-5); a Road bicycle at `avoid_bad_surfaces` 0.9 prices gravel at about seventeen
+  `trailseek.corridor_segments`, T3-5); a Road bicycle at `avoid_bad_surfaces` 0.9 prices gravel at about eleven
   times a paved path. Every other graph prices gravel as packed gravel (`compacted`, #877). A
   link or plan with the old box ticked plans as Road Bike on a rider's own bike
   (`presets.AVOID_GRAVEL_BECOMES`); elsewhere the box is dropped. When routes are ranked, its junction waits (signals,

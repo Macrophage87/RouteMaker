@@ -1,0 +1,259 @@
+/**
+ * A setting's graph on Plan's ride type card, and how its numbers were got (Stephen, 2026-12-31: "pressing (i) on traffic
+ * stress should show a graph that has the LTS on the X axis. There are 2 Y axes"). One stop for the keyboard, a slider:
+ * a tap, the pointer or the arrow keys choose a bar, and the sentence over the graph says it.
+ */
+import { useEffect, useId, useState, type KeyboardEvent, type ReactNode } from "react";
+import { hillsGradePosition, type Dials } from "./lib/dials.ts";
+import { t } from "./lib/i18n.ts";
+import { planScoped } from "./lib/planScope.ts";
+import type { PresetId } from "./lib/presets.ts";
+import { calmUnit, entryOf, FIRST_PICK, graphNames, inUnits, lead, LEVELS, loadFigures, short, sources, tagName, type GraphId, type RideFigures } from "./lib/rideFigures.ts";
+import { rideFactors } from "./lib/ridePriorities.ts";
+import { ROUTE_AVOID_MAGENTA } from "./lib/avoidColour.ts";
+import { ACCESSIBILITY_PALETTE, currentPalette, currentTiers, halfStep } from "./stressStyle.js";
+
+/** The figures at these settings, asked for again as they change; `failed` once an ask did not get through, until `retry`. */
+export function useRideFigures(preset: PresetId, dials: Dials): { figures: RideFigures | null; failed: boolean; retry: () => void } {
+  const [tries, setTries] = useState(0);
+  const key = `${tries} ${preset} ${JSON.stringify(dials)}`;
+  const [got, setGot] = useState<{ key: string; figures: RideFigures | null } | null>(null);
+  useEffect(() => {
+    const leaving = new AbortController();
+    void loadFigures(preset, dials, leaving.signal).then((figures) => {
+      if (!leaving.signal.aborted) setGot({ key, figures });
+    });
+    return () => leaving.abort();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` is the ride type and its settings.
+  }, [key]);
+  const now = got?.key === key ? got : null;
+  return { figures: now?.figures ?? null, failed: now !== null && now.figures === null, retry: () => setTries(tries + 1) };
+}
+
+const bold = (said: string): ReactNode => said.split("**").map((part, i) => (i % 2 === 1 ? <b key={i}>{part}</b> : part));
+const plain = (said: string) => said.replaceAll("**", "");
+
+/** The height of a graph's axis: a round number at or over `most`, in at most five steps. */
+function scale(most: number): { top: number; step: number } {
+  const step = [0.25, 0.5, 1, 2, 2.5, 5, 10, 15, 20, 25, 50, 60, 100, 200].find((s) => most / s <= 4) ?? 500;
+  return { top: Math.max(1, Math.ceil(most / step - 1e-9)) * step, step };
+}
+
+const valuesOf = (graph: GraphId, f: RideFigures) => (graph === "traffic" ? f.road : graph === "hills" ? f.climb : graph === "surface" ? f.surface : graph === "turns" ? f.turn : f.wait);
+/** A steep climb's line runs off the top, rather than flatten the rest. */
+const CLIMB_TOP = 12;
+
+/** The axes' tops, one for every ride shown, so two graphs side by side read alike. */
+export function topsOf(graph: GraphId, rides: readonly RideFigures[]): { left: number; right: number } {
+  const left = Math.max(...rides.flatMap((f) => valuesOf(graph, f)));
+  return { left: graph === "hills" ? Math.min(left, CLIMB_TOP) : left, right: inUnits(Math.max(...rides.flatMap((f) => f.junction))) };
+}
+
+/** Each level's color on the map now, a half step in the accessibility colors as its lower level with blocks of the next. */
+function levelFill(level: number, id: string): { fill: string; edge?: string; bands?: ReactNode } {
+  const tiers = currentTiers();
+  const tier = tiers.find((one: { tier: number }) => one.tier === Math.floor(level))!;
+  if (level === 5) return currentPalette() === ACCESSIBILITY_PALETTE ? { fill: tier.color, edge: tier.casing } : { fill: ROUTE_AVOID_MAGENTA };
+  if (level % 1 === 0) return { fill: tier.color };
+  const half = halfStep(tier.tier, tiers)!;
+  if (half.solid) return { fill: half.color };
+  const stops: ReactNode[] = [];
+  const add = (a: number, b: number, color: string) => stops.push(<stop key={`${a}a`} offset={a} stopColor={color} />, <stop key={`${b}b`} offset={b} stopColor={color} />);
+  for (let n = 0; n < 5; n++) {
+    const [a, b] = [n * 0.2, (n + 1) * 0.2];
+    if (n % 2 === 0) add(a, b, half.line);
+    else {
+      const edge = half.outline ? 0.03 : 0;
+      if (half.outline) add(a, a + edge, half.outline);
+      add(a + edge, b - edge, half.color);
+      if (half.outline) add(b - edge, b, half.outline);
+    }
+  }
+  const at = `${id}-${level * 10}`;
+  return { fill: `url(#${at})`, bands: <linearGradient key={at} id={at}>{stops}</linearGradient> };
+}
+
+interface ChartProps {
+  graph: GraphId;
+  figures: RideFigures;
+  name: string;
+  /** The ride's comfortable grade, percent (hills). */
+  grade: number;
+  at: number;
+  onPick: (at: number) => void;
+  tops: { left: number; right: number };
+  /** Drawn narrower, its text as large, on a phone and side by side. */
+  width: number;
+}
+
+const Chart = planScoped(function Chart({ graph, figures: f, name, grade, at, onPick, tops, width: W }: ChartProps) {
+  const id = useId().replace(/\W/g, "");
+  const names = graphNames(graph);
+  const traffic = graph === "traffic";
+  const [H, T, B, L, R] = [traffic ? 266 : 250, traffic ? 46 : 30, 46, 44, traffic ? 50 : 14];
+  const [plotW, plotH] = [W - L - R, H - T - B];
+  const y = (value: number, top: number) => T + plotH - (plotH * Math.min(value, top)) / top;
+  const left = scale(tops.left);
+  const right = scale(tops.right || 1);
+  const hills = graph === "hills";
+  const step = plotW / (names.length - (hills ? 1 : 0));
+  const x0 = hills ? L - step / 2 : L;
+  const middle = (i: number) => x0 + step * (i + 0.5);
+  const unit = graph === "turns" || graph === "waits" ? "s" : "×";
+  const ticks = ({ top, step: by }: { top: number; step: number }) => Array.from({ length: Math.round(top / by) + 1 }, (_, i) => i * by);
+  const values = valuesOf(graph, f);
+  const junctions = f.junction.map((value, i) => `${middle(i)},${y(inUnits(value), right.top)}`).join(" ");
+  const line = (of: number[]) => of.map((value, i) => `${middle(i)},${T + plotH - (plotH * value) / left.top}`).join(" ");
+  const fills = traffic ? LEVELS.map((level) => levelFill(level, id)) : [];
+  const onKeyDown = (event: KeyboardEvent) => {
+    const by = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[event.key];
+    const to = by ? at + by : event.key === "Home" ? 0 : event.key === "End" ? names.length - 1 : null;
+    if (to === null) return;
+    event.preventDefault();
+    onPick(Math.max(0, Math.min(names.length - 1, to)));
+  };
+  return (
+    <svg
+      className="ride-graph"
+      viewBox={`0 0 ${W} ${H}`}
+      direction="ltr"
+      role="slider"
+      tabIndex={0}
+      aria-label={name}
+      aria-valuemin={0}
+      aria-valuemax={names.length - 1}
+      aria-valuenow={at}
+      aria-valuetext={plain(lead(graph, f, at))}
+      onKeyDown={onKeyDown}
+    >
+      <defs>
+        {fills.map(({ bands }) => bands)}
+        {hills && <clipPath id={`${id}-plot`}><rect x={L} y={T - 6} width={plotW} height={plotH + 6} /></clipPath>}
+      </defs>
+      <rect className="ride-graph-at" x={x0 + step * at} y={T - 6} width={step} height={plotH + 30} rx={6} />
+      {ticks(left).map((value) => (
+        <g key={value}>
+          <line x1={L} x2={W - R} y1={y(value, left.top)} y2={y(value, left.top)} />
+          <text x={L - 7} y={y(value, left.top) + 4} textAnchor="end">{`${value}${unit}`}</text>
+        </g>
+      ))}
+      {hills && (
+        <>
+          <rect className="ride-graph-easy" x={L} y={T} width={middle(Math.min(grade, names.length - 1)) - L} height={plotH} />
+          <text x={L + 6} y={T + 14}>{t("Comfortable")}</text>
+          <polyline className="ride-graph-time" clipPath={`url(#${id}-plot)`} points={line(f.climb_time)} />
+          <polyline className="ride-graph-line" clipPath={`url(#${id}-plot)`} points={line(f.climb)} />
+        </>
+      )}
+      {!hills &&
+        values.map((value, i) => {
+          const wide = traffic ? step - 8 : step * 0.6;
+          const x = middle(i) - wide / 2;
+          return (
+            <g key={names[i]}>
+              <rect className={traffic ? "ride-graph-level" : "ride-graph-bar"} x={x} y={y(value, left.top)} width={wide} height={T + plotH - y(value, left.top)} rx={3} style={traffic ? { fill: fills[i].fill, ...(fills[i].edge && { stroke: fills[i].edge, strokeWidth: 2.5, strokeOpacity: 1 }) } : undefined} />
+              {!traffic && <text className="ride-graph-value" x={middle(i)} y={y(value, left.top) - 6} textAnchor="middle">{`${short(value)}${unit}`}</text>}
+            </g>
+          );
+        })}
+      {names.map((label, i) => (hills && i % 2 === 1 ? null : <text key={label} x={middle(i)} y={H - 26} textAnchor="middle">{label}</text>))}
+      {traffic && (
+        <>
+          {ticks(right).map((value) => <text key={value} x={W - R + 7} y={y(value, right.top) + 4}>{value}</text>)}
+          <polyline className="ride-graph-halo" points={junctions} />
+          <polyline className="ride-graph-junctions" points={junctions} />
+          {f.junction.map((value, i) => <circle key={names[i]} cx={middle(i)} cy={y(inUnits(value), right.top)} r={5} />)}
+          {LEVELS.map((level, i) => entryOf(f, i) > 0 && <text key={level} className="ride-graph-value" x={middle(i)} y={y(f.road[i], left.top) - 7} textAnchor="middle">{level === 5 && W > 400 ? `+${short(inUnits(entryOf(f, i)))}` : "+"}</text>)}
+          <text x={6} y={14}>{t("Calm miles per mile")}</text>
+          <text x={W} y={14} textAnchor="end">{`${t("Per junction")}, ${calmUnit()}`}</text>
+        </>
+      )}
+      {!traffic && <text x={6} y={14}>{hills ? t("Flat miles per mile") : graph === "surface" ? t("Paved miles per mile") : t("Seconds counted")}</text>}
+      {(traffic || hills) && <text x={L + plotW / 2} y={H - 6} textAnchor="middle">{traffic ? t("Traffic stress (LTS)") : t("Grade, over a half-mile climb")}</text>}
+      {names.map((label, i) => (
+        <rect key={label} className="ride-graph-hit" x={x0 + step * i} y={T - 6} width={step} height={plotH + 34} onPointerMove={() => i !== at && onPick(i)} onClick={() => onPick(i)} />
+      ))}
+    </svg>
+  );
+});
+
+/** What the marks are, once over the graphs. */
+export const GraphKey = planScoped(function GraphKey({ graph }: { graph: GraphId }) {
+  if (graph !== "traffic" && graph !== "hills") return null;
+  const traffic = graph === "traffic";
+  return (
+    <ul role="list" className="ride-graph-key">
+      <li><i className={traffic ? "levels" : "line"} aria-hidden="true">{traffic && [2, 3, 4].map((level) => <b key={level} style={{ background: levelFill(level, "").fill }} />)}</i>{traffic ? t("A mile of road (left)") : t("What it counts as")}</li>
+      <li><i className={traffic ? "dots" : "time"} aria-hidden="true" />{traffic ? t("A junction (right)") : t("Time alone")}</li>
+      {traffic && <li><b aria-hidden="true">+</b>{t("Each time you enter the road")}</li>}
+    </ul>
+  );
+});
+
+const Sources = planScoped(function Sources({ graph, figures, preset, dials, share }: { graph: GraphId; figures: RideFigures; preset: PresetId; dials: Dials; share: number }) {
+  return (
+    <ul role="list" className="ride-graph-sources">
+      {sources(graph, figures, preset, dials, share).map(({ tag, name, line }) => (
+        <li key={name}>
+          <span className={`ride-graph-tag ${tag}`}>{tagName(tag)}</span>
+          <span>
+            <strong>{name}.</strong> {line}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+});
+
+export interface GraphedRide {
+  name: string;
+  preset: PresetId;
+  dials: Dials;
+}
+
+/** One ride's graph with its sentence and sources; `folded` puts the sources behind a press (Compare). */
+export const RideGraph = planScoped(function RideGraph({ graph, ride, figures, tops, at, onPick, folded }: { graph: GraphId; ride: GraphedRide; figures: RideFigures; tops: { left: number; right: number }; at: number; onPick: (at: number) => void; folded?: boolean }) {
+  const factor = rideFactors(ride.preset, ride.dials).find((one) => one.id === graph)!;
+  const list = <Sources graph={graph} figures={figures} preset={ride.preset} dials={ride.dials} share={factor.share} />;
+  const phone = window.matchMedia("(max-width: 520px)").matches;
+  return (
+    <div>
+      <p className={folded ? "ride-graph-said folded" : "ride-graph-said"}>{bold(lead(graph, figures, at))}</p>
+      <Chart graph={graph} figures={figures} name={`${factor.name}, ${ride.name}`} grade={hillsGradePosition(ride.dials.hills)} at={at} onPick={onPick} tops={tops} width={phone ? 340 : folded ? 410 : 500} />
+      {folded ? (
+        <details>
+          <summary>{t("How we got these")}</summary>
+          {list}
+        </details>
+      ) : (
+        <>
+          <h3>{t("How we got these")}</h3>
+          {list}
+        </>
+      )}
+    </div>
+  );
+});
+
+/** While the figures are on their way, and where they did not come. */
+export const GraphWait = planScoped(function GraphWait({ failed, onRetry }: { failed: boolean; onRetry: () => void }) {
+  return (
+    <div className="ride-graph-wait">
+      <p role="status">{failed ? t("Couldn't load the graph. It needs a connection.") : t("Loading the graph…")}</p>
+      {failed && <button type="button" onClick={onRetry}>{t("Try again")}</button>}
+    </div>
+  );
+});
+
+/** The (i) on one setting. */
+export const RideSettingGraph = planScoped(function RideSettingGraph({ graph, ride }: { graph: GraphId; ride: GraphedRide }) {
+  const { figures, failed, retry } = useRideFigures(ride.preset, ride.dials);
+  const [at, setAt] = useState(FIRST_PICK[graph]);
+  if (!figures) return <GraphWait failed={failed} onRetry={retry} />;
+  return (
+    <div className="ride-setting">
+      <GraphKey graph={graph} />
+      <RideGraph graph={graph} ride={ride} figures={figures} tops={topsOf(graph, [figures])} at={at} onPick={setAt} />
+    </div>
+  );
+});

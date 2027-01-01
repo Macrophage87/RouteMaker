@@ -120,6 +120,7 @@ from . import (
     presets,
     ratelimit,
     reach,
+    ride_figures,
     ride_places,
     route_cache,
     routing,
@@ -5625,6 +5626,90 @@ class PlanProgressOut(Schema):
 @decorate_view(ratelimit.rate_limited(ratelimit.PLAN_PROGRESS), errors_as_json)
 def route_progress(request, plan_id: str):
     return {"step": plan_progress.read(request, plan_id)}
+
+
+class RideFiguresIn(Schema):
+    """A route request's ride type and settings; its other fields are left unread, so the page
+    sends the same settings it plans with."""
+
+    preset: PresetName
+    stress: StrictInt | None = Field(default=None, ge=presets.STRESS_MIN, le=presets.STRESS_MAX)
+    hills: StrictInt | None = Field(default=None, ge=presets.HILLS_MIN, le=presets.HILLS_MAX)
+    when: WhenName | None = None
+    carrying: CarryingName | None = None
+    assist: StrictBool = False
+    bike: BikeName | None = None
+    trails_off: StrictBool = False
+    fewer_turns: StrictBool = False
+    paved: StrictBool = False
+    wait_weight: float | None = Field(default=None, ge=1, le=10)
+    sharp_turn_weight: float | None = Field(default=None, ge=0, le=presets.MAX_SHARP_TURN_WEIGHT)
+    system_weight_kg: StrictInt | None = None
+    target_distance_m: StrictInt | None = Field(default=None, gt=0)
+    cycling_speed_kmh: float | None = Field(
+        default=None, ge=presets.RIDER_SPEED_MIN_KMH, le=presets.RIDER_SPEED_MAX_KMH
+    )
+
+
+class RideFiguresOut(Schema):
+    mph: float = Field(description="The flat pace the ride is planned at.")
+    road: list[float] = Field(
+        description=(
+            "Calm miles a mile of road counts as, at LTS 1 to 4.5 by half steps, then Avoid."
+        )
+    )
+    junction: list[float] = Field(description="Calm miles a junction counts as, the same levels.")
+    avoid_entry: float = Field(description="Calm miles added each time the ride enters Avoid.")
+    entry_from: float = Field(description="The level that charge starts at: 5 (Avoid), or 4.")
+    junction_times: list[float] = Field(
+        description="How many times over a junction's cost counts, at LTS 3 and at LTS 4."
+    )
+    red_minutes: int = Field(description="The detour a very high stress junction is worth.")
+    climb_time: list[float] = Field(
+        description="Flat miles a half-mile climb's time counts as a mile, at 0 to 12%."
+    )
+    climb: list[float] = Field(description="The same with the steepness penalty.")
+    surface: list[float] = Field(
+        description="Paved miles a mile counts as: pavement, gravel, dirt, rough path."
+    )
+    loose_gravel: bool = Field(description="Packed gravel is priced as loose gravel.")
+    turn: list[int] = Field(
+        description="Seconds a turn counts as: a turn, the second of two, a sharp one, a U-turn."
+    )
+    wait_shown: list[int] = Field(
+        description="Seconds of wait: a stop sign, a city light, a suburban big-road light."
+    )
+    wait: list[int] = Field(description="What each of those counts as, seconds.")
+
+
+@api.post(
+    "/ride-figures",
+    response={200: RideFiguresOut, 400: ErrorOut, 429: ErrorOut, 500: ErrorOut},
+    summary="What each setting of a ride type costs, for the graphs that explain it",
+    description=(
+        "The prices a plan with these settings weighs a typical road, junction, climb, surface,"
+        " turn and wait at. No route is planned, and it takes no routing slot."
+    ),
+)
+@decorate_view(ratelimit.rate_limited(ratelimit.RIDE_FIGURES), json_body_only, errors_as_json)
+def ride_figures_for(request, body: RideFiguresIn):
+    share = presets.BIKESHARE_BIKES[body.bike] if body.bike else None
+    dials = routing.Dials(
+        stress=body.stress,
+        hills=body.hills,
+        when=body.when,
+        carrying=body.carrying,
+        assist=body.assist or bool(share and share.assist),
+        trails_off=body.trails_off,
+        fewer_turns=body.fewer_turns,
+        paved=body.paved,
+        wait_weight=body.wait_weight,
+        sharp_turn_weight=body.sharp_turn_weight,
+        system_weight_kg=share.system_weight_kg if share else body.system_weight_kg,
+        target_distance_m=body.target_distance_m,
+        cycling_speed_kmh=presets.rider_speed(body.preset, body.cycling_speed_kmh),
+    )
+    return ride_figures.figures(body.preset, dials)
 
 
 class CalmerLaterOut(Schema):

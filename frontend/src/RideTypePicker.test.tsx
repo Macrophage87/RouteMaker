@@ -58,7 +58,7 @@ test("a starred commute type joins Plan's first view", async () => {
 });
 
 /** The open (i)'s cards: name, number, how far the bar is filled, line. */
-const cards = (screen: { container: Element }) => [...screen.container.querySelectorAll(".ride-factors li")].map((li) => [...li.children].map((el) => (el.firstElementChild as HTMLElement | null)?.style.width.replace(/\.\d+/, "") || el.textContent));
+const cards = (screen: { container: Element }) => [...screen.container.querySelectorAll(".ride-factors li")].map((li) => [...li.children].filter((el) => el.tagName !== "BUTTON").map((el) => (el.firstElementChild as HTMLElement | null)?.style.width.replace(/\.\d+/, "") || el.textContent));
 
 test("a tile's (i) opens what its ride type weighs, a card per factor; Back gives the focus back, Use this picks", async () => {
   const { screen, chosen, open } = await picker();

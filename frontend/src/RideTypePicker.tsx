@@ -27,7 +27,7 @@ import { mtbChosen } from "./lib/mtbMode.ts";
 import { matchingOwn, ownSetup, requestCreate, requestSettings, useOwnRideTypes, type OwnRideType } from "./lib/ownRideTypes.ts";
 import { ownSummary, type GoDefault } from "./lib/rideTypeCards.ts";
 import { lookAgain } from "./lib/ridePlaces.ts";
-import type { Choice } from "./RideTypePopup.tsx";
+import type { Choice, Deeper } from "./RideTypePopup.tsx";
 import { planScoped } from "./lib/planScope.ts";
 
 interface Props {
@@ -43,6 +43,12 @@ interface Props {
 /** Go's tiles (RideTypePopup.tsx), with their pictures, loaded on first use: the first screen's size. */
 export const RideTypeTiles = later(() => import("./RideTypePopup.tsx").then((m) => m.RideTypePopup));
 
+/** The ride type's picture on Plan's button (Stephen, 2026-12-31: "so it pops more"), its room kept while it loads. */
+const RidePicture = later(
+  () => import("./rideTypeArt.tsx").then((m) => m.RideArt),
+  () => <span className="ride-type-art-room" />,
+);
+
 const FOCUSABLE = "button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), summary, [tabindex]:not([tabindex='-1'])";
 
 export const RideTypePicker = planScoped(function RideTypePicker({ preset, dials, onChoose, go, card }: Props) {
@@ -54,11 +60,18 @@ export const RideTypePicker = planScoped(function RideTypePicker({ preset, dials
   const [searching, setSearching] = useState(false);
   // The tile whose (i) is open, over the view it was on.
   const [asked, setAsked] = useState<{ choice: Choice; title: string } | null>(null);
+  // What opened from there: a setting's graph, or Compare.
+  const [deeper, setDeeper] = useState<{ at: Deeper; title: string } | null>(null);
   useEffect(() => {
     if (!asked) return; // The tiles give the focus back to the (i).
     titleRef.current?.focus();
     titleRef.current?.scrollIntoView?.({ block: "end" });
   }, [asked]);
+  useEffect(() => {
+    if (!deeper) return; // The card gives the focus back to the button pressed.
+    titleRef.current?.focus();
+    titleRef.current?.scrollIntoView?.({ block: "end" });
+  }, [deeper]);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const toSettings = useRef(false);
   const show = (next: typeof view) => {
@@ -81,6 +94,7 @@ export const RideTypePicker = planScoped(function RideTypePicker({ preset, dials
     lookAgain();
     setView("tiles");
     setAsked(null);
+    setDeeper(null);
     setSearching(false);
     setShown(true);
     dialogRef.current?.showModal();
@@ -121,8 +135,14 @@ export const RideTypePicker = planScoped(function RideTypePicker({ preset, dials
     close();
   };
 
-  const setupOf = (choice: Choice) => (choice.own ? ownSetup(choice.own, dials) : chosen(choice.id, choice.people ? "people" : undefined));
   const inUse = (choice: Choice) => (choice.own || mine ? choice.own?.id === mine?.id : choice.id === ride && !!choice.people === (dials.carrying === "people"));
+  // The one in use as the rider has it set, sliders moved and all (Stephen, 2026-12-31: "If you use a custom setup, will those be shown too?").
+  const setupOf = (choice: Choice) => (inUse(choice) ? { preset, dials } : choice.own ? ownSetup(choice.own, dials) : chosen(choice.id, choice.people ? "people" : undefined));
+  const use = (choice: Choice) => {
+    if (inUse(choice)) close();
+    else if (choice.own) pickOwn(choice.own);
+    else pick(choice.id, choice.people ? "people" : undefined);
+  };
   const adjust = (choice: Choice) => {
     // The one in use keeps the sliders the rider moved.
     if (!inUse(choice)) {
@@ -160,6 +180,7 @@ export const RideTypePicker = planScoped(function RideTypePicker({ preset, dials
           2026-10-18): it was a line of chips with Edit, then this line's Change, two presses to the list. */}
       <div className="ride-type-current">
         <button type="button" className={card ? "ride-card-part" : undefined} ref={openerRef} onClick={open} aria-haspopup="dialog" aria-describedby={current ? "ride-type-gist" : undefined}>
+          {!card && <RidePicture id={ride} mine={!!mine} />}
           <span className="ride-type-text">
             {card && <span className="visually-hidden">{t("Ride type")}: </span>}
             <strong>
@@ -193,7 +214,7 @@ export const RideTypePicker = planScoped(function RideTypePicker({ preset, dials
       </div>
       <dialog
         ref={dialogRef}
-        className="ride-types"
+        className={deeper?.at === "compare" ? "ride-types compare" : "ride-types"}
         aria-labelledby="ride-types-title"
         onKeyDown={onKeyDown}
         onClick={(event) => {
@@ -203,15 +224,15 @@ export const RideTypePicker = planScoped(function RideTypePicker({ preset, dials
       >
         <div className="ride-types-body">
           <header className="sheet-header">
-            {view === "info" && (
-              <button type="button" className="ride-popup-search" aria-label={t("Back to {title}", { title: t("Ride type") })} onClick={() => show("tiles")}>
+            {(deeper || view === "info") && (
+              <button type="button" className="ride-popup-search" aria-label={t("Back to {title}", { title: deeper ? asked!.title : t("Ride type") })} onClick={() => (deeper ? setDeeper(null) : show("tiles"))}>
                 <span className="ride-popup-back">
                   <Icon name="chev" size={22} />
                 </span>
               </button>
             )}
             <h2 id="ride-types-title" ref={titleRef} tabIndex={-1}>
-              {asked ? asked.title : view === "info" ? t("What each does") : view === "more" ? t("More rides") : t("Ride type")}
+              {deeper ? deeper.title : asked ? asked.title : view === "info" ? t("What each does") : view === "more" ? t("More rides") : t("Ride type")}
             </h2>
             {view === "more" && !asked && (
               <button type="button" className="ride-popup-search" aria-label={t("Search ride types")} aria-expanded={searching} onClick={() => setSearching(!searching)}>
@@ -239,7 +260,10 @@ export const RideTypePicker = planScoped(function RideTypePicker({ preset, dials
                 onInfo: (info) => show(info ? "info" : "tiles"),
                 asked: asked?.choice ?? null,
                 onAsk: ask,
+                deeper: deeper?.at ?? null,
+                onDeeper: (at, title) => setDeeper({ at, title }),
                 setupOf,
+                onUse: use,
                 onAdjust: adjust,
                 onPassengers: () => pick("cargo", "people"),
                 // Create (the owner, 2026-11-21): Ride settings opens with its name box ready.
