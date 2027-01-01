@@ -36,6 +36,7 @@ export function PlanSteps({ routing, onCancel }: { routing: PlanRouting | null; 
   const planning = routing !== null;
   useEffect(() => {
     if (!planning) return;
+    void StepsDialog.load().catch(() => {}); // not arrived: the next plan asks again
     was.current = document.activeElement;
     typed.current = null;
     const note = (event: Event) => void (typed.current = event.target);
@@ -44,9 +45,10 @@ export function PlanSteps({ routing, onCancel }: { routing: PlanRouting | null; 
   }, [planning]);
   // Never over another question (a ride left going, a stop's name): it waits for that to close, looked at on each render,
   // which the seconds make twice a second. Nor over a box being typed in or just gone to, as a link's first route is planned.
+  // Nor before its code is here: arriving later, it would take the focus from a box gone to since.
   useEffect(() => {
     if (!due) setOpen(false);
-    else if (!open && !document.querySelector("dialog:modal") && !typing(document.activeElement, was.current, typed.current)) setOpen(true);
+    else if (!open && StepsDialog.loaded() && !document.querySelector("dialog:modal") && !typing(document.activeElement, was.current, typed.current)) setOpen(true);
   });
   const opener = useRef<Element | null>(null);
   // Closed: the focus goes back, unless the page has put it elsewhere. Folded away by the new route, it goes to the
