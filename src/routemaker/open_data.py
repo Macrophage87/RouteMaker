@@ -761,6 +761,12 @@ INCLUDED: tuple[tuple[str, str, str, str], ...] = (
         "https://wilderness.net/",
     ),
     (
+        "U.S. Geological Survey, PAD-US 4.1",
+        "New York's wilderness, primitive and canoe areas, where bikes are not allowed on trails",
+        "U.S. public domain",
+        "https://doi.org/10.5066/P96WBCHS",
+    ),
+    (
         "U.S. Census Bureau",
         "urban areas and homes",
         "U.S. public domain",

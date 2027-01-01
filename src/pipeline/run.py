@@ -5499,7 +5499,8 @@ def build_handlers(
         logger.info(
             "%s",
             restricted_areas.military_summary(
-                context.wilderness_ways, "federal wilderness (16 U.S.C. 1133(c))"
+                context.wilderness_ways,
+                "wilderness, federal (16 U.S.C. 1133(c)) and New York's (6 NYCRR 196.7)",
             ),
         )
         for unit, closed_n, closed_mi, open_n, open_mi in restricted_areas.nps_summary(
@@ -5517,7 +5518,7 @@ def build_handlers(
             context.wilderness_ways
         ):
             logger.info(
-                "federal wilderness %s: %d ways closed (%.1f mi), %d left open (%.1f mi)",
+                "wilderness %s: %d ways closed (%.1f mi), %d left open (%.1f mi)",
                 area,
                 closed_n,
                 closed_mi,
@@ -5600,6 +5601,7 @@ def build_handlers(
             atv=atv_closed,
             nps=nps_closed,
             wilderness=wilderness_closed,
+            state_wilderness=restricted_areas.state_wilderness_closed(context.wilderness_ways),
             behind_gates=gated_closed,
             beach_paths=context.beach_path_ids,
             business=business_sidewalks,

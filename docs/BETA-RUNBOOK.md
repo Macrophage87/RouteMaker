@@ -371,7 +371,14 @@ CD agent's and the host's own, is kept outside this repository, with the owner):
   `www.lowerprovidence.org`, `www.montgomerycountypa.gov`, `www.phila.gov`,
   `www.phoenixville.org`, `www.pottstown.org`, `www.whitemarshtwp.org`, `www.willistown.pa.us`,
   `yorkcountypa.gov`, `www.yorkcity.org`, `www.indianaboro.com`, `www.londonderrypa.org`,
-  `rttcpa.org`.
+  `rttcpa.org`; and from v0.56.0 (`www.pa.gov` and `www.nps.gov` too, above), once
+  `northern-pennsylvania` is served, `www.lowermac.com`, `www.allentownpa.gov`; once `new-york-city`
+  is served, `hudsonriverpark.org`, `parks.westchestercountyny.gov`, `njpalisades.org`,
+  `www.franklintwpnj.org`; once `new-england` is served, `www.lexingtonma.gov`, `www.concordma.gov`,
+  `www.cityofmalden.org`, `northamptonma.gov`, `www.amherstma.gov`, `www.pittsfieldma.gov`,
+  `www.yarmouth.ma.us`, `www.barharbormaine.gov`, `www.simsbury-ct.gov`, `www.dot.ri.gov`; once
+  `upstate-new-york` is served, `www.canals.ny.gov`, `empiretrail.ny.gov`, `apps.essexcountyny.gov`,
+  `www.cattco.gov`, `www.chemungcountyny.gov`.
 - **worker** (`refresh_transit_schedule`, at night every third day; docs/OPERATIONS.md, "Transit
   schedule"): the agencies' timetables, `annapolis.maps.arcgis.com`, `api.wmata.com`,
   `apps.charlottesville.gov`, `atcgtfsdownload.itcurves.us`, `bcta.rideralerts.com`,

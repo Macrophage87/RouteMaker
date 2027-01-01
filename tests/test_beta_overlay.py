@@ -3008,7 +3008,12 @@ def test_the_runbook_records_the_servers_facts_and_checks_them_read_only() -> No
     assert '[ -n "$dns" ] && [ -n "$me" ] && [ "$dns" = "$me" ]' in step1  # re-check ops SF-A
     # The agencies' timetables on S3 are the only Amazon hosts it may name.
     amazon = set(re.findall(r"[\w.-]*amazonaws[\w.-]*", RUNBOOK))
-    assert amazon <= {"mdotmta-gtfs.s3.amazonaws.com", "s3.amazonaws.com"}
+    assert amazon <= {
+        "hosted-gtfs-feeds.s3.amazonaws.com",  # three Connecticut bus systems
+        "mdotmta-gtfs.s3.amazonaws.com",
+        "rrgtfsfeeds.s3.amazonaws.com",  # New York's MTA
+        "s3.amazonaws.com",
+    }
     assert "7900" not in RUNBOOK
     assert "uname -m; docker info -f '{{.Architecture}}'" in step1  # ops SF-G
     assert not re.search(

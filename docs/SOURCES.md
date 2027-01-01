@@ -801,7 +801,7 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
 - Credit: `Wilderness Connect, University of Montana`
 - Dataset: **Wilderness Areas in the United States**, ArcGIS item
   `52c7896cdfab4660a595e6f6a7ef0e4d`, redrawn yearly from the agencies' own boundaries. Fetched
-  2026-12-24 by `scripts/build_wilderness.py`: the 58 areas that touch the map's areas, simplified
+  2026-12-24 by `scripts/build_wilderness.py`: the 58 areas that touch the map's areas (fetched again 2027-01-01, the same 58), simplified
   to about 5 m in `src/core/geodata/wilderness.geojson` (the rebuild's rule,
   `restricted_areas.wilderness_closures`; its `boxes` are the map boxes asked for) and about 10 m in
   `frontend/src/amenity-data/wilderness.json` (the map).
@@ -816,6 +816,44 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   area established by Federal statute" is prohibited; 50 CFR 35.5
   (<https://www.law.cornell.edu/cfr/text/50/35.5>), wildlife refuges: "no other form of mechanized
   transport".
+
+## New York's own wilderness (PAD-US) and its bicycle rules
+
+- Credit: `U.S. Geological Survey, Protected Areas Database of the United States (PAD-US) 4.1`
+  (<https://doi.org/10.5066/P96WBCHS>), asked for as a citation, not required.
+- Dataset: the USGS's own layer of PAD-US 4.1, ArcGIS item `d1c464bac63d44bc88a4a059dc69d259`. Fetched
+  2027-01-01 by `scripts/build_wilderness.py` into the same two files as the federal areas: 25
+  wilderness areas (20 in the Adirondacks, 5 in the Catskills), and, for the rebuild's rule alone,
+  the Adirondacks' primitive areas and St. Regis Canoe Area. They are DEC's boundaries of 2021-10-13,
+  as the New York Natural Heritage Program gave them to the USGS; land classified since is missing.
+- Licence: the USGS's metadata, Access Constraints: "These data are in the public domain."; its
+  ScienceBase item, Rights: "Public Domain." (both read 2027-01-01). PAD-US's notes name no limit on
+  New York's part.
+- Not used: DEC's own layer ("Secondary Distribution of the data is not allowed"); the Adirondack Park
+  Agency's land classification, whose page gives no licence and copies of which say "Do not publish or
+  redistribute these data ... without written permission"; OpenStreetMap's areas (ODbL), which are
+  DEC's too and match PAD-US's to better than 99% on the four compared, but anyone may edit them.
+- The rules, facts and law, no credit, read 2027-01-01: 6 NYCRR 196.7
+  (<https://www.law.cornell.edu/regulations/new-york/6-NYCRR-196.7>; the state's own site was not
+  read): "The operation of bicycles is prohibited" in 16 named Adirondack wilderness areas (b), and in
+  25 named primitive areas (c) and St. Regis Canoe Area (d) "except on existing roads legally open to
+  the public or where specifically allowed by the department". The Adirondack Park State Land Master
+  Plan, November 2025 (<https://apa.ny.gov/files/laws/APSLMP.pdf>), covers the areas classified since:
+  in wilderness "Public use of bicycles will be prohibited"; in primitive and canoe areas the same but
+  for public roads, the administrative roads DEC designates and, in the Essex Chain Lakes Primitive
+  Area, former all-season roads (so that area is left out). The Catskill Park State Land Master Plan,
+  August 2008 (<https://extapps.dec.ny.gov/docs/lands_forests_pdf/cpslmp.pdf>): in wilderness, public
+  use of "bicycles, and other wheeled or mechanized transportation devices ... will be prohibited",
+  but for four Primitive Bicycle Corridors (Diamond Notch, Dutcher Notch, Mink Hollow, Overlook
+  Turnpike), "where bicycles are permitted": 100 ft gaps in the wilderness shapes. The Catskills have
+  no primitive or canoe areas, and no regulation like 196.7 was found for them.
+- Opened by DEC, read 2027-01-01: the St. Regis Canoe Area Unit Management Plan, June 2006, p. 83
+  (<https://extapps.dec.ny.gov/docs/lands_forests_pdf/srcafinal.pdf>): "Open the Fish Pond Truck Trail and
+  the St. Regis Pond Truck Trail to mountain bike use", as far as the circle at Fish Pond and the landing by
+  the St. Regis Pond fish dam (`restricted_areas.STATE_OPENED_WAYS`).
+- Left closed: Crane Pond Road, in the Pharaoh Lake Wilderness. The Adirondack plan (p. 76) leaves its
+  right-of-way out of the wilderness, but says in the same paragraph that the state closed the road by order on
+  December 4, 1989, upheld in court; DEC's page calls it the Crane Pond Trail. No source found opens it to bicycles.
 
 ## Land and open water past the map's edge (Census Bureau, Natural Earth)
 
@@ -1865,6 +1903,57 @@ sample pages (`tests/data/closures`), and docs/OPERATIONS.md, "DC closures", has
       PennDOT District 6's bulletin (a sheet), Camden County's weekly road work (RSS), Philadelphia's
       street permits, SEPTA's bus detours, PennDOT's closed bridges layer, Montgomery County's road
       conditions, 511NJ's RSS and New Jersey's work zones (its `vehicle_impact` is not usable).
+  - Added 2027-01-01 for the next map (the owner, 2026-12-18, as above), each opened that day with
+    the agent's request, its robots.txt allowing it, each read only once its area is served:
+    - Northern Pennsylvania (`northern-pennsylvania`): Lower Macungie Township,
+      <https://www.lowermac.com/m/newsflash> (`lowermac`); Allentown, Street Closures,
+      <https://www.allentownpa.gov/en-us/Government/Departments/Public-Works/Street-Maintenance/Street-Closures>
+      (`allentwn`); DCNR's Loyalsock, Tioga and Sproul state forests, at the address above
+      (`loyalsck`, `tiogasf`, `sproul`)
+    - New York City, Long Island and North Jersey (`new-york-city`): Hudson River Park,
+      <https://hudsonriverpark.org/advisories/> (`hudrivpk`, the Greenway's agency from the Battery
+      to 59th Street); Westchester County Parks, <https://parks.westchestercountyny.gov/>
+      (`westchpk`); Palisades Interstate Park in New Jersey, <https://njpalisades.org/advisories/>
+      (`njpalis`); Franklin Township, Somerset County, <https://www.franklintwpnj.org/m/newsflash>
+      (`franktwp`, the D&R Canal's bridges)
+    - New England (`new-england`): news or alert pages of Lexington,
+      <https://www.lexingtonma.gov/m/newsflash> (`lexingtn`); Concord,
+      <https://www.concordma.gov/m/newsflash> (`concord`); Malden,
+      <https://www.cityofmalden.org/AlertCenter.aspx> (`malden`); Northampton,
+      <https://northamptonma.gov/m/newsflash> (`northamp`); Amherst,
+      <https://www.amherstma.gov/AlertCenter.aspx> (`amherst`, the Norwottuck Rail Trail's closure);
+      Pittsfield, <https://www.pittsfieldma.gov/m/newsflash> (`pittsfld`); Yarmouth,
+      <https://www.yarmouth.ma.us/m/newsflash> (`yarmouth`); Bar Harbor,
+      <https://www.barharbormaine.gov/m/newsflash> (`barharbr`); Simsbury,
+      <https://www.simsbury-ct.gov/m/newsflash> (`simsbury`); and Rhode Island DOT,
+      <https://www.dot.ri.gov/travel/traveladvisories.php> (`ridot`)
+    - Upstate New York (`upstate-new-york`): the Canal Corporation's Canalway Trail Alerts,
+      <https://www.canals.ny.gov/Trails/Canalway-Trail-Alerts> (`canals`); the Empire State Trail,
+      <https://empiretrail.ny.gov/trail-closures> (`empiretr`; its stretch through the city and the
+      lower Hudson too, so read only once upstate is on); Essex County,
+      <https://apps.essexcountyny.gov/ECRoadAdvisories.html> (`essexny`); Cattaraugus County,
+      <https://www.cattco.gov/road-closures> (`cattco`); Chemung County,
+      <https://www.chemungcountyny.gov/m/newsflash> (`chemung`)
+    - NPS: Delaware Water Gap's and Cape Cod's conditions pages, `https://www.nps.gov/<dewa |
+      caco>/planyourvisit/conditions.htm`, with their alerts; 28 more units by alerts alone
+      (`routemaker.nps_units`)
+    - Left out: closures mostly by night, which would be drawn all day, or of lanes (New York City
+      DOT's weekly advisory, Connecticut DOT, VTrans, Ithaca, South Burlington); news pages over the
+      agent's 60,000 characters (Sussex County NJ, Burlington VT, Wellfleet); pages that name no
+      ends or no days, or only parts of a park (PennDOT District 2's detours, Bergen and Union
+      counties, Weiser and Pinchot state forests, Dennis, Orleans, Central Park, Brooklyn Bridge
+      Park); pages with no closure that day (the Wallkill Valley Rail Trail, the Eastern Trail,
+      Gateway's conditions, Moshannon and Delaware state forests). No closure page was found, or
+      none could be reached, for the D&L, Minuteman, Harlem Valley, Farmington Canal and Airline
+      trails, the East Coast Greenway and New York's state parks
+    - Refused the agent (403, or robots.txt bars it), so a person would have to watch them: New York
+      City Parks, Massachusetts DCR and MassDOT, Maine's state agencies, the White and Green
+      Mountain and Allegheny national forests, Nassau, Suffolk, Rockland, Orange, Ulster, Columbia,
+      Broome and Tompkins counties NY, Morris, Somerset, Middlesex, Passaic, Essex, Hudson and
+      Warren counties NJ, and Buffalo, Rochester, Syracuse, Yonkers, Jersey City, Scranton,
+      Providence, New Haven and Stamford
+    - Feeds found but not read, each needing a reader: 511NY, New York City's street closures map,
+      Sussex County NJ's road closures map.
 - Left out (bot screens refuse the worker): Sarasota County, the City of
   Sarasota, Lee and Collier counties, Naples, Venice, North Port, Florida State Parks, SWFWMD,
   the City of Pittsburgh, Allegheny and Westmoreland counties, Prince George's DPW&T, the City of
@@ -3482,7 +3571,7 @@ jurisdiction's own page that links it:
   Customer Care (roads.maryland.gov, "Contact Us").
 
 Pennsylvania to Maine (five areas; the first on with v0.53.0, the rest off until built): eight more states and 96 places, the largest
-first, each linked in `frontend/src/lib/report311Sites.ts` and read 2026-12-24. NJDOT, MassDOT,
+first, and 118 more towns since, each linked in `frontend/src/lib/report311Sites.ts` and read 2026-12-24. NJDOT, MassDOT,
 NHDOT, Hartford, Syracuse and Buffalo refuse automated reading (403), so their pages were not opened; they and their
 numbers are from a web search of 2026-12: open them by hand before their area goes on. On
 2026-12-27, 41 more towns of over 20,000 people in Pennsylvania and South Jersey were added, each
@@ -3492,6 +3581,17 @@ Monroe (Gloucester County) and Mount Laurel, with Mercer, Atlantic, Cumberland a
 in Pennsylvania Lower Merion, Upper Merion, Falls, Radnor, Tredyffrin, Susquehanna, Horsham, Silver
 Spring and Springfield (Montgomery County). The
 SeeClickFix portals were not opened either: each address is the one the city's own site links.
+On 2027-01-01, for the next map, 77 more were added, each page answering that day (21 in New Jersey, 10 in
+New York, 23 in Massachusetts, 8 in Connecticut, 5 each in Rhode Island and New Hampshire, 3 in Vermont, 1 in
+Maine, and Ferguson Township, Pennsylvania), and the four areas' older links were opened again. NJDOT's,
+Hartford's and Syracuse's opened this time, through a web reader. Still for a person to open, as they
+refuse automated reading: MassDOT, NHDOT, MaineDOT and Buffalo; and Hoboken's, whose portal page is
+gone (404), so its entry is the city's home page until someone finds the new one. Altoona's pothole
+form now leads to its Public Works page. Not added, as their sites refused: in New Jersey Newark,
+Hamilton (Mercer County), New Brunswick, Montclair and Teaneck; in New York Yonkers, Rochester, Brookhaven,
+Binghamton, Greenburgh and East Hampton; in New England Newton, New Bedford, Medford, Brookline,
+Arlington, Waltham, New Haven, Stamford, New Britain, West Hartford, Manchester CT, Woonsocket,
+Rochester NH, Scarborough and Saco; in Pennsylvania South Whitehall and Upper Macungie.
 Everywhere else goes to the state's page.
 
 Which applies to a spot: inside DC from DC's boundary (core/geodata/dc-boundary.geojson); elsewhere

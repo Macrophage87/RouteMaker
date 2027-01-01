@@ -536,11 +536,13 @@ if [ "$beta" = 1 ]; then
 		return 1
 	}
 	# Room for what is still to come, summed for each disk: the download, then the install's
-	# copy, the database's second copy (receive-data.sh asks 3 times the live tables) and its
+	# copy, the database's second copy (receive-data.sh asks 3 times the new map's tables) and its
 	# safety dump (about the bundle's own dump), and the box's extras.
 	beta_room() { # download-bytes bundle-dir dump-bytes extras-download-bytes extras-install-bytes
 		local live
-		live=$("$bcompose" exec -T postgis psql -U "$pguser" -d "$pgdb" -AtX -c "select coalesce(sum(pg_total_relation_size(c.oid)), 0)::bigint from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = '$live_schema' and c.relkind in ('r', 'm')" </dev/null 2>/dev/null) || live=""
+		live=$(bundle_value live_bytes "$2")
+		# An older bundle does not say how large its tables are: the served ones' size, then.
+		[[ "$live" =~ ^[0-9]+$ ]] || live=$("$bcompose" exec -T postgis psql -U "$pguser" -d "$pgdb" -AtX -c "select coalesce(sum(pg_total_relation_size(c.oid)), 0)::bigint from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = '$live_schema' and c.relkind in ('r', 'm')" </dev/null 2>/dev/null) || live=""
 		[[ "$live" =~ ^[0-9]+$ ]] || { note "WARNING: postgis did not say how large the live tables are; their copy is not counted"; live=0; }
 		room_need=() room_path=() room_what=()
 		room_add "$incoming" "$1" download

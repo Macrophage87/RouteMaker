@@ -462,6 +462,28 @@ def test_not_enough_room_to_stage_is_refused_and_changes_nothing(beta, tmp_path:
     assert psql(BETA_DB, "select count(*) from override") == "1"
 
 
+def test_the_room_asked_for_is_the_new_maps_not_the_served_ones(beta, tmp_path: Path) -> None:
+    """The bundle says how large its tables are (ship-data.sh); the served map may be smaller."""
+    manifest = tmp_path / "incoming" / "MANIFEST.txt"
+    manifest.write_text(manifest.read_text() + f"live_bytes={10**15}\n")
+
+    done = beta()
+
+    assert done.returncode == 2, done.stderr
+    assert f"need about {3 * 10**15 // 2**20} MiB" in done.stderr
+    assert segments("live") == ["old road"]
+    assert schemas() == {"live"}
+
+
+def test_the_bundle_says_how_large_its_maps_tables_are(beta) -> None:
+    ship = (REPO / "scripts" / "beta" / "ship-data.sh").read_text()
+    sql = re.search(r'live_bytes=\$\(dc exec .* -c "(.+)"\)', ship).group(1)
+    assert 'echo "live_bytes=$live_bytes"' in ship
+    said = psql(HOME_DB, sql.replace("$live_schema", "live"))
+    sizes = "pg_total_relation_size('live.segment') + pg_total_relation_size('live.node')"
+    assert int(said) == int(psql(HOME_DB, f"select {sizes}")) > 0
+
+
 # The rated junctions (--junction-ratings; 2026-12-23): off unless asked for, switched in with the
 # map in its one transaction, the replaced ones kept to go back to. As Django makes the tables
 # (the real ones: tests/test_beta_update_sql.py).
