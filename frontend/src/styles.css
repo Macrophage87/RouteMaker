@@ -10521,6 +10521,14 @@ summary.closure-notices-heading {
 .place-card p {
   margin: 4px 0 0;
 }
+/* The other ferries at the same spot (app/FerriesOverlay.ts): one to a row, each a 44 px target. */
+.place-card-also button {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 4px;
+  text-align: start;
+}
 /* A stop's card (lib/stopCard.ts): its Route here or Add as stop, and the website, each a 44 px target. */
 .place-card-actions {
   align-items: center;

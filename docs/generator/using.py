@@ -1114,7 +1114,8 @@ the map: big parks such as Rock Creek Park from further out, cemeteries, smaller
 bars bikes there, except on the few routes a national park opens, such as Old Ingraham Highway in the Everglades. New
 York State bars them in its Adirondack and Catskill wilderness too.{WILDERNESS_ROUTES}</li>
 <li><strong>Ferries</strong> are dashed lines, marked "No bikes" where OpenStreetMap says so. Routes use only some.
-{next_map("0.54.0", "From the next map update, routes", "Routes")} may walk your bike along a dock's footpath. Check the schedule.</li>
+{next_map("0.54.0", "From the next map update, routes", "Routes")} may walk your bike along a dock's footpath. Tap one for its
+landings, its website and, where bikes may board, <strong>Add to route</strong>. Check the schedule.</li>
 <li><strong>Gray land</strong> has no routes.</li>
 <li><strong>Ghost bikes</strong>: white bikes, close in, where cyclists were killed. An outline means the bike may be
 gone. Tap for the name, a few words and any news; during a ride, only the name.</li>
