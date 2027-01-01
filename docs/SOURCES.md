@@ -3286,7 +3286,7 @@ jurisdiction's own page that links it:
   Customer Care (roads.maryland.gov, "Contact Us").
 
 Pennsylvania to Maine (five areas; the first on with v0.53.0, the rest off until built): eight more states and 96 places, the largest
-first, each linked in `frontend/src/lib/report311Sites.ts` and read 2026-12-24. NJDOT, MassDOT,
+first, and 118 more towns since, each linked in `frontend/src/lib/report311Sites.ts` and read 2026-12-24. NJDOT, MassDOT,
 NHDOT, Hartford, Syracuse and Buffalo refuse automated reading (403), so their pages were not opened; they and their
 numbers are from a web search of 2026-12: open them by hand before their area goes on. On
 2026-12-27, 41 more towns of over 20,000 people in Pennsylvania and South Jersey were added, each
@@ -3296,6 +3296,17 @@ Monroe (Gloucester County) and Mount Laurel, with Mercer, Atlantic, Cumberland a
 in Pennsylvania Lower Merion, Upper Merion, Falls, Radnor, Tredyffrin, Susquehanna, Horsham, Silver
 Spring and Springfield (Montgomery County). The
 SeeClickFix portals were not opened either: each address is the one the city's own site links.
+On 2027-01-01, for the next map, 77 more were added, each page answering that day (21 in New Jersey, 10 in
+New York, 23 in Massachusetts, 8 in Connecticut, 5 each in Rhode Island and New Hampshire, 3 in Vermont, 1 in
+Maine, and Ferguson Township, Pennsylvania), and the four areas' older links were opened again. NJDOT's,
+Hartford's and Syracuse's opened this time, through a web reader. Still for a person to open, as they
+refuse automated reading: MassDOT, NHDOT, MaineDOT and Buffalo; and Hoboken's, whose portal page is
+gone (404), so its entry is the city's home page until someone finds the new one. Altoona's pothole
+form now leads to its Public Works page. Not added, as their sites refused: in New Jersey Newark,
+Hamilton (Mercer County), New Brunswick, Montclair and Teaneck; in New York Yonkers, Rochester, Brookhaven,
+Binghamton, Greenburgh and East Hampton; in New England Newton, New Bedford, Medford, Brookline,
+Arlington, Waltham, New Haven, Stamford, New Britain, West Hartford, Manchester CT, Woonsocket,
+Rochester NH, Scarborough and Saco; in Pennsylvania South Whitehall and Upper Macungie.
 Everywhere else goes to the state's page.
 
 Which applies to a spot: inside DC from DC's boundary (core/geodata/dc-boundary.geojson); elsewhere
