@@ -520,6 +520,17 @@ class TestTurnsBySpeed:
         gap = refine.turn_m(fast, ctx) - refine.turn_m(plain, ctx)
         assert gap == pytest.approx(refine.QUIET_COST_FACTOR * 10.0 / QUIET_COST)
 
+    def test_the_riders_turns_price_every_part_of_a_turn(self) -> None:
+        read = analysis("a")
+        read.turns, read.turn_sharp, read.turn_lost_s = 4, 1.0, 10.0
+        ctx = dataclasses.replace(context(), turn_cost_s=45.0, turn_scale=3.0, fewer_turns=True)
+        seconds = 4 * 45 + 3 * (refine.TURN_RANK_S + 10.0)
+        assert refine.turn_m(read, ctx) == pytest.approx(
+            refine.QUIET_COST_FACTOR * seconds / QUIET_COST
+        )
+        free = dataclasses.replace(ctx, turn_cost_s=0.0, turn_scale=0.0)
+        assert refine.turn_m(read, free) == 0
+
     def test_a_ride_type_that_charges_more_a_turn_ranks_turns_at_its_own_charge(self) -> None:
         # Group Ride's and Road Bike's router charges 30 s a turn; the ranking does too, so
         # the search and the ranking agree (as `dedodge.turn_lts3_m`).

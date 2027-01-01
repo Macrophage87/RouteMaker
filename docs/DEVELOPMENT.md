@@ -3435,7 +3435,7 @@ of the slider every alternative that passes the guards also joins the routes the
 rider is offered (`candidates`).
 
 Everyday at 80 or below, with the hills slider at its start (6%) or the middle and no
-"All paved", "Fewer turns" or raised "Sharp turns", asks too (`Context.faster_way`; the
+"All paved", "Fewer turns", raised "Turns at junctions" or raised "Sharp turns", asks too (`Context.faster_way`; the
 owner, 2026-12-27: "Yes, build and measure it"), but only to take a much faster way
 (`refine.much_faster`: 5 minutes and 10% saved, at most 400 m more LTS 3, no more LTS 4,
 unrated way or red junctions, added steepness (`Analysis.steep_s`) off the time saved,
@@ -5581,7 +5581,14 @@ connector's links (`mcp/routemaker_mcp.py` `plan_fragment`; a weight between hal
 rounded, and the notes say so). Since 2026-11-21 (the owner: "just have the same control popout for both") Go opens
 the same popup, so Go plans with these settings too, from a link or from Plan (`App.tsx` passes `popout` in both views).
 
-A third, "Sharp turns" (the owner: "I find sharp turns pretty fun, but I hate standing at lights"),
+Since 2027-01-01 one slider, "Turns at junctions", stands in place of "Fewer turns" and "Sharp turns"
+(Stephen: "the turns slider should be for all turn tolerance"): the seconds a plain turn counts as, 0 to
+60 in steps of 5 (`dials.ts` `turnSeconds`, `turns=N` in a link, `turn_cost_s` on `POST /api/route` and in
+the connector). The ranking scales everything else a turn costs with it (`presets.turn_scale`). The two
+older settings are no longer shown, but a link, file or saved ride that holds them plans with them until
+the slider is moved.
+
+An older one, "Sharp turns" (the owner: "I find sharp turns pretty fun, but I hate standing at lights"),
 sits under the waits slider: 0 to 5 from the ride type's own weight (`dials.ts`
 `SHARP_TURN_WEIGHTS`, `fitSharpTurnWeight`; Road Bike 3x, Tandem and Cargo 2x, others 1x, our defaults,
 unmeasured), so a rider can lower it below the ride type's own, to 0. It weighs the sharp and

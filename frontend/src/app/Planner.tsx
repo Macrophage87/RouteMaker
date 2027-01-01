@@ -572,8 +572,8 @@ export interface RideSectionProps {
   atvTrails?: boolean;
   /**
    * Plan and Go (the owner, 2026-11-20: "Have it pop out to all ride parameters"; 2026-11-21: "just have the same control
-   * popout for both"): Adjust opens every ride setting in a popup, with Waiting at lights and stops, Sharp turns and Fewer
-   * turns among them. Without it, the settings open under the line, without those three.
+   * popout for both"): Adjust opens every ride setting in a popup, with Waiting at lights and stops and Turns at
+   * junctions among them. Without it, the settings open under the line, without those two.
    */
   popout?: boolean;
   /** What Go starts on: the ride type list's "Go starts on" select (lib/rideTypeCards.ts GoStartsOn). */

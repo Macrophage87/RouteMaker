@@ -224,11 +224,37 @@ FEWER_TURNS_PENALTY_S = HIGH_MANEUVER_PENALTY_S
 PAVED_SURFACE_AVOIDANCE = 0.9
 
 
-def with_rider_choices(costing_block: dict, fewer_turns: bool = False, paved: bool = False) -> dict:
-    """`costing_block` (a `costing` answer, `{"bicycle": {...}}`) with the rider's "Fewer
-    turns" and "All paved" applied, in place; each only ever raises its charge."""
+# The rider's "Turns" (Stephen, 2027-01-01: "the turns slider should be for all turn tolerance";
+# `Dials.turn_cost_s`, the API's `turn_cost_s`): the seconds a plain turn counts as, 0 to this, in
+# place of the ride type's own (`own_turn_s`). What sharp turns, U-turns, quick second turns and
+# braking add moves with it (`turn_scale`). Twice what "Fewer turns" charges. Our default, not
+# measured.
+MAX_TURN_COST_S = 60
+
+
+def own_turn_s(name: str) -> float:
+    """What a plain turn counts as on a ride type, seconds: the router's charge, 30 s on Group
+    Ride, Mass Ride, Road Bike and Tandem, and CALM_MANEUVER_PENALTY_S on the others."""
+    charge = PRESETS[name].costing_options.get("maneuver_penalty", VALHALLA_MANEUVER_PENALTY_S)
+    return float(max(charge, CALM_MANEUVER_PENALTY_S))
+
+
+def turn_scale(name: str, turn_cost_s: float | None) -> float:
+    """How many times its own turn prices a ride counts at the rider's "Turns"; 1 unset."""
+    return 1.0 if turn_cost_s is None else turn_cost_s / own_turn_s(name)
+
+
+def with_rider_choices(
+    costing_block: dict, fewer_turns: bool | float = False, paved: bool = False
+) -> dict:
+    """`costing_block` (a `costing` answer, `{"bicycle": {...}}`) with the rider's turn choice
+    and "All paved" applied, in place. `fewer_turns` (`routing.Dials.turn_choice`) is "Fewer
+    turns", which like "All paved" only ever raises its charge, or the rider's "Turns" in
+    seconds, which is the charge."""
     options = costing_block["bicycle"]
-    if fewer_turns:
+    if not isinstance(fewer_turns, bool):
+        options["maneuver_penalty"] = fewer_turns
+    elif fewer_turns:
         options["maneuver_penalty"] = max(
             options.get("maneuver_penalty", VALHALLA_MANEUVER_PENALTY_S), FEWER_TURNS_PENALTY_S
         )

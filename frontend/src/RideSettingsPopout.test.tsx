@@ -38,7 +38,7 @@ test("in Plan, Adjust opens every ride setting in a popup named for the ride typ
   await click(adjust);
   const popup = screen.dialog("Ride settings: Direct");
   for (const name of ["Traffic", "Hills", "Waiting at lights and stops"]) assert.ok(slider(name), `${name} is in the popup`);
-  assert.ok(toggle("Fewer turns"));
+  assert.ok(slider("Turns at junctions"));
   assert.ok(toggle("Keep to roads, not trails"));
   await click(screen.button("Done"));
   assert.equal(popup.hasAttribute("open"), false, "Done closes it");
@@ -65,19 +65,13 @@ test("each ride type's sliders start at its own weights", async () => {
   assert.match(await starts("fast", "Waiting at lights and stops") ?? "", /^1x the expected /);
   assert.match(await starts("group-ride", "Waiting at lights and stops") ?? "", /^2x the expected /);
   assert.match(await starts("cargo", "Waiting at lights and stops") ?? "", /^2x the expected /);
-  assert.match(await starts("cargo", "Sharp turns") ?? "", /^2x the expected /);
-  assert.match(await starts("fast", "Sharp turns") ?? "", /^1x the expected /);
+  assert.match(await starts("cargo", "Turns at junctions") ?? "", /^15 sec$/);
+  assert.match(await starts("fast", "Turns at junctions") ?? "", /^15 sec$/);
   assert.equal(fitDials("cargo", { ...startDials("cargo"), waitWeight: 2, sharpTurnWeight: 2 }).waitWeight, undefined);
   assert.equal(fitDials("cargo", { ...startDials("cargo"), waitWeight: 2, sharpTurnWeight: 2 }).sharpTurnWeight, undefined);
 });
 
-test("Fewer turns is not offered on a ride type that already plans for fewer turns", async () => {
-  await section("road-bike", true);
-  assert.equal(toggle("Fewer turns"), undefined);
-  assert.ok(slider("Sharp turns"), "its sliders stay");
-});
-
-test("moving Waiting at lights to 4x and ticking Fewer turns plan again with them", async () => {
+test("moving Waiting at lights to 4x and Turns at junctions to 30 plan again with them", async () => {
   const { screen, commits } = await section("default", true);
   await click(screen.button(/Adjust$/));
   const waits = slider("Waiting at lights and stops")!;
@@ -87,11 +81,11 @@ test("moving Waiting at lights to 4x and ticking Fewer turns plan again with the
     waits.dispatchEvent(new window.Event("pointerup", { bubbles: true }) as unknown as Event);
   });
   assert.equal(commits.at(-1)?.waitWeight, 4);
-  await click(toggle("Fewer turns")!);
-  assert.equal(commits.at(-1)?.fewerTurns, true);
+  await move(slider("Turns at junctions")!, "30");
+  assert.equal(commits.at(-1)?.turnSeconds, 30);
 });
 
-test("Without the popup, the settings open under the line, without Waiting at lights or Fewer turns", async () => {
+test("Without the popup, the settings open under the line, without Waiting at lights or Turns at junctions", async () => {
   const { screen } = await section("fast", false);
   const adjust = screen.button(/Adjust$/);
   assert.equal(adjust.getAttribute("aria-expanded"), "false");
@@ -99,7 +93,7 @@ test("Without the popup, the settings open under the line, without Waiting at li
   assert.equal(screen.all("dialog").length, 0);
   assert.ok(slider("Traffic"));
   assert.equal(slider("Waiting at lights and stops"), undefined);
-  assert.equal(toggle("Fewer turns"), undefined);
+  assert.equal(slider("Turns at junctions"), undefined);
 });
 
 test("the settings ride in the link, the request and the line's words, and stay through a change of ride type", () => {
@@ -129,44 +123,47 @@ test("the settings ride in the link, the request and the line's words, and stay 
   assert.equal(choose("walk", null, dials).waitWeight, undefined, "nothing to weigh on foot");
 });
 
-// Sharp turns (the owner, 2026-11-20: "I find sharp turns pretty fun, but I hate standing at lights"): a slider of its
-// own, down to 0, apart from Waiting at lights.
-test("Sharp turns has its own slider from 0 to 5, starting at the ride type's own weight", async () => {
+async function move(input: HTMLInputElement, to: string): Promise<void> {
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), "value")?.set?.call(input, to);
+    input.dispatchEvent(new window.Event("input", { bubbles: true }) as unknown as Event);
+    input.dispatchEvent(new window.Event("pointerup", { bubbles: true }) as unknown as Event);
+  });
+}
+
+// One slider for every turn (Stephen, 2027-01-01: "the turns slider should be for all turn tolerance").
+test("Turns at junctions runs from 0 to 60 seconds, starting at the ride type's own", async () => {
   await section("road-bike", true);
-  const road = slider("Sharp turns")!;
-  assert.match(road.getAttribute("aria-valuetext") ?? "", /^3x the expected /, "Road Bike weighs sharp turns three times");
-  assert.equal(road.min, "0");
-  assert.equal(road.max, "5");
-  assert.equal(road.step, "0.5", "half steps");
-  await section("default", true);
-  const own = [...document.querySelectorAll<HTMLInputElement>('input[type="range"]')].filter((el) => nameOf(el) === "Sharp turns");
-  assert.match(own.at(-1)?.getAttribute("aria-valuetext") ?? "", /^1x the expected /, "Default's own is 1x");
-});
-
-test("moving Sharp turns to 0 plans again with it and leaves the waits alone", async () => {
-  const { screen, commits } = await section("road-bike", true);
-  await click(screen.button(/Adjust$/));
-  const turns = slider("Sharp turns")!;
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(turns), "value")?.set?.call(turns, "0");
-    turns.dispatchEvent(new window.Event("input", { bubbles: true }) as unknown as Event);
-    turns.dispatchEvent(new window.Event("pointerup", { bubbles: true }) as unknown as Event);
-  });
-  assert.equal(commits.at(-1)?.sharpTurnWeight, 0);
-  assert.equal(commits.at(-1)?.waitWeight, undefined);
-  await act(async () => {
-    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(turns), "value")?.set?.call(turns, "1.5");
-    turns.dispatchEvent(new window.Event("input", { bubbles: true }) as unknown as Event);
-    turns.dispatchEvent(new window.Event("pointerup", { bubbles: true }) as unknown as Event);
-  });
-  assert.equal(commits.at(-1)?.sharpTurnWeight, 1.5);
-  assert.match(turns.getAttribute("aria-valuetext") ?? "", /^1\.5x the expected /);
-});
-
-test("Without the popup there is no Sharp turns slider", async () => {
-  const { screen } = await section("road-bike", false);
-  await click(screen.button(/Adjust$/));
+  const road = slider("Turns at junctions")!;
+  assert.deepEqual([road.value, road.min, road.max, road.step], ["30", "0", "60", "5"]);
   assert.equal(slider("Sharp turns"), undefined);
+  assert.equal(toggle("Fewer turns"), undefined);
+});
+
+test("moving Turns at junctions takes the place of an older link's Fewer turns and Sharp turns", async () => {
+  const commits: Dials[] = [];
+  const old: Dials = { ...startDials("default"), fewerTurns: true, sharpTurnWeight: 3, waitWeight: 2 };
+  const screen = await render(<RideSection preset="default" dials={old} choosePreset={() => {}} commitDials={(d) => commits.push(d)} route={null} typeCard popout />);
+  await click(screen.button(/Adjust$/));
+  const turns = slider("Turns at junctions")!;
+  assert.equal(turns.value, "30", "Fewer turns counted a turn as 30 seconds");
+  await move(turns, "0");
+  const now = commits.at(-1)!;
+  assert.deepEqual([now.turnSeconds, now.fewerTurns, now.sharpTurnWeight, now.waitWeight], [0, undefined, undefined, 2]);
+  await move(turns, "15");
+  assert.equal(commits.at(-1)?.turnSeconds, undefined, "the ride type's own is not kept");
+});
+
+test("Turns at junctions rides in the link, the request and the line's words; 0 included", () => {
+  const dials: Dials = { ...startDials("road-bike"), turnSeconds: 0 };
+  const reopened = (d: Dials) => decodePlan(`#${encodePlan([[-77.03, 38.9], [-77.0, 38.9]], "road-bike", d)}`.replace("##", "#")).dials;
+  assert.equal(reopened(dials)?.turnSeconds, 0);
+  assert.equal(dialFields(dials).turn_cost_s, 0);
+  assert.match(settingsSummary("road-bike", dials), /turns count 0 sec/);
+  assert.equal(reopened({ ...dials, turnSeconds: 30 })?.turnSeconds, undefined, "Road Bike's own");
+  assert.equal(fitDials("default", { ...dials, turnSeconds: 99 }).turnSeconds, 60);
+  assert.equal(choose("default", null, dials).turnSeconds, 0, "kept through a change of ride type");
+  assert.equal(choose("walk", null, dials).turnSeconds, undefined);
 });
 
 test("a sharp-turn weight rides in the link, the request and the line's words; 0 included", () => {
@@ -186,7 +183,7 @@ test("a sharp-turn weight rides in the link, the request and the line's words; 0
   assert.equal(choose("walk", null, dials).sharpTurnWeight, undefined, "nothing to weigh on foot");
 });
 
-test("Go's Ride settings (no ride type button) open the same popup, Sharp turns and Fewer turns included", async () => {
+test("Go's Ride settings (no ride type button) open the same popup, Turns at junctions included", async () => {
   const dials: Dials = { ...startDials("default"), waitWeight: 3, sharpTurnWeight: 0 };
   const screen = await render(
     <RideSection preset="default" dials={dials} choosePreset={() => {}} commitDials={() => {}} route={null} typeCard={false} popout />,
@@ -194,18 +191,17 @@ test("Go's Ride settings (no ride type button) open the same popup, Sharp turns 
   await click(screen.button(/Adjust$/));
   screen.dialog("Ride settings: Everyday");
   assert.match(slider("Waiting at lights and stops")?.getAttribute("aria-valuetext") ?? "", /^3x the expected /, "a link's weight is shown, not dropped");
-  assert.ok(slider("Sharp turns"));
-  assert.ok(toggle("Fewer turns"));
+  assert.ok(slider("Turns at junctions"));
 });
 
 // The owner, 2026-11-21: "what's the top what's the end ... For Traffic, we will probably have more of a narritive level
 // for each. The others want an actual number."
-test("the waits and sharp turns sliders show their real numbers at each end; Traffic keeps its words", async () => {
+test("the waits and turns sliders show their real numbers at each end; Traffic keeps its words", async () => {
   await section("default", true);
   const ends = (name: string) =>
     [...(slider(name)?.closest(".dial")?.querySelectorAll(".dial-ends span") ?? [])].map((el) => el.textContent).filter(Boolean);
   assert.deepEqual(ends("Waiting at lights and stops"), ["1x", "5x"]);
-  assert.deepEqual(ends("Sharp turns"), ["0x", "5x"]);
+  assert.deepEqual(ends("Turns at junctions"), ["0 sec", "60 sec"]);
   assert.deepEqual(ends("Traffic"), ["Traffic tolerant", "Balanced", "Calm at any cost"]);
   assert.deepEqual(ends("Hills"), ["1%", "8%", "15%"]);
 });

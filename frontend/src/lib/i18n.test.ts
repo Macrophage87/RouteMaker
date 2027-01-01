@@ -686,10 +686,10 @@ test("a cue made of a turn inside a distance reads back whole, the turn lowered 
 });
 
 test("Plan's English: inside Plan a phrase is English in the draft languages and stays Spanish in Spanish (A1)", async () => {
-  setCatalogForTest("ar", { "Sharp turns": "المنعطفات الحادة" });
+  setCatalogForTest("ar", { "Turns at junctions": "المنعطفات الحادة" });
   await loadLanguage("es");
-  assert.equal(inPlanEnglish(true, () => t("Sharp turns", undefined, "ar")), "Sharp turns");
-  assert.equal(inPlanEnglish(true, () => t("Sharp turns", undefined, "es")), ES["Sharp turns"]);
-  assert.equal(inPlanEnglish(false, () => t("Sharp turns", undefined, "ar")), "المنعطفات الحادة");
-  assert.equal(t("Sharp turns", undefined, "ar"), "المنعطفات الحادة", "Go, outside Plan");
+  assert.equal(inPlanEnglish(true, () => t("Turns at junctions", undefined, "ar")), "Turns at junctions");
+  assert.equal(inPlanEnglish(true, () => t("Turns at junctions", undefined, "es")), ES["Turns at junctions"]);
+  assert.equal(inPlanEnglish(false, () => t("Turns at junctions", undefined, "ar")), "المنعطفات الحادة");
+  assert.equal(t("Turns at junctions", undefined, "ar"), "المنعطفات الحادة", "Go, outside Plan");
 });

@@ -127,10 +127,10 @@ test("a setting moved on the ride type in use is used; Back to the tiles drops i
   await click(screen.button("Back"));
   await click(screen.button("About Everyday"));
   assert.match(screen.text(), /Waiting at lights and stops1×/);
-  await click(screen.button("About Fewer turns"));
-  await click(screen.get("checkbox", "Fewer turns"));
+  await click(screen.button("About Turns at junctions"));
+  await type(range(screen), "45");
   await click(screen.button("Use this"));
-  assert.deepEqual([chosen.length, chosen[0].dials.fewerTurns, chosen[0].dials.waitWeight], [1, true, undefined]);
+  assert.deepEqual([chosen.length, chosen[0].dials.turnSeconds, chosen[0].dials.waitWeight], [1, 45, undefined]);
 });
 
 test("offline after a move, the slider stays and Try again brings the graph; Change settings takes the move", async () => {
@@ -183,7 +183,7 @@ test("Mountain Goat's climb tolerance stops where seeking climbs starts; pavemen
 test("offline, the graph says it needs a connection, and Try again asks again", async () => {
   online = false;
   const { screen } = await card("Everyday");
-  await click(screen.button("About Fewer turns"));
+  await click(screen.button("About Turns at junctions"));
   assert.match(screen.text(), /Couldn't load the graph\. It needs a connection\./);
   online = true;
   await click(screen.button("Try again"));
@@ -306,4 +306,14 @@ test("with a route planned, Use this plans it again once, and only for a change;
   assert.deepEqual(did, ["choose", "reroute"]);
   assert.equal(screen.all("dialog").length, 0);
   assert.equal(document.activeElement, screen.button(/Change$/));
+});
+
+test("a line that cites a study links to it, in a new tab", async () => {
+  const { screen } = await card("Everyday");
+  await click(screen.button("About Climb tolerance"));
+  const links = screen.all("link").map((link) => [link.textContent, link.getAttribute("href"), link.getAttribute("target"), link.getAttribute("rel")]);
+  assert.deepEqual(links, [
+    ["Martin 1998 (opens in a new tab)", "https://doi.org/10.1123/jab.14.3.276", "_blank", "noopener noreferrer"],
+    ["Allen, Coggan 2019 (opens in a new tab)", "https://books.google.com/books?vid=ISBN9781948006101", "_blank", "noopener noreferrer"],
+  ]);
 });

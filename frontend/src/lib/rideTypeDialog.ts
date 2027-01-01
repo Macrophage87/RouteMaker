@@ -8,7 +8,7 @@
  */
 import { partsOf, runs, type PresetId, type RideId } from "./presets.ts";
 import { offersStartTime } from "./startTime.ts";
-import { carries, fitParty, fitSharpTurnWeight, fitTrailLevel, fitWaitWeight, offersEasyMtb, offersPaved, offersStopsAndTurns, startDials, type Carrying, type Dials } from "./dials.ts";
+import { carries, fitParty, fitSharpTurnWeight, fitTrailLevel, fitTurnSeconds, fitWaitWeight, offersEasyMtb, offersPaved, offersStopsAndTurns, startDials, type Carrying, type Dials } from "./dials.ts";
 
 /** A focusable element as the Tab trap sees it: a radio has a type, a group name and a state. */
 export type TabCandidate = { type?: string; name?: string; checked?: boolean };
@@ -82,6 +82,7 @@ export function choose(id: RideId, carrying: Carrying | null, current: Dials): D
     // Fewer turns and the rider's wait weight are the rider's, as Keep to roads is (2026-11-20): kept where the new
     // ride type takes them, the weight only where it is still above that ride type's own.
     ...(current.fewerTurns === true && offersStopsAndTurns(preset) ? { fewerTurns: true } : {}),
+    ...(fitTurnSeconds(preset, current.turnSeconds) !== undefined ? { turnSeconds: fitTurnSeconds(preset, current.turnSeconds) } : {}),
     ...(fitWaitWeight(preset, current.waitWeight) !== undefined ? { waitWeight: fitWaitWeight(preset, current.waitWeight) } : {}),
     // The rider's sharp-turn weight, kept where it still differs from the new ride type's own.
     ...(fitSharpTurnWeight(preset, current.sharpTurnWeight) !== undefined ? { sharpTurnWeight: fitSharpTurnWeight(preset, current.sharpTurnWeight) } : {}),

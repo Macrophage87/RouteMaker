@@ -105,7 +105,7 @@ def test_a_turn_costs_what_the_ranking_adds_for_it(fewer, at, load, sharp):
     ctx = SimpleNamespace(
         quiet_cost=refine.QUIET_COST_FACTOR, fewer_turns=fewer, maxcalm=False, rate=0.0,
         costing=presets.costing("default", 70),
-        sharp_weight=presets.sharp_turn_weight_for("default", None),
+        sharp_weight=presets.sharp_turn_weight_for("default", None), turn_cost_s=None,
     )  # fmt: skip
     assert got["turn"][at] == pytest.approx(refine.turn_m(read, ctx), abs=0.6)
 
@@ -174,3 +174,30 @@ def test_the_numbers_the_cards_sentences_state_are_the_planners():
     assert refine.LTS45_DETOUR_SHARE == 0.25
     assert refine.JOG_TURN_EXTRA == 1.0
     assert (junction_delay.STOP_DELAY_S, junction_delay.STOP_REFERENCE_KMH) == (8.0, 18.0)
+
+
+def test_each_study_a_panel_cites_links_where_the_help_pages_do():
+    root = Path(__file__).parent.parent
+    block = re.search(
+        r"const CITED = \{(.*?)\n\} satisfies",
+        (root / "frontend/src/lib/rideFigures.ts").read_text(),
+        re.S,
+    ).group(1)
+    cited = re.findall(r'(\w+): \{ name: "[^"]*?(\d{4})", url: "([^"]+)"', block)
+    registry = (root / "docs/generator/sources.py").read_text()
+    assert len(cited) == 8
+    for key, year, url in cited:
+        entry = re.search(rf'"{key}": Source\((.*?)\n    "', registry, re.S).group(1)
+        assert f'url="{url}"' in entry and f'year="{year}"' in entry, key
+
+
+@pytest.mark.parametrize("preset", ["default", "road-bike", "cargo"])
+def test_the_riders_turns_scale_every_turn_in_step(preset):
+    own = of(preset)["turn"]
+    at_own = of(preset, turn_cost_s=presets.own_turn_s(preset))["turn"]
+    assert at_own == pytest.approx(own, abs=1)
+    assert of(preset, turn_cost_s=0)["turn"] == [0, 0, 0, 0]
+    double = of(preset, turn_cost_s=2 * presets.own_turn_s(preset))["turn"]
+    assert double == pytest.approx([2 * n for n in own], abs=1.5)
+    # In place of Fewer turns, and never above it unasked.
+    assert of(preset, turn_cost_s=5, fewer_turns=True)["turn"][0] == pytest.approx(5, abs=1)
