@@ -29,7 +29,7 @@ from test_route_api import (
     trace_answer,
 )
 
-from core import presets, refine, routing, segment_info
+from core import presets, refine, ride_figures, routing, segment_info
 from routemaker import climbs, hill_cost, ridetime
 
 # A route test plans a weekday ride unless it says otherwise: the weekend router
@@ -4741,7 +4741,7 @@ def test_an_e_bike_prices_a_climb_below_a_plain_bike():
     rider's own power and its time taken off at the e-bike's faster flat speed, so the E-bike
     ride type priced 1 km at 6% at 957 m of flat against a plain bike's 783 m, and a share
     e-bike at 2.5 times the classic's time. With the motor's watts (`hill_cost.ASSIST_W`)
-    beside the rider's, the time part shrinks, and the slider's penalty is unchanged."""
+    beside the rider's, the time part shrinks, and the slider's penalty with it (2027-01-01)."""
     climb = [(float(i * 30), i * 30 * 0.06) for i in range(int(1000 / 30) + 1)]
     plain = hill_cost.hill_cost_m(climb, 90.0, 16.0 / 3.6, 0)
     unassisted = hill_cost.hill_cost_m(climb, 90.0, 24.0 / 3.6, presets.EBIKE_HILLS)
@@ -4753,7 +4753,7 @@ def test_an_e_bike_prices_a_climb_below_a_plain_bike():
     classic_t, _ = hill_cost.profile_cost_s(climb, 100.0, 13.0 / 3.6, -60)
     share_t, share_p = hill_cost.profile_cost_s(climb, 108.0, 20.0 / 3.6, -20, hill_cost.ASSIST_W)
     assert share_t * 20.0 < classic_t * 13.0  # the time part, as metres of flat
-    assert share_p == hill_cost.profile_cost_s(climb, 108.0, 20.0 / 3.6, -20)[1]
+    assert 0 < share_p < hill_cost.profile_cost_s(climb, 108.0, 20.0 / 3.6, -20)[1]
 
 
 def test_assist_never_makes_a_climb_cost_more():
@@ -4762,6 +4762,27 @@ def test_assist_never_makes_a_climb_cost_more():
         for hills in (-100, -20, 0, 50):
             without = hill_cost.hill_cost_m(climb, 108.0, 20.0 / 3.6, hills)
             assert hill_cost.hill_cost_m(climb, 108.0, 20.0 / 3.6, hills, 250.0) <= without
+
+
+@pytest.mark.parametrize("carrying", ["cargo", "people"])
+def test_a_motor_never_makes_a_cargo_climb_count_for_more_flat_miles(carrying):
+    """Cargo's 8% counted 8.2 flat miles with assist and 7.4 without, and 12% was pushed with a
+    motor that rides it at 9 mph (Stephen, 2027-01-01: "yes, do so")."""
+    plain = ride_figures.figures("cargo", routing.Dials(carrying=carrying))
+    motor = ride_figures.figures("cargo", routing.Dials(carrying=carrying, assist=True))
+    for without, with_motor in zip(plain["climb"], motor["climb"], strict=True):
+        assert with_motor <= without
+    assert motor["mph"] / motor["climb_time"][12] > 7  # ridden, not pushed at 1.5 mph
+    # A steep grade still counts past its time (Stephen, 2026-09-27: "The assist doesn't cancel
+    # out the hill in many cases").
+    assert motor["climb"][8] > 2 * motor["climb_time"][8]
+
+
+def test_a_climb_past_the_rider_and_the_motor_is_still_pushed():
+    lt1 = hill_cost.lt1_grade_for(-60)
+    pushed = hill_cost.window_cost_s(300.0, 0.30, 120.0, 5.0, lt1, None, hill_cost.ASSIST_W)
+    assert pushed == hill_cost.window_cost_s(300.0, 0.30, 120.0, 5.0, lt1)
+    assert pushed[0] == pytest.approx(300.0 / hill_cost.push_ms(0.30) - 60.0)
 
 
 def test_the_e_bike_ride_and_assisted_rides_price_climbs_with_the_motor():

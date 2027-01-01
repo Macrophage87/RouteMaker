@@ -3261,8 +3261,8 @@ class HillPrice:
     # (`routemaker.steep_grades`, the owner, 2026-10-26).
     steep: bool = False
     # An electric assist's watts up a climb (`hill_cost.ASSIST_W`; `assist_watts_for`), which
-    # shorten the climbing time the rider pays and leave the slider's steepness penalty alone
-    # (hunt finding E2, 2026-11-08); 0 on a bike without one.
+    # shorten the climbing time the rider pays (hunt finding E2, 2026-11-08) and the slider's
+    # steepness penalty with it (Stephen, 2027-01-01); 0 on a bike without one.
     assist_w: float = 0.0
     # A plan for possible ice or snow (`routemaker.ice_spots`, the owner, 2026-12-06): steep
     # descents priced on every bike ride type (runs and walks: `walk_pricing.icy`). Its
