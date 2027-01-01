@@ -1711,6 +1711,24 @@ button.secondary {
   min-height: 44px;
 }
 
+/* With large text the field goes under its label, never over it. */
+.dials.ride-type-settings .dial-head:has(> input[type="text"]) {
+  flex-wrap: wrap;
+}
+
+.dials.ride-type-settings .dial-head:has(> input[type="text"]) > .dial-label {
+  flex: 1 0 min-content;
+}
+
+/* The (i) takes its room from the field's margin, so the two go down together. */
+.dials.ride-type-settings .dial-head > input[type="text"] {
+  margin-right: 48px;
+}
+
+.dials.ride-type-settings .dial-head > input[type="text"] + .info-tip {
+  margin-left: -48px;
+}
+
 .dials.ride-type-settings .setting-row {
   margin: 6px 0 0;
 }
@@ -11395,6 +11413,10 @@ summary.closure-notices-heading {
   justify-content: center;
   gap: 8px;
   align-items: stretch;
+  /* Taller than what is left under the bar (large text, a phone on its side), it scrolls: the page cannot. */
+  max-height: calc(100dvh - 28px - var(--plan-bar-h, 52px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .plan-map-bar .save-route-bar .save-route-form label {
   flex: 1 0 100%;
@@ -11501,6 +11523,9 @@ summary.closure-notices-heading {
 .plan-map-bar:has(.plan-bar-manual-badge) .save-route-bar .save-route-form,
 .plan-map-bar:has(.plan-bar-manual-badge) .save-route-bar .save-route-said:not(:empty) {
   margin-top: 52px;
+}
+.plan-map-bar:has(.plan-bar-manual-badge) .save-route-bar .save-route-form {
+  max-height: calc(100dvh - 72px - var(--plan-bar-h, 52px));
 }
 
 .app:has(.plan-map-bar) .map-chips {

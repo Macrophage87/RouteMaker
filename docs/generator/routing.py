@@ -122,7 +122,7 @@ or searched leg by leg 50, and one that is both up to 90. A route already found 
 least 5 minutes and 10% is taken instead. Any added steepness, at your Hills price, comes off the time saved. It may add up
 to a quarter mile [400 m] of LTS 3, but no LTS 4, Avoid or red junctions, and no less LTS 1 (our defaults, unmeasured).
 Only with no stops, up to 19 mi [30 km] apart, Traffic at 80 or below, Hills at 6% or 8%, All paved off,
- and Turns at junctions and Sharp bends not raised {c("rm_routing")}.</li>
+Waiting at lights and stops, Turns at junctions and Sharp bends not raised, and not on a plan for ice {c("rm_routing")}.</li>
 <li><strong>Calmer route found.</strong> Where the search ran out of time, did not run on a trip that long, or the
 trip spans over 19 mi [30 km] (not a loop), the route shows at once and a later look carries on at the lowest
 priority, for up to 90 seconds, or 4 minutes on a long trip whose points are all typed or map-picked places (our
@@ -967,8 +967,8 @@ your pace, and how hills, waits and turns count. Direct prices a mile of LTS 4 a
 <tbody>
 <tr><th scope="row">Everyday</th><td>70</td><td>2.9 to 5.8</td><td>13 to 16</td><td>1×</td><td>15 s</td><td>1</td></tr>
 <tr><th scope="row">Direct</th><td>10</td><td>1.2 to 1.4</td><td>2.1 to 2.3</td><td>1×</td><td>15 s</td><td>1</td></tr>
-<tr><th scope="row">Group Ride</th><td>40</td><td>1.9 to 2.9</td><td>5.4 to 6.3</td><td>2×</td><td>30 s</td><td>1</td></tr>
-<tr><th scope="row">Road Bike</th><td>-</td><td>1.9 to 2.9</td><td>5.4 to 6.3</td><td>3×</td><td>30 s</td><td>3</td></tr>
+<tr><th scope="row">Group Ride</th><td>40</td><td>1.9 to 2.8</td><td>5.4 to 6.3</td><td>2×</td><td>30 s</td><td>1</td></tr>
+<tr><th scope="row">Road Bike</th><td>-</td><td>1.9 to 2.8</td><td>5.4 to 6.3</td><td>3×</td><td>30 s</td><td>3</td></tr>
 <tr><th scope="row">Tandem</th><td>-</td><td>3.2 to 6.8</td><td>15.6 to 19.4</td><td>2×</td><td>30 s</td><td>2</td></tr>
 <tr><th scope="row">Cargo (cargo)</th><td>-</td><td>2.9 to 5.8</td><td>13 to 16</td><td>2×</td><td>15 s</td><td>2</td></tr>
 <tr><th scope="row">Mass Ride</th><td>-</td><td>1</td><td>1</td><td>1×</td><td>30 s</td><td>1</td></tr>
@@ -1566,7 +1566,7 @@ cold alone.</p>
 <figcaption>Ice prices by level, and how a rider's report fades (our defaults, unmeasured {c("rm_ice")}).</figcaption>
 </figure><h3>Levels</h3>
 <p>A plan is for ice when the ride's weather says ice or snow is possible, likely or expected, or riders reported
-snow or ice on the route today or yesterday {c("rm_ice")}. In Plan, a route of about 10 miles (16 km) or more asks
+snow or ice on the route today or yesterday {c("rm_ice")}. In Plan, a route of about 10 mi [16 km] or more asks
 before it starts, and is not planned again for ice found later unless you ask on the card. Then steep descents (past 5%) and bridges of 33 ft [10 m]
 or more cost more, a descent more the steeper it is, up to four times as much at 11% and beyond.</p>
 <div class="table-wrap" tabindex="0" role="region" aria-label="Ice levels">

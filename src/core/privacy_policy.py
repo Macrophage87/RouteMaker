@@ -102,8 +102,9 @@ USAGE_TOTALS = (
 OTHER_COMPANIES = (
     "Other companies get data only where this page says so: Discord (sign-in, feedback posts and "
     "server roles), Google or Apple if you sign in with them, Garmin or Wahoo if you connect them, "
-    "an AI assistant app you connect, Anthropic (survey answers, with no account), Amazon "
-    "(encrypted backups), and your browser’s or phone’s speech and voice services."
+    "an AI assistant app you connect, Anthropic (closure notices, and survey answers with no "
+    "account), Amazon (encrypted backups), and your browser’s or phone’s speech and voice "
+    "services."
 )
 IN_THE_US = "RouteMaker is run from the United States, and your data is stored and handled there."
 # Unless the deployment sets PRIVACY_HOSTING (the hosting provider's name).
@@ -307,6 +308,11 @@ SECTIONS: list[tuple[str, str]] = [
             "For members who have never signed in, this is deleted after 30 days."
         )
         + _p(
+            "The bot also reads road closure notices that the server’s owner posts or forwards to "
+            "one channel, or that come from a channel it follows. Anthropic’s Claude reads the "
+            "words, not who wrote them, to put closures on the map."
+        )
+        + _p(
             "If you sign in with Google or Apple, or link them to your account, RouteMaker asks "
             "only for an account number. It keeps that number scrambled with a secret key, so it "
             "matches your next sign-in and can't be looked up anywhere else, and when it was "
@@ -325,7 +331,7 @@ SECTIONS: list[tuple[str, str]] = [
                 "any times, heart rate or other data in it.",
                 "Settings: favorite ride types, the ride types you make, ride type and dials, map "
                 "layers, the layers you save by name or for a ride type, your riding speed for "
-                "each ride type, and your rider and bike weight.",
+                "each ride type, your units, and your rider and bike weight.",
                 "My Go: the view the app opens in, your ride type, and Home (one point and its "
                 "label).",
                 "Favorites: the places you save, Work among them (each one point and its name).",
@@ -507,8 +513,9 @@ SECTIONS: list[tuple[str, str]] = [
         )
         + _p(
             "The exceptions: Discord’s, Google’s or Apple’s pages when you sign in, Garmin’s or "
-            "Wahoo’s pages when you connect them, links you choose to open (such as a street "
-            "photo on Mapillary or a 311 website), and a course file you hand to Garmin Connect."
+            "Wahoo’s pages when you connect them, links you choose to open (such as Google Street "
+            "View, a street photo on Mapillary or a 311 website), and a course file you hand to "
+            "Garmin Connect."
         )
         + _p(
             "Spoken directions use your browser’s or phone’s own voice. Some voices run online "
@@ -534,7 +541,10 @@ SECTIONS: list[tuple[str, str]] = [
                 "closures and roadworks.",
                 "The Census Bureau, when an AI assistant app asks who lives along a route: up to "
                 "20 points along that route.",
-                "Discord, to finish your sign-in, for the bot, and for feedback you send.",
+                "Discord, to finish your sign-in, for the bot (roles and closure notices), and for "
+                "feedback you send.",
+                "Anthropic’s Claude, to read closure pages and notices, and survey answers with no "
+                "account.",
                 "Google or Apple, to finish a sign-in with them.",
             ]
         )

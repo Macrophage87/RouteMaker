@@ -202,3 +202,51 @@ for (const before of ["warm", "down"] as const)
     await page.until(popup);
     assert.equal(plans(page).length, 2);
   });
+
+test("a changed plan's question escaped, then Undo: the card still offers to adjust the route shown", async () => {
+  const page = await open(LONG, (n) => n > 0);
+  await page.until(() => pressed(page) === "Off");
+  await page.wait(800);
+  await openPoints(page);
+  await click(page.button(/Swap/));
+  await click(page.all("button", "Update route")[0]);
+  await page.until(popup);
+  popup()!.dispatchEvent(new Event("cancel", { cancelable: true }));
+  await page.until(() => !popup());
+  await click(page.container.querySelector<HTMLElement>(".plan-map-bar [data-history=undo]")!);
+  await page.wait(1000);
+  assert.equal(pressed(page), "Off", "the route shown was not planned for ice");
+  await click(page.button("Full"));
+  await page.until(() => plans(page).at(-1)!.body.ice === "likely");
+});
+
+test("the question closed, by Escape or an answer: the focus goes on to the map bar's Route, then Save route", async (t) => {
+  // As in a browser, and not in happy-dom: nothing behind an open modal dialog takes the focus.
+  const focus = HTMLElement.prototype.focus;
+  HTMLElement.prototype.focus = function (options) {
+    const modal = document.querySelector("dialog[open]");
+    if (!modal || modal.contains(this)) focus.call(this, options);
+  };
+  t.after(() => void (HTMLElement.prototype.focus = focus));
+  const page = await open(LONG, () => true);
+  const at = () => nameOf(document.activeElement!);
+  await page.until(popup);
+  popup()!.dispatchEvent(new Event("cancel", { cancelable: true }));
+  await page.until(() => !popup());
+  await page.wait(300);
+  assert.equal(at(), "Route", "asked as the link opened, with the focus nowhere yet");
+  const route = page.button("Route");
+  route.focus();
+  await click(route);
+  await page.until(popup);
+  popup()!.dispatchEvent(new Event("cancel", { cancelable: true }));
+  await page.until(() => !popup());
+  await page.wait(300);
+  assert.equal(at(), "Route");
+  await click(page.button("Route"));
+  await page.until(popup);
+  await choose("Adjust less");
+  await page.until(() => pressed(page) === "Reduced");
+  await page.wait(300);
+  assert.equal(at(), "Save route");
+});

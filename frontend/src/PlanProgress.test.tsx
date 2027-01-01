@@ -141,3 +141,26 @@ test("the popup does not take the focus from an empty box the rider went to, or 
   await left.unmount();
   box.remove();
 });
+
+test("the popup whose code comes late does not take the focus from a box the rider went to meanwhile", async (context) => {
+  await StepsDialog.load();
+  let arrive = () => {};
+  context.mock.method(StepsDialog, "loaded", () => false);
+  const load = context.mock.method(StepsDialog, "load", () => new Promise<void>((done) => (arrive = done)));
+  const steps = (s: number) => <PlanSteps routing={{ step: null, elapsed: `${s} s` }} onCancel={() => {}} />;
+  const popup = () => document.querySelector("dialog.plan-steps-dialog");
+  const box = document.body.appendChild(document.createElement("input"));
+  const screen = await render(steps(0));
+  await act(() => new Promise((done) => setTimeout(done, STEPS_AFTER_MS + 50)));
+  assert.equal(load.mock.callCount(), 1, "asked for once the popup is due");
+  assert.ok(!popup(), "not opened before its code is here");
+  box.focus();
+  await act(async () => arrive());
+  await screen.rerender(steps(1));
+  assert.ok(!popup() && document.activeElement === box);
+  box.blur();
+  await screen.rerender(steps(2));
+  assert.ok(popup(), "the box left, it opens");
+  await screen.unmount();
+  box.remove();
+});
