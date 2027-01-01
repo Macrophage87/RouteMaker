@@ -11460,10 +11460,10 @@ dock's card there shows bikes. The address is a secret: never in the repository,
 (`scripts/build_bikeshare_docks.py --points`, docs/SOURCES.md).
 
 **When New York, New England or upstate goes on the map:** check that ValleyBike still runs
-(docs/SOURCES.md), allow the hosts above, and add the new systems to the help pages
-(docs/generator: acknowledgements, sources, architecture, using) and to the map's credits
-(`frontend/src/lib/credits.json`). Their credit lines in docs/SOURCES.md then read "- Credit: `name`",
-which `tests/test_credits.py` checks.
+(docs/SOURCES.md), allow the hosts above, and add that area's systems to the help pages
+(docs/generator: acknowledgements, sources, architecture, using). Add those with a credit of their own to
+`frontend/src/lib/credits.json`, in the same order to the lists in `credits.test.ts` and
+`tests/test_about_pages.py`, and make their docs/SOURCES.md lines read "- Credit: `name`".
 
 Every bikeshare comes with its app's button at the dock (the owner, 2026-12-27: "Add in each time we add a
 bikeshare"). Add the app its own page tells riders to get to `frontend/src/lib/bikeshareApps.ts` and to
