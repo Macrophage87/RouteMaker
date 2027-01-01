@@ -4915,11 +4915,9 @@ files the owner has saved on the server ("Files saved by hand", above): put them
 The refresh then prints `njt-rail`, `njt-atlantic-city-line` and `njt-river-line`, and `njt-bus` once
 the bus file is there. The live times of its trains and buses, not the River LINE, need the owner's account (`NJTRANSIT_USERNAME`, `NJTRANSIT_PASSWORD`; v0.54.0).
 
-**New York's own wilderness is not closed yet.** The state bars bikes in the Adirondacks' wilderness
-areas (6 NYCRR 196.7(b)) and manages the Catskills' the same way; `wilderness.geojson` holds only
-the federal ones. DEC's layer of both ("NYS DEC Lands", `CLASS = 'WILDERNESS'`) says "Secondary
-Distribution of the data is not allowed", so it can't be committed here without DEC's permission.
-Settle this before `upstate-new-york` goes on.
+**New York's own wilderness closes with the first map built from v0.56.0.** The Adirondacks' (6 NYCRR
+196.7) and the Catskills' are in `wilderness.geojson` from the USGS's PAD-US 4.1, which is public
+domain (docs/SOURCES.md, "New York's own wilderness"); "Federal wilderness" below has the rule.
 
 ### Road data, Virginia to Maine
 
@@ -10720,6 +10718,14 @@ Travilah quarry pit off Shady Grove Rd over nine ways tagged only `highway=track
   nothing; it refuses to drop an area without `--allow-fewer`), then commit both files it writes.
   The file records the boxes it was built over (`boxes`): `manage.py rebuild_preflight` refuses a
   build with a map area outside them, and `tests/test_build_wilderness.py` a commit that adds one.
+- **New York's wilderness: 6 NYCRR 196.7 and the two parks' State Land Master Plans, state law.** From
+  the v0.56.0 rebuild the same rule, file and report close every trail and track in the Adirondacks'
+  and Catskills' wilderness, under their own reason (`rm:no_bicycle=state_wilderness`). In the
+  Adirondacks' primitive areas and St. Regis Canoe Area (`trails_only`) bicycles may use public roads
+  and the roads DEC opens to them, so tracks and service roads there are left to the other rules, a
+  trail tagged `bicycle=designated` stays open, and the map does not draw these areas. Essex Chain
+  Lakes Primitive Area is left out: its former roads are open to bicycles. The Catskills' four
+  Primitive Bicycle Corridors are gaps in the shapes, so their trails stay open.
 - **Pennsylvania's business-district sidewalks: 75 Pa.C.S. 3508(b), state law.** From the v0.50.0
   rebuild a sidewalk with no bicycle tag closes (`rm:no_bicycle=business_sidewalk`) when half or
   more of its length has 300 ft or more of business frontage, both sides of the street added, in

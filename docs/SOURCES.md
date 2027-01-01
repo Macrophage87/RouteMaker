@@ -801,7 +801,7 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
 - Credit: `Wilderness Connect, University of Montana`
 - Dataset: **Wilderness Areas in the United States**, ArcGIS item
   `52c7896cdfab4660a595e6f6a7ef0e4d`, redrawn yearly from the agencies' own boundaries. Fetched
-  2026-12-24 by `scripts/build_wilderness.py`: the 58 areas that touch the map's areas, simplified
+  2026-12-24 by `scripts/build_wilderness.py`: the 58 areas that touch the map's areas (fetched again 2027-01-01, the same 58), simplified
   to about 5 m in `src/core/geodata/wilderness.geojson` (the rebuild's rule,
   `restricted_areas.wilderness_closures`; its `boxes` are the map boxes asked for) and about 10 m in
   `frontend/src/amenity-data/wilderness.json` (the map).
@@ -816,6 +816,37 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   area established by Federal statute" is prohibited; 50 CFR 35.5
   (<https://www.law.cornell.edu/cfr/text/50/35.5>), wildlife refuges: "no other form of mechanized
   transport".
+
+## New York's own wilderness (PAD-US) and its bicycle rules
+
+- Credit: `U.S. Geological Survey, Protected Areas Database of the United States (PAD-US) 4.1`
+  (<https://doi.org/10.5066/P96WBCHS>), asked for as a citation, not required.
+- Dataset: the USGS's own layer of PAD-US 4.1, ArcGIS item `d1c464bac63d44bc88a4a059dc69d259`. Fetched
+  2027-01-01 by `scripts/build_wilderness.py` into the same two files as the federal areas: 25
+  wilderness areas (20 in the Adirondacks, 5 in the Catskills), and, for the rebuild's rule alone,
+  the Adirondacks' primitive areas and St. Regis Canoe Area. They are DEC's boundaries of 2021-10-13,
+  as the New York Natural Heritage Program gave them to the USGS; land classified since is missing.
+- Licence: the USGS's metadata, Access Constraints: "These data are in the public domain."; its
+  ScienceBase item, Rights: "Public Domain." (both read 2027-01-01). PAD-US's notes name no limit on
+  New York's part.
+- Not used: DEC's own layer ("Secondary Distribution of the data is not allowed"); the Adirondack Park
+  Agency's land classification, whose page gives no licence and copies of which say "Do not publish or
+  redistribute these data ... without written permission"; OpenStreetMap's areas (ODbL), which are
+  DEC's too and match PAD-US's to better than 99% on the four compared, but anyone may edit them.
+- The rules, facts and law, no credit, read 2027-01-01: 6 NYCRR 196.7
+  (<https://www.law.cornell.edu/regulations/new-york/6-NYCRR-196.7>; the state's own site was not
+  read): "The operation of bicycles is prohibited" in 16 named Adirondack wilderness areas (b), and in
+  25 named primitive areas (c) and St. Regis Canoe Area (d) "except on existing roads legally open to
+  the public or where specifically allowed by the department". The Adirondack Park State Land Master
+  Plan, November 2025 (<https://apa.ny.gov/files/laws/APSLMP.pdf>), covers the areas classified since:
+  in wilderness "Public use of bicycles will be prohibited"; in primitive and canoe areas the same but
+  for public roads, the administrative roads DEC designates and, in the Essex Chain Lakes Primitive
+  Area, former all-season roads (so that area is left out). The Catskill Park State Land Master Plan,
+  August 2008 (<https://extapps.dec.ny.gov/docs/lands_forests_pdf/cpslmp.pdf>): in wilderness, public
+  use of "bicycles, and other wheeled or mechanized transportation devices ... will be prohibited",
+  but for four Primitive Bicycle Corridors (Diamond Notch, Dutcher Notch, Mink Hollow, Overlook
+  Turnpike), "where bicycles are permitted": 100 ft gaps in the wilderness shapes. The Catskills have
+  no primitive or canoe areas, and no regulation like 196.7 was found for them.
 
 ## Land and open water past the map's edge (Census Bureau, Natural Earth)
 

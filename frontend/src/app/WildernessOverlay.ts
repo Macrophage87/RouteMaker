@@ -1,6 +1,6 @@
 // The federal Wilderness areas on the map (the owner, 2026-12-24: "Adding in which areas are protected wilderness on
 // the map would be a good addition too"): part of the map, as parks are, with no switch and no card. Bikes are not
-// allowed in them (16 U.S.C. 1133(c)). The file is amenity-data/wilderness.json, by scripts/build_wilderness.py;
+// allowed in them (16 U.S.C. 1133(c)), nor in New York's own in the Adirondacks and Catskills (6 NYCRR 196.7). The file is amenity-data/wilderness.json, by scripts/build_wilderness.py;
 // app/wildernessNear.ts mounts this once the view reaches one, and the service worker keeps the file from then.
 import { useEffect, useState } from "react";
 import type { Map as MapLibreMap } from "maplibre-gl";

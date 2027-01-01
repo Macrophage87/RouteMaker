@@ -25,6 +25,8 @@ export const WILDERNESS_BOXES = [
   [-74.5, 39.4, -74.2, 39.6], // Brigantine
   [-74.5, 40.6, -74.4, 40.8], // Great Swamp
   [-73, 40.6, -72.8, 40.8], // Fire Island
+  [-74.8, 41.8, -73.9, 42.5], // Catskills
+  [-75.3, 43.1, -73.3, 44.5], // Adirondacks
   [-73.2, 42.8, -72.8, 44.2], // Green Mountains
   [-71.7, 43.8, -70.8, 44.4], // White Mountains
   [-70.1, 41.5, -69.9, 41.7], // Monomoy

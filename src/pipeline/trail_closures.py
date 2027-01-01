@@ -55,6 +55,7 @@ from .restricted_areas import (
     MILITARY_NO_BICYCLE,
     NPS_NO_BICYCLE,
     SECURED_NO_BICYCLE,
+    STATE_WILDERNESS_NO_BICYCLE,
     TRACK_NO_BICYCLE,
     WILDERNESS_NO_BICYCLE,
     WORKS_NO_BICYCLE,
@@ -92,6 +93,7 @@ ORDER = (
     GOLF_NO_BICYCLE,
     NPS_NO_BICYCLE,
     WILDERNESS_NO_BICYCLE,
+    STATE_WILDERNESS_NO_BICYCLE,
     TRACK_NO_BICYCLE,
     ATV_NO_BICYCLE,
     gated.NO_BICYCLE,
@@ -284,6 +286,7 @@ def closures(
     beach_paths: Collection[int] = frozenset(),
     nps: Collection[int] = frozenset(),
     wilderness: Collection[int] = frozenset(),
+    state_wilderness: Collection[int] = frozenset(),
     business: Collection[int] = frozenset(),
     banned: Collection[int] = frozenset(),
 ) -> TrailClosures:
@@ -296,7 +299,8 @@ def closures(
     motorcycle trail, shared with off-road vehicles: the Mountain Bike graph's alone) and `nps`
     names (unpaved or a trail in a National Park Service unit, not designated for bicycles:
     36 CFR 4.30) and `wilderness` names (a trail or track in a federal wilderness: 16 U.S.C.
-    1133(c)) and `behind_gates` names (a street
+    1133(c)), of which `state_wilderness` are New York's own (6 NYCRR 196.7),
+    and `behind_gates` names (a street
     behind a closed gate, 2026-11-26, `routemaker.gated`) under their own reasons. `business`
     names the sidewalks a state's law closes in a business district and `banned` those a law
     closes everywhere (`business_districts`), where no other rule does.
@@ -349,7 +353,9 @@ def closures(
         elif osm_id in nps:
             reason = NPS_NO_BICYCLE
         elif osm_id in wilderness:
-            reason = WILDERNESS_NO_BICYCLE
+            reason = (
+                STATE_WILDERNESS_NO_BICYCLE if osm_id in state_wilderness else WILDERNESS_NO_BICYCLE
+            )
         elif osm_id in tracks:
             reason = TRACK_NO_BICYCLE
         elif osm_id in atv:
@@ -405,7 +411,8 @@ def closures(
 # A National Park Service unit's (36 CFR 4.30) is lifted only on a link that touches a
 # trail, and always walked (`NPS_WALKED`): a bicycle walked is a pedestrian, which the law
 # allows, so a short walkway from a street to the Mount Vernon Trail still joins them.
-# Never a federal wilderness's: its rules bar possessing a bicycle, walked or ridden.
+# Never a federal wilderness's: its rules bar possessing a bicycle, walked or ridden. Nor New
+# York's own: its rule bars riding alone, but no walk with a bicycle is planned through one.
 SHORT_LINK_REOPENS = frozenset(
     {
         trailaccess.MTB,
