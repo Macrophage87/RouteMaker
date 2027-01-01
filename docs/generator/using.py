@@ -1174,10 +1174,11 @@ mark for each fact from a record and a hollow one for each estimate (our default
 <li><strong>Details and sources</strong> has the rest: whether bikes are allowed, shoulder, bike lane width and parking beside the lane. Paths and
 trails have no facts.</li>
 <li><strong>Photo:</strong> the newest Mapillary one facing along the road, where there is one {c("mapillary_api")}.</li>
+<li><strong>Street View</strong> opens in a new tab; only then does Google get the spot. Also on junction cards.</li>
 <li><strong>More</strong> has the rest:
 <ul>
 <li><strong>Add note</strong> in Plan and, signed in, <strong>Save to Favorites</strong>. Home is set from the Home sheet.</li>
-<li><strong>Street View</strong>, and <strong>Edit in OSM</strong> to fix OpenStreetMap, the map itself {c("osm")}.</li>
+<li><strong>Edit in OSM</strong> to fix OpenStreetMap, the map itself {c("osm")}.</li>
 <li><strong>Suggest a change</strong> to a road's level, <strong>Suggest a junction change</strong>, or <strong>Mark a hazard</strong> on a Mass Ride.</li>
 <li><strong>Log for 311</strong>.</li>
 </ul></li>

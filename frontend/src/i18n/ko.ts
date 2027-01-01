@@ -1290,7 +1290,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Details and sources": "자세히 및 출처",
   "Press and hold the map for the road there: its stress, speed and whether bikes may ride, and buttons to start, end or stop there.": "지도를 길게 누르면 그곳 도로 정보: 스트레스, 속도, 자전거 통행 가능 여부와 그곳에서 출발·도착·경유하는 버튼.",
   "Right-click the map for the road there: its stress, speed and whether bikes may ride, and buttons to start, end or stop there.": "지도를 오른쪽 클릭하면 그곳 도로 정보: 스트레스, 속도, 자전거 통행 가능 여부와 그곳에서 출발·도착·경유하는 버튼.",
-  "More: Street View, Edit in OSM; Details and sources has every figure and where it came from.": "더보기: Street View, OSM에서 편집. 자세히 및 출처에서 모든 수치와 출처를 볼 수 있습니다.",
+  "More: Edit in OSM; Details and sources has every figure and where it came from.": "더보기: OSM에서 편집. 자세히 및 출처에서 모든 수치와 출처를 볼 수 있습니다.",
   "End set here. Loop off: the ride ends here.": "여기를 도착지로 정했습니다. 순환이 꺼져 있어 여기서 라이딩이 끝납니다.",
   "Looking up this road…": "이 도로를 찾는 중…",
   "Federal land:": "연방 토지:",

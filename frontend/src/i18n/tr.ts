@@ -1290,7 +1290,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Details and sources": "Ayrıntılar ve kaynaklar",
   "Press and hold the map for the road there: its stress, speed and whether bikes may ride, and buttons to start, end or stop there.": "Oradaki yol için haritaya basılı tutun: stresi, hızı ve bisikletin girip giremeyeceği, ayrıca orada başlamak, bitirmek veya durmak için düğmeler.",
   "Right-click the map for the road there: its stress, speed and whether bikes may ride, and buttons to start, end or stop there.": "Oradaki yol için haritaya sağ tıklayın: stresi, hızı ve bisikletin girip giremeyeceği, ayrıca orada başlamak, bitirmek veya durmak için düğmeler.",
-  "More: Street View, Edit in OSM; Details and sources has every figure and where it came from.": "Daha fazla: Street View, OSM'de düzenle; Ayrıntılar ve kaynaklar her rakamı ve kaynağını gösterir.",
+  "More: Edit in OSM; Details and sources has every figure and where it came from.": "Daha fazla: OSM'de düzenle; Ayrıntılar ve kaynaklar her rakamı ve kaynağını gösterir.",
   "End set here. Loop off: the ride ends here.": "Bitiş buraya kondu. Döngü kapalı: sürüş burada biter.",
   "Looking up this road…": "Bu yol aranıyor…",
   "Federal land:": "Federal arazi:",
