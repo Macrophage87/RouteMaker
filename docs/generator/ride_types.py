@@ -807,7 +807,8 @@ narrow to pass, and marks them on the map
 (<a href="/about/routing.html#barriers">Barriers</a>).</li>
 <li><strong>Load:</strong> choose carrying cargo or with passengers; passengers start the slider at 80 and count
 LTS 2 streets a little, so routes lean toward LTS 1. Electric assist switches to the e-bike map and a faster pace,
-but hills still count: a loaded cargo bike's motor rarely makes a climb easy. With a strong motor, move the hills
+but hills still count: a loaded cargo bike's motor rarely makes a climb easy. We count the motor at
+250 watts, off both the climb's time and its steepness cost. With a strong motor, move the hills
 slider toward Fastest yourself.</li>
 <li><strong>Waits and turns:</strong> when it chooses between routes, a wait at a junction counts twice, and so do a
 sharp turn's extra and the time lost braking for a turn, because a heavy bike swings wide and is slow back to speed

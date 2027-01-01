@@ -60,9 +60,13 @@ climbs at the rider's own power and taking the time at that faster flat speed of
 e-bike's climb dearer than a plain bike's (hunt finding E2, 2026-11-08). With `assist_w` the
 climb is ridden at the rider's power plus ASSIST_W from the motor, never slower than without
 it and never faster than the flat speed, so the motor takes most of the extra time. The
-steepness penalty is still the slider's alone, worked out for the standard rider as before:
-an e-bike's slider start (E-bike 50, Bikeshare e-bike -20) says how much a long steep grade
-still counts (the battery and the rider's nerve).
+steepness penalty is the slider's, worked out for the standard rider as before, then counted
+only for the share of the climb's seconds the motor leaves (`_motor_share`; Stephen,
+2027-01-01, "yes, do so", to "the motor carry part of the steepness penalty too, so assist
+never makes a hill count for more"): a second of hard climbing costs what it did, and there
+are fewer of them. So a steep grade still counts on an e-bike (his call of 2026-09-27 for
+Cargo: "The assist doesn't cancel out the hill in many cases"), and a strong motor moves the
+slider. Where the rider at FTP and the motor hold V_MIN_MS, nobody pushes.
 
 Descents add nothing here (`routemaker.climbs.descent_cost_s` still prices riding the brakes).
 Pure: no database, no router.
@@ -253,6 +257,19 @@ def _ridden_s(
     return run_m / ride_ms - run_m / flat_ms, penalty_s
 
 
+def _motor_share(
+    grade: float, mass: float, flat_ms: float, lt1_grade: float, assist_w: float
+) -> float | None:
+    """The share of a hard climb's seconds (held at V_MIN_MS) left with a motor's `assist_w` up
+    `grade`, at most 1, and never less up a steeper one; None where the rider at FTP and the
+    motor cannot hold V_MIN_MS."""
+    ftp = lt1_power_w(lt1_grade, effort.MASS_KG) / ZONE2_TOP
+    if power_needed_w(grade, mass) > ftp + assist_w:
+        return None
+    extra_s, _ = _ridden_s(1.0, grade, mass, flat_ms, lt1_grade, math.inf, assist_w)
+    return min(1.0, V_MIN_MS * (extra_s + 1.0 / flat_ms))
+
+
 def _pushed_s(run_m: float, grade: float, flat_ms: float) -> tuple[float, float]:
     """(extra seconds, penalty seconds) for pushing `run_m` metres up `grade`: its time, plus
     WALK_PENALTY a second."""
@@ -359,7 +376,8 @@ def window_cost_s(
 
     With `assist_w` (an electric assist, ASSIST_W) the motor's watts join the rider's, so the
     climb takes less time, never more than without them and never less than at the flat
-    speed; the penalty is unchanged (the module's "Electric assist")."""
+    speed, and the penalty it would have without them counts for that share of the time; it
+    is pushed only where the motor cannot hold it (the module's "Electric assist")."""
     if run_m <= 0 or flat_ms <= 0 or grade <= 0:
         return 0.0, 0.0
     mass = effort.clamp_mass_kg(mass_kg)
@@ -384,6 +402,12 @@ def window_cost_s(
     ride_p += _top_up(floor_s, std_s)
     push_t, push_p = _pushed_s(run_m, grade, flat_ms)
     push_p += _top_up(floor_s, push_t + push_p)
+    if assist_w > 0:
+        share = _motor_share(grade, mass, flat_ms, lt1_grade, assist_w)
+        if share is not None:
+            # What the climb costs the standard rider, ridden or pushed, past its riding time.
+            std_ride_t = run_m / climb_ms - run_m / flat_ms
+            return ride_t, share * min(ride_p, push_t + push_p - std_ride_t)
     if push_t + push_p < ride_t + ride_p:
         return push_t, push_p
     return ride_t, ride_p
@@ -441,7 +465,7 @@ def profile_cost_s(
     """A profile's (`core.routing.grade_profile`) climbing time and steepness penalty,
     seconds, over its rising windows (`window_cost_s`), at the LT1 grade the hills slider
     sets. Each window is weighed over the time its whole climb takes. `assist_w`: an
-    electric assist's watts (ASSIST_W), which shorten the climbing time only."""
+    electric assist's watts (ASSIST_W), which shorten the climbing time, and its penalty with it."""
     lt1 = lt1_grade_for(hills)
     windows = [(s, e, r) for s, e, r in effort.windows_along(profile) if e > s]
     # Each window's climb: the riding time of the rising windows around it, until the road

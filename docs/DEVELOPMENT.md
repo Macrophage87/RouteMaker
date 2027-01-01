@@ -2040,8 +2040,12 @@ model's forces (`routemaker.effort`, Martin et al. 1998: rolling resistance 0.00
   EU pedelec's continuous rating), never slower than without it and never faster than the flat
   speed. Before, the climb was timed at the rider's power alone against the motor's faster flat
   speed, so 0.6 mi (1 km) at 6% cost the E-bike ride type 0.59 mi (957 m) of flat against a
-  plain bike's 0.49 mi (783 m); now it costs 89 ft (27 m). The steepness penalty is still the
-  slider's alone, so Cargo's assisted ride keeps its hill-averse start.
+  plain bike's 0.49 mi (783 m); now it costs 89 ft (27 m). The steepness penalty is the
+  slider's, counted for the share of the climb's seconds the motor leaves (`hill_cost._motor_share`;
+  Stephen, 2027-01-01), so Cargo's assisted ride keeps its hill-averse start but never counts a
+  hill for more than without the motor: 8% is 4.2 flat miles a mile, where it was 8.2 and plain
+  Cargo's is 7.4. It is pushed only where the rider at FTP and the motor cannot hold 5 mph
+  (8 km/h).
 
 The penalty is for choosing routes only: no time shown to riders includes it. Descents
 add nothing here; riding the brakes is still priced from the ride type's brake grade
