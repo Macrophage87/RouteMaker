@@ -498,9 +498,9 @@ class RouteIn(Schema):
         ge=presets.RIDER_SPEED_MIN_KMH,
         le=presets.RIDER_SPEED_MAX_KMH,
         description=(
-            "The rider's own riding speed on the flat, in km/h (Settings' Riding speed): the"
-            " pace the route is timed at instead of the ride type's, hills and junction waits"
-            " still counted. Ignored on Mass Ride (its speed band) and on a share bike."
+            "The rider's own riding speed on the flat, in km/h (Plan's Riding speed): the pace"
+            " the route is chosen and timed at instead of the ride type's (a faster rider loses"
+            " more at each stop), hills and junction waits still counted. Ignored on Mass Ride (its speed band) and on a share bike."
             " Absent: the ride type's own."
         ),
     )

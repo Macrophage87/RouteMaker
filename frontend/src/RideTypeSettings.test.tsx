@@ -2,24 +2,34 @@
 // opening Ride settings. Rendered and used as a rider would (testSupport/render.ts).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { useState } from "react";
+import { act, useState } from "react";
 import { choose, click, press, render, type as typeIn } from "./testSupport/render.ts";
 import { RideSection } from "./app/Planner.tsx";
 import { startDials, type Dials } from "./lib/dials.ts";
 import { METRES_PER_MILE } from "./lib/format.ts";
 import type { PresetId } from "./lib/presets.ts";
 
-async function plan(preset: PresetId, start: Dials = startDials(preset), props: { card?: boolean; typeCard?: boolean; hideTarget?: boolean } = {}) {
-  const seen = { dials: start };
+async function plan(preset: PresetId, start: Dials = startDials(preset), props: { card?: boolean; typeCard?: boolean; hideTarget?: boolean; mph?: number | null } = {}) {
+  const { mph: startMph, ...section } = props;
+  const seen: { dials: Dials; mph: number | null } = { dials: start, mph: startMph ?? null };
   function Page() {
     const [dials, setDials] = useState(start);
+    const [mph, setMph] = useState(seen.mph);
     seen.dials = dials;
-    return <RideSection preset={preset} dials={dials} choosePreset={() => {}} commitDials={setDials} route={null} typeCard popout {...props} />;
+    seen.mph = mph;
+    const ridingSpeed = startMph === undefined ? undefined : { mph, onChange: setMph };
+    return <RideSection preset={preset} dials={dials} choosePreset={() => {}} commitDials={setDials} route={null} typeCard popout ridingSpeed={ridingSpeed} {...section} />;
   }
   const screen = await render(<Page />);
   // Ride settings is closed throughout: only what the page itself shows is looked at.
   const onPage = <T extends HTMLElement>(selector: string) => [...document.querySelectorAll<T>(selector)].filter((el) => !el.closest("dialog"));
   return { screen, seen, onPage };
+}
+
+/** Drags a slider to `value` and lets go. */
+async function slide(el: HTMLElement, value: string) {
+  await typeIn(el, value);
+  await act(async () => void el.dispatchEvent(new window.Event("pointerup", { bubbles: true }) as unknown as Event));
 }
 
 test("Trailmaxxing's target distance is on the page, and sets the plan's target", async () => {
@@ -80,6 +90,32 @@ test("Cargo shows its electric assist", async () => {
   await click(onPage('input[type="checkbox"]')[0]);
   assert.equal(seen.dials.assist, true);
 });
+
+test("Riding speed is on the page, at the ride type's own until moved, and back there is the ride type's own again", async () => {
+  const { seen, onPage } = await plan("road-bike", startDials("road-bike"), { mph: null });
+  const [slider, ...more] = onPage<HTMLInputElement>('input[type="range"]');
+  assert.equal(more.length, 0);
+  assert.equal(slider.labels?.[0]?.querySelector("span")?.textContent, "Riding speed");
+  assert.equal(slider.value, "16");
+  assert.equal(slider.getAttribute("aria-valuetext"), "16 mph (26 km/h)");
+  await slide(slider, "20");
+  assert.equal(seen.mph, 20);
+  assert.match(onPage(".dial-ends")[0].textContent ?? "", /Ride type's: 16 mph/);
+  await slide(slider, "16");
+  assert.equal(seen.mph, null);
+});
+
+test("Riding speed comes after the ride type's own settings", async () => {
+  const { onPage } = await plan("trailmaxxing", startDials("trailmaxxing"), { mph: null });
+  assert.deepEqual(onPage(".ride-type-settings input").map((el) => (el as HTMLInputElement).type), ["text", "range"]);
+});
+
+for (const preset of ["mass-ride", "bikeshare", "walk", "run"] as const) {
+  test(`no riding speed on ${preset}, which keeps its own pace`, async () => {
+    const { onPage } = await plan(preset, startDials(preset), { mph: null });
+    assert.equal(onPage('[data-dial="speed"]').length, 0);
+  });
+}
 
 for (const [why, preset, props] of [
   ["a ride type with no setting of its own", "default", {}],

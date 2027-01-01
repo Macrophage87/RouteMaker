@@ -2,10 +2,10 @@
  * The rider's own riding speed (the owner, 2026-10-27: "Some people who ride much faster than the defaults
  * would like to be able to override the speed as an advanced feature").
  *
- * One picker in the ride settings, under Hills (the owner: "next to hill speed or max grade"): the ride type's own pace (the default), or a speed on the flat from
- * `SPEED_MIN_MPH` to `SPEED_MAX_MPH`. The route is then timed at it (the API's `cycling_speed_kmh`, core
- * presets.rider_speed): the router's grade model still slows the climbs and the junction waits still count,
- * so the time, the arrival clock and the ride's to-go times all follow. Mass Ride keeps its speed band and a
+ * A slider on Plan's main page (the owner, 2027-01-01) and in the ride settings: the ride type's own pace (the default),
+ * or a speed on the flat from `SPEED_MIN_MPH` to `SPEED_MAX_MPH`. The route is then chosen and timed at it (the API's
+ * `cycling_speed_kmh`, core presets.rider_speed): distance costs a faster rider less time and each stop and turn more, so
+ * the route may have fewer of them, and the time, the arrival clock and the ride's to-go times follow. Mass Ride keeps its speed band and a
  * share bike its own pace; the API ignores the speed there.
  *
  * Kept in this browser, and signed in with the account's settings ("speed", lib/accountSettings.ts), so it
@@ -14,7 +14,7 @@
  */
 import type { Dials } from "./dials.ts";
 import type { PresetId } from "./presets.ts";
-import { KMH_PER_MPH, formatSpeed } from "./format.ts";
+import { KMH_PER_MPH, formatSpeed, formatSpeedOneUnit } from "./format.ts";
 import { browserStore, type KeyValueStore } from "./accessMode.ts";
 import { t } from "./i18n.ts";
 
@@ -69,13 +69,6 @@ export function withSpeed(dials: Dials, mph: number | null): Dials {
   return mph === null ? rest : { ...rest, ridingSpeedKmh: speedKmh(mph) };
 }
 
-/** The picker's choices: "" is the ride type's own, then each whole mph, "16 mph (26 km/h)". */
-export function speedOptions(): (readonly [string, string])[] {
-  const options: (readonly [string, string])[] = [["", t("Ride type's speed")]];
-  for (let mph = SPEED_MIN_MPH; mph <= SPEED_MAX_MPH; mph += 1) options.push([String(mph), formatSpeed(speedKmh(mph))]);
-  return options;
-}
-
 /** The control's state and its change, as App hands it to the ride settings. */
 export interface RidingSpeedControl {
   mph: number | null;
@@ -88,12 +81,23 @@ export function takesRiderSpeed(preset: PresetId): boolean {
 }
 
 /**
- * The Riding speed slider (the owner, 2026-11-21: "Maybe put speed on a slider too"; "Start around 6, there are some
- * very slow cargo bikes"): its left end, one step below SPEED_MIN_MPH, is the ride type's own speed; then each mph to
- * SPEED_MAX_MPH.
+ * The flat pace each ride type plans at, km/h, where it is not 18 (the planner's: core presets.planning_speed_kmh;
+ * tests/test_presets.py holds the two together). With electric assist, where it takes it, `ASSIST_KMH`.
  */
-export const SPEED_OWN_POSITION = SPEED_MIN_MPH - 1;
-export function speedSliderView(mph: number | null): {
+const OWN_KMH: Partial<Record<PresetId, number>> = { "road-bike": 25, ebike: 24, tandem: 21, trailmaxxing: 20, "group-ride": 20, "mountain-goat": 20, gravel: 20, "mountain-bike": 16, cargo: 14 };
+const ASSIST_KMH: Partial<Record<PresetId, number>> = { cargo: 18, "bike-transit": 24 };
+
+/** The ride type's own speed, in whole mph: where the slider starts. */
+export function ownSpeedMph(preset: PresetId, assist: boolean): number {
+  return Math.round(((assist ? ASSIST_KMH[preset] : undefined) ?? OWN_KMH[preset] ?? 18) / KMH_PER_MPH);
+}
+
+/**
+ * The Riding speed slider (the owner, 2026-11-21: "Maybe put speed on a slider too"; "Start around 6, there are some
+ * very slow cargo bikes"), by whole mph. Not set, it stands at the ride type's own speed, which is named under it;
+ * moved back there, it is the ride type's own again.
+ */
+export function speedSliderView(mph: number | null, own: number): {
   min: number;
   max: number;
   step: number;
@@ -103,15 +107,15 @@ export function speedSliderView(mph: number | null): {
   how: string;
 } {
   return {
-    min: SPEED_OWN_POSITION,
+    min: SPEED_MIN_MPH,
     max: SPEED_MAX_MPH,
     step: 1,
-    words: mph === null ? t("Ride type's speed") : formatSpeed(speedKmh(mph)),
-    ends: [t("Ride type's"), "", formatSpeed(speedKmh(SPEED_MAX_MPH))],
+    words: formatSpeed(speedKmh(mph ?? own)),
+    ends: [formatSpeedOneUnit(SPEED_MIN_MPH), `${t("Ride type's")}: ${formatSpeedOneUnit(own)}`, formatSpeedOneUnit(SPEED_MAX_MPH)],
     disabled: false,
     how: SPEED_HINT(),
   };
 }
 
 export const SPEED_LABEL = (): string => t("Riding speed");
-export const SPEED_HINT = (): string => t("Your usual pace on the flat, for ride times and arrival. Hills and junction waits still count. Saved to your account when signed in.");
+export const SPEED_HINT = (): string => t("Your usual pace on the flat. The faster it is, the more time each stop costs, so your route may have fewer. Saved to your account when signed in.");
