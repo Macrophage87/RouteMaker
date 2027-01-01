@@ -172,12 +172,13 @@ remove_slice() {
 	[ -z "$left" ] || { echo "router-limit: still in the slice: $(tr '\n' ' ' <<<"$left")" >&2; return 1; }
 	run_sudo systemctl disable "$SLICE" 2>/dev/null
 	run_sudo systemctl stop "$SLICE"
-	run_sudo rm -f "$unit" && run_sudo systemctl daemon-reload
+	run_sudo rm -f "$unit" "$enabled" && run_sudo systemctl daemon-reload
 }
 # Smaller caps first, the limit last: until every router is out of the slice, its limit stays.
 back_to_own_caps() {
-	run_sudo systemctl disable "$SLICE" || return 1
-	[ ! -L "$enabled" ] && ! in_force || { echo "router-limit: $SLICE is still enabled" >&2; return 1; }
+	# With the unit's file gone (removed by hand, or never written) there is nothing to disable.
+	[ ! -e "$unit" ] || run_sudo systemctl disable "$SLICE" || return 1
+	! in_force || { echo "router-limit: $SLICE is still enabled" >&2; return 1; }
 	remake_routers && remove_slice
 }
 
@@ -191,7 +192,7 @@ on_exit() {
 		if back_to_own_caps; then
 			note "the routers have their own smaller caps again and the slice is gone"
 		else
-			note "could NOT put everything back. The 5 GiB limit still holds, so the host is safe; run: $here/router-limit.sh undo"
+			note "could NOT put everything back; run: $here/router-limit.sh undo"
 		fi
 	fi
 	rm -f "$out"
@@ -294,8 +295,10 @@ cmd_install() {
 }
 
 cmd_undo() {
-	if [ ! -e "$unit" ]; then
-		note "nothing to undo: $unit is not there"
+	local left
+	# The file removed by hand leaves the routers on the larger caps with no limit: that is undone too.
+	if [ ! -e "$unit" ] && left=$(in_slice) && [ -z "$left" ]; then
+		note "nothing to undo: $unit is not there, and no container uses the slice"
 		return 0
 	fi
 	begin undo 5
@@ -303,7 +306,7 @@ cmd_undo() {
 	take_lock
 	ask_sudo
 	sf_test "every router is back on its own smaller cap, and the slice is gone"
-	back_to_own_caps || die "not finished. The 5 GiB limit still holds while a router is in the slice; run undo again"
+	back_to_own_caps || die "not finished; run undo again"
 	sf_pass
 	"$here/warm-routers.sh" --data "$RM_DATA" "${moved[@]}" </dev/null
 	sf_test "the beta works (its local smoke tests)"

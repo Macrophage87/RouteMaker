@@ -12,12 +12,8 @@
 # 5 GiB instead. At 4 GiB, 70 plans in a row all finished in the same test. Sizes: the
 # coordinator's picks, 2027-01-01; 1 GiB with one worker, 2 GiB with two, 3 GiB for the standard.
 #
-# When the eight together reach 5 GiB, the kernel first takes back map file pages, then kills the
-# largest router, which restarts. alert.sh counts those (the slice's own memory.events.local).
-#
-# `cgroup_parent` puts a container's cgroup inside the slice. cpu_shares, oom_score_adj and
-# everything else stay compose.beta.yaml's. scripts/check_beta_compose.py counts the eight as 5 GiB and
-# refuses this file's caps on a router that is not in the slice.
+# Everything else stays compose.beta.yaml's. scripts/check_beta_compose.py counts the eight as 5 GiB
+# and refuses these caps on a router outside the slice.
 x-one-worker: &one-worker
   cgroup_parent: system-rmrouters.slice
   memswap_limit: 1024M

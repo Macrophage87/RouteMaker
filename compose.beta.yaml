@@ -389,8 +389,9 @@ services:
     # core.geocode _nearest) asks /reverse for the nearest few, and 1 capped it to one
     # store (the owner, 2026-10-28, for the Grocery chip). Naming a point still asks for 1.
     # The heap is for today's index (2.06 GB). Measured with it, 2027-01-01, in 800M: 371 MB held
-    # against 494 MB at 896m, the same searches about 15% slower once warm (answers compared, and
-    # the same, at 256m; not compared at 384m). NOT tried with a larger area's index. Raise it in .env, both lines, with no release:
+    # against 494 MB at 896m, and 368 searches answered byte for byte the same, up to 16 at once; with
+    # 8 at once on one processor, half took 20% longer and the slowest twentieth 60%. NOT tried with a
+    # larger area's index. Raise it in .env, both lines, with no release:
     # BETA_PHOTON_HEAP and BETA_PHOTON_MEMORY (docs/BETA-RUNBOOK.md, "Photon's memory margin"); the gate
     # refuses a heap the cap cannot hold.
     command:

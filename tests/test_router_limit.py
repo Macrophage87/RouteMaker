@@ -55,7 +55,7 @@ echo "sudo $*" >> "$T/calls"
 link="$T/units/slices.target.wants/@SLICE@"; g="$T/cg/system.slice/@SLICE@"
 case "$*" in
   "systemctl enable"*) mkdir -p "${link%/*}"; ln -sf ../@SLICE@ "$link" ;;
-  "systemctl disable"*) rm -f "$link" ;;
+  "systemctl disable"*) [ -e "$T/units/@SLICE@" ] || exit 1; rm -f "$link" ;;
   "systemctl start"*) mkdir -p "$g"
     sed -n 's/^MemoryMax=//p' "$T/units/@SLICE@" > "$g/memory.max"
     sed -n 's/^MemorySwapMax=//p' "$T/units/@SLICE@" > "$g/memory.swap.max" ;;
@@ -228,11 +228,22 @@ def test_an_undo_that_cannot_move_the_routers_keeps_the_limit(host: Host) -> Non
     assert host.limit("install").returncode == 0
     (host.tmp / "up-fails").touch()
     done = host.limit("undo")
-    assert done.returncode != 0 and "limit still holds" in done.stderr
+    assert done.returncode != 0 and "not finished" in done.stderr
     assert (host.tmp / "cg" / "system.slice" / SLICE / "memory.max").exists()
     assert (host.tmp / "units" / SLICE).exists()
     (host.tmp / "up-fails").unlink()
     assert host.limit("undo").returncode == 0 and host.as_before()
+
+
+def test_undo_still_works_when_the_slice_file_was_removed_by_hand(host: Host) -> None:
+    """The one way to larger caps with no limit: the alert then says to run undo."""
+    assert host.limit("undo").returncode == 0 and "sudo" not in host.calls()
+    assert host.limit("install").returncode == 0
+    (host.tmp / "units" / SLICE).unlink()
+    (host.tmp / "cg" / "system.slice" / SLICE / "memory.max").write_text("max\n")
+    done = host.limit("undo")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert host.parent() == "" and host.as_before()
 
 
 @pytest.mark.parametrize(

@@ -1816,15 +1816,15 @@ one worker, 2 GiB with two, 3 GiB for the standard router (`compose.beta.routers
 
 - **What it does:** 12 numbered tests. The first eight change nothing: the host and Docker can do this, the budget
   and the smoke tests pass now, there is room for the routers to fill 5 GiB with 400 MiB left, no deploy is running,
-  sudo. Then it adds `/etc/systemd/system/system-rmrouters.slice`, sees the kernel hold the limit, and makes the
+  sudo. A host without cgroup v2 and Docker's systemd driver is refused at test 2. Then it adds `/etc/systemd/system/system-rmrouters.slice`, sees the kernel hold the limit, and makes the
   routers again inside it: each ride type is away for a few seconds, and the first plans after it may be slow. If a
   later test fails it puts everything back. The log is `$RM_STATE/router-limit.log`.
-- **It needs** cgroup v2 and Docker's systemd driver. Anything else is refused at test 2 with the reason.
 - **Is it on?** `scripts/beta/router-limit.sh check` (no sudo). `beta-compose.sh` asks the same each time and uses the
   larger caps only on a yes, so a limit that is removed or changed means the smaller caps at the next `up`.
 - **Undo:** `scripts/beta/router-limit.sh undo`. The routers get their smaller caps first and the limit goes last.
-  Never remove the slice's file by hand while a router is in it: its larger cap would have no shared limit over it.
-- **Reboot:** the slice is there before Docker, and Docker starts the routers in it. Nothing to do.
+  Never remove the slice's file by hand: the larger caps would lose their limit. `undo`
+  puts that right too.
+- **Reboot:** nothing to do.
 - **A rollback to a release before v0.56.0:** the agent's own (`auto-release.sh rollback`) makes the running routers
   again on their own caps, outside the slice, which stays, empty; the next deploy of v0.56.0 or later uses it again. By
   hand, run `undo` first (rollback C).
@@ -2126,7 +2126,8 @@ secret like the webhooks: never in chat, the repo or a command line.
   shows as a bare link. Opening it in a browser (signed in to the beta) works.
 - **Photon's memory margin:** heap 384M + direct buffers 192M + about 192M of other native memory is 768M of the 800M cap
   (v0.56.0; 896M in 1300M before). The 192M is an estimate. Measured 2027-01-01 with the index served then (2.06 GB), not on
-  beta: 371 MB held, against 494 MB before, and the same searches about 15% slower once warm. **An index for a larger
+  beta: 371 MB held, against 494 MB before; the same answers, byte for byte, to 368 searches; with 8 at once on one
+  processor, half took 20% longer (259 ms, not 215) and the slowest twentieth 60% (536 ms, not 333). **An index for a larger
   area has not been tried at this heap.** When a map brings one, check photon after the swap: if its log shows
   `OutOfMemoryError`, it restarts, or searches are slow, put the old size back in `.env`, both lines, then the gate and
   `scripts/beta/beta-compose.sh up -d photon` (the gate refuses a heap its cap cannot hold):
