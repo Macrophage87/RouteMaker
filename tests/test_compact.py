@@ -266,7 +266,8 @@ def test_sites_answer_as_when_every_one_is_read(spots) -> None:
     ]
     found = [restricted_sites.redirect(*p) for p in (*inside, *spots)]
     assert sum(f is not None for f in found) > 20
-    assert found == [restricted_sites.redirect(*p, tuple(sites)) for p in (*inside, *spots)]
+    every = tuple(sites)  # once: a mapped row is made each time it is asked for
+    assert found == [restricted_sites.redirect(*p, every) for p in (*inside, *spots)]
 
 
 def test_the_hill_seek_answers_as_when_every_climb_is_read(spots) -> None:
