@@ -544,7 +544,8 @@ and its summary with no place on it but the route's own name, if it has one, and
 <p id="winter"><strong>Snow and ice.</strong> On a day with possible ice or snow, the route steers round steep
 descents, bridges and riders' reports, and a card before Start says so: <strong>Route adjusted for possible ice or
 snow</strong>, how strongly (very light to strong) and up to three reasons, such as "Snow in the last 24
-hours: 0.4 in". <strong>Full</strong>, <strong>Reduced</strong> (half as strong) or <strong>Off</strong> plans again. On a saved route, a fixed route or an opened GPX file, the card says
+hours: 0.4 in". <strong>Full</strong>, <strong>Reduced</strong> (half as strong) or <strong>Off</strong> plans again. In Plan, a route
+of about 10 miles (16 km) or more asks first. On a saved route, a fixed route, an opened GPX file, or a long route in Plan not adjusted, the card says
 <strong>Possible ice or snow: route not adjusted</strong>, with Off pressed. Full or Reduced plans it again through
 its own points, and Off brings back the route as loaded. Not on a shared group ride or during a ride. </p>
 <p>In Ride,
