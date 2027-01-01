@@ -33,6 +33,11 @@ const BUILT = new Set([
   // A bike rule that starts "None", said on its own.
   "No bikes weekdays 6-9:30 am or 4-7 pm, but on holidays.",
   "No bikes weekdays into town 6-10 am, out 4-7 pm; holidays; some weekends.",
+  "No bikes weekdays 6:30-9:30 am, 3:30-6:30 pm; never the first car.",
+  "No bikes weekdays 7-10 am, 4-7 pm (Blue: in 7-9, out 4-6).",
+  "No bikes weekdays to NYC 6-10 am, 3-8 pm from it; holidays, summer.",
+  "No bikes weekdays to NYC 6-10 am, from it 4-8 pm; some holidays.",
+  "No bikes weekdays to St George 6-9 am, to Tottenville 4-7 pm.",
 ]);
 
 function sources(dir: string): string[] {
