@@ -230,6 +230,10 @@ def test_a_side_path_keeps_its_first_pass_level_beside_a_busy_road(tmp_path) -> 
     assert street_estimates.apply(ways, rated, {}, set(), {}, (), levels) == 2
     beside = {i: level_of(beside_busy_road_step(rated[i], 4.0)) for i in rated}
     assert beside == {1: 1.0, 2: 2.5, 3: 2.0}
+    words = "Path beside a street, estimated by our trained model"
+    row = {"stress_tier": 2, "stress_half": True, "stress_rule": rated[2].rule}
+    assert segment_info.rule_words(rated[2].rule) == words
+    assert segment_info.narrative(row, []) == f"{words}."
 
 
 def test_no_first_pass_file_is_fine_and_a_level_off_the_scale_is_not(tmp_path) -> None:

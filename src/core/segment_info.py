@@ -788,6 +788,8 @@ def _rule_words(rule: str) -> str:
             extra.append("crosses a slip lane")
         tail = ", ".join(extra) if extra else "driveways, turning cars and traffic beside it"
         return f"Path beside a busy road{level}: {tail}"
+    if rule.startswith("trail-class way") and ESTIMATED_RULE in rule:
+        return "Path beside a street, estimated by our trained model"
     if rule.startswith(USE_SIDEPATH_RULE):
         return "Avoid: riders are asked to use the side path"
     if rule.startswith(USE_SIDEPATH_ON_ROAD_RULE):
@@ -2484,7 +2486,7 @@ def narrative(row: dict, facts: list[dict], kind: str | None = None) -> str | No
         reason = words if words.lower().startswith("avoid") else f"Avoid: {words}"
     elif row.get("stress_adjustment_id") is not None:
         reason = why_words(row, kind)
-    elif rule.startswith("trail-class way") and not rule.startswith(BESIDE_BUSY_ROAD_RULE):
+    elif rule.startswith("trail-class way") and ESTIMATED_RULE not in rule:
         reason = "Path away from traffic: no cars"
     elif rule.startswith("mixed traffic") and recorded:
         reason = "Shared lane with cars"

@@ -4888,6 +4888,9 @@ Before the build:
    `.env` stays as it is ("Install the urban areas once, and again whenever the coverage grows").
 3. Transit and bikeshare, ghost bikes, 311 sites, and New York's wilderness (above): each has its
    steps under "When the map grows to a new area".
+4. The trained model's levels for the roads no rater read: put `first-pass-levels.csv.gz` in
+   `DATA_ROOT/reference/` (docs/stress/rating-model.md, "New and changed streets"), and load the raters' own.
+5. In the release that ships with the map, show PAD-US in the app's credits (docs/SOURCES.md).
 
 The build: "A map too large for this PC", with the areas above as `--areas`, and `--rate-areas
 northern-pennsylvania,new-york-city,new-england,upstate-new-york`. Add `--beta --basemap --contours`, and,

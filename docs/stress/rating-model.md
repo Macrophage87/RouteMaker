@@ -81,10 +81,11 @@ gives them when it sets a level (third version of the model):
 **First pass of a new area.** When an area was rated outside the build, put the model's levels for what no rater read in
 `DATA_ROOT/reference/first-pass-levels.csv.gz` (lines of `osm_way,highway,level`) before the inputs are sent. The build
 uses them in place of its own while a way keeps its class, and still says "estimated by our trained model". That pass saw
-local records the build doesn't have, and it covers side paths too. Raters' own levels are loaded as overrides, as always.
+local records the build doesn't have, and it covers side paths too (cycleways and paths, not sidewalks; the nightly raters
+aren't sent them). Raters' own levels are loaded as overrides, as always.
 
-The model learned streets only, so a path, sidewalk, service road or bike lane drawn apart from its road is not
-estimated. Both images carry the model and read it in plain Python (`routemaker.street_model`), about 1.5 ms a street, so
+The build's own model learned streets only, so without that file a path, sidewalk, service road or bike lane drawn apart
+from its road is not estimated. Both images carry the model and read it in plain Python (`routemaker.street_model`), about 1.5 ms a street, so
 a build of an area with a million unrated streets would take about 25 minutes more.
 
 ## Improve it after each map build

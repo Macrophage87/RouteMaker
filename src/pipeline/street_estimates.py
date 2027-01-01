@@ -50,12 +50,14 @@ def load_first_pass(path: Path) -> dict[int, tuple[str, float]]:
     if not path.exists():
         return {}
     found = {}
+    shared: dict[tuple[str, float], tuple[str, float]] = {}  # one tuple a pair, not a way
     with gzip.open(path, "rt", newline="") as lines:
         for row in csv.DictReader(lines):
             level = float(row["level"])
             if level not in street_model.LEVELS:
                 raise ValueError(f"{path.name}: way {row['osm_way']} has level {row['level']}")
-            found[int(row["osm_way"])] = (row["highway"], level)
+            pair = (row["highway"], level)
+            found[int(row["osm_way"])] = shared.setdefault(pair, pair)
     return found
 
 

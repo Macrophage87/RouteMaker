@@ -822,9 +822,7 @@ class ReferenceData:
                 )
             ),
             agency_signal_list=agency_signals.load(directory / agency_signals.FILE_NAME),
-            first_pass=street_estimates.load_first_pass(
-                directory / street_estimates.FIRST_PASS
-            ),
+            first_pass=street_estimates.load_first_pass(directory / street_estimates.FIRST_PASS),
             setting_by_way=(
                 setting_by_way
                 if setting_by_way is not None
