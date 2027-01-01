@@ -1701,6 +1701,39 @@ button.secondary {
   min-width: 0;
 }
 
+/* The ride type's own settings, on the page under its button (DialsPanel.tsx RideTypeSettings). */
+.dials.ride-type-settings {
+  padding: 4px 14px 0;
+}
+
+.dials.ride-type-settings .dial {
+  margin: 6px 0 0;
+}
+
+.dials.ride-type-settings .dial-head > input[type="text"] {
+  flex: none;
+  width: 6.5em;
+  min-height: 44px;
+}
+
+.dials.ride-type-settings .setting-row {
+  margin: 6px 0 0;
+}
+
+/* The (i) stays beside the picker on the narrowest phone; the picker gives way. */
+.dials.ride-type-settings .setting-line {
+  flex-wrap: nowrap;
+}
+
+.dials.ride-type-settings .select-setting select {
+  flex: 1;
+  min-width: 0;
+}
+
+.dials.ride-type-settings .mtb-preferred-said {
+  margin: 0;
+}
+
 .ride-type-change {
   color: var(--accent);
   font-weight: 700;
@@ -10520,6 +10553,14 @@ summary.closure-notices-heading {
 }
 .place-card p {
   margin: 4px 0 0;
+}
+/* The other ferries at the same spot (app/FerriesOverlay.ts): one to a row, each a 44 px target. */
+.place-card-also button {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 4px;
+  text-align: start;
 }
 /* A stop's card (lib/stopCard.ts): its Route here or Add as stop, and the website, each a 44 px target. */
 .place-card-actions {

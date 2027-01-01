@@ -866,7 +866,8 @@ credit required.
   United States, such as Canada, Cuba and the Bahamas.
 
 The ferry crossings (`frontend/src/amenity-data/ferries.json`, by `scripts/build_ferries.py`) are
-OpenStreetMap's, read 2026-12-27, ODbL.
+OpenStreetMap's, read 2027-01-01, ODbL. Operators' websites OpenStreetMap lacks are listed by hand in
+that script.
 
 ## Pennsylvania's sidewalk law (75 Pa.C.S. 3508 and 102)
 
