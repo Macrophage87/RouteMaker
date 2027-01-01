@@ -2599,9 +2599,10 @@ def segment_info(lat: float, lon: float, trail: bool = False) -> dict:
     row = nearest_row(lat, lon, trail)
     if row is None:
         return {"found": False, "title": "No road here", "summary": [], "sections": []}
-    from . import stress_edits
+    from . import cards_es, stress_edits
 
     row["reviewer_surface"] = stress_edits.surface_of(int(row["osm_way_id"]))
     row["stress_pending"] = stress_edits.routing_pending(int(row["osm_way_id"]))
     router = router_facts(float(row["on_lat"]), float(row["on_lon"]), int(row["osm_way_id"]))
-    return describe(row, router)
+    # Made in English, then worded for a Spanish reader (`cards_es`); a rater's note stays.
+    return cards_es.road_card(describe(row, router), noted=override_note(row) is not None)

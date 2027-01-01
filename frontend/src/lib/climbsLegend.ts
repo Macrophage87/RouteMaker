@@ -10,7 +10,7 @@
  */
 import { Bullets } from "./bullets.ts";
 import { createElement as h, useSyncExternalStore, type ReactElement } from "react";
-import { t } from "./i18n.ts";
+import { t, tEs } from "./i18n.ts";
 import { formatDistance } from "./format.ts";
 import {
   CLIMB_CAUTION,
@@ -36,23 +36,20 @@ import {
 export const CLIMBS_LABEL = t("Climbs");
 /** Read on every focus, so kept under 150 characters. */
 export const CLIMBS_HINT = t("Zoom in for smaller climbs. Changes no route.");
-export const CLIMBS_LOADING = "Loading climbs…";
-export const CLIMBS_UNAVAILABLE = "Climbs are unavailable for now. The map and your route are not affected.";
-export const CLIMBS_EMPTY = "No climbs on this map yet.";
+export const CLIMBS_LOADING = tEs("Loading climbs…");
+export const CLIMBS_UNAVAILABLE = tEs("Climbs are unavailable for now. The map and your route are not affected.");
+export const CLIMBS_EMPTY = tEs("No climbs on this map yet.");
 export const CLIMBS_HELP =
-  `A climb is at least ${formatDistance(500)} long, at 1% or more on average. ` +
-  "Category: meters long times average grade in percent (Garmin's scale). 5: over 4,000. 4: over 8,000. " +
-  "3: over 16,000. 2: over 32,000. 1: over 64,000. HC (hors catégorie): over 80,000. " +
-  "Short dips count as part of a climb. Your choice is kept on this device.";
-export const CLIMBS_ALONG_HEADING = "Climbs on your route";
-export const CLIMBS_ALONG_NONE = "Your route rides none of the climbs on the map.";
-export const CLIMBS_ALONG_NO_ROUTE = "Plan a route to list the climbs it rides.";
+  tEs("A climb is at least {distance} long, at 1% or more on average. Category: meters long times average grade in percent (Garmin's scale). 5: over 4,000. 4: over 8,000. 3: over 16,000. 2: over 32,000. 1: over 64,000. HC (hors catégorie): over 80,000. Short dips count as part of a climb. Your choice is kept on this device.", { distance: formatDistance(500) });
+export const CLIMBS_ALONG_HEADING = tEs("Climbs on your route");
+export const CLIMBS_ALONG_NONE = tEs("Your route rides none of the climbs on the map.");
+export const CLIMBS_ALONG_NO_ROUTE = tEs("Plan a route to list the climbs it rides.");
 
 /** The legend's shape rows, in order of steepness. */
 export const CLIMB_LEGEND: ReadonlyArray<{ shape: ClimbShape; label: string }> = [
-  { shape: "circle", label: "Gentle" },
-  { shape: "square", label: "Moderate" },
-  { shape: "diamond", label: "Steep" },
+  { shape: "circle", label: tEs("Gentle") },
+  { shape: "square", label: tEs("Moderate") },
+  { shape: "diamond", label: tEs("Steep") },
 ];
 
 /** The legend's swatch: the map's own shape, as an SVG of its inked pixels, with a sample number. */
@@ -82,12 +79,12 @@ export function ClimbSwatch({ shape, number = "4", surface = "road" }: { shape: 
 export function ClimbsLegend(): ReactElement {
   return h(
     "ul",
-    { className: "legend climbs-legend", "aria-label": "Climbs legend" },
+    { className: "legend climbs-legend", "aria-label": tEs("Climbs legend") },
     h(
       "li",
       { key: "number" },
       h(ClimbSwatch, { shape: "circle", number: "3" }),
-      h("span", { className: "stress-label" }, "Number: category, 5 (smallest) to 1, then HC (biggest). Shape: steepness"),
+      h("span", { className: "stress-label" }, tEs("Number: category, 5 (smallest) to 1, then HC (biggest). Shape: steepness")),
     ),
     ...CLIMB_LEGEND.map(({ shape, label }) =>
       h("li", { key: shape }, h(ClimbSwatch, { shape }), h("span", { className: "stress-label" }, `${label}: ${SHAPE_WORDS[shape]}`)),
@@ -100,17 +97,17 @@ export function ClimbsLegend(): ReactElement {
         { width: 24, height: 12, "aria-hidden": "true", className: "climb-swatch", viewBox: "0 0 24 12" },
         h("line", { x1: 1, y1: 6, x2: 23, y2: 6, stroke: CLIMB_COLOUR, strokeWidth: 4, strokeDasharray: "4 4" }),
       ),
-      h("span", { className: "stress-label" }, `Dashed line, from zoom ${CLIMBS_LINE_MIN_ZOOM}: the climb, start to top`),
+      h("span", { className: "stress-label" }, tEs("Dashed line, from zoom {zoom}: the climb, start to top", { zoom: CLIMBS_LINE_MIN_ZOOM })),
     ),
     // The colour is what most of the climb is ridden on (the owner, 2026-10-19), said in words here.
     ...CLIMB_SURFACES.map(({ surface, label }) =>
-      h("li", { key: `surface-${surface}` }, h(ClimbSwatch, { shape: "square", surface }), h("span", { className: "stress-label" }, `Color: ${label}`)),
+      h("li", { key: `surface-${surface}` }, h(ClimbSwatch, { shape: "square", surface }), h("span", { className: "stress-label" }, tEs("Color: {surface}", { surface: label }))),
     ),
   );
 }
 
-export const CLIMBS_HIDE_BUSY_LABEL = "Hide climbs on busy roads";
-export const CLIMBS_HIDE_BUSY_HINT = "Climbs mostly on LTS 3 or higher roads.";
+export const CLIMBS_HIDE_BUSY_LABEL = tEs("Hide climbs on busy roads");
+export const CLIMBS_HIDE_BUSY_HINT = tEs("Climbs mostly on LTS 3 or higher roads.");
 
 /** "Hide climbs on busy roads", for a render to follow (lib/climbs.ts hideBusyClimbs). */
 export function useHideBusyClimbs(): boolean {
@@ -219,16 +216,16 @@ export function ClimbsSwitch({ on, onChange }: { on: boolean; onChange: (on: boo
   );
 }
 
-export const CLIMBS_FROM_LABEL = "Show climbs from";
+export const CLIMBS_FROM_LABEL = tEs("Show climbs from");
 
 /** "Show climbs from"'s choices, easiest first; HC spelled out, as a screen reader would say "H C". */
 export const CLIMBS_FROM_OPTIONS: ReadonlyArray<{ value: ClimbCategory; text: string }> = [
-  { value: "5", text: "All (Category 5 and up)" },
-  { value: "4", text: "Category 4 and up" },
-  { value: "3", text: "Category 3 and up" },
-  { value: "2", text: "Category 2 and up" },
-  { value: "1", text: "Category 1 and up" },
-  { value: "HC", text: "Hors catégorie (HC) only" },
+  { value: "5", text: tEs("All (Category 5 and up)") },
+  { value: "4", text: tEs("Category 4 and up") },
+  { value: "3", text: tEs("Category 3 and up") },
+  { value: "2", text: tEs("Category 2 and up") },
+  { value: "1", text: tEs("Category 1 and up") },
+  { value: "HC", text: tEs("Hors catégorie (HC) only") },
 ];
 
 /**

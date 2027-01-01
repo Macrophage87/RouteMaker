@@ -9886,6 +9886,25 @@ def _easy_asked(preset_name: str, dials: Dials) -> int:
     return easy_mtb.max_level_of(dials.mtb_level) if asked else 0
 
 
+def calm_pricing(
+    exposure, stress: int, target: bool, variant: str, quiet_cost_s: float
+) -> calm.Pricing:
+    """The calm-mile prices at a ride's settings, for its profile and its (i) graphs."""
+    from . import refine
+
+    return calm.Pricing(
+        use_roads=presets.use_roads_for(stress),
+        rate=presets.calm_rate_for(stress),
+        weights=(exposure.lts3, exposure.lts4, exposure.avoid),
+        maxcalm=presets.maxcalm_for(stress),
+        target=target,
+        no_trail=variant == Variant.NO_TRAIL.value,
+        quiet_cost_s=quiet_cost_s,
+        junction_weight=refine.intersection_weight(stress),
+        lts45_extra=not exposure.lts4_as_avoid,
+    )
+
+
 def ride_variant(preset_name: str, dials: Dials) -> str:
     """The graph a ride's route is first asked on, from the ride type and the rider's choices
     (`presets.variant_for_ride`: the ride time, assist, trails off, Easy MTB trails, "End
@@ -13114,16 +13133,8 @@ def _plan(
             majors_complete,
             None
             if mass_ride
-            else lambda: calm.Pricing(
-                use_roads=presets.use_roads_for(stress_dial),
-                rate=presets.calm_rate_for(stress_dial),
-                weights=(exposure.lts3, exposure.lts4, exposure.avoid),
-                maxcalm=maxcalm,
-                target=target_m is not None,
-                no_trail=variant == Variant.NO_TRAIL.value,
-                quiet_cost_s=refine_context.quiet_cost,
-                junction_weight=refine.intersection_weight(stress_dial),
-                lts45_extra=not exposure.lts4_as_avoid,
+            else lambda: calm_pricing(
+                exposure, stress_dial, target_m is not None, variant, refine_context.quiet_cost
             ),
             events,
             None if mass_ride else _calm_pieces(leg_runs, pieces, classes),

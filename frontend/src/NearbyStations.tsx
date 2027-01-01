@@ -27,7 +27,7 @@ import {
   type Pins,
   type StationAction,
 } from "./lib/stations.ts";
-import { t } from "./lib/i18n.ts";
+import { t, tEs } from "./lib/i18n.ts";
 
 type State =
   | { kind: "loading" }
@@ -72,7 +72,7 @@ function StationList({
   const stations = state.kind === "ready" ? state.answer.stations : [];
   const status =
     state.kind === "loading"
-      ? "Looking for nearby stations."
+      ? tEs("Looking for nearby stations.")
       : state.kind === "error"
         ? state.message
         : stations.length === 0
@@ -123,7 +123,7 @@ function StationList({
       )}
       {state.kind !== "loading" && (
         <button type="button" className="secondary station-refresh" onClick={() => setReload((n) => n + 1)}>
-          {state.kind === "error" ? "Try again" : "Refresh the list"}
+          {state.kind === "error" ? tEs("Try again") : tEs("Refresh the list")}
         </button>
       )}
     </section>

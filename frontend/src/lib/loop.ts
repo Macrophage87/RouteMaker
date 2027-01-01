@@ -10,7 +10,7 @@ import { runs, twoPointsOnly, type PresetId } from "./presets.ts";
 import { RUN_TARGET_MAX_M, fitTarget } from "./dials.ts";
 import { formatDistance } from "./format.ts";
 import { haversineM, type LonLat } from "./geo.ts";
-import { t } from "./i18n.ts";
+import { t, tEs } from "./i18n.ts";
 
 /** A ride ends where it starts within this (metres): `core.routing.LOOP_SAME_M`, held equal by tests/test_plan_constants.py. */
 export const LOOP_SAME_M = 50;
@@ -169,10 +169,10 @@ export function loopNoteShort(route: Pick<RouteResponse, "loop">): string | null
   const loop = route.loop;
   if (!loop || loop.same_way) return null;
   if (loop.fallback === "out_and_back") return t("Loop returns the same way: no other fit.");
-  // Fewer words, wrapped rather than cut off (the owner, 2026-12-15); the whole sentence stays in Details. English, as loopNote is.
-  if (loop.fallback) return "Usual way back: the search ran out of time.";
+  // Fewer words, wrapped rather than cut off (the owner, 2026-12-15); the whole sentence stays in Details.
+  if (loop.fallback) return tEs("Usual way back: the search ran out of time.");
   if (loop.overlap_pct == null || loop.shared_m == null || loop.shared_m <= 0) return null;
-  return `${Math.round(loop.overlap_pct)}% of the way back, ${formatDistance(loop.shared_m)}, repeats the way out.`;
+  return tEs("{percent}% of the way back, {distance}, repeats the way out.", { percent: Math.round(loop.overlap_pct), distance: formatDistance(loop.shared_m) });
 }
 
 /** Whether a loop's repeated stretch rounds to 0% of the way back (Plan leaves that line out). */
@@ -188,12 +188,12 @@ export function loopNote(route: Pick<RouteResponse, "loop">): string | null {
   // Out and back on purpose (2026-11-13): no way back was looked for, so nothing is said of one.
   if (loop.same_way) return null;
   if (loop.fallback === "out_and_back") {
-    return "There is no other way back that fits, so this loop returns the way it went out.";
+    return tEs("There is no other way back that fits, so this loop returns the way it went out.");
   }
-  if (loop.fallback) return "This loop could not look for another way back in time, so the way back is the usual route for this ride type.";
+  if (loop.fallback) return tEs("This loop could not look for another way back in time, so the way back is the usual route for this ride type.");
   if (loop.overlap_pct == null || loop.shared_m == null) return null;
-  if (loop.shared_m <= 0) return "The way back shares no road with the way out.";
-  return `${Math.round(loop.overlap_pct)}% of the way back, ${formatDistance(loop.shared_m)}, is on roads the way out used.`;
+  if (loop.shared_m <= 0) return tEs("The way back shares no road with the way out.");
+  return tEs("{percent}% of the way back, {distance}, is on roads the way out used.", { percent: Math.round(loop.overlap_pct), distance: formatDistance(loop.shared_m) });
 }
 
 /**

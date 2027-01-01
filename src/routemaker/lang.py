@@ -20,6 +20,7 @@ from functools import cache
 
 from routemaker import unnamed
 from routemaker.lang_es import ES
+from routemaker.lang_es_plan import ES_PLAN
 
 # DC's languages (the owner, 2026-10-28, the city's Language ID poster), as the app names them
 # (frontend/src/lib/i18n.ts LANGUAGES): Spanish in the whole app, the rest in Go and Ride. Mandarin
@@ -75,6 +76,17 @@ def t(english: str, **places: object) -> str:
     """A phrase in the language in force, from its English, its {places} filled after the
     lookup so a translation can put them where its grammar wants them."""
     text = catalog(language()).get(english, english)
+    if not places:
+        return text
+    return _PLACE.sub(lambda m: str(places[m[1]]) if m[1] in places else m[0], text)
+
+
+def es(english: str, **places: object) -> str:
+    """A phrase in English and Spanish only (Plan's and the cards' words, the owner,
+    2026-12-31): Spanish while Spanish is in force, English for every other language."""
+    text = english
+    if language() == "es":
+        text = ES_PLAN.get(english) or ES.get(english, english)
     if not places:
         return text
     return _PLACE.sub(lambda m: str(places[m[1]]) if m[1] in places else m[0], text)

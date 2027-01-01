@@ -10,6 +10,7 @@
  * One small store with listeners, so the two pickers and the settings sync see the same list without
  * passing it through the app.
  */
+import { tEs } from "./i18n.ts";
 import { createElement as h, useSyncExternalStore, type ReactElement } from "react";
 import { ICON_PATHS } from "./iconPaths.ts";
 import { presetSaid, resolveRide, type RideId } from "./presets.ts";
@@ -109,7 +110,7 @@ export function useFavoriteRides(): RideId[] {
 
 /** The star's spoken name: "Favorite Cargo"; pressed when it is one. */
 export function favoriteLabel(id: RideId): string {
-  return `Favorite ${presetSaid(id)}`;
+  return tEs("Favorite {ride}", { ride: presetSaid(id) });
 }
 
 /** What a picker's DOM offers the refocus: enough for a test to stand in for it. */

@@ -1685,7 +1685,17 @@ button.secondary {
   font-weight: 400;
 }
 
+/* The ride type's picture (rideTypeArt.css), or its room while it loads. */
+.ride-type-current .ride-art,
+.ride-type-art-room {
+  --ride-art: 44px;
+  flex: none;
+  height: 44px;
+  min-width: 62px;
+}
+
 .ride-type-text {
+  flex: 1;
   display: grid;
   gap: 2px;
   min-width: 0;

@@ -111,6 +111,7 @@ import math
 from dataclasses import dataclass
 from typing import Protocol
 
+from routemaker import lang
 from routemaker.geo import Point, haversine
 from routemaker.lang import t
 
@@ -309,7 +310,9 @@ def on_the_way(extra_m: float) -> bool:
 
 def way_words(extra_m: float) -> str:
     """ "on your way", or "adds 0.2 mi (0.3 km) of riding": the reason, in words."""
-    return "on your way" if on_the_way(extra_m) else f"adds {miles(extra_m)} of riding"
+    if on_the_way(extra_m):
+        return lang.es("on your way")
+    return lang.es("adds {distance} of riding", distance=miles(extra_m))
 
 
 def _can_start(pick: Pick, bike: str, snapshot: gbfs.Snapshot, party: int = 1) -> bool:
@@ -414,8 +417,8 @@ def docks_between(
     return pickup, dropoff
 
 
-# Why a dock cannot start or end a ride: in English in a note on the plan, and worded in the
-# rider's language (t) when the dock the rider chose is refused (tests/test_lang.py built_keys).
+# Why a dock cannot start or end a ride: worded in a note on the plan (lang.es), and in every
+# language (t) when the dock the rider chose is refused (tests/test_lang.py built_keys).
 STALE_WORDS = "has not reported in over 30 minutes, so its count cannot be trusted"
 NO_READING_WORDS = "has no availability reading"
 NOT_IN_SERVICE_WORDS = "is not in service"
@@ -512,11 +515,14 @@ def start_candidates(
                 break
     for distance, pick in passed[:2]:
         notes.append(
-            f"The nearest dock, {pick.name}, {miles(distance)} away, "
-            f"{_why_not_start(pick, bike)}; the plan uses a farther one."
-            if pick is passed[0][1]
-            else f"The next dock, {pick.name}, {miles(distance)} away, "
-            f"{_why_not_start(pick, bike)}."
+            lang.es(
+                "The nearest dock, {place}, {distance} away, {why}; the plan uses a farther one."
+                if pick is passed[0][1]
+                else "The next dock, {place}, {distance} away, {why}.",
+                place=pick.name,
+                distance=miles(distance),
+                why=lang.es(_why_not_start(pick, bike)),
+            )
         )
     free: list[tuple[float, Pick]] = []
     # A free e-bike is one bike: a party starts at a dock.
@@ -535,7 +541,10 @@ def start_candidates(
                 continue
             found = snapshot.free_bikes[index]
             free.append(
-                (distance, Pick("free_bike", "an e-bike outside a dock", found.lon, found.lat))
+                (
+                    distance,
+                    Pick("free_bike", lang.es("an e-bike outside a dock"), found.lon, found.lat),
+                )
             )
             if len(free) == START_FREE_BIKES:
                 break
@@ -570,10 +579,15 @@ def end_candidates(
                 break
     for distance, pick in passed[:2]:
         notes.append(
-            f"The dock nearest your destination, {pick.name}, {miles(distance)} away, "
-            f"{_why_not_end(pick)}; the plan ends at a farther one."
-            if pick is passed[0][1]
-            else f"The next dock, {pick.name}, {miles(distance)} away, {_why_not_end(pick)}."
+            lang.es(
+                "The dock nearest your destination, {place}, {distance} away, {why}; the plan ends"
+                " at a farther one."
+                if pick is passed[0][1]
+                else "The next dock, {place}, {distance} away, {why}.",
+                place=pick.name,
+                distance=miles(distance),
+                why=lang.es(_why_not_end(pick)),
+            )
         )
     return picks, nearest
 
@@ -884,10 +898,10 @@ def pricing_note(snapshot: gbfs.Snapshot, bike: str) -> str | None:
     if bike != presets.BIKE_EBIKE or not snapshot.pricing:
         return None
     parts = [p.description or f"{p.name}: {p.price} {p.currency}" for p in snapshot.pricing]
-    return (
-        "Operator's price information: "
-        + " ".join(parts)
-        + " This is shown from the operator's data, not as a quote."
+    return lang.es(
+        "Operator's price information: {prices} This is shown from the operator's data, not as a"
+        " quote.",
+        prices=" ".join(parts),
     )
 
 
@@ -1006,10 +1020,10 @@ def _end_step(
 
 
 def _bikes_words(ebike: bool, party: int) -> str:
-    """ "an e-bike", or "4 classic bikes" for a party of four (a plan's English notes)."""
+    """ "an e-bike", or "4 classic bikes" for a party of four."""
     if party <= 1:
-        return "an e-bike" if ebike else "a classic bike"
-    return f"{party} e-bikes" if ebike else f"{party} classic bikes"
+        return lang.es("an e-bike" if ebike else "a classic bike")
+    return lang.es("{n} e-bikes" if ebike else "{n} classic bikes", n=party)
 
 
 def plan(
@@ -1201,7 +1215,7 @@ def plan(
                 )
             )
     elif use_outside:
-        finishes.append((Pick("outside_dock", "your destination", dest[0], dest[1]), None))
+        finishes.append((Pick("outside_dock", lang.es("your destination"), dest[0], dest[1]), None))
     else:
         for pick, future in zip(end_picks, end_walks, strict=True):
             leg = future.result()
@@ -1267,15 +1281,17 @@ def plan(
         and start.station_id != nearest_start[1].station_id
     ):
         near_d, near_pick = nearest_start
-        lead = (
-            f"The nearest dock with {_bikes_words(ebike, party)}, "
-            f"{near_pick.name}, is closer, {miles(near_d)} away"
+        lead = lang.es(
+            "The nearest dock with {bikes}, {place}, is closer, {distance} away",
+            bikes=_bikes_words(ebike, party),
+            place=near_pick.name,
+            distance=miles(near_d),
         )
         notes.append(
             _passed_words(
                 lead,
                 extra_riding_m(near_pick.point, origin, dest),
-                "starts at",
+                True,
                 start,
                 start_extra,
                 _why_passed(start is quickest[2], start, near_pick, bike, True, party),
@@ -1284,26 +1300,28 @@ def plan(
     if start.kind == "free_bike":
         nearest_dock = nearest_start[0] if nearest_start else None
         notes.append(
-            "The plan starts at an e-bike parked outside a dock, near you"
-            + (
-                f", rather than the nearest dock with one, {miles(nearest_dock)} away: "
-                "the walk plus the ride is quicker."
-                if nearest_dock is not None
-                else "."
+            lang.es("The plan starts at an e-bike parked outside a dock, near you.")
+            if nearest_dock is None
+            else lang.es(
+                "The plan starts at an e-bike parked outside a dock, near you, rather than the"
+                " nearest dock with one, {distance} away: the walk plus the ride is quicker.",
+                distance=miles(nearest_dock),
             )
         )
     if not use_outside and nearest_end is not None and end.station_id != nearest_end[1].station_id:
         near_d, near_pick = nearest_end
-        slots = "a free slot" if party <= 1 else f"{party} free slots"
-        lead = (
-            f"The dock nearest your destination with {slots}, {near_pick.name}, is closer, "
-            f"{miles(near_d)} away"
+        slots = lang.es("a free slot") if party <= 1 else lang.es("{n} free slots", n=party)
+        lead = lang.es(
+            "The dock nearest your destination with {slots}, {place}, is closer, {distance} away",
+            slots=slots,
+            place=near_pick.name,
+            distance=miles(near_d),
         )
         notes.append(
             _passed_words(
                 lead,
                 extra_riding_m(near_pick.point, dest, origin),
-                "ends at",
+                False,
                 end,
                 end_extra,
                 _why_passed(end is quickest[5], end, near_pick, bike, False, party),
@@ -1317,7 +1335,7 @@ def plan(
         if use_outside:
             others = _dock_finishes(dest, origin, snapshot, services, party)
         else:
-            others = [(Pick("outside_dock", "your destination", dest[0], dest[1]), None)]
+            others = [(Pick("outside_dock", lang.es("your destination"), dest[0], dest[1]), None)]
         other = _other_ending(starts, others, origin, dest, speed_kmh, bike, snapshot)
         if other is not None:
             options.append({**other, "rank": len(options) + 1, "chosen": False})
@@ -1338,13 +1356,17 @@ def plan(
         notes.append(no_counts_said(snapshot.system))
     elif snapshot.status is None:
         notes.append(
-            "The operator's availability data could not be read, so whether a dock has a bike "
-            "or a free slot is unknown; docks were chosen by distance alone."
+            lang.es(
+                "The operator's availability data could not be read, so whether a dock has a bike "
+                "or a free slot is unknown; docks were chosen by distance alone."
+            )
         )
     if snapshot.stale:
         notes.append(
-            "The operator's feeds did not answer just now; availability is from a minute or two "
-            "ago and may have changed."
+            lang.es(
+                "The operator's feeds did not answer just now; availability is from a minute or "
+                "two ago and may have changed."
+            )
         )
     kinds.update(dict.fromkeys(notes[said:], "counts"))
     if (
@@ -1352,17 +1374,23 @@ def plan(
         and snapshot.free_bikes is None
         and "free_bike_status" not in snapshot.unlisted
     ):
-        notes.append("Free-floating e-bikes could not be checked, so only docks were considered.")
+        notes.append(
+            lang.es("Free-floating e-bikes could not be checked, so only docks were considered.")
+        )
     said = len(notes)
     for alert in (snapshot.alerts or [])[:2]:
-        notes.append(f"The operator reports: {alert}")
+        notes.append(lang.es("The operator reports: {alert}", alert=alert))
     kinds.update(dict.fromkeys(notes[said:], "operator"))
     said = len(notes)
     for leg, label in ((walk_start, "start"), (walk_end, "destination")):
         if leg is not None and leg.distance_m > LONG_WALK_M:
             notes.append(
-                f"The walk {'from the start' if label == 'start' else 'to the destination'} is "
-                f"long, {miles(leg.distance_m)}."
+                lang.es(
+                    "The walk from the start is long, {distance}."
+                    if label == "start"
+                    else "The walk to the destination is long, {distance}.",
+                    distance=miles(leg.distance_m),
+                )
             )
     kinds.update(dict.fromkeys(notes[said:], "long_walk"))
 
@@ -1397,7 +1425,7 @@ def plan(
                 ),
             }
         )
-    title = "Rebalance Ride" if rebalance else "Bikeshare"
+    title = lang.es("Rebalance Ride" if rebalance else "Bikeshare")
     kind_said = t("e-bike") if bike == presets.BIKE_EBIKE else t("classic bike")
     about = t("about {time} in all", time=minutes(total_s))
     summary = f"{title}, {kind_said}: {about}. " + " ".join(step["text"] for step in steps)
@@ -1413,12 +1441,19 @@ def plan(
             "fee_text": None,
             "walk_m": None if use_outside else round(walk_end.distance_m, 1) if walk_end else None,
             "text": (
-                f"End at the dock at {end.name}, then walk {miles(walk_end.distance_m)} to your "
-                "destination."
+                lang.es(
+                    "End at the dock at {place}, then walk {distance} to your destination.",
+                    place=end.name,
+                    distance=miles(walk_end.distance_m),
+                )
                 if not use_outside and walk_end
-                else f"End at a dock that needs bikes, chosen at {start.name}; for now {end.name}."
+                else lang.es(
+                    "End at a dock that needs bikes, chosen at {start}; for now {place}.",
+                    start=start.name,
+                    place=end.name,
+                )
                 if rebalance
-                else "End at the nearest dock with a free slot."
+                else lang.es("End at the nearest dock with a free slot.")
             ),
         }
     ]
@@ -1464,7 +1499,7 @@ def plan(
         "start": _stop_out(start, bike, snapshot),
         "end": _stop_out(end, bike, snapshot),
         "walk_start": _walk_out(walk_start, start.name),
-        "walk_end": _walk_out(walk_end, "your destination"),
+        "walk_end": _walk_out(walk_end, lang.es("your destination")),
         "ride_m": round(ride_m, 1),
         "ride_s": round(ride_s, 1),
         "walk_m": round(walk_m, 1),
@@ -1517,22 +1552,38 @@ def _why_passed(
     """Why `chosen` is used rather than `near`, the nearer dock: `quickest`, it is in the
     quickest pair; else it was taken for what it has to spare (`best_pair`)."""
     if quickest:
-        return "the walk plus the ride is quicker"
+        return lang.es("the walk plus the ride is quicker")
     if spare(chosen, bike, starting, party) > spare(near, bike, starting, party):
-        what = "bikes" if starting else "free slots"
-        return f"it has more {what} to spare and is about as quick"
-    return "the walk plus the ride is about as quick"
+        return lang.es(
+            "it has more bikes to spare and is about as quick"
+            if starting
+            else "it has more free slots to spare and is about as quick"
+        )
+    return lang.es("the walk plus the ride is about as quick")
 
 
 def _passed_words(
-    lead: str, near_extra: float, verb: str, chosen: Pick, chosen_extra: float, why: str
+    lead: str, near_extra: float, starting: bool, chosen: Pick, chosen_extra: float, why: str
 ) -> str:
     """The note for a nearer dock passed over: why the chosen one is used instead."""
     if on_the_way(near_extra):
-        return f"{lead} in a straight line; this plan {verb} {chosen.name} because {why}."
-    return (
-        f"{lead}, but {way_words(near_extra)}; this plan {verb} {chosen.name}, "
-        f"{way_words(chosen_extra)}, because {why}."
+        return lang.es(
+            "{lead} in a straight line; this plan starts at {place} because {why}."
+            if starting
+            else "{lead} in a straight line; this plan ends at {place} because {why}.",
+            lead=lead,
+            place=chosen.name,
+            why=why,
+        )
+    return lang.es(
+        "{lead}, but {near}; this plan starts at {place}, {way}, because {why}."
+        if starting
+        else "{lead}, but {near}; this plan ends at {place}, {way}, because {why}.",
+        lead=lead,
+        near=way_words(near_extra),
+        place=chosen.name,
+        way=way_words(chosen_extra),
+        why=why,
     )
 
 
@@ -1550,20 +1601,30 @@ def _option_text(option: dict) -> str:
     """One option in plain words, US units first, for the button and a screen reader."""
     pickup, dropoff = option["pickup"], option["dropoff"]
     if pickup["kind"] == "free_bike":
-        first = f"Pick up an e-bike outside a dock, {miles(pickup['walk_m'])} walk"
+        first = lang.es(
+            "Pick up an e-bike outside a dock, {distance} walk", distance=miles(pickup["walk_m"])
+        )
     else:
-        first = f"Pick up at {pickup['name']}, {miles(pickup['walk_m'])} walk"
+        first = lang.es(
+            "Pick up at {place}, {distance} walk",
+            place=pickup["name"],
+            distance=miles(pickup["walk_m"]),
+        )
     # A Rebalance Ride has no destination to be on the way to, nor a walk after the ride.
     first += f", {pickup['way_text']}." if pickup.get("way_text") else "."
     if dropoff["kind"] == "outside_dock":
-        second = "Leave the e-bike at your destination, outside a dock, for an extra fee."
+        second = lang.es("Leave the e-bike at your destination, outside a dock, for an extra fee.")
     elif not dropoff.get("way_text"):
-        second = f"Return at {dropoff['name']}."
+        second = lang.es("Return at {place}.", place=dropoff["name"])
     else:
-        second = (
-            f"Return at {dropoff['name']}, {miles(dropoff['walk_m'])} walk, {dropoff['way_text']}."
+        second = lang.es(
+            "Return at {place}, {distance} walk, {way}.",
+            place=dropoff["name"],
+            distance=miles(dropoff["walk_m"]),
+            way=dropoff["way_text"],
         )
-    return f"{first} {second} About {minutes(option['total_s'])} in all."
+    about = lang.es("About {time} in all.", time=minutes(option["total_s"]))
+    return f"{first} {second} {about}"
 
 
 def _options(
@@ -1696,13 +1757,17 @@ def _walk_note(direct: WalkLeg | None, total_s: float) -> str | None:
     # The minutes as both are shown, so the difference is the one a rider can work out.
     saved = max(1, round(total_s / 60)) - max(1, round(direct.duration_s / 60))
     if saved > 0:
-        return (
-            f"Walking the whole way, {miles(direct.distance_m)}, takes about "
-            f"{minutes(direct.duration_s)}, {saved} min less than this plan."
+        return lang.es(
+            "Walking the whole way, {distance}, takes about {time}, {saved} min less than this"
+            " plan.",
+            distance=miles(direct.distance_m),
+            time=minutes(direct.duration_s),
+            saved=saved,
         )
-    return (
-        f"Walking the whole way, {miles(direct.distance_m)} in about "
-        f"{minutes(direct.duration_s)}, is as quick as this plan."
+    return lang.es(
+        "Walking the whole way, {distance} in about {time}, is as quick as this plan.",
+        distance=miles(direct.distance_m),
+        time=minutes(direct.duration_s),
     )
 
 

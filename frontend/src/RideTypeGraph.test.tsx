@@ -1,0 +1,172 @@
+// The (i) on each setting of Plan's ride type card, and Compare, as the rider sees them (testSupport/render.ts).
+import { afterEach, before, test } from "node:test";
+import assert from "node:assert/strict";
+import { act } from "react";
+import { choose, click, press, render, type Screen } from "./testSupport/render.ts";
+import { RideTypePicker, RideTypeTiles } from "./RideTypePicker.tsx";
+import { rideStart, startDials, type Dials } from "./lib/dials.ts";
+import { removeOwn, saveOwn } from "./lib/ownRideTypes.ts";
+import type { PresetId } from "./lib/presets.ts";
+import { sources } from "./lib/rideFigures.ts";
+import { rideFactors } from "./lib/ridePriorities.ts";
+import { setUnitsForTest } from "./lib/units.ts";
+import { setAccessibility } from "./stressStyle.js";
+
+const EVERYDAY = {
+  mph: 11.2, road: [1, 1.05, 1.1, 2.72, 4.33, 9.34, 14.34, 20, 20], junction: [0, 0, 0, 0.15, 0.3, 0.53, 4.16, 4.78, 5.4], avoid_entry: 2.54, entry_from: 5, junction_times: [1, 1], red_minutes: 18,
+  climb_time: [1, 1, 1.2, 1.5, 1.9, 2.2, 2.25, 2.25, 2.25, 2.25, 2.25, 2.25, 2.25], climb: [1, 1, 1.2, 1.5, 1.9, 2.2, 2.47, 2.7, 2.96, 3.5, 4.5, 6.2, 8.8],
+  surface: [1, 1.29, 1.98, 7], loose_gravel: false, turn: [15, 30, 30, 46], wait_shown: [8, 29, 45], wait: [8, 29, 90],
+};
+const ROAD_BIKE = { ...EVERYDAY, road: [1, 1.02, 1.04, 1.72, 2.39, 4.1, 5.82, 11.48, 11.48], loose_gravel: true, wait: [30, 87, 225] };
+
+const asked: Array<Record<string, unknown>> = [];
+let online = true;
+before(async () => {
+  await RideTypeTiles.load();
+  globalThis.fetch = (async (_url: string, init: RequestInit) => {
+    if (!online) throw new TypeError("offline");
+    const body = JSON.parse(String(init.body));
+    asked.push(body);
+    return new Response(JSON.stringify(body.preset === "road-bike" ? ROAD_BIKE : EVERYDAY));
+  }) as typeof fetch;
+});
+afterEach(() => {
+  asked.length = 0;
+  online = true;
+});
+
+async function card(about: string, preset: PresetId = "default", dials: Dials = startDials(preset)) {
+  const chosen: Array<{ preset: PresetId; dials: Dials }> = [];
+  const screen = await render(<RideTypePicker preset={preset} dials={dials} onChoose={(p, d) => chosen.push({ preset: p, dials: d })} />);
+  await click(screen.button(/Change$/));
+  await click(screen.button(`About ${about}`));
+  return { screen, chosen };
+}
+const said = (screen: Screen) => screen.container.querySelector(".ride-graph-said")?.textContent;
+
+test("a setting's (i) opens its graph, the keys and a tap choose a level, and Back gives the focus back", async () => {
+  const { screen } = await card("Everyday");
+  await click(screen.button("About Avoiding traffic"));
+  assert.ok(screen.dialog("Avoiding traffic: 70 of 100"));
+  assert.equal(said(screen), "LTS 4: a mile of road counts as 14 calm miles. A junction counts as 4.2 calm mi.");
+  const graph = screen.get("slider");
+  await press(graph, "End");
+  assert.equal(said(screen), "Avoid: a mile of road counts as 20 calm miles. A junction counts as 5.4 calm mi. Each time you enter the road adds 2.5 calm mi.");
+  assert.equal(graph.getAttribute("aria-valuetext"), said(screen));
+  await press(graph, "Home");
+  assert.match(said(screen)!, /^LTS 1: .* Its junctions are free\.$/);
+  await act(async () => void graph.querySelectorAll(".ride-graph-hit")[4].dispatchEvent(new Event("click", { bubbles: true })));
+  assert.match(said(screen)!, /^LTS 3: .* 4\.3 calm miles/);
+  assert.match(screen.text(), /How we got these.*Our choice.*LTS 4\.5\. 5\.7 more per mile than LTS 4/s);
+  await click(screen.button("Back to Everyday"));
+  assert.equal(document.activeElement, screen.button("About Avoiding traffic"));
+});
+
+test("every setting has a graph and its sources; a climb seeker's hills and a Mass Ride's traffic do not", async () => {
+  const { screen } = await card("Everyday");
+  for (const { name } of rideFactors("default", startDials("default"))) {
+    await click(screen.button(`About ${name}`));
+    assert.ok(screen.get("slider"), name);
+    assert.ok(screen.container.querySelectorAll(".ride-graph-sources li").length >= 3, name);
+    assert.ok(!/NaN|undefined|\*\*|\{/.test(screen.text()), name);
+    await click(screen.button("Back to Everyday"));
+  }
+  const without = (preset: PresetId) => rideFactors(preset, startDials(preset)).filter((factor) => !factor.graph).map((factor) => factor.id);
+  assert.deepEqual([without("mountain-goat"), without("mass-ride"), without("run")], [["hills"], ["traffic"], ["trails", "waits"]]);
+});
+
+test("the graph is asked for at the rider's own settings, and Use this keeps them", async () => {
+  const { screen, chosen } = await card("Everyday", "default", { ...startDials("default"), stress: 35, hills: 40, waitWeight: 3 });
+  await click(screen.button("About Avoiding traffic"));
+  assert.ok(screen.dialog("Avoiding traffic: 35 of 100"));
+  assert.deepEqual([asked[0].preset, asked[0].stress, asked[0].hills, asked[0].wait_weight], ["default", 35, 40, 3]);
+  await click(screen.button("Back to Everyday"));
+  await click(screen.button("About Waiting at lights and stops"));
+  assert.match(screen.text(), /Starts at 1×\. Yours is 3×\./);
+  await click(screen.button("Back to Everyday"));
+  await click(screen.button("Use this"));
+  assert.equal(chosen.length, 0);
+  assert.equal(screen.all("dialog").length, 0);
+});
+
+test("offline, the graph says it needs a connection, and Try again asks again", async () => {
+  online = false;
+  const { screen } = await card("Everyday");
+  await click(screen.button("About Fewer turns"));
+  assert.match(screen.text(), /Couldn't load the graph\. It needs a connection\./);
+  online = true;
+  await click(screen.button("Try again"));
+  assert.ok(screen.get("slider"));
+});
+
+test("an e-bike as it comes is not said to be changed, and Novice has no LTS 4.5 price of its own", async () => {
+  const lines = (graph: "hills" | "traffic", preset: PresetId, dials: Dials) => sources(graph, { ...EVERYDAY, entry_from: preset === "novice" ? 4 : 5 }, preset, dials, 0.5).map(({ name, line }) => `${name}: ${line}`).join("\n");
+  assert.ok(!lines("hills", "bikeshare", rideStart("bikeshare:ebike")).includes("Yours is"));
+  assert.ok(!lines("traffic", "novice", { ...startDials("novice"), stress: 70 }).includes("LTS 4.5:"));
+  assert.ok(lines("traffic", "default", startDials("default")).includes("LTS 4.5:"));
+});
+
+test("Compare shows two ride types' graphs on one scale, the same bar chosen in both, and uses either", async () => {
+  const { screen, chosen } = await card("Road Bike");
+  await click(screen.button("Compare"));
+  assert.ok(screen.dialog("Compare ride types"));
+  const picks = screen.all("combobox") as HTMLSelectElement[];
+  assert.deepEqual(picks.map((pick) => pick.selectedOptions[0].textContent), ["Road Bike", "Everyday"]);
+  assert.ok(![...picks[0].options].some((option) => /^(Walk|Run)/.test(option.textContent!)), "they have other settings");
+  const graphs = screen.all("slider");
+  assert.equal(graphs.length, 2);
+  const axis = (graph: Element) => [...graph.querySelectorAll('text[text-anchor="end"]')].map((el) => el.textContent).filter((text) => text!.endsWith("×"));
+  assert.deepEqual(axis(graphs[0]), axis(graphs[1]));
+  await press(graphs[0], "ArrowRight");
+  assert.deepEqual(graphs.map((graph) => graph.getAttribute("aria-valuenow")), ["7", "7"]);
+  await click(screen.all("button", "Show graphs").at(-1)!);
+  assert.deepEqual([...screen.container.querySelectorAll(".ride-graph-said")].map((el) => el.textContent), ["City light: a wait of 29 seconds counts as 87.", "City light: a wait of 29 seconds counts as 29."]);
+  await choose(picks[1], "gravel");
+  await click(screen.button("Use Gravel"));
+  assert.equal(chosen[0].preset, "gravel");
+});
+
+test("Compare has the rider's own ride types, and the one in use with its sliders as moved", async () => {
+  const mine = saveOwn("Slow Sunday", "gravel", { ...startDials("gravel"), stress: 90 })!;
+  const { screen } = await card("Road Bike", "default", { ...startDials("default"), stress: 20 });
+  await click(screen.button("Compare"));
+  assert.ok(asked.some((body) => body.preset === "default" && body.stress === 20));
+  await choose(screen.all("combobox")[0], `own:${mine.id}`);
+  assert.ok(asked.some((body) => body.preset === "gravel" && body.stress === 90));
+  assert.ok(screen.button("Use Slow Sunday"));
+  removeOwn(mine.id);
+});
+
+test("the levels take the accessibility colors: stripes for a half step, an edge on Avoid", async () => {
+  setAccessibility(true);
+  try {
+    const { screen } = await card("Everyday");
+    await click(screen.button("About Avoiding traffic"));
+    const bars = [...screen.container.querySelectorAll<SVGRectElement>(".ride-graph-level")];
+    assert.match(bars[7].style.fill, /^url/);
+    assert.equal(screen.container.querySelectorAll("linearGradient").length, 4);
+    assert.equal(bars[8].style.stroke, "#f0e442");
+  } finally {
+    setAccessibility(false);
+  }
+});
+
+test("a metric rider's junctions are in calm km, on the axis and in the words", async () => {
+  setUnitsForTest("metric");
+  try {
+    const { screen } = await card("Everyday");
+    await click(screen.button("About Avoiding traffic"));
+    assert.match(said(screen)!, /A junction counts as 6\.7 calm km\./);
+    assert.match(screen.text(), /Per junction, calm km/);
+    assert.match(screen.text(), /LTS 3 junction\. 0\.48 calm km:/);
+  } finally {
+    setUnitsForTest("us");
+  }
+});
+
+test("Plan's button shows the ride type's picture", async () => {
+  const screen = await render(<RideTypePicker preset="gravel" dials={startDials("gravel")} onChoose={() => {}} />);
+  await new Promise((done) => setTimeout(done, 50));
+  await screen.rerender(<RideTypePicker preset="gravel" dials={startDials("gravel")} onChoose={() => {}} />);
+  assert.ok(screen.button(/Change$/).querySelector(".ride-art svg"));
+});

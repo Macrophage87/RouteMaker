@@ -1,7 +1,7 @@
 /** Sentences the route panel says about a route. */
 import { climbKnown } from "./climbKnown.ts";
 import { bikeshareSaid } from "./bikeshare.ts";
-import { t } from "./i18n.ts";
+import { t, tEs } from "./i18n.ts";
 import { transitSaid } from "./transit.ts";
 import type { CalmSearch, HillClimb, RouteResponse } from "./api.ts";
 import { STRESS_TODAYS_TOP, TARGET_CEILING_RATIO } from "./dials.ts";
@@ -44,8 +44,8 @@ import { formatClimbSpoken, formatDistanceSpoken, formatDurationSpoken } from ".
 export function paceText(route: Pick<RouteResponse, "distance_m" | "duration_s" | "preset">): string | null {
   if (!(route.distance_m > 0) || !(route.duration_s > 0)) return null;
   const kmh = route.distance_m / 1000 / (route.duration_s / 3600);
-  const text = `about ${formatSpeed(kmh)}`;
-  return route.preset === "mass-ride" ? `parade pace, ${text}` : text;
+  const speed = formatSpeed(kmh);
+  return route.preset === "mass-ride" ? tEs("parade pace, about {speed}", { speed }) : tEs("about {speed}", { speed });
 }
 
 /**
@@ -78,13 +78,18 @@ export function detourView(
     // of the slider); a route at Default that is long for other reasons is just
     // "this route".
     const calm = (route.dials?.stress ?? 0) > STRESS_TODAYS_TOP;
-    const head = `This ${calm ? "calm " : ""}route is ${ratioText(ratio, found.level)}× the direct distance, ${formatExtra(found.extra_m)}`;
-    const buys =
-      found.avoided_m && found.avoided_m > 0
-        ? `, to avoid ${formatDistance(found.avoided_m)} of busy roads (LTS 3-4).`
-        : ".";
-    if (found.level === "note") return { level: "note", text: `${head}${buys}` };
-    return { level: found.level, text: `${head}${buys} Move the Traffic slider down for a shorter route.` };
+    const vars = { ratio: ratioText(ratio, found.level), extra: formatExtra(found.extra_m) };
+    const avoided = found.avoided_m && found.avoided_m > 0 ? formatDistance(found.avoided_m) : null;
+    const said =
+      avoided === null
+        ? calm
+          ? tEs("This calm route is {ratio}× the direct distance, {extra}.", vars)
+          : tEs("This route is {ratio}× the direct distance, {extra}.", vars)
+        : calm
+          ? tEs("This calm route is {ratio}× the direct distance, {extra}, to avoid {distance} of busy roads (LTS 3-4).", { ...vars, distance: avoided })
+          : tEs("This route is {ratio}× the direct distance, {extra}, to avoid {distance} of busy roads (LTS 3-4).", { ...vars, distance: avoided });
+    if (found.level === "note") return { level: "note", text: said };
+    return { level: found.level, text: `${said} ${tEs("Move the Traffic slider down for a shorter route.")}` };
   }
   const text = straightLineNotice(route, points);
   return text === null ? null : { level: "warning", text };
@@ -177,18 +182,18 @@ export function calmSearchNote(
     const pastCeiling = ceiling !== null && length !== null && length > ceiling;
     notes.push(
       pastCeiling
-        ? `No route found within your target of ${formatDistance(target)}, or ${ceilingTimes(ceiling, target)} times it. This is the least stressful one.`
-        : `No route found within your target of ${formatDistance(target)}. This is the least stressful one.`,
+        ? tEs("No route found within your target of {target}, or {times} times it. This is the least stressful one.", { target: formatDistance(target), times: ceilingTimes(ceiling, target) })
+        : tEs("No route found within your target of {target}. This is the least stressful one.", { target: formatDistance(target) }),
     );
-    if (over !== null) notes.push(`${formatDistance(over)} over your target.`);
+    if (over !== null) notes.push(tEs("{distance} over your target.", { distance: formatDistance(over) }));
   } else if (search?.limited === "ceiling") {
     const ceiling = search.ceiling_m;
     notes.push(
       ceiling
-        ? `The calmer-route search stopped at its ${formatDistance(ceiling)} limit. A calmer, longer route may exist.`
-        : "The calmer-route search stopped at its distance limit. A calmer, longer route may exist.",
+        ? tEs("The calmer-route search stopped at its {limit} limit. A calmer, longer route may exist.", { limit: formatDistance(ceiling) })
+        : tEs("The calmer-route search stopped at its distance limit. A calmer, longer route may exist."),
     );
-    if (over !== null) notes.push(`${formatDistance(over)} over your target, to avoid busier roads.`);
+    if (over !== null) notes.push(tEs("{distance} over your target, to avoid busier roads.", { distance: formatDistance(over) }));
   } else {
     const why = lookingLater(search) ? CALM_LATER : search?.limited ? CALM_SEARCH_LIMITS[search.limited] : undefined;
     if (why) notes.push(why);
@@ -197,8 +202,8 @@ export function calmSearchNote(
     if (over !== null) {
       notes.push(
         search?.limited === "target_distance"
-          ? `${formatDistance(over)} over your target.`
-          : `${formatDistance(over)} over your target, to avoid busier roads.`,
+          ? tEs("{distance} over your target.", { distance: formatDistance(over) })
+          : tEs("{distance} over your target, to avoid busier roads.", { distance: formatDistance(over) }),
       );
     }
   }
@@ -207,7 +212,7 @@ export function calmSearchNote(
   // busier roads"). Not where no route fits: that note says the route is the least stressful one found.
   if (search?.fitted_at != null && search.no_fit !== true && target) {
     notes.push(
-      `Uses some busier roads to fit your target of ${formatDistance(target)}.`,
+      tEs("Uses some busier roads to fit your target of {target}.", { target: formatDistance(target) }),
     );
   }
   return notes.length ? notes.join(" ") : null;
@@ -247,17 +252,17 @@ export const CALM_SEARCH_MAX_SPAN_M = 60_000;
 // internal term). Hills seeking at the top no longer stops the search
 // (OWNER-DECISIONS 298(3)), so there is no "seeking" here.
 const CALM_SEARCH_LIMITS: Record<string, string> = {
-  time: "The calmer-route search ran out of time. There may be a calmer route.",
-  untraceable: "The calmer-route search could not read this route. This is the usual route for this ride type.",
-  span: `No calmer-route search over ${formatRoughDistance(CALM_SEARCH_MAX_SPAN_M)} in a straight line. This is the usual route for this ride type.`,
-  long_ride: "No calmer-route search on long rides. This is the usual route for this ride type.",
-  split: "This trip is too long for the calmer-route search. This is the usual route for this ride type.",
+  time: tEs("The calmer-route search ran out of time. There may be a calmer route."),
+  untraceable: tEs("The calmer-route search could not read this route. This is the usual route for this ride type."),
+  span: tEs("No calmer-route search over {span} in a straight line. This is the usual route for this ride type.", { span: formatRoughDistance(CALM_SEARCH_MAX_SPAN_M) }),
+  long_ride: tEs("No calmer-route search on long rides. This is the usual route for this ride type."),
+  split: tEs("This trip is too long for the calmer-route search. This is the usual route for this ride type."),
 };
 
 // Where the server goes on looking on a trip this long (`calm_search.later`, core/calmer_later.py), the search does run:
 // after the route shows. A calmer route found takes the line's place ("Calmer route found.").
-const CALM_LATER = "The calmer-route search keeps going after the route shows.";
-const CROSSING_LATER = "The busy-crossing search keeps going after the route shows.";
+const CALM_LATER = tEs("The calmer-route search keeps going after the route shows.");
+const CROSSING_LATER = tEs("The busy-crossing search keeps going after the route shows.");
 
 function lookingLater(search: CalmSearch | null | undefined): boolean {
   return !!search?.later && (search.limited === "span" || search.limited === "long_ride");
@@ -266,13 +271,12 @@ function lookingLater(search: CalmSearch | null | undefined): boolean {
 /**
  * Below the top of the slider (`calmSearchNote`): the crossing search's stops in one short line each (the owner hates
  * walls of text). The hills seek (`seeking`) says nothing (OWNER-DECISIONS 298(3)), nor do the search's own ends.
- * English, as the rest of this note is (CALM_SEARCH_LIMITS): not yet in the catalogs.
  */
-const CROSSING_TOO_LONG = "Trip too long to look for a way round busy crossings.";
+const CROSSING_TOO_LONG = tEs("Trip too long to look for a way round busy crossings.");
 const CROSSING_SEARCH_LIMITS: Record<string, string> = {
-  time: "Ran out of time looking for a way round busy crossings.",
-  untraceable: "Could not look for a way round busy crossings.",
-  no_route: "No way round the busy crossings was found.",
+  time: tEs("Ran out of time looking for a way round busy crossings."),
+  untraceable: tEs("Could not look for a way round busy crossings."),
+  no_route: tEs("No way round the busy crossings was found."),
   span: CROSSING_TOO_LONG,
   long_ride: CROSSING_TOO_LONG,
   split: CROSSING_TOO_LONG,
@@ -280,20 +284,22 @@ const CROSSING_SEARCH_LIMITS: Record<string, string> = {
 
 function straightLineNotice(route: Pick<RouteResponse, "distance_m" | "preset">, points: readonly LonLat[]): string | null {
   if (!detour(points, route.distance_m).flagged) return null;
-  const head = `This route is ${formatDistance(route.distance_m)} for points ${formatDistance(pathLengthM(points))} apart in straight lines.`;
+  const head = tEs("This route is {length} for points {apart} apart in straight lines.", lengths(route, points));
   if (route.preset === "mass-ride") {
-    return (
-      `${head} Mass Ride keeps to roadways, and many river crossings here have only a sidepath for bikes. ` +
-      "Move a point, or change ride type, for a shorter route."
-    );
+    return `${head} ${tEs("Mass Ride keeps to roadways, and many river crossings here have only a sidepath for bikes. Move a point, or change ride type, for a shorter route.")}`;
   }
-  return `${head} There may be no direct way nearby. Moving a point may help.`;
+  return `${head} ${tEs("There may be no direct way nearby. Moving a point may help.")}`;
+}
+
+/** The two lengths the straight-line notice compares, in words. */
+function lengths(route: Pick<RouteResponse, "distance_m">, points: readonly LonLat[]): { length: string; apart: string } {
+  return { length: formatDistance(route.distance_m), apart: formatDistance(pathLengthM(points)) };
 }
 
 /**
  * The detour notice in few words, for its one line under the route (the owner, 2026-12-15: "Having this text truncate
  * doesn't make sense. Use fewer words if you can."). The whole notice stays in Details and for screen readers. Null in
- * Go where its line is already `detourShort`'s. English, as the notice is.
+ * Go where its line is already `detourShort`'s.
  */
 export function detourLineShort(
   route: Pick<RouteResponse, "distance_m" | "preset" | "detour" | "dials">,
@@ -308,14 +314,14 @@ export function detourLineShort(
     const ratio = ratioText(found.ratio ?? route.distance_m / Math.max(found.reference_m, 1), view.level);
     const head =
       found.avoided_m && found.avoided_m > 0
-        ? `${ratio}× as far, to skip ${formatDistance(found.avoided_m)} of busy roads.`
-        : `${ratio}× as far as the direct route.`;
-    return view.level === "note" ? head : `${head} Lower Traffic for a shorter route.`;
+        ? tEs("{ratio}× as far, to skip {distance} of busy roads.", { ratio, distance: formatDistance(found.avoided_m) })
+        : tEs("{ratio}× as far as the direct route.", { ratio });
+    return view.level === "note" ? head : `${head} ${tEs("Lower Traffic for a shorter route.")}`;
   }
   const ratio = (route.distance_m / Math.max(pathLengthM(points), 1)).toFixed(1);
   return route.preset === "mass-ride"
-    ? `${ratio}× the straight line between points: Mass Ride keeps off trails and sidepaths.`
-    : `${ratio}× the straight line between points. Moving a point may help.`;
+    ? tEs("{ratio}× the straight line between points: Mass Ride keeps off trails and sidepaths.", { ratio })
+    : tEs("{ratio}× the straight line between points. Moving a point may help.", { ratio });
 }
 
 /** The notice's words alone (`detourView`'s text), or null. */
@@ -346,7 +352,7 @@ export function detourSaid(
     return t("{tier}: {ratio} times the direct distance, {extra} longer.", { tier, ratio: ratioText(ratio, found.level), extra: formatDistance(found.extra_m) });
   }
   // The straight-line notice: its first sentence says it.
-  return `Warning: ${view.text.split(". ")[0].replace(/^This/, "this").replace(/\.$/, "")}.`;
+  return tEs("Warning: this route is {length} for points {apart} apart in straight lines.", lengths(route, points));
 }
 
 /** "2 very high stress junctions", or null when there are none (or the API did not say). */
@@ -473,20 +479,20 @@ export function seekNote(seek: RouteResponse["hills_seek"]): string | null {
   if (!seek) return null;
   switch (seek.limited) {
     case "calm_first":
-      return "Climbs only choose between equally calm routes at this Traffic setting.";
+      return tEs("Climbs only choose between equally calm routes at this Traffic setting.");
     case "two_points":
-      return "No climb search on a route with stops. This is the fastest route.";
+      return tEs("No climb search on a route with stops. This is the fastest route.");
     case "loop":
       return t("No climb search on a loop. This is the fastest route.");
     case "long_ride":
-      return `No climb search when the start and end are over ${formatRoughDistance(SEEK_MAX_SPAN_M)} apart. This is the fastest route.`;
+      return tEs("No climb search when the start and end are over {span} apart. This is the fastest route.", { span: formatRoughDistance(SEEK_MAX_SPAN_M) });
     case "timed_out":
-      return "The climb search took too long. This is the fastest route.";
+      return tEs("The climb search took too long. This is the fastest route.");
   }
   const said =
     seek.chosen === 0
-      ? `None of ${seek.candidates - 1} other routes climbed more within the distance allowed. This is the fastest route.`
-      : `${formatClimb(seek.extra_climb_m)} more climbing, ${formatDistance(seek.extra_distance_m)} longer: chosen from ${seek.candidates} routes.`;
+      ? tEs("None of {count} other routes climbed more within the distance allowed. This is the fastest route.", { count: seek.candidates - 1 })
+      : tEs("{climb} more climbing, {distance} longer: chosen from {count} routes.", { climb: formatClimb(seek.extra_climb_m), distance: formatDistance(seek.extra_distance_m), count: seek.candidates });
   return [said, climbsRiddenNote(seek.climbs ?? []), climbSeekNote(seek)].filter(Boolean).join(" ");
 }
 
@@ -496,8 +502,8 @@ export function seekNote(seek: RouteResponse["hills_seek"]): string | null {
  */
 export function climbsRiddenNote(climbs: readonly HillClimb[]): string {
   if (climbs.length === 0) return "";
-  const count = `${climbs.length} ${climbs.length === 1 ? "climb" : "climbs"}`;
-  return `It rides ${count}: ${climbs.map((c) => c.text).join("; ")}.`;
+  const names = climbs.map((c) => c.text).join("; ");
+  return climbs.length === 1 ? tEs("It rides 1 climb: {names}.", { names }) : tEs("It rides {count} climbs: {names}.", { count: climbs.length, names });
 }
 
 /**
@@ -507,9 +513,9 @@ export function climbsRiddenNote(climbs: readonly HillClimb[]): string {
 function climbSeekNote(seek: NonNullable<RouteResponse["hills_seek"]>): string {
   switch (seek.climb_seek?.limited) {
     case "no_climbs":
-      return "Climbs data is not available, so only the usual routes were compared.";
+      return tEs("Climbs data is not available, so only the usual routes were compared.");
     case "time":
-      return "Ran out of time: only some climb routes were compared.";
+      return tEs("Ran out of time: only some climb routes were compared.");
     default:
       return "";
   }
@@ -524,30 +530,29 @@ export function tolerateNote(tolerate: RouteResponse["hills_tolerate"]): string 
   if (!tolerate) return null;
   switch (tolerate.limited) {
     case "calm_first":
-      return "Calmest route decides at this Traffic setting. Climbs cost their time.";
+      return tEs("Calmest route decides at this Traffic setting. Climbs cost their time.");
     case "two_points":
-      return "No hill comparison on a route with stops. This is the usual route.";
+      return tEs("No hill comparison on a route with stops. This is the usual route.");
     case "loop":
       return t("No hill comparison on a loop. This is the usual route.");
     case "long_ride":
-      return `No hill comparison when the start and end are over ${formatRoughDistance(AVOID_MAX_SPAN_M)} apart. This is the usual route.`;
+      return tEs("No hill comparison when the start and end are over {span} apart. This is the usual route.", { span: formatRoughDistance(AVOID_MAX_SPAN_M) });
     case "timed_out":
-      return "The hill comparison took too long. This is the usual route.";
+      return tEs("The hill comparison took too long. This is the usual route.");
   }
   if (tolerate.chosen === 0) {
     const others = tolerate.candidates - 1;
-    if (others < 1) return "No other route to compare. This is the usual route.";
-    if (others === 1) return "The 1 other route was busier, or not quicker with hills counted for less. This is the usual route.";
-    return `All ${others} other routes were busier, or not quicker with hills counted for less. This is the usual route.`;
+    if (others < 1) return tEs("No other route to compare. This is the usual route.");
+    if (others === 1) return tEs("The 1 other route was busier, or not quicker with hills counted for less. This is the usual route.");
+    return tEs("All {count} other routes were busier, or not quicker with hills counted for less. This is the usual route.", { count: others });
   }
   const climb =
-    tolerate.extra_climb_m > 0 ? `${formatClimb(tolerate.extra_climb_m)} more climbing` : "no more climbing";
+    tolerate.extra_climb_m > 0 ? tEs("{climb} more climbing", { climb: formatClimb(tolerate.extra_climb_m) }) : tEs("no more climbing");
+  const vars = { climb, distance: formatDistance(Math.abs(tolerate.extra_distance_m)), count: tolerate.candidates };
   // "More direct" only where it is shorter; a longer pick won on time with climbing counted for less.
-  const lead =
-    tolerate.extra_distance_m < 0
-      ? `${formatDistance(-tolerate.extra_distance_m)} shorter`
-      : `${formatDistance(tolerate.extra_distance_m)} longer but quicker with hills counted for less`;
-  return `${lead}, ${climb}: chosen from ${tolerate.candidates} routes.`;
+  return tolerate.extra_distance_m < 0
+    ? tEs("{distance} shorter, {climb}: chosen from {count} routes.", vars)
+    : tEs("{distance} longer but quicker with hills counted for less, {climb}: chosen from {count} routes.", vars);
 }
 
 /** How long a plan runs before "Still planning" is said, once (the a11y review's SF1). */
@@ -560,18 +565,18 @@ export const STILL_PLANNING_AFTER_MS = 3000;
  */
 export function stillPlanningSaid(preset: string, dials: { stress: number } | undefined): string {
   const calm = preset !== "mass-ride" && (dials?.stress ?? 0) > STRESS_TODAYS_TOP;
-  return calm ? "Still planning. Calm routes can take up to 30 seconds." : "Still planning.";
+  return calm ? tEs("Still planning. Calm routes can take up to 30 seconds.") : tEs("Still planning.");
 }
 
 /**
  * A point's name in the list: Start, Stop 1, Stop 2, ..., End. In a loop the rider chose
  * (OWNER-DECISIONS 374) the ride finishes at the start, so the first point is
- * "Start and finish" and every other point is a stop, never the end.
+ * "Start and finish" and every other point is a stop, never the end. As shown and said: a file's names are gpx.ts's.
  */
 export function pointName(index: number, count: number, loop = false): string {
-  if (index === 0) return loop ? LOOP_START_NAME : "Start";
-  if (!loop && index === count - 1 && count > 1) return "End";
-  return `Stop ${index}`;
+  if (index === 0) return loop ? tEs("Start and finish") : tEs("Start");
+  if (!loop && index === count - 1 && count > 1) return tEs("End");
+  return tEs("Stop {number}", { number: index });
 }
 
 export { LOOP_START_NAME };

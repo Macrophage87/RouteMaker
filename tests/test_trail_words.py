@@ -133,7 +133,7 @@ def test_traced_m_adds_the_pieces_and_an_untraced_leg() -> None:
 
 def test_every_catalog_has_the_words() -> None:
     codes = [code for code in lang.LANGUAGES if code != "en"]
-    assert len(codes) == 20
+    assert len(codes) == 26
     for code in codes:
         with lang.speaking(code):
             said = lang.t(trail_words.NATURAL_WORDS)

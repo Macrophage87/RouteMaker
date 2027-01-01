@@ -14,7 +14,7 @@
  */
 import type { PresetId } from "./presets.ts";
 import { formatDistance, formatSpeed } from "./format.ts";
-import { t } from "./i18n.ts";
+import { t, tEs } from "./i18n.ts";
 
 export const MTB_PRESET: PresetId = "mountain-bike";
 export const MTB_LEVELS = [1, 2, 3, 4] as const;
@@ -143,16 +143,16 @@ export function mtbPreferredClamped(
   const was = mtbPreferredOf(before);
   const now = mtbPreferredOf(after);
   if (now >= was) return null;
-  return `Preferred trail level lowered to ${mtbLevelWords(now)}: it can't be harder than the hardest level.`;
+  return tEs("Preferred trail level lowered to {level}: it can't be harder than the hardest level.", { level: mtbLevelWords(now) });
 }
 
 export function mtbLevelLabel(level: number): string {
-  return MTB_LEVEL_OPTIONS.find((o) => o.level === level)?.label ?? `Level ${level}`;
+  return MTB_LEVEL_OPTIONS.find((o) => o.level === level)?.label ?? tEs("Level {level}", { level });
 }
 
 /** The level in running text: "level 2 (blue)". */
 function mtbLevelWords(level: number): string {
-  return mtbLevelLabel(level).replace(/^Level/, "level");
+  return mtbLevelLabel(level).replace(/^(?:Level|Nivel)/, (word) => word.toLowerCase());
 }
 
 /** What the API says of a Mountain Bike route (`RouteBody.mtb`). */
@@ -193,51 +193,51 @@ export function mtbNotes(reading: MtbReading | null | undefined): { warnings: st
   const level = mtbLevelWords(reading.max_level);
   if (reading.limited === "no_mtb_graph") {
     warnings.push(
-      "The mountain-bike trails are not available right now, so this route keeps to roads and ordinary paths. Try again later for a trail route.",
+      tEs("The mountain-bike trails are not available right now, so this route keeps to roads and ordinary paths. Try again later for a trail route."),
     );
     return { warnings, notes };
   }
   const over = reading.over_level_m ?? 0;
   if (over >= SAY_FROM_M) {
     warnings.push(
-      `This route uses ${formatDistance(over)} of trail harder than ${level}: no way round it was found. Check the trail before you ride, or raise your hardest level.`,
+      tEs("This route uses {distance} of trail harder than {level}: no way round it was found. Check the trail before you ride, or raise your hardest level.", { distance: formatDistance(over), level }),
     );
   }
   const busy = reading.lts4_m ?? 0;
   if (busy >= SAY_FROM_M) {
-    warnings.push(`It uses ${formatDistance(busy)} of busy road (LTS 4 or Avoid): no calmer connection was found.`);
+    warnings.push(tEs("It uses {distance} of busy road (LTS 4 or Avoid): no calmer connection was found.", { distance: formatDistance(busy) }));
   }
   const long3 = reading.long_lts3_m ?? 0;
   if (long3 >= SAY_FROM_M) {
-    warnings.push(`It has ${formatDistance(long3)} of LTS 3 road in stretches of a half mile or more.`);
+    warnings.push(tEs("It has {distance} of LTS 3 road in stretches of a half mile or more.", { distance: formatDistance(long3) }));
   }
   if (reading.limited === "time" || reading.limited === "untraced") {
-    notes.push("The trail search ran short of time, so this may not be the most trail-rich route.");
+    notes.push(tEs("The trail search ran short of time, so this may not be the most trail-rich route."));
   }
   const trail = reading.trail_m ?? 0;
   const single = reading.singletrack_m ?? 0;
   if (trail >= SAY_FROM_M) {
     notes.push(
       single >= SAY_FROM_M
-        ? `${formatDistance(trail)} on trail, ${formatDistance(single)} of it mountain-bike singletrack, up to ${level}.`
-        : `${formatDistance(trail)} on trail, up to ${level}.`,
+        ? tEs("{distance} on trail, {single} of it mountain-bike singletrack, up to {level}.", { distance: formatDistance(trail), single: formatDistance(single), level })
+        : tEs("{distance} on trail, up to {level}.", { distance: formatDistance(trail), level }),
     );
   } else {
-    notes.push("No trail was found on this route; it keeps to calm roads and paths.");
+    notes.push(tEs("No trail was found on this route; it keeps to calm roads and paths."));
   }
   // The second pass: how the trails sit against the preferred level, easier or harder, in words.
   if (reading.preferred_level != null) {
     const preferred = mtbLevelWords(reading.preferred_level);
     const easier = reading.easier_m ?? 0;
     const harder = reading.harder_m ?? 0;
-    if (easier >= SAY_FROM_M) notes.push(`${formatDistance(easier)} of trail is easier than your preferred ${preferred}.`);
-    if (harder >= SAY_FROM_M) notes.push(`${formatDistance(harder)} of trail is harder than your preferred ${preferred}, up to ${level}.`);
+    if (easier >= SAY_FROM_M) notes.push(tEs("{distance} of trail is easier than your preferred {level}.", { distance: formatDistance(easier), level: preferred }));
+    if (harder >= SAY_FROM_M) notes.push(tEs("{distance} of trail is harder than your preferred {preferred}, up to {level}.", { distance: formatDistance(harder), preferred, level }));
     if (easier < SAY_FROM_M && harder < SAY_FROM_M && single >= SAY_FROM_M && (reading.over_level_m ?? 0) < SAY_FROM_M) {
-      notes.push(`Its mountain-bike trails are at your preferred ${preferred}.`);
+      notes.push(tEs("Its mountain-bike trails are at your preferred {level}.", { level: preferred }));
     }
   }
   if (single >= SAY_FROM_M) {
-    notes.push(`The time counts singletrack at about ${formatSpeed(reading.singletrack_speed_kmh ?? SINGLETRACK_SPEED_KMH)}.`);
+    notes.push(tEs("The time counts singletrack at about {speed}.", { speed: formatSpeed(reading.singletrack_speed_kmh ?? SINGLETRACK_SPEED_KMH) }));
   }
   return { warnings, notes };
 }
