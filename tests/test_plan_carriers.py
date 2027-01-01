@@ -210,6 +210,7 @@ def test_the_plans_have_every_setting_and_the_api_takes_the_page_s_requests(monk
     answered = set(api.DialsOut.model_fields) ^ set(FILE["answered"])
     assert not answered, f"add to `answered` in tests/data/full_plans.json, or take out: {answered}"
     bodies = {"request": api.RouteIn, "nearest": api.NearestIn, "loop": api.LoopShapesIn}
+    bodies |= {"reach": api.ReachIn}
     had, lost = {}, {}
     for preset, plan in PLANS.items():
         for name, schema in bodies.items():
