@@ -994,7 +994,8 @@ download without the owner's say-so:
    ```
 
 4. Check it: `docker compose exec photon curl -s localhost:2322/status`, then a
-   search from the site. If it is wrong, swap `photon.prev` back the same way.
+   search from the site. (The private beta's Photon has a smaller heap, sized for the index it
+   served on 2027-01-01 and not tried with a larger area's: docs/BETA-RUNBOOK.md, "Photon's memory margin".) If it is wrong, swap `photon.prev` back the same way.
 5. Once it is right, `rm -rf "$DATA_ROOT/photon.prev"` and the dump.
 
 **The first deployment** has no index to keep, but it does have a directory:

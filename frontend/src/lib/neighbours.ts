@@ -11,7 +11,7 @@
  * (the owner, 2026-12-16), Less waiting among them.
  */
 import type { NeighbourKind, NeighbourOption, RouteResponse } from "./api.ts";
-import { t } from "./i18n.ts";
+import { t, tEs } from "./i18n.ts";
 import { WAIT_WEIGHT_MAX, type Dials } from "./dials.ts";
 import { formatDistanceChange, formatDuration, formatMilesChange } from "./format.ts";
 import { isTransit, type PresetId } from "./presets.ts";
@@ -103,7 +103,7 @@ export function neighbourKinds(final: RouteResponse, go: boolean): NeighbourKind
   // Bikeshare's option is its ride between the same docks: More direct and Calmer only.
   if (final.preset === "bikeshare") return kinds.length ? kinds : null;
   // Not where the route was already planned with Fewer turns (Plan's switch, 2026-11-20): it would be the same route.
-  if (turnsOf(final) >= ASK_FEWER_TURNS_AT && final.dials?.fewer_turns !== true) kinds.push("fewer_turns");
+  if (turnsOf(final) >= ASK_FEWER_TURNS_AT && final.dials?.fewer_turns !== true && (final.dials?.turn_cost_s ?? 0) < 30) kinds.push("fewer_turns");
   // Nor where it was already planned Paved only (the Surface setting): the API answers none.
   if (unpavedOf(final) >= PAVED_BY_M && final.dials?.paved !== true) kinds.push("paved");
   // Nor where its waits already weigh the most (the Ride settings' Stops).
@@ -226,7 +226,7 @@ export function trailChange(own: RouteResponse, other: RouteResponse): { name: s
 
 /** "the Metropolitan Branch Trail", or a name that already starts with "the" as it is. */
 function trailName(name: string): string {
-  return /^the\s/i.test(name) ? name : `the ${name}`;
+  return /^the\s/i.test(name) ? name : tEs("the {trail}", { trail: name });
 }
 
 /**
@@ -240,27 +240,27 @@ export function tradeoffLine(own: RouteResponse, other: RouteResponse, kind?: Ne
   const costs: string[] = [];
   // A named option says first what it is named for: "5 fewer turns", "0.6 mi (1.0 km) less unpaved".
   const fewer = turnsOf(own) - turnsOf(other);
-  if (kind === "fewer_turns" && fewer > 0) gains.push(fewer === 1 ? "1 fewer turn" : `${fewer} fewer turns`);
+  if (kind === "fewer_turns" && fewer > 0) gains.push(fewer === 1 ? tEs("1 fewer turn") : tEs("{count} fewer turns", { count: fewer }));
   const dUnpaved = unpavedOf(other) - unpavedOf(own);
-  if (kind === "paved" && dUnpaved <= -SAID_M) gains.push(`${formatDistanceChange(dUnpaved)} less unpaved`);
+  if (kind === "paved" && dUnpaved <= -SAID_M) gains.push(tEs("{distance} less unpaved", { distance: formatDistanceChange(dUnpaved) }));
   const dWait = waitOf(other) - waitOf(own);
-  if (kind === "less_waiting" && dWait <= -SAID_S) gains.push(`${formatDuration(-dWait)} less waiting`);
+  if (kind === "less_waiting" && dWait <= -SAID_S) gains.push(tEs("{time} less waiting", { time: formatDuration(-dWait) }));
   const dt = other.duration_s - own.duration_s;
   const time = formatDuration(Math.abs(dt));
-  if (dt <= -SAID_S) gains.push(`${time} faster`);
+  if (dt <= -SAID_S) gains.push(tEs("{time} faster", { time }));
   const dBusy = busy(other) - busy(own);
-  if (dBusy <= -SAID_M) gains.push(`${formatDistanceChange(dBusy)} less on busy streets`);
+  if (dBusy <= -SAID_M) gains.push(tEs("{distance} less on busy streets", { distance: formatDistanceChange(dBusy) }));
   if (dBusy >= SAID_M) {
     const d4 = lts4(other) - lts4(own);
     // In words, never as a level number (the review's 8): heavy-traffic roads where those grow, else busier streets.
-    const which = d4 >= SAID_M ? "heavy-traffic roads" : "busier streets";
-    costs.push(`${formatDistanceChange(dBusy)} more on ${which}`);
+    const distance = formatDistanceChange(dBusy);
+    costs.push(d4 >= SAID_M ? tEs("{distance} more on heavy-traffic roads", { distance }) : tEs("{distance} more on busier streets", { distance }));
   }
-  if (dt >= SAID_S) costs.push(`${time} longer`);
+  if (dt >= SAID_S) costs.push(tEs("{time} longer", { time }));
   const trail = trailChange(own, other);
-  if (trail?.gained) gains.push(`on ${trailName(trail.name)}`);
+  if (trail?.gained) gains.push(tEs("on {trail}", { trail: trailName(trail.name) }));
   if (gains.length === 0) return "";
-  if (trail && !trail.gained) costs.push(`leaves ${trailName(trail.name)}`);
+  if (trail && !trail.gained) costs.push(tEs("leaves {trail}", { trail: trailName(trail.name) }));
   return [...gains, ...costs].join(", ");
 }
 
@@ -386,20 +386,20 @@ export function withNeighbours(answer: RouteResponse | null, kept: readonly Rout
  * choice.", or, where they took the place of the answer's own last routes (`displaced` of them, said before as part of
  * its count), "More direct and Calmer replace the last 2 routes." In Go (`go`), its two Starts are buttons
  * above Start ride: "More direct and Calmer added above Start ride. Fewer turns added to the route choice." (the
- * 2026-12-14 review, S3).
+ * 2026-12-14 review, S3). `above`: the names are those Starts.
  */
-export function neighboursSaid(kept: readonly RouteResponse[], displaced = 0, go = false): string {
+export function neighboursSaid(kept: readonly RouteResponse[], displaced = 0, go = false, above = false): string {
   if (go) {
-    const starts = neighboursSaid(kept.filter((r) => isStartOption(r.neighbour)));
+    const starts = neighboursSaid(kept.filter((r) => isStartOption(r.neighbour)), 0, false, true);
     const rows = neighboursSaid(kept.filter((r) => !isStartOption(r.neighbour)));
-    return [starts.replace(/ to the route choice\.$/, " above Start ride."), rows].filter(Boolean).join(" ");
+    return [starts, rows].filter(Boolean).join(" ");
   }
   const names = kept.flatMap((r) => (r.neighbour ? [NEIGHBOUR_NAME[r.neighbour.kind]] : []));
   if (names.length === 0) return "";
-  const who = names.join(" and ");
-  if (displaced === 1) return `${who} ${names.length === 1 ? "replaces" : "replace"} the last route.`;
-  if (displaced > 1) return `${who} ${names.length === 1 ? "replaces" : "replace"} the last ${displaced} routes.`;
-  return `${who} added to the route choice.`;
+  const who = names.reduce((first, second) => tEs("{first} and {second}", { first, second }));
+  if (displaced === 1) return names.length === 1 ? tEs("{who} replaces the last route.", { who }) : tEs("{who} replace the last route.", { who });
+  if (displaced > 1) return names.length === 1 ? tEs("{who} replaces the last {count} routes.", { who, count: displaced }) : tEs("{who} replace the last {count} routes.", { who, count: displaced });
+  return above ? tEs("{who} added above Start ride.", { who }) : tEs("{who} added to the route choice.", { who });
 }
 
 /** How many of the answer's own routes to choose from gave way to the options in `picked` (withNeighbours). */
@@ -426,6 +426,8 @@ export function rideDials(planDials: Dials, shown: RouteResponse | null): Dials 
     ...(neighbour.kind === "less_waiting" ? { waitWeight: WAIT_WEIGHT_MAX } : {}),
   };
   // All paved and Easy MTB trails are never both (the Surface setting, 2026-11-21): All paved wins.
+  // In place of the rider's own Turns setting, which would win over it.
+  if (neighbour.kind === "fewer_turns") delete dials.turnSeconds;
   if (neighbour.kind === "paved") {
     delete dials.easyMtb;
     // A harder trail level goes with Easy MTB trails, but on Mountain Bike, where it is its own.

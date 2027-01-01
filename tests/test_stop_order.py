@@ -319,6 +319,13 @@ class TestEndpoint:
         assert body["by"] == "route_cost" and body["order"] in ([0, 2, 1, 3], [0, 3, 1, 2])
         assert (3, 4) in fake.pairs() and (0, 4) not in fake.pairs()
 
+    def test_the_riders_turns_price_the_legs(self, client, router) -> None:
+        points = [[-77.05, 38.90], [-77.04, 38.91], [-77.04, 38.90], [-77.05, 38.91]]
+        fake = router(LegRouter(points, straight(points)))
+        assert post(client, {"points": points, "preset": "default", "turn_cost_s": 45}).json()
+        prices = {p["costing_options"]["bicycle"]["maneuver_penalty"] for _, p in fake.calls}
+        assert prices == {45}
+
     def test_past_ten_stops_the_matrix_orders_them(self, client, router) -> None:
         points = [[-77.05 + 0.002 * i, 38.90 + 0.001 * (i % 3)] for i in range(13)]
         fake = router(LegRouter(points, straight(points), matrix=rows_of(points)))

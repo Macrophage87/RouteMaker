@@ -64,6 +64,7 @@ Contents:
 - [Bicycle closures in the tiles: before, during and after a rebuild](#bicycle-closures-in-the-tiles-before-during-and-after-a-rebuild)
 - [Best order and nearest places: the routers' riding-time matrix (OWNER-DECISIONS 449)](#best-order-and-nearest-places-the-routers-riding-time-matrix-owner-decisions-449)
 - [Router memory settings (v0.44.0)](#router-memory-settings-v0440)
+- [One shared store for the routing graphs (built in v0.56.0, off)](#one-shared-store-for-the-routing-graphs-built-in-v0560-off)
 - [After a rebuild: restart the routers](#after-a-rebuild-restart-the-routers)
 - [The open data download (after a map swap)](#the-open-data-download-after-a-map-swap)
 - [Ratings sets (numbered copies of the ratings)](#ratings-sets-numbered-copies-of-the-ratings)
@@ -303,7 +304,7 @@ declining every week with "grow the volume" as the only remedy.
 | What | Kept | Where |
 | --- | --- | --- |
 | Dated tile build directories | Whatever `current` and `previous` point at, the build a spot fixed `current` was copied from (about 9 GB more), plus the build of the run that is in progress | `pipeline.retention.prune_builds`, run by the rebuild task before the disk gate and again on its way out |
-| Database dumps | 7 (`BACKUP_KEEP`), and none older than 6½ days (`BACKUP_MAX_AGE`) except the newest, so deleted accounts leave them within the week the privacy page promises; plain `.dump` files from before encryption go once a newer `.dump.age` exists | `pipeline.retention.prune_backups`, run by the backup task every night, whether or not that night's dump succeeded |
+| Database dumps | 7 (`BACKUP_KEEP`; on the beta 3 to 7 once [that is switched on](#fewer-backups-on-the-server), off by default), and none older than 6½ days (`BACKUP_MAX_AGE`) except the newest, so deleted accounts leave them within the week the privacy page promises; plain `.dump` files from before encryption go once a newer `.dump.age` exists | `pipeline.retention.prune_backups`, run by the backup task every night, whether or not that night's dump succeeded |
 | The S3 copies of beta's dumps | 6 days, except the newest; the bucket's own rule deletes anything at 14 days | `scripts/beta/backup-s3.sh`, hourly ([The S3 copy](#the-s3-copy-of-beta-backups)) |
 | Pre-update dumps (`pre-<label>-<UTC instant>.dump`, plain) | 3 of each label (`RECEIVE_DATA_KEEP`, `RM_CD_KEEP`), and none older than 6½ days, newest included; the nightly sweep drops them at 6 days (`SNAPSHOT_MAX_AGE`), since it runs once a day and they are taken at any hour, so none passes a week | `scripts/beta/receive-data.sh` when it takes one; `pipeline.retention.prune_snapshots` nightly in `<DATA_ROOT>/backups`; `scripts/beta/auto-release.sh` on every pass in its own folder |
 | `scheduled_run` rows | 30 days, plus the newest row and the newest successful row per task | `core.runs.prune_run_rows`, run nightly |
@@ -1130,6 +1131,7 @@ no live segment table yet is 404 with `no-store`, which the front end reads as
 | Zoom | What is drawn | Measured on a copy of a promoted build |
 | --- | --- | --- |
 | 7-11 | only the long traffic-free paths and trails: the long trails below, roadside trails and roads closed to cars at set times among them (`pipeline.schema.trails_predicate`, then `long_trails_predicate`); one feature per class, simplified | miles of path drawn region-wide (in the Columbia and Patapsco box): every trail 5,461 (311), z11 1,037 (17), z10 894 (15); a read-only measurement on a full-size copy of the 2026-10-03 build, with the rebuild's own code filling the columns |
+| 10-11 | and the country roads (`core.stress_tiles.rural_roads`, FORMAT_VERSION 21): below | a made-up 600,000-way table, 30% of it drawn (2026-12-31): the copy 43 MB in 1 s, a tile 0.1 s; not measured on a real one |
 | 12-13 | every segment FULL draws (the owner, 2026-10-17: "Both from 12"): the busy roads at LTS 3 and above (faint until z14 in the front end), the quiet streets, footways and mountain-bike trails, but one feature per class, simplified (`core.stress_tiles.STREETS`); no alleys. Until FORMAT_VERSION 10 this was the ride layer (391, 402a, below) | a synthetic downtown grid of 48,050 segments (the density of the 1.2 MB z12 tile over downtown DC on the first promoted build): z12 482 KB merged against 1.33 MB one feature a segment, z13 148 KB against 345 KB; the same grid's z14 is 90 KB (2026-10-17, `tile_sql` on a local PostGIS) |
 | 14-16 | every segment, one feature each, the alleys too (`FULL`, from `SEGMENTS_MIN_ZOOM`) | z14: 8,190 tiles, 49 MB, at most 125 KB (2026-09-28) |
 
@@ -1161,6 +1163,18 @@ for any format change, so the weekly rebuild's pre-draw draws the same format. T
 `-v10"` (and the mass tags), and a z12 tile over downtown answers 200 with one. The rail
 stations draw from z10 (z8 until 2026-12-24) over everything, so zoomed out the map is the paths
 and the Metro and MARC stations; the app has station points, not rail lines.
+
+**The country roads (z10-11).** Stephen, 2026-12-31: "Often trails are shown at a further zoom than the
+connecting fire roads" and "In rural areas with sparse roads, the roads aren't shown until zoomed further
+in." Outside the Census urban areas, where under 500 people and jobs live and work a square mile within
+half a mile (`setting.RURAL_BELOW`; a way with no count passes), z11 keeps every road,
+fire roads and dead ends included, but no ramp and nothing the bike network marked as its own dead end or loose bit, and z10 the calm ones (LTS 1-2) in a run of 2 miles or
+more (every one was a tangle there). No map build is needed. The next one
+also lets `bike_network.mark_strays` count these roads as joining up a trail, and leave out their own
+pieces under a mile. Deploying it is a format change (the pre-draw below, which the beta's CD agent
+runs). The copy the z7-11 tiles are drawn from (`core/far_tiles.py`) then holds these roads too, so it is
+several times larger: check the box's free disk first, and the pre-draw's "zoomed-out ways read" log line after.
+
 **The long trails (z7-11; z10-11 until 2026-10-21).** The owner, 2026-10-04: "Also zoomed out, can we
 stick to mostly the longer trails, it's getting messy." (OWNER-DECISIONS 375),
 then "Car free roads stay. The point at this zoom is to see what would be a
@@ -1791,7 +1805,7 @@ refills itself.
 request over a city: each one drawn from the live table reads the whole table twice (2.7 GB for a
 1.4 GB table, on a made-up table of 1.4 million segments, 2026-12-24), and the beta's database has
 1 GiB. So the table is read once, 32 MB at a time, into a temporary table of the ways these tiles
-draw (41 MB there), and every tile is drawn from that. The pre-draw does this first, and the
+draw (41 MB there, before the country roads were added), and every tile is drawn from that. The pre-draw does this first, and the
 worker's `redraw_far_tiles` does it at 53 minutes past every hour (not 06:53 UTC, before the
 backup) for tiles that are missing or older than a road edit, reading nothing when none is. An edit
 meanwhile starts it again after a minute without one, three tries in all; then the next hour does it.
@@ -2696,7 +2710,7 @@ the whole schedule again, so free disk space on the host.
   <https://www.leefl.gov/620/General-Transit-Feed-Specification> in a browser, save the zip, and run
   `python3 scripts/trim_gtfs.py <zip> src/core/transitdata/seeds/leetran-gtfs.zip`; the next release
   carries it. Only an agency whose data may be republished can have one (docs/SOURCES.md).
-- **Files saved by hand** (v0.53.0). NJ TRANSIT's trains, Atlantic City Line, River LINE and buses. Its
+- **Files saved by hand** (v0.53.0). NJ TRANSIT's trains, light rail and buses, and NICE Bus (last bullet). NJ TRANSIT's
   file host's robots.txt asks every program to stay away, so no code of ours has the address and the
   owner saves the files in a browser (systems.json `feed.by_hand`). The refresh reads them on the
   server from `$RM_DATA/tiles/transit-saved/`, which the worker already sees, read-only, inside the
@@ -2722,6 +2736,9 @@ the whole schedule again, so free disk space on the host.
   - `ship-data.sh` does not carry the folder, and `receive-data.sh` leaves it alone.
   - Once NJ TRANSIT approves the owner's account, the timetables can come through its own API instead,
     with the account's token (`core.njt_token` logs in already; the timetable call is not written).
+  - **NICE Bus** (v0.56.0, once `new-york-city` is on): its page says a download accepts its terms, and the address changes. Save the
+    current timetable from <https://www.nicebus.com/opendata>, send it the same way, and put it in the same folder
+    as `nice-bus-gtfs.zip`.
 - **Holidays a feed gets wrong.** systems.json `no_service` names the days an agency says it does not
   run (Collier CAT's feed lists service on them all).
 
@@ -2849,7 +2866,8 @@ system and bikeshare with the map." 37 more systems on today's map, the Tide, Ro
 Blacksburg Transit, GLTC, Delaware's DART and GoPGC among them, and 18 for `pennsylvania-south-jersey`:
 PATCO, the bus agencies, and NJ TRANSIT's four from files saved by hand (above). However few its trips, a public fixed-route system goes in; what still
 keeps one out is under "When the map grows to a new area". docs/SOURCES.md, "Added 2026-12-27", has
-each one's rule, who was left out, and the refresh's time and size.
+each one's rule, who was left out, and the refresh's time and size. 182 more came in v0.56.0 for the areas through Maine
+("Added 2026-12-31").
 
 **Addresses that move.** GRTC, St. Mary's STS, FXBGO and the Charm City Circulator are fetched from an
 address with a date or version in it. When one is reported as not fetched (HTTP 404), find the new
@@ -2933,8 +2951,7 @@ the card says the next arrivals, "live"; a line with none keeps its timetable ti
     Atlantic City Line and buses (its feeds have no River LINE). The buses' come on with the first
     timetable built by v0.54.0: run `refresh_transit_schedule` after that deploy, or wait up to three
     nights.
-  - `MTA_BUS_API_KEY`: New York's buses. No system uses it yet; the `live` block to add with their
-    area is in docs/SOURCES.md.
+  - `MTA_BUS_API_KEY`: New York's buses, once `new-york-city` is on the map.
   A key is sent only in its feed's header, never in a log line or a page, nor in a URL, except to
   an agency that documents only an address parameter (`key_param`: the MTA's buses).
 - **NJ TRANSIT's token.** The name and password log in for a token that lasts about a day, shared by
@@ -3198,7 +3215,8 @@ an operator restoring last night's picks up, and in the second case possibly
 carrying the very rows the exclusion exists to keep off the disk. A stray
 `.part` file is safe to delete; nothing reads one and the pruning ignores them.
 
-**How long they are kept.** The newest seven (`BACKUP_KEEP`), and none older than six and a
+**How long they are kept.** At most the newest seven (`BACKUP_KEEP`; the beta can be set to
+keep [fewer](#fewer-backups-on-the-server)), and none older than six and a
 half days (`BACKUP_MAX_AGE`), whatever the count, **except the newest**. The privacy page and
 the delete-account page promise that deleted data leaves the backups within a week, or, if
 backups fail for longer, with the next one that succeeds; the count alone kept that only while
@@ -3567,7 +3585,37 @@ empty the bucket's `beta/` by hand; else the last copies stay until the 14-day r
 **When S3 has worked and one copy from it has been test-restored**, `export RM_ALERT_PC_PULL=0`
 in `vars.sh` stops the alert for nights the PC missed its own copy. The PC still copies when it can.
 
-**Getting one back.** In the AWS console, S3, the bucket, `beta/`, choose a file and Download. Then
+### Fewer backups on the server
+
+**Off by default: the server keeps seven.** `RM_BACKUP_LOCAL_KEEP` in `vars.sh` (3 to 7, our range; unset is 7)
+makes `backup-s3.sh` delete the older ones on the server once S3 has them. Three instead of seven
+saves about 8 GB at today's 1.9 GB a backup (2026-12-29) and about 16 GB with the full map (an estimate).
+
+**Do not set it until both are true:**
+
+1. A copy downloaded from S3 has passed the [test-restore](#test-restore-once-on-the-pc-beta-untouched),
+   and its date and counts are written down.
+2. The owner has agreed to delete backups on the server.
+
+The script cannot check either one. Then, in `$RM_STATE/vars.sh`:
+
+```sh
+export RM_BACKUP_LOCAL_KEEP=3
+```
+
+The next hourly pass deletes the older ones and names each. What it checks by itself, every time: S3 is
+on, the whole pass went well, S3's newest copy is under 36 hours old, and S3 lists that very file, name and
+size, at that moment. Otherwise it deletes nothing, or keeps the file that is not in S3. The newest three
+always stay. S3 keeps six days, so together the two still hold about six nights, and deleted data
+still leaves within the week the privacy page promises.
+
+**What it costs:** a backup from four to six nights ago must come down from S3 first, and if the PC is
+off for more than three nights it misses the ones in between (S3 had them). To go back to seven, take the
+line out; deleted ones do not return, and the count fills up again night by night.
+
+### Getting one back
+
+In the AWS console, S3, the bucket, `beta/`, choose a file and Download. Then
 [test-restore it](#test-restore-once-on-the-pc-beta-untouched) or [restore the
 beta](#restoring-betas-database-from-a-backup) with that file in place of the PC's copy.
 
@@ -4827,8 +4875,10 @@ Huntington).
 
 ## Joined areas: Pennsylvania to Maine
 
-Five areas (the owner, 2026-12-24), each off until its first map is built, turned on in this
-order, each with every one before it. The second and third share a build (the owner, 2026-12-27):
+Five areas (the owner, 2026-12-24), each off until its first map is built. The first is on
+(v0.53.0). **The other four go on together, in one build** (the owner, 2026-12-31: "Enable all of
+the areas, the plan is to do it all"). The numbers are the order their outlines were cut in; the
+preflight refuses an area without every one before it:
 
 1. `pennsylvania-south-jersey` (PA, NJ): Pennsylvania but Pittsburgh's nine counties and the
    next area's, and South Jersey.
@@ -4838,17 +4888,62 @@ order, each with every one before it. The second and third share a build (the ow
 4. `new-england` (CT, RI, MA, VT, NH, ME, NY): with Orange, Dutchess and Columbia Counties NY.
 5. `upstate-new-york` (NY): the rest of New York.
 
-They follow the three areas above, by name:
-`RM_COVERAGE_AREAS=dc-baltimore,virginia,western-md-pittsburgh,virginia-rest,west-virginia,maryland-delaware,pennsylvania-south-jersey`
-and so on. Each is whole counties, by `docs/chunked-build/pieces.json`; together with today's areas
+Each is whole counties, by `docs/chunked-build/pieces.json`; together with today's areas
 they leave no county out from the North Carolina line to Maine. The outlines are drawn by
 `scripts/areas/draw_north_outlines.py`, which stops them at the Canadian line. The boxes' corners
 still show Canada on the base map, with no roads to ride.
 
 Each has its 311 sites and trail land managers; docs/SOURCES.md lists the 311 pages to open by hand
-first. `pennsylvania-south-jersey` has its closure pages and ghost bikes too (v0.53.0): allow the pages'
+first. `pennsylvania-south-jersey` has its closure pages and ghost bikes too (v0.53.0), and
+so do the other four (v0.56.0): allow the pages'
 hosts for the worker (docs/BETA-RUNBOOK.md, "Outbound hosts"). The closure agent's first day there
-may hold some closures over `NEW_PER_DAY` (12) to the next, and alert that it did. Still needed before the first goes on: its agency road layers and counts (below), and its place files.
+may hold some closures over `NEW_PER_DAY` (12) to the next, and alert that it did.
+
+#### The build that adds the last four
+
+**The areas,** for the build (`--areas`) and, once its map is in, for `RM_COVERAGE_AREAS`:
+
+```
+dc-baltimore,virginia,western-md-pittsburgh,virginia-rest,west-virginia,maryland-delaware,pennsylvania-south-jersey,northern-pennsylvania,new-york-city,new-england,upstate-new-york,southwest-florida
+```
+
+**The app ships first.** A release that knows the four shows, routes and searches nothing in them while
+`RM_COVERAGE_AREAS` leaves them out (the ghost bikes, wilderness and ferries in the app's own files are
+held to the areas served). Don't add them to any `.env` by hand before their map is in. On
+the beta the swap writes them itself, and `rollback-map` takes them back ("A map with a new area",
+under "The beta server from the same run"). At home, set them just before `import-result.sh --swap`.
+
+Before the build:
+
+1. Road layers, counts and signals of all nine states ("Road data, Virginia to Maine", below).
+2. Urban areas, with `docker compose exec -T -e RM_COVERAGE_AREAS=<the areas above> rebuild ...`, so
+   `.env` stays as it is ("Install the urban areas once, and again whenever the coverage grows").
+3. Transit and bikeshare, ghost bikes, 311 sites, and New York's wilderness (above): each has its
+   steps under "When the map grows to a new area".
+4. The trained model's levels for the roads no rater read: put `first-pass-levels.csv.gz` in
+   `DATA_ROOT/reference/` (docs/stress/rating-model.md, "New and changed streets"), and load the raters' own.
+5. In the release that ships with the map, show PAD-US in the app's credits (docs/SOURCES.md).
+
+The build: "A map too large for this PC", with the areas above as `--areas`, and `--rate-areas
+northern-pennsylvania,new-york-city,new-england,upstate-new-york`. Add `--beta --basemap --contours`, and,
+each only after the owner's yes to its download, `--photon` and `--census`. The beta refuses the map
+while it has no base map of the new areas. The topo lines took over 3 hours for the older areas; the export waits 6
+(`CLOUD_EXTRAS_WAIT_S`) and then goes on without them.
+
+After the build:
+
+1. Commit its after-build files (places, climbs, intervals, water, food) with the map's data pull request.
+2. Swap on the beta. Allow the new timetables' and pages' hosts (docs/BETA-RUNBOOK.md, "Outbound
+   hosts"), then run `refresh_transit_schedule`.
+3. Only then, in the next release: raise `MAP_RELEASE`, give the four their level in `AREAS`
+   (`docs/generator/coverage.py`; "planned" until then), and reword `COVERS_LINE`, `CITIES_OUTSIDE` and the
+   other places that say what the map covers ("When the map grows to a new area"). These words are
+   in the release, not read from the server, so they must never ship ahead of the map.
+
+**Speeds in New York, Connecticut and Vermont.** Their law sets no lower figure for a town street,
+so one with no posted limit reads our default, not law: 25 residential, 30 minor, 35 major
+(`state_law.NO_TOWN_LAW_URBAN_MPH`; New York City reads its own 25). It was the coordinator's
+choice, 2026-12-24, not the owner's.
 
 **SEPTA comes on with `pennsylvania-south-jersey`** (v0.53.0; "Transit schedule", above). Allow
 `www3.septa.org` for the api and the worker, turn the area on, then run
@@ -4860,11 +4955,9 @@ files the owner has saved on the server ("Files saved by hand", above): put them
 The refresh then prints `njt-rail`, `njt-atlantic-city-line` and `njt-river-line`, and `njt-bus` once
 the bus file is there. The live times of its trains and buses, not the River LINE, need the owner's account (`NJTRANSIT_USERNAME`, `NJTRANSIT_PASSWORD`; v0.54.0).
 
-**New York's own wilderness is not closed yet.** The state bars bikes in the Adirondacks' wilderness
-areas (6 NYCRR 196.7(b)) and manages the Catskills' the same way; `wilderness.geojson` holds only
-the federal ones. DEC's layer of both ("NYS DEC Lands", `CLASS = 'WILDERNESS'`) says "Secondary
-Distribution of the data is not allowed", so it can't be committed here without DEC's permission.
-Settle this before `upstate-new-york` goes on.
+**New York's own wilderness closes with the first map built from v0.56.0.** The Adirondacks' (6 NYCRR
+196.7) and the Catskills' are in `wilderness.geojson` from the USGS's PAD-US 4.1, which is public
+domain (docs/SOURCES.md, "New York's own wilderness"); "Federal wilderness" below has the rule.
 
 ### Road data, Virginia to Maine
 
@@ -5094,7 +5187,7 @@ fails is a rule that still has only the older areas in mind.
 Check that each state's traffic count file reaches the new area ("Traffic counts must cover the
 whole map").
 
-When the area goes on, take its cities out of `CITIES_OUTSIDE` in `frontend/src/lib/geocode.ts` and
+Once the area's map is in, and not before, take its cities out of `CITIES_OUTSIDE` in `frontend/src/lib/geocode.ts` and
 reword `COVERS_LINE` beside it, or a search there says the map doesn't reach them. The same words are
 in `docs/generator/`, README.md, `mcp/`, `frontend/index.html`, the web manifest, `app/Planner.tsx`,
 `core/share_preview.py` and the share card (`scripts/make_share_images.py`).
@@ -7105,6 +7198,69 @@ The routers read `valhalla/*.json` only at start. A deploy that changes these ke
 warms the beta's routers by itself (docs/BETA-RUNBOOK.md); elsewhere restart them by hand (below).
 The `MALLOC_` lines need `up -d`; a restart does not apply them.
 
+## One shared store for the routing graphs (built in v0.56.0, off)
+
+The eight graphs are mostly the same bytes, each in a `tiles.tar` of its own. `scripts/pack_graphs.py`
+writes one store with every distinct stretch of pages once, and a small map for each graph. A small library
+loaded into the unmodified router image lets a router read its graph from there: the same tiles, so the
+same routes. It saves file cache and disk reads, not the memory searches need, so the memory caps stay.
+
+Measured in a test container, not on the beta:
+
+| Map | Graphs | Separate files | Store |
+|---|---|---|---|
+| 2026-12-27 | all eight | 15.8 GB; 8.5 GB of file cache after the same requests | 5.3 GB; 3.2 GB |
+| 2026-12-25, the full trial map | standard, paved, e-bike, mtb | 16.7 GB | 7.5 GB |
+| The full map (estimate) | all eight | 32 GB | 11 GB |
+
+**It is off.** `BETA_SHARED_GRAPHS=1` in the beta's `.env` turns it on (the coordinator's pick, 2027-01-01:
+left off): `scripts/beta/beta-compose.sh` then adds `compose.beta.shared-graphs.yaml`, which starts each router
+through `valhalla/shared/serve.py`. It works with or without the routers' shared memory limit.
+
+| What a router finds at start, once it is on | What it does |
+|---|---|
+| No store for the build `current` names | Serves its `tiles.tar` |
+| A store that passes its checks | Serves from it; its log says `from the shared store` |
+| A store that fails a check | A `WARNING` in its log, and it serves its `tiles.tar` |
+| The same, and no `tiles.tar` | Stops with an error |
+
+The checks look at 1,024 pages spread over the graph (our default), so one wrong byte elsewhere would pass
+them. The whole store is checked when it is packed, and by `verify`.
+
+**To turn it on** (on the beta, as the login user; `$RM_DATA` and `$RM_SRC` from `vars.sh`; a quiet hour):
+
+```sh
+cd "$RM_SRC"
+sudo systemd-run --scope -p MemoryMax=1G nice -n 10 python3 -I scripts/pack_graphs.py pack --tiles "$RM_DATA/tiles"
+echo 'BETA_SHARED_GRAPHS=1' >> .env
+python3 scripts/check_beta_compose.py --env-file .env
+scripts/beta/beta-compose.sh --profile offroad up -d valhalla-standard      # one first
+scripts/beta/beta-compose.sh --profile offroad logs valhalla-standard | grep serve:
+```
+
+Then the other routers the same way, one at a time, and `scripts/beta/warm-routers.sh --data "$RM_DATA"`
+with their names. It reads the store once for all of them, and warns of a router that did not take it.
+The 1 GB limit (our default) keeps the pack's file reads from pushing the routers' and other sites' files out
+of memory. The disk is not limited, so others may read slowly for the minute or two it takes. The pack stops
+rather than leave less than 10 GB free (our default). Root owns the store, and everyone can read it.
+
+**To turn it off:** set `BETA_SHARED_GRAPHS=0` and run the `up -d` lines again. Never delete the `tiles.tar`
+files: this way back, the spot fix, `ship-data.sh` and `check_operations` read them. So a packed map takes more disk, not less.
+
+**A new map.** A store belongs to one build (`$RM_DATA/tiles/shared/<build>/`). After a map swap, a rollback
+or a spot fix, a router whose build has no store serves its `tiles.tar` until someone packs that build and
+restarts the routers. `sudo python3 -I scripts/pack_graphs.py prune --tiles "$RM_DATA/tiles"` removes the stores of
+builds no graph has any more; nothing on the beta does it by itself. If a new map is refused for lack of room,
+turn this off and delete `$RM_DATA/tiles/shared` first: a store in use frees its room only once its routers restart.
+
+**Mappings.** Each run of the store is one memory mapping, and Linux allows a process 65,530. The most any graph
+needed was 10,435, and 21,324 on the full map. The packer refuses over 30,000 (our default);
+`--mapping-cost 16` roughly halves them for a slightly larger store.
+
+**The library**, `valhalla/shared/sharedgraph.so`, is committed, since neither the router image nor the server
+has a compiler. `scripts/build_shared_graph_library.sh` builds it, and `--check` builds it again and compares. x86-64 only.
+A release that changes it or `serve.py` reaches a router at its next restart.
+
 ## After a rebuild: restart the routers
 
 **`valhalla_service` does not reload tiles.** It opens `mjolnir.tile_extract`
@@ -7165,6 +7321,8 @@ beta, which has little headroom). For each router named that is running (the ask
    cap. They are clean, reclaimable pages: under host pressure the other sites still win, and
    nothing is OOM-killed.
 2. It sends one short route (in Washington, inside every graph) from the api's container.
+
+A router on the shared store (above) has that read in place of its `tiles.tar`, once for all of them.
 
 Routes are unchanged. Warming never fails what calls it: each problem is a
 `warm-routers: WARNING` line (a note in the agent's report), and the exit status is 0. It is
@@ -7337,7 +7495,8 @@ word. A folder with no file is a warning.
 ### After the Track B rebuild: bus roads (FOLLOWUP-BUS-ROADS)
 
 A road closed to motor vehicles but open to buses (`motor_vehicle=no` with `bus`
-or `psv` `yes`/`designated`; `routemaker.tags.open_to_buses`) is no longer
+or `psv` `yes`/`designated`; since v0.56.0 trucks, coaches and taxis too,
+`routemaker.tags.open_to_commercial_traffic`) is no longer
 car-free: the first rebuild with this change rates it by its class and speed
 instead of "closed to motor traffic: an off-road path" or the 444 cap's "motor
 traffic restricted (...), LTS 1 at most", and gives it facility `none` (or its lane
@@ -7364,9 +7523,9 @@ docker compose exec -T postgis psql -U routemaker -d routemaker -c "
    ORDER BY n.stress_tier DESC, n.osm_way_id"
 ```
 
-Expect a short list (tens of ways, not hundreds), every row a road OSM tags open
-to buses; open two or three on openstreetmap.org to confirm. A row that is not a
-bus road moved for another reason (an OSM edit since the last extract): check its
+Expect a short list, every row a road OSM tags open to buses (from v0.56.0 also to trucks,
+or to cars by a narrower tag than the one that closes it: about 100 more); open two or
+three on openstreetmap.org to confirm. A row that is none of these moved for another reason (an OSM edit since the last extract): check its
 history there. The ways also drop out of the car-free path
 count on the map (fewer `facility = 'path'` roads, outside the trail classes).
 
@@ -7378,7 +7537,7 @@ for where the files live, and "For anything we don't hava license on, just link 
 Acknowledgements page links to the repository's data releases ("Download our data").
 
 What is in it, and what stays out of its columns and is linked instead (Maryland's state
-layers, PennDOT's, DelDOT's and WVDOH's road records, Arlington's Bike Comfort Index, Capital Bikeshare's trips,
+layers, every road agency's records without an open license, the raters' local files, Arlington's Bike Comfort Index, Capital Bikeshare's trips,
 live closures; the owner: agency data is cited "In our why's"), is `routemaker.open_data`'s docstring; the README written with the files says the same to whoever downloads them.
 Nothing from rides, riders, accounts or logs is read (`core.open_data_export`).
 The `junctions` layer (the raters' per-movement junction ratings; the owner, 2026-11-20: "Add
@@ -7397,8 +7556,9 @@ export reads; where no ratings are loaded there it is left out, and the export s
    ```
 
    It reads the live table and writes, for the day's date, `routemaker-data-<date>/` (README.md,
-   LICENSE.md and a folder for each metro area: its GeoPackage, `csv/` and `geojson/`), three zips an
-   area (`-<area>-gpkg`, `-<area>-csv`, `-<area>-geojson`) and `-SHA256SUMS`. It changes no table: the
+   LICENSE.md, sources.csv and a folder for each metro area: its GeoPackage, `csv/` and `geojson/`), three zips an
+   area (`-<area>-gpkg`, `-<area>-csv`, `-<area>-geojson`), `-sources.csv` (every source with its link; the linked ones are in
+   `src/routemaker/linked_sources.csv`) and `-SHA256SUMS`. It changes no table: the
    areas are worked out in temporary ones. The areas (the owner, 2026-12-29: "Let's have the later data
    releases split by metro area") are the planned build's pieces, whole counties
    (`scripts/build_metro_areas.py`; run it again when docs/chunked-build/pieces.json changes). An area
@@ -7411,13 +7571,14 @@ export reads; where no ratings are loaded there it is left out, and the export s
 2. Copy `agency-comparison.json` into the docs generator's folder, beside its `agency_compare.py`
    (the copy the Methodology and architecture docs thread builds from), so the stress page's comparison charts carry the new numbers.
 3. The beta does steps 1 and 4 itself after each map (the owner, 2026-12-22: "map releases also
-   should trigger data releases", "on github"; docs/BETA-RUNBOOK.md, "Map releases"). Step 2,
-   and a release by hand, still follow these steps.
+   should trigger data releases", "on github"; docs/BETA-RUNBOOK.md, "Map releases"), and gives
+   the release a DOI on Zenodo (one made by hand gets none). Step 2, and a release by hand, still
+   follow these steps.
 4. By hand, make a release named and tagged `data-<date>` on
    <https://github.com/Macrophage87/RouteMaker/releases/new> (target `main`, "Set as the latest
    release" on, as for data-2026-11-11: GitHub's releases hold only the data downloads, so no app
    release is displaced; app versions are tags), paste README.md's first two sections as its
-   notes, and attach every zip and the SHA256SUMS file. (The beta also zips and attaches
+   notes, and attach every zip, sources.csv and the SHA256SUMS file. (The beta also zips and attaches
    `scripts/rating_model`; by hand, do the same or leave it out.) Each zip must stay under GitHub's
    2 GiB limit per file.
 
@@ -7427,6 +7588,8 @@ The owner, 2026-12-23: numbered GitHub data releases are to become the master co
 junction ratings. **Nothing uses them yet**: the PC's database stays the master until this has
 been tested beside it. The command below (`core.ratings_set`) only makes and checks the files; it
 publishes nothing.
+Before a first set is published, withhold its agency speeds and lanes too: only counts are held back now,
+and the data releases only link PennDOT's, VDOT's and others' (`routemaker.open_data`).
 
 ```sh
 python manage.py ratings_set export --set 2 --from 1 --out /data/sets --private /data/sets-private
@@ -7877,7 +8040,7 @@ is more useful", then "Should we expand further than just those 3 agencies? ther
 - **NPS alerts** (v0.44.0, `closure_agent.nps_alerts`): each NPS park's page is followed by its
   Park Closure, Danger and Caution alerts from `developer.nps.gov` (`NPS_API_KEY`, header). Without
   the key: page only, and the run line says so.
-- **All NPS units in our areas** (v0.44.0, `routemaker.nps_units`, 83): the rest are read by
+- **All NPS units in our areas** (v0.44.0, `routemaker.nps_units`, 113): the rest are read by
   alerts alone, one API call a run. A failed call changes nothing. Add a unit to `UNITS`.
 - **Pausing one page** (`closure_agent.PAUSED`): a key in it is not asked for, nor alerted on. Its
   closures in force are neither extended nor ended, so an undated one lapses by the next day's end and
@@ -7909,7 +8072,7 @@ is more useful", then "Should we expand further than just those 3 agencies? ther
   not drawn. Its label names the structure ("Pimmit View Park bridge closed"). Known gaps, left
   out rather than guessed: a ford mapped as a node, an underpass where only the road above is
   tagged a bridge, and a structure far from the one search hit of a large park or long road.
-  Each page is read afresh once from the release in `READ_AFRESH_FROM` (v0.51.0), so notices read under
+  Each page is read afresh once from the release in `READ_AFRESH_FROM` (v0.56.0), so notices read under
   an older prompt are asked again; a page with more than `NEW_PER_PAGE` new closures then holds the
   rest as the brake does. A stretch with no two places ("portions of the trails along
   Pimmit Run", a map link) is still left out. A map answer is read whole up to `OSM_READ_MAX` (24 MB) and
@@ -7943,7 +8106,7 @@ is more useful", then "Should we expand further than just those 3 agencies? ther
   3, ended 0; not placed 1; failed baltco (HTTPError), laurel (HTTPError)".
 - **Posting to Discord** (v0.34.0, `core/closure_feed.py`; the owner, 2026-12-03: "When a
   trail is automatically marked closed or open have it post in closure-feed on routemaker"): each
-  closure the agent enters posts "Closed" (its reason, days, the agency's notice and the spot on
+  closure the agent enters posts "Closed", or "Closes tomorrow 6:30 am" with a clock for one that starts later today or tomorrow (its reason, days, one day as its date alone, the agency's notice and the spot on
   the map) to the owner's #closure-feed, and each it ends because the page no longer lists it
   posts "Reopened", a page's changes of one run in one message. Moving one on a day, a person's
   closures, the end of a duplicate row and a dated closure reaching its own last day post
@@ -7952,6 +8115,38 @@ is more useful", then "Should we expand further than just those 3 agencies? ther
   the worker has the bot's token as `CLOSURE_FEED_BOT_TOKEN` (docs/BETA-RUNBOOK.md); the bot needs View
   Channel and Send Messages there. The worker also reads `DJANGO_CSRF_TRUSTED_ORIGINS` for the map
   link. A failed post (5 s timeout) is logged by its kind only and changes nothing.
+- **"Not on the map" posts** (v0.56.0, `tell_unplaced`; the owner, 2026-12-31, yes to "a Discord
+  alert whenever it finds a closure it can't place"): each closure Claude lists from a page or a
+  forwarded notice that the map search cannot place is posted once to the same channel, all of a
+  run's together at its end, with its days and notice. Enter it by hand (the road panel's Mark
+  closed). One reworded with the same way, days and a place in common is not posted again;
+  one Discord did not take is tried at the next run. The first run after the deploy posts every one waiting. A closure whose page gives no
+  two places on the way is left out by Claude, so it is not posted.
+- **Notices forwarded to Discord** (v0.56.0, `core/closure_discord.py`; the owner, 2026-12-31:
+  "make it so the closure check will also check the closure notifications on Discord and add those
+  forwarded into the map"): the agent reads the same channel each hour as one more page (`discord`
+  in the run line). It takes only the server owner's messages, forwarded or written there, and
+  posts of an announcement channel it follows: anyone can join the server, and a closure moves
+  routes. A notice needs one named way and two places on it, or one street, park or landmark at or
+  near which it is blocked ("tree down on the W&OD near Hunter Mill Road"): that is drawn 75 m
+  either way (`osm_place.near`; our default, unmeasured). Riders' own words count where they say
+  people on bicycles can't get through, not glass or potholes. Claude also names the county, which
+  the search needs. The page a notice links to is read too (the owner, 2026-12-31: "It would also
+  likely include agency pages as well"): up to 3 links a notice, 10 in all (our defaults), once a
+  day each, opened by Anthropic's web fetch, so the worker needs no new host; each counts toward
+  the day's asks. A PDF is not read. Past 10 links, or 20,000 characters of a page, a closure is
+  ended early only where its own link is in no notice any more. A page that stops opening keeps its
+  last words for 3 days. "links not opened: HOST (WHY)" in the run line names those that failed (a
+  login, a site that bars it); the notice's own words still count. A closure ends when its message
+  is deleted, a newer one says it is open, or its last day passes; with no last day, `UNDATED_DAYS`
+  (14, our default) after it was posted, or through the next day (`BRIEF_DAYS`) for a downed tree,
+  ice, high water and the like (the owner, 2026-11-28: "downed trees usually last about a day").
+  One an agency's page closes, or closed since, along the same line is left to that page. It links
+  the notice's own web address where it has one. A picture without words is not read. At most the
+  newest `KEEP_MAX` (50) notices of the last `KEEP_DAYS` (180) are read, our defaults; at 50,
+  deleting a notice or saying the way is open ends nothing: its closure runs out by itself. "failed
+  discord (ValueError)" in the run line: the bot lacks Read Message History there, or the Message
+  Content intent.
 - **Brake and alert** (the owner, 2026-12-02: a daily cap with an alert, no tap): at most
   `NEW_PER_PAGE` (5) new closures from one page at a read and `NEW_PER_DAY` (12) a day; the
   rest wait for a later run. Every run fails after saving ("held N new closures") for
@@ -7999,14 +8194,20 @@ night at 07:41 UTC; `core.rerate_agent`) runs on the beta's worker with the clos
 Claude credentials (Workload Identity Federation, above), and is off where the worker has none.
 
 - **What it re-rates.** Every road in Review's "Facts changed since rated" queue that nobody has
-  ruled on, and every survey spot with a new answer. Review's lists and rulings live on the
+  ruled on, every survey spot with a new answer, and (v0.56.0) every bike lane or side path beside
+  a busy road that no rater has rated, such as one new in OpenStreetMap: up to 50 of those lanes a
+  night go ahead of the changed roads (our default, unmeasured). Review's lists and rulings live on the
   home host only (never shipped); the beta's queue is filled each night by the check below
   (on there since 2026-12-22; before, `RATED_FACTS_CHECK_OFF` left the agent nothing to rate).
   A level set or Accepted in home's Review stores the live facts on the road's override row,
   which reaches the beta with the map update, so the road is not listed again until they move.
-  Triage (v0.53.0, the owner, 2026-12-27; `core.rerate_triage`): the roads whose level is likeliest
-  to change go first, by what changed, the level now and the length, as measured on the 28,205
-  ways re-rated on 2026-12-24. Roads listed for their Why note alone go last.
+  From v0.56.0, the streets only the trained model has rated and is least sure of too
+  (`estimated_streets`; from the first map built with it). A disputed one is not in Review: it keeps
+  the model's level, and `manage.py rerate_drafts` lists it.
+  Triage (`core.rerate_triage`): the roads whose level is likeliest to change go first, by how far the
+  trained model expects the level to be from a rater's, times the length (docs/stress/rating-model.md,
+  "New and changed streets"); by what changed where the model can't read the road. Roads listed for
+  their Why note alone go last.
   A road whose OpenStreetMap way was edited
   less than `SETTLE_DAYS` (14, our default, unmeasured) ago, or whose edit date cannot be read,
   waits, so a mistaken or vandalised edit has time to be put right first, and is not read again
@@ -8087,7 +8288,8 @@ Claude credentials (Workload Identity Federation, above), and is off where the w
   request; the checks print the count and an estimate from one timed request.
 - **Rating.** Claude Opus 5.5 gets the lean brief (docs/stress/briefs/RATER-BRIEF-LEAN.md, which
   the api image carries for this) and the road: its level and the reason it was given, what
-  changed, the road panel's facts from the live table, and riders' answers. A second ask, the
+  changed, the road panel's facts from the live table, and riders' answers. For a new
+  bike lane it is told the road beside it instead of a level. A second ask, the
   skeptic, checks the answer. Both are blind to agency ratings.
 - **Batches (v0.53.0).** The owner, 2026-12-27: "Also do a batch submission". A night's roads are
   asked as two batches (Message Batches API, half price; `core.rerate_batch`), one for the raters
@@ -8096,7 +8298,8 @@ Claude credentials (Workload Identity Federation, above), and is off where the w
   batch's model declines. Each batch is looked at every 30 s (our default, unmeasured) until 40 min
   into the run (`BUDGET_S`). One still out then is kept in the agent's state row (`job`), the run
   line says "N still being asked about", and the next night goes on with it before it takes new
-  roads. A road ruled on in Review meanwhile is left out.
+  roads: "N held behind last night's roads". (Until v0.56.0 a skeptics' batch still out was thrown
+  away and asked again each night: 522 roads waited behind it on 2026-12-31.) A road ruled on in Review meanwhile is left out.
 - **Drafts.** Each answer is a `RerateDraft` row: `agreed` where the skeptic agrees, `disputed`
   where not, or where the answer could not be loaded (a closed road, or a note over 200
   characters or about a neighbourhood's people). A newer draft supersedes older open ones it
@@ -8116,7 +8319,7 @@ Claude credentials (Workload Identity Federation, above), and is off where the w
   `manage.py rerate_drafts --applied` lists each (way, old -> new, edit).
 - **Posted to Discord** (`core/rating_feed.py`; the owner, 2026-12-22 and 23): one post a run, by
   the closure feed's bot (`CLOSURE_FEED_BOT_TOKEN`), to `RATING_CHANGES_CHANNEL` (default
-  `rating-changes`, or its id): the roads rated and changed, the spend, and a warning where the run
+  `rating-changes`, or its id): the roads rated and changed, those left and why, the spend, and a warning where the run
   or the facts check before it did not finish. Up to `FEW` (5, our default, unmeasured) changes are
   in the post where they fit; more go in a thread under it, or in the channel where the bot may not
   make one. Each gives the road's name or route number, what changed, and the old and new evidence.
@@ -10620,6 +10823,15 @@ Travilah quarry pit off Shady Grove Rd over nine ways tagged only `highway=track
   nothing; it refuses to drop an area without `--allow-fewer`), then commit both files it writes.
   The file records the boxes it was built over (`boxes`): `manage.py rebuild_preflight` refuses a
   build with a map area outside them, and `tests/test_build_wilderness.py` a commit that adds one.
+- **New York's wilderness: 6 NYCRR 196.7 and the two parks' State Land Master Plans, state law.** From
+  the v0.56.0 rebuild the same rule, file and report close every trail and track in the Adirondacks'
+  and Catskills' wilderness, under their own reason (`rm:no_bicycle=state_wilderness`). In the
+  Adirondacks' primitive areas and St. Regis Canoe Area (`trails_only`) bicycles may use public roads
+  and the roads DEC opens to them, so tracks and service roads there are left to the other rules, a
+  trail tagged `bicycle=designated` stays open, and so do the two truck trails DEC's St. Regis plan opens
+  (`STATE_OPENED_WAYS`, by way id); the map does not draw these areas. Essex Chain
+  Lakes Primitive Area is left out: its former roads are open to bicycles. The Catskills' four
+  Primitive Bicycle Corridors are gaps in the shapes, so their trails stay open.
 - **Pennsylvania's business-district sidewalks: 75 Pa.C.S. 3508(b), state law.** From the v0.50.0
   rebuild a sidewalk with no bicycle tag closes (`rm:no_bicycle=business_sidewalk`) when half or
   more of its length has 300 ft or more of business frontage, both sides of the street added, in
@@ -11336,7 +11548,9 @@ route chart width estimate).
 
 The api container makes outbound HTTPS requests to each bikeshare operator's official GBFS feeds
 (Capital Bikeshare: `gbfs.capitalbikeshare.com`, `gbfs.lyft.com`; POGOH:
-`pittsburgh.publicbikesystem.net`; Indego: `gbfs.bcycle.com`; `core.gbfs`) while anyone is
+`pittsburgh.publicbikesystem.net`; Indego: `gbfs.bcycle.com`; from v0.56.0, once their areas are on the
+map, Citi Bike: `gbfs.citibikenyc.com`; Bluebikes: `gbfs.bluebikes.com`, both also `gbfs.lyft.com`; Wolf Ride:
+`stonybrook.publicbikesystem.net`; Reddy: `reddybikeshare.socialbicycles.com`; `core.gbfs`) while anyone is
 planning a bikeshare route, asking for the nearest stations or looking at docks in that operator's
 area: **one reading an operator about every 60 s for the whole deployment**,
 not one per api worker, and none for an operator nobody is near. The workers share the latest reading
@@ -11379,6 +11593,29 @@ its bikeshares in the same release: look for each public docked system there wit
 its open feed if it has one, else add it to `BTS` in that script and to `core.micromobility.OPERATORS`
 and `KNOWN_OPERATORS` (`frontend/src/lib/bikeshareDocks.ts`), and list those left out in docs/SOURCES.md.
 
+**A feed that needs a key.** Five systems of Drop Mobility's (`cdphp`, `newhaven`, `mover`, `ithaca`,
+`valleybike`) and Tandem Mobility's (`minuteman`, `port`, `portland`, and the smaller ones above but Meadville)
+may give us a live feed; until then their docks show without counts. When one does, the owner puts its
+discovery feed's whole address, key and all, in the server's `.env`, by the system's id (two or more with
+a space between, the whole in double quotes):
+
+    BIKESHARE_FEEDS="cdphp=https://..."
+
+then allows its host outbound and runs `docker compose up -d api`. Its docks, counts and routes are then
+the feed's, and the committed docks again whenever it does not answer. It must be https, with
+no spaces in it. A key in the address (`?key=...`) is sent with its other feeds too. These need code: a key
+that goes in a header, feeds on another host than the one given, and GBFS 3. Check: a
+dock's card there shows bikes. The address is a secret: never in the repository, a log or a chat.
+
+`ithaca` and `valleybike` are in no public list: their places are from their own sites
+(`scripts/build_bikeshare_docks.py --points`, docs/SOURCES.md).
+
+**When New York, New England or upstate goes on the map:** check that ValleyBike still runs
+(docs/SOURCES.md), allow the hosts above, and add that area's systems to the help pages
+(docs/generator: acknowledgements, sources, architecture, using). Add those with a credit of their own to
+`frontend/src/lib/credits.json`, in the same order to the lists in `credits.test.ts` and
+`tests/test_about_pages.py`, and make their docs/SOURCES.md lines read "- Credit: `name`".
+
 Every bikeshare comes with its app's button at the dock (the owner, 2026-12-27: "Add in each time we add a
 bikeshare"). Add the app its own page tells riders to get to `frontend/src/lib/bikeshareApps.ts` and to
 docs/SOURCES.md, "Apps at the dock", and its Android package to `<queries>` in
@@ -11386,7 +11623,7 @@ docs/SOURCES.md, "Apps at the dock", and its Android package to `<queries>` in
 or none we can be sure of, set `live_map` in `KNOWN_OPERATORS` to its own map page: the button then says "Live map".
 
 An e-bike may end outside a dock only on a system whose own rules allow it: `Operator.outside_docks`
-in `core.micromobility`, true of Capital Bikeshare alone. Set it for a new system only after reading
+in `core.micromobility`, true of Capital Bikeshare, CDPHP Cycle! and Ithaca Bikeshare. Set it for a new system only after reading
 that on its site, never from its feed's `geofencing_zones` (POGOH lists an empty one, and its bikes go
 back to a dock). Refresh DC's no-parking zones with the places (`--zones`), or alone:
 
@@ -12370,7 +12607,9 @@ built by hand is never replaced). The topo lines wait in the stage. `--swap`, af
    `ship-data.sh` never sends it to the beta).
 2. Place search: `docker compose stop photon`, `photon` to `photon.prev` (an older `photon.prev`
    is deleted first), `photon.next` to `photon`, then `docker compose up -d --force-recreate
-   photon`. A plain `up -d` keeps serving the old folder.
+   photon`. A plain `up -d` keeps serving the old folder. On the beta, an index for a larger area
+   has not been tried at Photon's 384 MB heap; raising it is two lines in `.env`
+   (docs/BETA-RUNBOOK.md, "Photon's memory margin").
 3. Test searches: for each of the map's boxes, the place nearest its middle, then a search for
    that place's name. Each must land inside the map. A failure prints the commands to go back.
 
@@ -12429,7 +12668,8 @@ the panel's facts and what its Why line says now (`noteless-ratings.jsonl.gz`, c
 
 Every run also sends `out/rated-roads.jsonl.gz` (`rating_export --rated`) and `out/rated-junctions.jsonl.gz`
 (`junction_export --rated`): the streets, and a fifth of the junctions, our AI raters have rated on this map, with their facts
-and levels, for the rating model to learn from. A failure is a warning. What to do with it:
+and levels, for the rating model to learn from. A failure is a warning. The rated side paths are in `out/reports.tar`
+(`reports/rated-side-paths.jsonl`). What to do with them:
 docs/stress/rating-model.md, "Improve it after each map build".
 
 ### The change report from the box
@@ -12560,7 +12800,9 @@ re-rate drafts to `$RM_STATE` first. Then it runs the runbook's "New data only" 
 5. The local smoke test, tried again while the app and routers start.
 
 **The download** checks first that the bundle is whole, that its commit is this checkout's, its
-areas, and the room for the download, the install and the database copy, in GB. It needs no sudo and
+areas, and the room for the download, the install and the database copy, in GB. The install counts
+only what is copied: not the database files, nor the graphs where the bundle and `DATA_ROOT` share a
+disk (they are linked: BETA-RUNBOOK.md, "The graphs are not copied"). It needs no sudo and
 touches nothing under `DATA_ROOT`. A drop is tried again (ten times, 30 seconds apart), and a run
 stopped for any reason carries on from the files it finished. A file that fails its checksum is
 fetched once more.

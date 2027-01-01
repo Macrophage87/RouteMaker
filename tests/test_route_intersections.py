@@ -468,13 +468,13 @@ class TestEveryRideType:
 @db
 class TestTheSearchInTheAnswer:
     @pytest.mark.usefixtures("everyday_at_the_middle")
-    def test_a_default_ride_over_a_red_crossing_asks_the_router_once_more_without_the_approach(
+    def test_a_default_ride_over_a_red_crossing_asks_without_the_approach_then_without_the_exit(
         self, client, arterial, router
     ) -> None:
         fake = router(world())
         body = post(client, good_body()).json()
         routes = [p for url, p in fake.calls if url.endswith("/route")]
-        assert len(routes) == 2
+        assert len(routes) == 3
         assert "exclude_locations" not in routes[0]
         excluded, junction = routes[1]["exclude_locations"]
         assert excluded["lon"] < JUNCTION[0], "a point on the edge the route arrives by"
@@ -483,6 +483,9 @@ class TestTheSearchInTheAnswer:
         # hunt, J6).
         assert (junction["lon"], junction["lat"]) == pytest.approx(JUNCTION, abs=1e-4)
         assert junction["radius"] == 3
+        # Then only the edge it leaves by, the junction itself left open.
+        (leaving,) = routes[2]["exclude_locations"]
+        assert leaving["lon"] > JUNCTION[0] and "radius" not in leaving
         assert body["calm_search"]["rate"] == 0.0
         assert body["calm_search"]["rounds"] == 1
 
@@ -659,6 +662,7 @@ class TestDetour:
                 "route": [
                     route_answer([(VERTICES, 9.0, [1.0] * 5)]),  # the plan's own route
                     route_answer([(VERTICES, 9.0, [1.0] * 5)]),  # the search's
+                    route_answer([(VERTICES, 9.0, [1.0] * 5)]),  # past the red's exit
                     route_answer([(VERTICES, 3.0, [1.0] * 5)]),  # the direct probe
                 ],
                 "trace_attributes": {
@@ -843,7 +847,7 @@ class TestDetour:
         fake = router(
             Router(
                 {
-                    "route": [answer] * 3,
+                    "route": [answer] * 4,
                     "trace_attributes": {
                         "units": "kilometers",
                         "shape": encode_polyline6(VERTICES),

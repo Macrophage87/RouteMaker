@@ -21,6 +21,8 @@ post refuses one. The app refuses to copy the code for such a route; this holds 
 typed by hand. The page says the same words as for a link long gone, so it does not say why.
 
 A view counts as an open, so a link kept "a year after last opened" lasts while a site shows it.
+The page is in Spanish where the reader's browser asks for it (core.page_language).
+
 Kept by the browser for five minutes: a link turned off can still show for that long.
 """
 
@@ -36,11 +38,12 @@ from django.utils.html import json_script
 from django.views.decorators.clickjacking import xframe_options_exempt
 from django.views.decorators.http import require_safe
 
+from routemaker import lang
+
 from . import ratelimit, share_preview, shared_routes
+from .page_language import page_language
 
 BRAND = share_preview.BRAND
-OPEN_LABEL = f"Open in {BRAND}"
-GONE = "This map is no longer available."
 # The page's data for frontend/src/post/embedMap.ts.
 DATA_ID = "embed-data"
 # The most points sent (our default): a planned 100 miles is under this, so it is sent whole.
@@ -149,7 +152,7 @@ def embeddable(row) -> bool:
 
 def _page(title: str, body: str, status: int, cache: str) -> HttpResponse:
     html = (
-        '<!doctype html><html lang="en"><head><meta charset="utf-8">'
+        f'<!doctype html><html lang="{lang.language()}"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
         '<meta name="robots" content="noindex">'
         # Every link, the map's credits too, opens outside the frame: other pages refuse one.
@@ -158,6 +161,7 @@ def _page(title: str, body: str, status: int, cache: str) -> HttpResponse:
     )
     response = HttpResponse(html, status=status, content_type="text/html; charset=utf-8")
     response["Cache-Control"] = cache
+    response["Vary"] = "Accept-Language"
     response["Content-Security-Policy"] = CSP
     # The base map is served to this site's own pages, told by their Referer (Caddyfile /basemap/*).
     response["Referrer-Policy"] = "same-origin"
@@ -171,11 +175,20 @@ def _page(title: str, body: str, status: int, cache: str) -> HttpResponse:
 @ratelimit.rate_limited(ratelimit.EMBEDS)
 def embed_page(request, route_id: str) -> HttpResponse:
     """GET /embed/<id>: the route's map, to show in another site's frame."""
+    with lang.speaking(page_language(request)):
+        return _embed(route_id)
+
+
+def _embed(route_id: str) -> HttpResponse:
     from .models import SharedRoute
 
     row, status = share_preview._live_row(route_id)
     if row is None or not embeddable(row):
-        words = shared_routes.REVOKED if status == 410 else GONE
+        words = (
+            lang.es(shared_routes.REVOKED)
+            if status == 410
+            else lang.es("This map is no longer available.")
+        )
         body = f'<p class="gone">{escape(words)}</p>'
         return _page(BRAND, body, 410 if status == 410 else 404, "no-store")
     now = timezone.now()
@@ -189,11 +202,13 @@ def embed_page(request, route_id: str) -> HttpResponse:
         "picture": f"/s/{row.pk}/preview.png",
     }
     title = share_preview.title(row)
-    picture = f'<img src="{data["picture"]}" alt="Map of the route">'
+    alt = lang.es("Map of the route")
+    picture = f'<img src="{data["picture"]}" alt="{escape(alt)}">'
+    open_label = lang.es("Open in {app}", app=BRAND)
     body = (
         f'<div id="embed-map"><noscript>{picture}</noscript></div>'
         f'<div class="bar"><p>{escape(share_preview.stats_line(row))}</p>'
-        f'<a href="/s/{row.pk}" rel="noopener">{OPEN_LABEL}</a></div>'
+        f'<a href="/s/{row.pk}" rel="noopener">{escape(open_label)}</a></div>'
         f"{json_script(data, DATA_ID)}"
         '<script type="module" src="/post.js"></script>'
     )

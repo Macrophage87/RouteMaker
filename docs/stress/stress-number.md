@@ -69,16 +69,16 @@ shown as quiet-street distance at the preset's planning speed
 | Preset (position) | LTS 1-2 | LTS 3 | LTS 4 | Avoid per meter | Avoid entry |
 |---|---|---|---|---|---|
 | Mass Ride (0, locked, no-trail graph) | 1 | 1 | 1 (not graded) | 1 | 1.4 mi [2.2 km] |
-| Any ride at 0 on the standard graph | 1 | 1 | 1.37-1.52 | as LTS 4 | as the preset |
-| Fast (10) | 1 | 1.22-1.36 | 2.11-2.34 | as LTS 4 | 2.5 mi [4.1 km] |
-| Group Ride, Mountain Goat (40) | 1 | 1.93-2.85 | 5.38-6.25 | as LTS 4 | 2.8 mi [4.5 km] |
-| Default (70) | 1 | 2.88-5.79 | 12.85-15.83 | as LTS 4 | 2.5 mi [4.1 km] |
-| E-bike (70) | 1 | 2.88-5.79 | 12.85-15.83 | as LTS 4 | 3.4 mi [5.5 km] |
-| Cargo Bike, carrying cargo (70) | 1 | 2.88-5.79 | 12.85-15.83 | as LTS 4 | 2.0 mi [3.2 km] (2.5 mi with assist) |
-| Cargo Bike, with passengers (80) | 1 (LTS 2: about 2.0) | 3.16-6.84 | 15.61-19.42 | as LTS 4 | 2.0 mi [3.2 km] (2.5 mi with assist) |
-| Slider at 85, standard / stress-averse weights | 1 | 3.74-7.42 | 16.78-20.59 / 20.29-24.10 | 17.36-21.17 / 24.97-28.78 | as the preset |
-| Slider at 90, standard / stress-averse | 1 | 4.98-8.66 | 19.26-23.07 / 30.20-34.01 | 21.08-24.89 / 44.79-48.60 | as the preset |
-| Slider at 95, standard / stress-averse | 1 | 7.61-11.28 | 24.50-28.31 / 51.19-54.99 | 28.95-32.76 / 86.76-90.57 | as the preset |
+| Any ride at 0 on the standard graph | 1 | 1 | 1.37-1.52 | LTS 4 + 5.66 | as the preset |
+| Fast (10) | 1 | 1.22-1.36 | 2.11-2.34 | LTS 4 + 5.66 | 2.5 mi [4.1 km] |
+| Group Ride, Mountain Goat (40) | 1 | 1.93-2.85 | 5.38-6.25 | LTS 4 + 5.66 | 2.8 mi [4.5 km] |
+| Default (70) | 1 | 2.88-5.79 | 12.85-15.83 | LTS 4 + 5.66 | 2.5 mi [4.1 km] |
+| E-bike (70) | 1 | 2.88-5.79 | 12.85-15.83 | LTS 4 + 5.66 | 3.4 mi [5.5 km] |
+| Cargo Bike, carrying cargo (70) | 1 | 2.88-5.79 | 12.85-15.83 | LTS 4 + 5.66 | 2.0 mi [3.2 km] (2.5 mi with assist) |
+| Cargo Bike, with passengers (80) | 1 (LTS 2: about 2.0) | 3.16-6.84 | 15.61-19.42 | LTS 4 + 5.66 | 2.0 mi [3.2 km] (2.5 mi with assist) |
+| Slider at 85, standard / stress-averse weights | 1 | 3.74-7.42 | 16.78-20.59 / 20.29-24.10 | 23.02-26.83 / 30.63-34.44 | as the preset |
+| Slider at 90, standard / stress-averse | 1 | 4.98-8.66 | 19.26-23.07 / 30.20-34.01 | 26.74-30.55 / 50.45-54.26 | as the preset |
+| Slider at 95, standard / stress-averse | 1 | 7.61-11.28 | 24.50-28.31 / 51.19-54.99 | 34.61-38.42 / 92.42-96.23 | as the preset |
 | Trailmaxxing (100), no target | 1 (LTS 2: 2.25) | 6 | 11, and LTS 4 always ranks first | 16 | 2.8 mi [4.5 km] in Valhalla's candidates |
 | Trailmaxxing (100), past a target | 1 (LTS 2: 1.625) | 3.5 | 6, and LTS 4 always ranks first | 8.5 | as above |
 | Riding with kids (100), no target | 1 (LTS 2: 3.5) | 6 | 11, and LTS 4 always ranks first | 16 | 1.4 mi [2.3 km] in Valhalla's candidates |
@@ -128,22 +128,59 @@ drawing uses the **lower** level (460.1), and **4.5 is never Avoid** (441k).
 | Preset (position) | 1.5 | 2.5 | 3.5 | 4.5 per meter |
 |---|---|---|---|---|
 | Mass Ride (0) | 1 | 1 | 1 | 1 |
-| Fast (10) | 1 | 1.11-1.18 | 1.66-1.85 | 2.11-2.34 |
-| Group, Goat (40) | 1 | 1.47-1.92 | 3.66-4.55 | 5.38-6.25 |
-| Default, Gravel, E-bike, Cargo carrying cargo (70) | 1 | 1.94-3.40 | 7.87-10.81 | 12.85-15.83 |
-| Cargo with passengers (80) | 1 | 2.08-3.92 | 9.38-13.13 | 15.61-19.42 |
-| Trailmaxxing (100), no target / past target | 1 | 3.5 / 2.25 | 8.5 / 4.75 | 13.5 / 7.25 |
+| Fast (10) | 1 | 1.11-1.18 | 1.66-1.85 | 7.77-8.00 |
+| Group, Goat (40) | 1 | 1.47-1.92 | 3.66-4.55 | 11.04-11.91 |
+| Default, Gravel, E-bike, Cargo carrying cargo (70) | 1 | 1.94-3.40 | 7.87-10.81 | 18.51-21.49 |
+| Cargo with passengers (80) | 1 | 2.08-3.92 | 9.38-13.13 | 21.27-25.08 |
+| Trailmaxxing (100), no target / past target | 1 | 3.5 / 2.25 | 8.5 / 4.75 | 15.3 / 8.15 |
 
-In the router, Avoid costs the same per meter as LTS 4, so 4.5 per meter is LTS 4's
-there. Under the worth rule it is the midpoint of 11 and 16. 4.5 is never Avoid
-(441k), so it does not get Avoid's Valhalla entry charge. A request carries one
-`alley_penalty` value, charged each time a route enters a tier-5 way (only those carry
-the alley mark), so a half-way price cannot be sent for 4.5 alone. The midpoint
-rule would give RouteMaker's own ranking half the charge (900 s). **Default taken
-(2026-10-10, owner to confirm):** no entry charge for 4.5 in Valhalla. RouteMaker's own
-ranking has no entry charge of its own to halve (the tier-5 charge is Valhalla's, inside
-`summary.cost`), so 4.5 pays none there either; its per-meter worth weight is the
-midpoint, `lts45_m` in `refine.Analysis` (section "Rule effects").
+**4.5 costs more than LTS 4 by the meter, and has no entry charge** (the owner, 2026-12-31: "some
+intermediate, like 20 or so, with the penalty only on avoid. Right now, if there's a 4 and a
+4.5 road, it will just pick the shorter one."). **Built**, at plan time, with no map rebuild:
+
+- **Below 100**, each meter of real 4.5 costs 5.66 quiet meters more than LTS 4's
+  (`presets.LTS45_EXTRA_QUIET_M`, `refine.busy_extra_m`), on every ride at every position.
+  On Everyday that is 14.34 + 5.66 = 20. Avoid pays the same extra, so it is never cheaper
+  than 4.5, and alone keeps its entry charge. It is added as it is, not halved for 4.5: the
+  midpoint rule above still sets the rest of 4.5's price.
+- **At 100**, a meter of 4.5 or Avoid counts as 1.4 of LTS 4 in the top figure
+  (`presets.LTS45_TOP_WEIGHT`, `refine.Analysis.top_m`) and in the LTS 4 hold. The worth rule
+  weighs 4.5 at 2.86 (`presets.LTS45_WORTH_WEIGHT`), so it reads 15.3 between 11 and 16. The
+  figures in miles that the answer gives are the real ones (`lts4_m`, `rated_lts4_m`).
+- **Why not in Valhalla.** The graph prices LTS 4, 4.5 and Avoid alike by the meter. A new
+  mark would need a map rebuild.
+- **Where it counts below 100.** The score; the worth rule, where a meter saved buys its price
+  in riding; and the Traffic-wins guard, on both sides, so a way round may ride some LTS 3
+  in place of 4.5.
+- **The router is asked for a way round** (`refine._off_lts45`), as it does not know the
+  price: only where the route rides a stretch of 4.5 (260 ft [80 m] or more, or 80 ft [25 m]
+  along the road's own carriageway), at a calm rate of 0 (80 and below), and 3 asks at most.
+  Above 80 the calm rounds already ask round every LTS 4 and 4.5.
+- **The detour is limited** (the owner, 2026-12-31, "Keep 20, limit the detour"). The extra
+  price never makes a route more than a quarter longer than the plan's first route (the direct
+  guard's shortest, where it ran), or a mile [1.6 km] where that is more (`refine.lts45_detour_limit_m`;
+  our defaults, unmeasured). A weighing with a
+  route past that counts neither one's extra (`refine.lts45_extra_off_m`), so such a route wins only
+  where it did before 4.5 had a price, and it must beat that first route too
+  (`refine.lts45_answers_to`). Not at the top of the slider (Trailmaxxing), whose rider asked for the
+  least LTS 4 first: only the worth rule bounds the detour there. Without the
+  limit Easton to Cambridge on Everyday went from 20.5 to 36 mi [33 to 58 km].
+- **Novice and Nervous** is priced as before: LTS 4 and 4.5 count as Avoid there.
+- **Direct's own choice** between slider positions 10, 5 and 0 (`presets.fast_direct_reading`)
+  still counts 4.5 as 1.25 of LTS 4.
+- **Nothing is added where nothing is ranked:** Mass Ride, and a ride past the search's span
+  (`refine.REFINE_MAX_SPAN_M`, 37 mi [60 km]) that is not searched leg by leg.
+
+Calm miles per mile, at the middle of each range, standard weights:
+
+| Slider | 10 | 40 | 70 | 80 | 85 | 90 | 95 | 99 | 100 |
+|---|---|---|---|---|---|---|---|---|---|
+| LTS 4 | 2.2 | 5.8 | 14.3 | 17.5 | 18.7 | 21.2 | 26.4 | 34.6 | 11 |
+| 4.5 | 7.9 | 11.5 | 20.0 | 23.2 | 24.6 | 27.7 | 34.3 | 44.5 | 15.3 |
+| Avoid | 7.9 | 11.5 | 20.0 | 23.2 | 24.9 | 28.7 | 36.5 | 48.8 | 16 |
+
+The figures are lower at 100 for every level, as they were before: the strict stress order ranks
+first there, and the figure only says how many extra miles a mile saved buys.
 
 What Valhalla carries is decided at a rebuild, and only approximately (phase 3,
 **built**: the rebuild writes `rm:stress_half=yes` beside `rm:stress_tier`, and
@@ -158,7 +195,7 @@ painted lane, at `use_roads` 0.05 to 0.9:
 | 1.5 | none (LTS 1 and 2 cost the same in the graph; the planner's ranking adds a small tiebreak, half LTS 2's `LTS2_TIEBREAK`) | exact |
 | 2.5 | `lanes:forward` / `lanes:backward` 10, no `use_sidepath` | 0.1-0.55 of the midpoint at `use_roads` 0.6 and below (stress 40 and up): short of the midpoint, and below LTS 3 at every position but `use_roads` 1.0 (below) |
 | 3.5 | `use_sidepath` (LTS 3's penalty), `maxspeed:practical` the road's own speed but at least 90 km/h (56 mph), lanes 11 each way | 0.8-1.2 of the midpoint between LTS 3 and LTS 4 at every slider position |
-| 4.5 | LTS 4's own marks (140, 15 lanes); no alley mark | priced as LTS 4 |
+| 4.5 | LTS 4's own marks (140, 15 lanes); no alley mark | priced as LTS 4; its extra price is the ranking's (above) |
 
 2.5 cannot reach the midpoint without a costing fork: `use_sidepath` is all of LTS 3's
 extra, and a lane or speed lift large enough for the midpoint at the low-stress end
@@ -193,9 +230,9 @@ the z12-13 ride layer's calm runs (`trail_routes.is_calm_candidate`,
 |---|---|---|---|---|
 | Exposure weight, standard (0 / 1 / 2 / 3) | 0 | 0.5 | 1.5 | 2.5 |
 | Exposure weight, stress-averse (0 / 1 / 8 / 16) | 0 | 0.5 | 4.5 | 12 |
-| Worth rule weight (1 / 2 / 3) | 0 | 0.5 | 1.5 | 2.5 |
-| LTS 4 hold, meters counted (`LTS4_TIERS`, `refine.py:960`) | 0 | 0 | 0.5 a meter | 1 (LTS 4 and Avoid both count 1) |
-| Strict order: top / second figure | - | 0 / 0.5 | 0.5 / 0.5 | 1 / 0 |
+| Worth rule weight (1 / 2 / 3) | 0 | 0.5 | 1.5 | 2.5, and 5.66 quiet meters; 2.86 at 100 |
+| LTS 4 hold, meters counted (`LTS4_TIERS`, `refine.py:960`) | 0 | 0 | 0.5 a meter | 1.4 (and Avoid; LTS 4 is 1) |
+| Strict order: top / second figure | - | 0 / 0.5 | 0.5 / 0.5 | 1.4 / 0 (and Avoid) |
 | Junction, stopped side (0 / 1,600 / 4,000 ft, before factors) | 0 | 800 ft (orange) | 2,800 ft (orange) | 4,000 ft (red) |
 | Junction at a signal (0 / 150 / 600 ft) | 0 | 75 ft | 375 ft | 600 ft |
 | Left across oncoming (0 / 800 / 4,000 ft) | 0 | 400 ft | 2,400 ft (orange) | 4,000 ft (red) |
@@ -387,7 +424,10 @@ length `w` centered on the point at distance `x`:
   junctions could not be read, none are counted, and the summary says so
   (`junctions_counted`).
 - Avoid's **entry charge** (1,800 s) counts as quiet meters at the ride's speed
-  (`avoid_entry_m`), at the point the route enters an Avoid stretch.
+  (`avoid_entry_m`), at the point the route enters an Avoid stretch. LTS 4.5 has
+  none: each meter of it, and of Avoid, reads 5.66 above LTS 4's price below the top of the
+  slider (`Pricing.lts45_extra`), as the ranking charges it. On Novice and Nervous the chart
+  shows neither that nor the whole entry charge LTS 4 and 4.5 pay there.
 - The scale matches the multiplier. **1.0 is the local quiet street** (the reference
   road above), and higher is more
   stress. Quiet meters per meter, or calm miles per mile.
@@ -552,5 +592,5 @@ quiet street is 1, answered it). The differences:
 - **Mass Ride** has its own three charts instead (above). Half steps are read at their
   midpoints (above).
 
-Still **planned**: 4.5's entry charge (section 3, an owner question). The junction revision (467, 468,
+4.5's price over LTS 4 is **built** (section 3). The junction revision (467, 468,
 468a with 469c-e's time bands) is **built** ([intersections.md](intersections.md)).

@@ -22,6 +22,7 @@ from django.db import DatabaseError, connection
 from pipeline.schema import validate_schema_name
 from routemaker.unnamed import unnamed_name
 
+from . import cards_es
 from . import segment_info as info
 
 logger = logging.getLogger(__name__)
@@ -474,7 +475,7 @@ def junction_facts(lon: float, lat: float) -> dict:
     inputs = [control, *(f for r in roads for f in r["facts"])]
     assumed = ASSUMED if by_model else ASSUMED + WAITS
     when = loaded_at.strftime("%B %Y") if hasattr(loaded_at, "strftime") else None
-    return {
+    answer = {
         "found": True,
         "control": control,
         "control_key": _control_key(controls, all_way),
@@ -486,3 +487,5 @@ def junction_facts(lon: float, lat: float) -> dict:
         else assumed,
         "rated": when,
     }
+    # Made in English, then worded for a Spanish reader.
+    return cards_es.junction_card(answer)

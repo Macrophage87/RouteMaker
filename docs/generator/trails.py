@@ -173,7 +173,8 @@ distance under <strong>Loop by distance</strong> and press
 <strong>Find loops</strong>. It links the climbs that add the most height for that distance, by different roads
 between them where there are any. It leaves out busy climbs. A tenth of a mile [160 m] of
 LTS 4 or Avoid must add about 50 ft [16 m] of climbing, a tenth of a mile of repeated road about 100 ft [32 m],
-and each turn at least about 10 ft [3 m] (our defaults, not measured).</p>
+and each turn at least about 10 ft [3 m]. Each tenth of a mile of the distance left unused counts against a loop
+by about 10 ft [3 m] (our defaults, not measured).</p>
 <p>Rough surfaces cost very little. It may ride unrated trails and Green trails, as Gravel does.</p>
 
 
@@ -1168,12 +1169,12 @@ the roles above stay the same.</p>
 <tr><th scope="row">Hills slider starts</th><td>0: climbs cost extra above 8%</td><td>100: seeks climbs</td><td>50: climbs cost extra above about 11.5%</td></tr>
 <tr><th scope="row">Unpaved surfaces</th><td>Cost nothing extra</td><td>Cost very little</td><td>Cost nothing extra</td></tr>
 <tr><th scope="row">Trails it may use</th><td>Unrated and Green</td><td>Unrated and Green</td><td>Unrated (as level 2) up to your hardest level</td></tr>
-<tr><th scope="row">Pace for times</th><td>12.4 mph [20 km/h]; 6.2 mph [10 km/h] on mountain-bike trails (our default)</td><td>12.4 mph [20 km/h]; 6.2 mph [10 km/h] on mountain-bike trails (our default)</td><td>About 10 mph [16 km/h]; 6.2 mph [10 km/h] on trails</td></tr>
+<tr><th scope="row">Pace</th><td>12.4 mph [20 km/h]; 6.2 mph [10 km/h] on mountain-bike trails (our default)</td><td>12.4 mph [20 km/h]; 6.2 mph [10 km/h] on mountain-bike trails (our default)</td><td>About 10 mph [16 km/h]; 6.2 mph [10 km/h] on trails</td></tr>
 <tr><th scope="row">Layers turned on</th><td>Trails, topo</td><td>Topo, climbs</td><td>Trails, topo</td></tr>
 </tbody>
 </table>
 </div>
-<p>Paces are only for estimating times. The hills slider sets the grade past which a climb costs extra effort, in a straight line from 1% at −100 through 8% at 0 to 15% at 100 (owner's choice); on Mountain Goat its right half seeks climbs instead.</p>
+<p>The hills slider sets the grade past which a climb costs extra effort, in a straight line from 1% at −100 through 8% at 0 to 15% at 100 (owner's choice); on Mountain Goat its right half seeks climbs instead.</p>
 
 """
 

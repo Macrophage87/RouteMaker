@@ -15,8 +15,9 @@ import { MASS_AVOID, MASS_BANDS, bandIndex, dashInWidths } from "../massStyle.js
 import type { StressSpan } from "./api.ts";
 import { haversineM, type LonLat } from "./geo.ts";
 import { unrated } from "./stressBar.ts";
-import { STEP_WORDS } from "./stepWords.ts";
+import { STEP_WORDS, ratingWords } from "./stepWords.ts";
 import { ROUTE_AVOID_HALO, ROUTE_AVOID_MAGENTA, ROUTE_AVOID_MARK, ROUTE_AVOID_MARK_DASH } from "./avoidColour.ts";
+import { tEs } from "./i18n.ts";
 
 export { ROUTE_AVOID_HALO, ROUTE_AVOID_MAGENTA, ROUTE_AVOID_MARK, ROUTE_AVOID_MARK_DASH } from "./avoidColour.ts";
 
@@ -177,13 +178,15 @@ const avoidOnTheRoute = (c: RouteClass): RouteClass =>
  * old colours.
  */
 export function routeClasses(): readonly RouteClass[] {
+  const lowerFirst = (words: string) => words.charAt(0).toLowerCase() + words.slice(1);
+  const upperFirst = (words: string) => words.charAt(0).toUpperCase() + words.slice(1);
   const none = unrated();
   const tiers = currentTiers();
   const drawn: RouteClass[] = [
     {
       key: "path",
-      short: "Traffic-free",
-      label: "Off-road path, or a road closed to cars",
+      short: tEs("Traffic-free"),
+      label: tEs("Off-road path, or a road closed to cars"),
       color: PATH ? PATH.color : "#4c1d95",
       halo: ROUTE_HALO_PATH,
       width: ROUTE_SECTION_WIDTHS.path,
@@ -191,8 +194,8 @@ export function routeClasses(): readonly RouteClass[] {
     },
     {
       key: "sidewalk",
-      short: "Sidewalk",
-      label: "Sidewalk or crosswalk, shared with people walking",
+      short: tEs("Sidewalk"),
+      label: tEs("Sidewalk or crosswalk, shared with people walking"),
       color: ROUTE_SIDEWALK.color,
       halo: ROUTE_SIDEWALK.halo,
       width: ROUTE_SECTION_WIDTHS.sidewalk,
@@ -202,7 +205,7 @@ export function routeClasses(): readonly RouteClass[] {
     ...tiers.map((tier: { tier: number; short: string; label: string; color: string; casing: string; ring?: string }) => ({
       key: String(tier.tier) as RouteClassKey,
       short: tier.short,
-      label: tier.label,
+      label: ratingWords(tier.label),
       color: tier.color,
       halo: tier.casing,
       width: ROUTE_SECTION_WIDTHS[String(tier.tier) as RouteClassKey],
@@ -223,7 +226,7 @@ export function routeClasses(): readonly RouteClass[] {
       return {
         key,
         short: `LTS ${step}`,
-        label: STEP_WORDS[step],
+        label: ratingWords(STEP_WORDS[step]),
         color: half.solid ? half.color : tier.color,
         halo: half.solid ? half.outline : tier.casing,
         width,
@@ -237,8 +240,8 @@ export function routeClasses(): readonly RouteClass[] {
     // (MapView's route-unpaved layer) as the cue that is not colour.
     ...tiers.map((tier: { tier: number; short: string; label: string; unpavedColor: string; unpavedCasing: string }) => ({
       key: `u${tier.tier}` as RouteClassKey,
-      short: `Dirt ${tier.short}`,
-      label: `Dirt or other natural surface: ${tier.label.charAt(0).toLowerCase()}${tier.label.slice(1)}`,
+      short: tEs("Dirt {level}", { level: tier.short }),
+      label: tEs("Dirt or other natural surface: {words}", { words: lowerFirst(ratingWords(tier.label)) }),
       color: tier.unpavedColor,
       halo: tier.unpavedCasing,
       width: ROUTE_SECTION_WIDTHS[`u${tier.tier}` as RouteClassKey],
@@ -248,8 +251,8 @@ export function routeClasses(): readonly RouteClass[] {
     // "Maybe make natural surface trails brown and gravel grey?"; stressStyle.js GRAVEL_PALETTES), with the same dots.
     ...tiers.map((tier: { tier: number; short: string; label: string; gravelColor: string; gravelCasing: string }) => ({
       key: `g${tier.tier}` as RouteClassKey,
-      short: `Gravel ${tier.short}`,
-      label: `Gravel: ${tier.label.charAt(0).toLowerCase()}${tier.label.slice(1)}`,
+      short: tEs("Gravel {level}", { level: tier.short }),
+      label: tEs("Gravel: {words}", { words: lowerFirst(ratingWords(tier.label)) }),
       color: tier.gravelColor,
       halo: tier.gravelCasing,
       width: ROUTE_SECTION_WIDTHS[`g${tier.tier}` as RouteClassKey],
@@ -258,8 +261,8 @@ export function routeClasses(): readonly RouteClass[] {
     // A Mass Ride's classes: the capacity bands and Avoid (massStyle.js). Drawn when the API's spans carry `rpm`.
     ...MASS_BANDS.map((band: (typeof MASS_BANDS)[number], i: number) => ({
       key: `m${i}` as RouteClassKey,
-      short: band.short,
-      label: `${band.name.charAt(0).toUpperCase()}${band.name.slice(1)}: ${band.short.toLowerCase()} riders per minute`,
+      short: tEs(band.short),
+      label: tEs("{band}: {riders} riders per minute", { band: upperFirst(tEs(band.name)), riders: lowerFirst(tEs(band.short)) }),
       color: band.color,
       halo: band.halo,
       width: band.width,
@@ -269,7 +272,7 @@ export function routeClasses(): readonly RouteClass[] {
     {
       key: "mavoid" as RouteClassKey,
       short: "Avoid",
-      label: "Marked Avoid: no capacity given",
+      label: tEs("Marked Avoid: no capacity given"),
       // The route's own Avoid is the one magenta with the white dash-dot on a Mass Ride too
       // (OWNER-DECISIONS 397, `avoidOnTheRoute`), as the route chart draws it; the capacity map's
       // general Avoid roads keep MASS_AVOID's look (massStyle.js).

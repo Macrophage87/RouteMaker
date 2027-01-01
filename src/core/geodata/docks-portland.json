@@ -1,0 +1,245 @@
+{
+ "source": "Bureau of Transportation Statistics, Bikeshare Docked Stations (public domain), as of 2026-08, by scripts/build_bikeshare_docks.py",
+ "stations": [
+  {
+   "station_id": "bts-177-back-cove-trail-preble-st",
+   "name": "Back Cove Trail @ Preble St",
+   "lon": -70.26764,
+   "lat": 43.66518
+  },
+  {
+   "station_id": "bts-177-bell-buoy-commercial-st",
+   "name": "Bell Buoy @ Commercial St",
+   "lon": -70.24983,
+   "lat": 43.65757
+  },
+  {
+   "station_id": "bts-177-boyd-st-community-garden",
+   "name": "Boyd St@Community Garden",
+   "lon": -70.25612,
+   "lat": 43.66327
+  },
+  {
+   "station_id": "bts-177-bramhall-square-virtual",
+   "name": "Bramhall Square(Virtual)",
+   "lon": -70.27243,
+   "lat": 43.65421
+  },
+  {
+   "station_id": "bts-177-civic-center-virtual",
+   "name": "Civic Center (Virtual)",
+   "lon": -70.25912,
+   "lat": 43.65519
+  },
+  {
+   "station_id": "bts-177-commercial-st-dana-st",
+   "name": "Commercial St @ Dana St",
+   "lon": -70.25339,
+   "lat": 43.65569
+  },
+  {
+   "station_id": "bts-177-commercial-st-gmri",
+   "name": "Commercial St @ GMRI",
+   "lon": -70.256877,
+   "lat": 43.651305
+  },
+  {
+   "station_id": "bts-177-commercial-st-market-st",
+   "name": "Commercial St @ Market St",
+   "lon": -70.25206,
+   "lat": 43.65626
+  },
+  {
+   "station_id": "bts-177-congress-st-city-hall",
+   "name": "Congress St @ City Hall",
+   "lon": -70.25706,
+   "lat": 43.65906
+  },
+  {
+   "station_id": "bts-177-congress-st-lawrence-st",
+   "name": "Congress @ St Lawrence St",
+   "lon": -70.24773,
+   "lat": 43.66593
+  },
+  {
+   "station_id": "bts-177-congress-st-meca",
+   "name": "Congress St @ MECA",
+   "lon": -70.26114,
+   "lat": 43.65587
+  },
+  {
+   "station_id": "bts-177-congress-st-park-st",
+   "name": "Congress St @ Park St",
+   "lon": -70.26488,
+   "lat": 43.65339
+  },
+  {
+   "station_id": "bts-177-congress-valley-st-virtual",
+   "name": "Congress @ Valley St (Virtual)",
+   "lon": -70.2788,
+   "lat": 43.65377
+  },
+  {
+   "station_id": "bts-177-cumberland-ave-forest-ave",
+   "name": "Cumberland Ave @ Forest Ave",
+   "lon": -70.26446,
+   "lat": 43.65629
+  },
+  {
+   "station_id": "bts-177-custom-house-st-fore-st",
+   "name": "Custom House St @ Fore St",
+   "lon": -70.25124,
+   "lat": 43.65751
+  },
+  {
+   "station_id": "bts-177-deering-oaks-deering-ave",
+   "name": "Deering Oaks @ Deering Ave",
+   "lon": -70.27318,
+   "lat": 43.65659
+  },
+  {
+   "station_id": "bts-177-e-prom-cruise-term-virtual",
+   "name": "E. Prom@Cruise Term(Virtual)",
+   "lon": -70.24561,
+   "lat": 43.66078
+  },
+  {
+   "station_id": "bts-177-east-end-beach",
+   "name": "East End Beach",
+   "lon": -70.24153,
+   "lat": 43.66957
+  },
+  {
+   "station_id": "bts-177-expo-stadium-overflow-virtual",
+   "name": "Expo Stadium Overflow (Virtual)",
+   "lon": -70.278026,
+   "lat": 43.655934
+  },
+  {
+   "station_id": "bts-177-federal-exchange-virtual",
+   "name": "Federal & Exchange (Virtual)",
+   "lon": -70.25612,
+   "lat": 43.65847
+  },
+  {
+   "station_id": "bts-177-fort-allen-park-virtual",
+   "name": "Fort Allen Park(Virtual)",
+   "lon": -70.24124,
+   "lat": 43.66552
+  },
+  {
+   "station_id": "bts-177-hanover-st-lancaster-st",
+   "name": "Hanover St @ Lancaster St",
+   "lon": -70.26434,
+   "lat": 43.65953
+  },
+  {
+   "station_id": "bts-177-holy-donut-virtual",
+   "name": "Holy Donut (Virtual)",
+   "lon": -70.2749,
+   "lat": 43.65602
+  },
+  {
+   "station_id": "bts-177-india-st-middle-st",
+   "name": "India St @ Middle St",
+   "lon": -70.25058,
+   "lat": 43.66072
+  },
+  {
+   "station_id": "bts-177-lobersterman-park-middle-st",
+   "name": "Lobersterman Park @ Middle St",
+   "lon": -70.25599,
+   "lat": 43.65718
+  },
+  {
+   "station_id": "bts-177-marginal-way-elm-st",
+   "name": "Marginal Way @ Elm St",
+   "lon": -70.2646,
+   "lat": 43.66217
+  },
+  {
+   "station_id": "bts-177-market-st-thirsty-pig-virtual",
+   "name": "Market St @ Thirsty Pig (Virtual)",
+   "lon": -70.25366,
+   "lat": 43.65742
+  },
+  {
+   "station_id": "bts-177-middle-st-hampshire-st",
+   "name": "Middle St@Hampshire St",
+   "lon": -70.25126,
+   "lat": 43.65966
+  },
+  {
+   "station_id": "bts-177-monument-square-center-st",
+   "name": "Monument Square @ Center St",
+   "lon": -70.25968,
+   "lat": 43.65692
+  },
+  {
+   "station_id": "bts-177-portland-expo-hadlock-field",
+   "name": "Portland Expo @ Hadlock Field",
+   "lon": -70.27678,
+   "lat": 43.65607
+  },
+  {
+   "station_id": "bts-177-portland-landing-e-prom",
+   "name": "Portland Landing @ E. Prom",
+   "lon": -70.24554,
+   "lat": 43.66098
+  },
+  {
+   "station_id": "bts-177-preble-st-slab-virtual",
+   "name": "Preble St/SLAB (Virtual)",
+   "lon": -70.26014,
+   "lat": 43.65776
+  },
+  {
+   "station_id": "bts-177-rosemont-market-virtual",
+   "name": "Rosemont Market (Virtual)",
+   "lon": -70.26795,
+   "lat": 43.65141
+  },
+  {
+   "station_id": "bts-177-thompson-point",
+   "name": "Thompson Point",
+   "lon": -70.29213,
+   "lat": 43.65165
+  },
+  {
+   "station_id": "bts-177-union-st-fore-st",
+   "name": "Union St @ Fore St",
+   "lon": -70.25528,
+   "lat": 43.65573
+  },
+  {
+   "station_id": "bts-177-usm-skywalk-plaza-virtual",
+   "name": "USM-Skywalk Plaza (Virtual)",
+   "lon": -70.275427,
+   "lat": 43.662324
+  },
+  {
+   "station_id": "bts-177-usm-sullivan-landing-virtual",
+   "name": "USM-Sullivan Landing (Virtual)",
+   "lon": -70.27564,
+   "lat": 43.66356
+  },
+  {
+   "station_id": "bts-177-washington-ave-walnut-st",
+   "name": "Washington Ave @ Walnut St",
+   "lon": -70.25321,
+   "lat": 43.6676
+  },
+  {
+   "station_id": "bts-177-western-promenade",
+   "name": "Western Promenade",
+   "lon": -70.27621,
+   "lat": 43.65094
+  },
+  {
+   "station_id": "bts-177-wex-hancock-st-virtual",
+   "name": "WEX @ Hancock St(Virtual)",
+   "lon": -70.24851,
+   "lat": 43.66089
+  }
+ ]
+}

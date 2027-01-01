@@ -1,8 +1,15 @@
 /** The Layers sheet's map views in the whole App: a view picked, a switch changed, and the page opened again. */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { openApp, type Page } from "./testSupport/openApp.ts";
+import { openApp as openPage, type Page } from "./testSupport/openApp.ts";
 import { click, shown, type as typeIn } from "./testSupport/render.ts";
+
+/** The App with the Layers sheet's code in (app/PopupSheets.tsx). */
+async function openApp(how: Parameters<typeof openPage>[0]): Promise<Page> {
+  const page = await openPage(how);
+  await page.until(() => page.container.querySelector("#sheet-layers .map-view"));
+  return page;
+}
 
 const chosen = (page: Page) => page.container.querySelector('#sheet-layers .map-view[aria-pressed="true"]')?.textContent;
 const view = (page: Page, name: string) => [...page.container.querySelectorAll("#sheet-layers .map-view")].find((b) => b.textContent === name)!;
@@ -86,7 +93,7 @@ test("signing in with My layers: the account's topo lines are taken into it", as
 });
 
 /** A signed-in Plan that saves the layers shown as Camping. */
-async function saveCamping(answer: Parameters<typeof openApp>[0]["answer"]) {
+async function saveCamping(answer: Parameters<typeof openPage>[0]["answer"]) {
   const page = await openApp({ mode: "plan", stored: { "routemaker.campsitesLayer": "on" }, answer });
   await page.until(() => page.asked.some((r) => r.path === "/api/me/settings"));
   await page.wait(200);

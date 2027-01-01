@@ -1,6 +1,6 @@
 {
  "about": "Ghost bikes OpenStreetMap misses, and the names, short texts and news links for those it has: a hand list, each fact from the page named. scripts/build_places.py lays the ones with a place over OpenStreetMap's (scripts/ghost_bikes.py) into ghost-bikes.json. A cyclist's death is not a ghost bike: an entry needs a source that says one was put there. standing: a source from 2021 or later shows it, or it is in OpenStreetMap; unverified: older or thinner word; removed: a source says so (these two are drawn as an outline); unplaced: no source says where, or that it was ever put there, not drawn. approximate: the source names a road, a block or a crash site, not the corner. about says who the person was, where and when, only as the links do: no injuries, blame, drivers, family names, or age of anyone under 18. Positions are corners from OpenStreetMap, the US Census geocoder or ghostbikes.org, never Google Maps or Street View. See README.md.",
- "read": "2026-12-27",
+ "read": "2027-01-01",
  "searched": {
   "dc-baltimore": "2026-12-26",
   "virginia": "2026-12-26",
@@ -9,7 +9,11 @@
   "virginia-rest": "2026-12-26",
   "west-virginia": "2026-12-26",
   "maryland-delaware": "2026-12-26",
-  "pennsylvania-south-jersey": "2026-12-27"
+  "pennsylvania-south-jersey": "2026-12-27",
+  "northern-pennsylvania": "2027-01-01",
+  "new-york-city": "2027-01-01",
+  "new-england": "2027-01-01",
+  "upstate-new-york": "2027-01-01"
  },
  "bikes": [
   {
@@ -3730,6 +3734,2599 @@
      "says": "A ghost bike was installed on Route 70 in 2011 or 2012"
     }
    ]
+  },
+  {
+   "id": "ghost-david-ryan",
+   "name": "David Ryan",
+   "status": "unverified",
+   "lat": 42.795779,
+   "lon": -73.780489,
+   "approximate": true,
+   "placement": "Riverview Road, Clifton Park; the point is ghostbikes.org's own",
+   "about": "A cyclist killed on Riverview Road, Clifton Park, on June 29, 2004.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/albany/david-ryan/index.html",
+     "title": "David Ryan",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/albany/david-ryan/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-diva-de-loyaza",
+   "name": "Diva de Loyaza",
+   "status": "unverified",
+   "lat": 42.676189,
+   "lon": -73.822213,
+   "approximate": true,
+   "placement": "Western Avenue and University Place, Albany; the point is ghostbikes.org's own",
+   "about": "A cyclist fatally injured at Western Avenue and University Place, Albany, in 2007.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/albany/diva-de-loyaza/index.html",
+     "title": "Diva de Loyaza",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/albany/diva-de-loyaza/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-joel-melnikoff",
+   "name": "Joel Melnikoff",
+   "status": "unverified",
+   "lat": 42.569517,
+   "lon": -73.89267,
+   "approximate": true,
+   "placement": "Route 32, Feura Bush; the point is ghostbikes.org's own",
+   "about": "A cyclist killed on Route 32, Feura Bush, on July 3, 2006.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/albany/joel-melnikoff/index.html",
+     "title": "Joel Melnikoff",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/albany/joel-melnikoff/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-jose-perez",
+   "name": "Jose Perez",
+   "status": "unverified",
+   "lat": 42.645955,
+   "lon": -73.749729,
+   "approximate": true,
+   "placement": "Broadway, Albany; the point is ghostbikes.org's own",
+   "about": "A cyclist killed on Broadway, Albany, on August 3, 2006.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/albany/jose-perez/index.html",
+     "title": "Jose Perez",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/albany/jose-perez/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-robert-zayhowski",
+   "name": "Robert Zayhowski",
+   "status": "unverified",
+   "lat": 42.638568,
+   "lon": -73.542137,
+   "approximate": true,
+   "placement": "Route 66, Sand Lake; the point is ghostbikes.org's own",
+   "about": "A cyclist killed on Route 66, Sand Lake, on July 16, 2000.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/albany/robert-zayhowski/index.html",
+     "title": "Robert Zayhowski",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/albany/robert-zayhowski/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-misty-bassi",
+   "name": "Misty Bassi",
+   "status": "unverified",
+   "lat": 42.375097,
+   "lon": -72.53265,
+   "approximate": true,
+   "placement": "University Drive, Amherst; the point is ghostbikes.org's own",
+   "about": "A cyclist fatally injured on University Drive, Amherst, in 2009.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/amherst/misty-bassi/index.html",
+     "title": "Misty Bassi",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/amherst/misty-bassi/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-camille-savoy",
+   "name": "Camille Savoy",
+   "status": "unverified",
+   "lat": 40.936154,
+   "lon": -73.927056,
+   "approximate": true,
+   "placement": "Palisades Boulevard, Bergen County; the point is ghostbikes.org's own",
+   "about": "A cyclist fatally injured on Palisades Boulevard, Bergen County, in 2008.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/bergen-county/camille-savoy/index.html",
+     "title": "Camille Savoy",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/bergen-county/camille-savoy/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-patrick-ytsma",
+   "name": "Patrick Ytsma",
+   "status": "unverified",
+   "lat": 40.616689,
+   "lon": -75.378592,
+   "approximate": true,
+   "placement": "the Fahy Bridge, Bethlehem; the point is ghostbikes.org's own",
+   "about": "A cyclist fatally injured on the Fahy Bridge, Bethlehem, in 2011.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/bethlehem/patrick-ytsma/index.html",
+     "title": "Patrick Ytsma",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/bethlehem/patrick-ytsma/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-alexander-motsenigos",
+   "name": "Alexander Motsenigos",
+   "status": "unverified",
+   "lat": 42.296797,
+   "lon": -71.292388,
+   "approximate": true,
+   "placement": "Weston Street, Wellesley; the point is ghostbikes.org's own",
+   "about": "A cyclist killed on Weston Street, Wellesley, on August 24, 2012.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/boston/alexander-motsenigos/index.html",
+     "title": "Alexander Motsenigos",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/boston/alexander-motsenigos/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-doan-bui",
+   "name": "Doan Bui",
+   "status": "unverified",
+   "lat": 42.315813,
+   "lon": -71.037598,
+   "approximate": true,
+   "placement": "Morrissey Boulevard, Dorchester; the point is ghostbikes.org's own",
+   "about": "A cyclist killed on Morrissey Boulevard, Dorchester, on September 14, 2012.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/boston/doan-bui/index.html",
+     "title": "Doan Bui",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/boston/doan-bui/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-eric-michael-hunt",
+   "name": "Eric Michael Hunt",
+   "status": "unplaced",
+   "placement": "Huntington Avenue, Boston, with no cross street; ghostbikes.org's own point is not on that avenue",
+   "about": "A cyclist killed on Huntington Avenue, Boston, on April 7, 2010.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/boston/eric-michael-hunt/index.html",
+     "title": "Eric Michael Hunt",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/boston/eric-michael-hunt/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-gordon-riker",
+   "name": "Gordon Riker",
+   "status": "removed",
+   "lat": 42.33953,
+   "lon": -71.09062,
+   "approximate": true,
+   "placement": "Huntington Avenue and Forsyth Street, Boston; the point is ghostbikes.org's own",
+   "about": "A cyclist killed at Huntington Avenue and Forsyth Street, Boston, on April 4, 2007.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/boston/gordon-riker/index.html",
+     "title": "Gordon Riker",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/boston/gordon-riker/index.html",
+     "read": "2027-01-01",
+     "says": "A ghost bike was here; the page says it is gone"
+    }
+   ]
+  },
+  {
+   "id": "ghost-kelly-wallace",
+   "name": "Kelly Wallace",
+   "status": "unverified",
+   "lat": 42.355507,
+   "lon": -71.132762,
+   "approximate": true,
+   "placement": "Harvard Avenue and Cambridge Street, Allston; the point is ghostbikes.org's own",
+   "about": "A cyclist killed at Harvard Avenue and Cambridge Street, Allston, on May 6, 2007.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/boston/kelly-wallace/index.html",
+     "title": "Kelly Wallace",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/boston/kelly-wallace/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-tracy-milillo",
+   "name": "Tracy Milillo",
+   "status": "removed",
+   "lat": 42.33993,
+   "lon": -71.10902,
+   "approximate": true,
+   "placement": "Longwood Avenue, Brookline; the point is ghostbikes.org's own",
+   "about": "A cyclist fatally injured on Longwood Avenue, Brookline, in 2009.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/boston/tracy-milillo/index.html",
+     "title": "Tracy Milillo",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/boston/tracy-milillo/index.html",
+     "read": "2027-01-01",
+     "says": "A ghost bike was here; the page says it is gone"
+    }
+   ]
+  },
+  {
+   "id": "ghost-alberto-perez",
+   "name": "Alberto Perez",
+   "status": "unverified",
+   "lat": 41.392269,
+   "lon": -73.455458,
+   "approximate": true,
+   "placement": "Montgomery and West Streets, Danbury; the US Census geocoder's corner",
+   "about": "A cyclist killed at Montgomery and West Streets, Danbury, on June 19, 2011.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/danbury/alberto-perez/index.html",
+     "title": "Alberto Perez",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/danbury/alberto-perez/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-henry-dang",
+   "name": "Henry Dang",
+   "status": "unverified",
+   "lat": 41.930883,
+   "lon": -72.639829,
+   "approximate": true,
+   "placement": "Spring and West Streets, Windsor Locks; the point is ghostbikes.org's own",
+   "about": "A cyclist killed at Spring and West Streets, Windsor Locks, on October 29, 2010.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/hartford/henry-dang/index.html",
+     "title": "Henry Dang",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/hartford/henry-dang/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-jay-albert",
+   "name": "Jay Albert",
+   "status": "unverified",
+   "lat": 41.921094,
+   "lon": -72.616453,
+   "approximate": true,
+   "placement": "226 Main Street, East Windsor; the point is ghostbikes.org's own",
+   "about": "A cyclist fatally injured at 226 Main Street, East Windsor, in 2012.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/hartford/jay-albert/index.html",
+     "title": "Jay Albert",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/hartford/jay-albert/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-manuel-herrera",
+   "name": "Manuel Herrera",
+   "status": "unverified",
+   "lat": 41.77412,
+   "lon": -72.639928,
+   "approximate": true,
+   "placement": "Burnside Avenue, East Hartford; the point is ghostbikes.org's own",
+   "about": "A cyclist killed on Burnside Avenue, East Hartford.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/hartford/manuel-herrera/index.html",
+     "title": "Manuel Herrera",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/hartford/manuel-herrera/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-william-laramie",
+   "name": "William Laramie",
+   "status": "unverified",
+   "lat": 41.779905,
+   "lon": -72.606111,
+   "approximate": true,
+   "placement": "Burnside Avenue near Larabee Street, East Hartford; the point is ghostbikes.org's own",
+   "about": "A cyclist killed at Burnside Avenue near Larabee Street, East Hartford, on September 1, 2011.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/hartford/william-laramie/index.html",
+     "title": "William Laramie",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/hartford/william-laramie/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-barbara-bitritto",
+   "name": "Barbara Bitritto",
+   "status": "unverified",
+   "lat": 40.763913,
+   "lon": -74.042165,
+   "approximate": true,
+   "placement": "15th Street and Kennedy Boulevard, North Bergen; the point is ghostbikes.org's own",
+   "about": "A cyclist killed at 15th Street and Kennedy Boulevard, North Bergen, on March 7, 2008.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/hudson-county/barbara-bitritto/index.html",
+     "title": "Barbara Bitritto",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/hudson-county/barbara-bitritto/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-natasha-caicedo",
+   "name": "Natasha Caicedo",
+   "status": "unverified",
+   "lat": 40.715744,
+   "lon": -74.042766,
+   "approximate": true,
+   "placement": "Marin Boulevard and Grand Street, Jersey City; the point is ghostbikes.org's own",
+   "about": "A cyclist fatally injured at Marin Boulevard and Grand Street, Jersey City, in 2013.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/hudson-county/natasha-caicedo/index.html",
+     "title": "Natasha Caicedo",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/hudson-county/natasha-caicedo/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-michael-grieco",
+   "name": "Michael Grieco",
+   "status": "unverified",
+   "lat": 40.646064,
+   "lon": -74.75795,
+   "approximate": true,
+   "placement": "Oldwick Road (Route 523), Tewksbury; the point is ghostbikes.org's own",
+   "about": "A cyclist killed on Oldwick Road (Route 523), Tewksbury, on September 11, 2006.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/hunterdon-county/michael-grieco/index.html",
+     "title": "Michael Grieco",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/hunterdon-county/michael-grieco/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-edward-coil",
+   "name": "Edward Coil",
+   "status": "unverified",
+   "lat": 42.442387,
+   "lon": -76.506784,
+   "approximate": true,
+   "placement": "Court and Washington Streets, Ithaca; the point is ghostbikes.org's own",
+   "about": "A cyclist killed at Court and Washington Streets, Ithaca, on October 19, 2007.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/ithaca/edwardcoil/index.html",
+     "title": "Edward Coil",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/ithaca/edwardcoil/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-aaron-padwee",
+   "name": "Aaron Padwee",
+   "status": "unverified",
+   "lat": 40.745979,
+   "lon": -73.948069,
+   "approximate": true,
+   "placement": "21st Street near 46th Avenue, Queens; the US Census geocoder's corner",
+   "about": "A cyclist killed at 21st Street near 46th Avenue, Queens, on May 29, 2018.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/aaron-padwee/index.html",
+     "title": "Aaron Padwee",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/aaron-padwee/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-alexander-martinez",
+   "name": "Alexander Martinez",
+   "status": "unverified",
+   "lat": 40.711902,
+   "lon": -73.824939,
+   "approximate": true,
+   "placement": "Queens Boulevard near Hoover Avenue, Queens; the point is ghostbikes.org's own",
+   "about": "A cyclist killed at Queens Boulevard near Hoover Avenue, Queens, on September 25, 2012.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/alexander-martinez/index.html",
+     "title": "Alexander Martinez",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/alexander-martinez/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-amelia-geocos",
+   "name": "Amelia Geocos",
+   "status": "unverified",
+   "lat": 40.753272,
+   "lon": -73.966656,
+   "approximate": true,
+   "placement": "First Avenue and East 49th Street, Manhattan; the point is ghostbikes.org's own",
+   "about": "A cyclist killed at First Avenue and East 49th Street, Manhattan, on July 11, 2008.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/amelia-geocos/index.html",
+     "title": "Amelia Geocos",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/amelia-geocos/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-andre-anderson",
+   "name": "Andre Anderson",
+   "status": "unverified",
+   "lat": 40.586484,
+   "lon": -73.804446,
+   "approximate": true,
+   "placement": "Shore Front Parkway and Beach 77th Street, Queens; the point is ghostbikes.org's own",
+   "about": "A cyclist killed at Shore Front Parkway and Beach 77th Street, Queens, on September 24, 2005.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/andre-anderson/index.html",
+     "title": "Andre Anderson",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/andre-anderson/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-andrew-ross-morgan",
+   "name": "Andrew Ross Morgan",
+   "status": "unverified",
+   "lat": 40.724714,
+   "lon": -73.993392,
+   "approximate": true,
+   "placement": "Houston and Elizabeth Streets, Manhattan; the point is ghostbikes.org's own",
+   "about": "A cyclist killed at Houston and Elizabeth Streets, Manhattan, on June 22, 2005.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/andrew-morgan/index.html",
+     "title": "Andrew Ross Morgan",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/andrew-morgan/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-andrzei-wiesniuk",
+   "name": "Andrzei Wiesniuk",
+   "status": "unverified",
+   "lat": 40.58797,
+   "lon": -73.818212,
+   "approximate": true,
+   "placement": "Cross Bay Parkway near Beach Channel Drive, Queens; the point is ghostbikes.org's own",
+   "about": "A cyclist killed at Cross Bay Parkway near Beach Channel Drive, Queens, on August 2, 2011.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/andrzei-wiesniuk/index.html",
+     "title": "Andrzei Wiesniuk",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/andrzei-wiesniuk/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-angel-quizphi",
+   "name": "Angel Quizphi",
+   "status": "unverified",
+   "lat": 40.762894,
+   "lon": -73.832545,
+   "approximate": true,
+   "placement": "Northern Boulevard between Prince and Main Streets, Queens; the point is ghostbikes.org's own",
+   "about": "A cyclist killed at Northern Boulevard between Prince and Main Streets, Queens, on October 30, 2005.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/angel-quizphi/index.html",
+     "title": "Angel Quizphi",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/angel-quizphi/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-anthony-delgado",
+   "name": "Anthony Delgado",
+   "status": "unverified",
+   "lat": 40.693354,
+   "lon": -73.917003,
+   "approximate": true,
+   "placement": "Palmetto Street and Central Avenue, Brooklyn; the point is ghostbikes.org's own",
+   "about": "A cyclist killed at Palmetto Street and Central Avenue, Brooklyn, on April 29, 2007.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/anthony-delgado/index.html",
+     "title": "Anthony Delgado",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/anthony-delgado/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-antonio-flores",
+   "name": "Antonio Flores",
+   "status": "unverified",
+   "lat": 40.74396,
+   "lon": -73.885125,
+   "approximate": true,
+   "placement": "Broadway and Baxter Avenue, Queens; the point is ghostbikes.org's own",
+   "about": "A cyclist fatally injured at Broadway and Baxter Avenue, Queens, in 2016.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/antonio-flores/index.html",
+     "title": "Antonio Flores",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/antonio-flores/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-asif-rahman",
+   "name": "Asif Rahman",
+   "status": "unverified",
+   "lat": 40.73499,
+   "lon": -73.875568,
+   "approximate": true,
+   "placement": "Queens Boulevard and 55th Road, Queens; the point is ghostbikes.org's own",
+   "about": "A cyclist killed at Queens Boulevard and 55th Road, Queens, on February 28, 2008.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/asif-rahman/index.html",
+     "title": "Asif Rahman",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/asif-rahman/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-aurelio-perez",
+   "name": "Aurelio Perez",
+   "status": "unverified",
+   "lat": 40.706295,
+   "lon": -73.931851,
+   "approximate": true,
+   "placement": "Morgan Avenue and Harrison Place, Brooklyn; the point is ghostbikes.org's own",
+   "about": "A cyclist killed at Morgan Avenue and Harrison Place, Brooklyn, on May 28, 2009.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/aurelio-perez/index.html",
+     "title": "Aurelio Perez",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/aurelio-perez/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-aurilla-lawrence",
+   "name": "Aurilla Lawrence",
+   "status": "unverified",
+   "lat": 40.70801,
+   "lon": -73.956724,
+   "approximate": true,
+   "placement": "Broadway near Rodney Street, Brooklyn; the US Census geocoder's corner",
+   "about": "A cyclist killed at Broadway near Rodney Street, Brooklyn, on February 28, 2019.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/aurilla-lawrence/index.html",
+     "title": "Aurilla Lawrence",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/aurilla-lawrence/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-borkot-ullah",
+   "name": "Borkot Ullah",
+   "status": "standing",
+   "lat": 40.721817,
+   "lon": -73.983669,
+   "approximate": true,
+   "placement": "Avenue B, Manhattan; the US Census geocoder's point for 8 Avenue B",
+   "about": "A cyclist killed on Avenue B, Manhattan, on July 8, 2021.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/borkot-ullah/index.html",
+     "title": "Borkot Ullah",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/borkot-ullah/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-brandie-bailey",
+   "name": "Brandie Bailey",
+   "status": "removed",
+   "lat": 40.722071,
+   "lon": -73.986225,
+   "approximate": true,
+   "placement": "Houston and Essex Streets, Manhattan; the point is ghostbikes.org's own",
+   "about": "A cyclist killed at Houston and Essex Streets, Manhattan, on May 8, 2005.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/brandie-bailey/index.html",
+     "title": "Brandie Bailey",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/brandie-bailey/index.html",
+     "read": "2027-01-01",
+     "says": "A ghost bike was here; the page says it is gone"
+    }
+   ]
+  },
+  {
+   "id": "ghost-carlos-lito-vasquez",
+   "name": "Carlos \"Lito\" Vasquez",
+   "status": "unverified",
+   "lat": 40.844948,
+   "lon": -73.902559,
+   "approximate": true,
+   "placement": "Webster Avenue at the Cross Bronx Expressway, the Bronx; the point is ghostbikes.org's own",
+   "about": "A cyclist killed at Webster Avenue at the Cross Bronx Expressway, the Bronx, on April 23, 2018.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/carlos-lito-vasquez/index.html",
+     "title": "Carlos \"Lito\" Vasquez",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/carlos-lito-vasquez/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-carolina-hernandez",
+   "name": "Carolina Hernandez",
+   "status": "unverified",
+   "lat": 40.736649,
+   "lon": -73.865944,
+   "approximate": true,
+   "placement": "57th Avenue and Junction Boulevard, Queens; the point is ghostbikes.org's own",
+   "about": "A cyclist killed at 57th Avenue and Junction Boulevard, Queens, on August 16, 2007.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/carolina-hernandez/index.html",
+     "title": "Carolina Hernandez",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/carolina-hernandez/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-chaim-joseph",
+   "name": "Chaim Joseph",
+   "status": "unverified",
+   "lat": 40.759164,
+   "lon": -73.988391,
+   "approximate": true,
+   "placement": "Eighth Avenue near 45th Street, Manhattan; the US Census geocoder's corner",
+   "about": "A cyclist killed at Eighth Avenue near 45th Street, Manhattan, on February 2, 2019.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/chaim-joseph/index.html",
+     "title": "Chaim Joseph",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/chaim-joseph/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-christopher-doyle",
+   "name": "Christopher Doyle",
+   "status": "unverified",
+   "lat": 40.713964,
+   "lon": -73.926326,
+   "approximate": true,
+   "placement": "Metropolitan and Gardner Avenues, Brooklyn; the point is ghostbikes.org's own",
+   "about": "A cyclist killed at Metropolitan and Gardner Avenues, Brooklyn, on August 2, 2011.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/christopher-doyle/index.html",
+     "title": "Christopher Doyle",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/christopher-doyle/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-craig-murphey",
+   "name": "Craig Murphey",
+   "status": "unverified",
+   "lat": 40.709491,
+   "lon": -73.950884,
+   "approximate": true,
+   "placement": "Ten Eyck Street and Union Avenue, Brooklyn; the point is ghostbikes.org's own",
+   "about": "A cyclist killed at Ten Eyck Street and Union Avenue, Brooklyn, on October 18, 2007.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/craig-murphey/index.html",
+     "title": "Craig Murphey",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/craig-murphey/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-dan-valle",
+   "name": "Dan Valle",
+   "status": "unverified",
+   "lat": 40.71053,
+   "lon": -73.961008,
+   "approximate": true,
+   "placement": "South Fifth Street between Driggs Avenue and Roebling Street, Brooklyn; the point is ghostbikes.org's own",
+   "about": "A cyclist killed at South Fifth Street between Driggs Avenue and Roebling Street, Brooklyn, on February 18, 2009.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/dan-valle/index.html",
+     "title": "Dan Valle",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/dan-valle/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-darren-lewis",
+   "name": "Darren Lewis",
+   "status": "removed",
+   "lat": 40.750313,
+   "lon": -73.998628,
+   "approximate": true,
+   "placement": "Ninth Avenue and 29th Street, Manhattan; the point is ghostbikes.org's own",
+   "about": "A cyclist killed at Ninth Avenue and 29th Street, Manhattan, on August 10, 2006.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/darren-lewis/index.html",
+     "title": "Darren Lewis",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/darren-lewis/index.html",
+     "read": "2027-01-01",
+     "says": "A ghost bike was here; the page says it is gone"
+    }
+   ]
+  },
+  {
+   "id": "ghost-david-preston-rodebaugh",
+   "name": "David Preston Rodebaugh",
+   "status": "unverified",
+   "lat": 40.690593,
+   "lon": -73.957322,
+   "approximate": true,
+   "placement": "DeKalb Avenue near Franklin Avenue, Brooklyn; the point is ghostbikes.org's own",
+   "about": "A cyclist fatally injured at DeKalb Avenue near Franklin Avenue, Brooklyn, in 2015.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/david-preston-rodebaugh/index.html",
+     "title": "David Preston Rodebaugh",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/david-preston-rodebaugh/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-david-smith",
+   "name": "David Smith",
+   "status": "unverified",
+   "lat": 40.751207,
+   "lon": -73.986783,
+   "approximate": true,
+   "placement": "Sixth Avenue and 36th Street, Manhattan; the point is ghostbikes.org's own",
+   "about": "A cyclist killed at Sixth Avenue and 36th Street, Manhattan, on December 5, 2007.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/david-smith/index.html",
+     "title": "David Smith",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/david-smith/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-derek-lake",
+   "name": "Derek Lake",
+   "status": "unverified",
+   "lat": 40.727096,
+   "lon": -73.999658,
+   "approximate": true,
+   "placement": "Houston Street and LaGuardia Place, Manhattan; the point is ghostbikes.org's own",
+   "about": "A cyclist killed at Houston Street and LaGuardia Place, Manhattan, on June 26, 2006.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/derek-lake/index.html",
+     "title": "Derek Lake",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/derek-lake/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-diego-rodriguez",
+   "name": "Diego Rodriguez",
+   "status": "unverified",
+   "lat": 40.690899,
+   "lon": -73.920629,
+   "approximate": true,
+   "placement": "Bushwick and Gates Avenues, Brooklyn; the point is ghostbikes.org's own",
+   "about": "A cyclist killed at Bushwick and Gates Avenues, Brooklyn, on May 19, 2010.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/diego-rodriguez/index.html",
+     "title": "Diego Rodriguez",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/diego-rodriguez/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-dr-carl-henry-nacht",
+   "name": "Dr. Carl Henry Nacht",
+   "status": "unplaced",
+   "placement": "the West Side Highway and 38th Street, Manhattan; ghostbikes.org gives no point",
+   "about": "A cyclist fatally injured at the West Side Highway and 38th Street, Manhattan, in 2006.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/dr/index.html",
+     "title": "Dr. Carl Henry Nacht",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/dr/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-edward-marrow",
+   "name": "Edward Marrow",
+   "status": "unverified",
+   "lat": 40.8633,
+   "lon": -73.8181,
+   "approximate": true,
+   "placement": "Pelham Bridge Road, the Bronx; the point is ghostbikes.org's own",
+   "about": "A cyclist killed on Pelham Bridge Road, the Bronx, on June 21, 2020.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/edward-marrow/index.html",
+     "title": "Edward Marrow",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/edward-marrow/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-edwin-ajacalon",
+   "name": "Edwin Ajacalon",
+   "status": "unverified",
+   "lat": 40.660225,
+   "lon": -73.994617,
+   "approximate": true,
+   "placement": "Fifth Avenue and 23rd Street, Brooklyn; the point is ghostbikes.org's own",
+   "about": "A cyclist killed at Fifth Avenue and 23rd Street, Brooklyn, on November 25, 2017.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/edwin-ajacalon/index.html",
+     "title": "Edwin Ajacalon",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/edwin-ajacalon/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-eliseo-martinez",
+   "name": "Eliseo Martinez",
+   "status": "unverified",
+   "lat": 40.704036,
+   "lon": -73.938662,
+   "approximate": true,
+   "placement": "Bushwick Avenue and Moore Street, Brooklyn; the point is ghostbikes.org's own",
+   "about": "A cyclist fatally injured at Bushwick Avenue and Moore Street, Brooklyn, in 2009.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/eliseo-martinez/index.html",
+     "title": "Eliseo Martinez",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/eliseo-martinez/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-elizabeth-padilla",
+   "name": "Elizabeth Padilla",
+   "status": "unverified",
+   "lat": 40.680191,
+   "lon": -73.977706,
+   "approximate": true,
+   "placement": "Fifth Avenue and Prospect Place, Brooklyn; the point is ghostbikes.org's own",
+   "about": "A cyclist killed at Fifth Avenue and Prospect Place, Brooklyn, on June 9, 2005.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/elizabeth-padilla/index.html",
+     "title": "Elizabeth Padilla",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/elizabeth-padilla/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-emma-blumstein",
+   "name": "Emma Blumstein",
+   "status": "unverified",
+   "lat": 40.663506,
+   "lon": -73.957228,
+   "approximate": true,
+   "placement": "Bedford Avenue and Empire Boulevard, Brooklyn; the point is ghostbikes.org's own",
+   "about": "A cyclist killed at Bedford Avenue and Empire Boulevard, Brooklyn, on June 12, 2012.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/emma-blumstein/index.html",
+     "title": "Emma Blumstein",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/emma-blumstein/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-eric-ng",
+   "name": "Eric Ng",
+   "status": "unverified",
+   "lat": 40.729956,
+   "lon": -74.01088,
+   "approximate": true,
+   "placement": "the West Side bike path, Manhattan; the point is ghostbikes.org's own",
+   "about": "A cyclist killed on the West Side bike path, Manhattan, on December 1, 2006.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/eric-ng/index.html",
+     "title": "Eric Ng",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/eric-ng/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-eric-salitsky",
+   "name": "Eric Salitsky",
+   "status": "standing",
+   "lat": 40.645946,
+   "lon": -73.995096,
+   "approximate": true,
+   "placement": "Ninth Avenue and 39th Street, Brooklyn; the US Census geocoder's corner",
+   "about": "A cyclist killed at Ninth Avenue and 39th Street, Brooklyn, on May 22, 2022.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/eric-salitsky/index.html",
+     "title": "Eric Salitsky",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/eric-salitsky/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-erica-abbott",
+   "name": "Erica Abbott",
+   "status": "unverified",
+   "lat": 40.712668,
+   "lon": -73.941003,
+   "approximate": true,
+   "placement": "Bushwick Avenue and Powers Street, Brooklyn; the point is ghostbikes.org's own",
+   "about": "A cyclist killed at Bushwick Avenue and Powers Street, Brooklyn, on August 30, 2011.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/erica-abbott/index.html",
+     "title": "Erica Abbott",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/erica-abbott/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-felix-patricio-teofilo",
+   "name": "Felix Patricio Teófilo",
+   "status": "standing",
+   "lat": 40.75192,
+   "lon": -73.967548,
+   "approximate": true,
+   "placement": "East 47th Street and First Avenue, Manhattan; OpenStreetMap's corner",
+   "about": "A cyclist killed at East 47th Street and First Avenue, Manhattan, on September 16, 2023.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/felix-patricio-te%c3%b3filo/index.html",
+     "title": "Felix Patricio Teófilo",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/felix-patricio-te%c3%b3filo/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-franco-scorcia",
+   "name": "Franco Scorcia",
+   "status": "removed",
+   "lat": 40.754296,
+   "lon": -73.986912,
+   "approximate": true,
+   "placement": "West 40th Street and Broadway, Manhattan; the point is ghostbikes.org's own",
+   "about": "A cyclist killed at West 40th Street and Broadway, Manhattan, on December 6, 2007.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/franco-scorcia/index.html",
+     "title": "Franco Scorcia",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/franco-scorcia/index.html",
+     "read": "2027-01-01",
+     "says": "A ghost bike was here; the page says it is gone"
+    }
+   ]
+  },
+  {
+   "id": "ghost-gelacio-reyes-rosendo",
+   "name": "Gelacio Reyes Rosendo",
+   "status": "unverified",
+   "lat": 40.745735,
+   "lon": -73.925865,
+   "approximate": true,
+   "placement": "43rd Avenue and 39th Street, Queens; the point is ghostbikes.org's own",
+   "about": "A cyclist killed at 43rd Avenue and 39th Street, Queens, on April 1, 2017.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/gelacio-reyes-rosendo/index.html",
+     "title": "Gelacio Reyes Rosendo",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/gelacio-reyes-rosendo/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-giovanni-nin",
+   "name": "Giovanni Nin",
+   "status": "unverified",
+   "lat": 40.834938,
+   "lon": -73.830737,
+   "approximate": true,
+   "placement": "Mayflower and East Tremont Avenues, the Bronx; the point is ghostbikes.org's own",
+   "about": "A cyclist killed at Mayflower and East Tremont Avenues, the Bronx, on June 11, 2016.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/giovanni-nin/index.html",
+     "title": "Giovanni Nin",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/giovanni-nin/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-gloria-garcia",
+   "name": "Gloria Garcia",
+   "status": "unverified",
+   "lat": 40.782386,
+   "lon": -73.971403,
+   "approximate": true,
+   "placement": "Central Park West and West 80th Street, Manhattan; the point is ghostbikes.org's own",
+   "about": "A cyclist fatally injured at Central Park West and West 80th Street, Manhattan, in 2016.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/gloria-garcia/index.html",
+     "title": "Gloria Garcia",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/gloria-garcia/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-goubin-liu",
+   "name": "Goubin Liu",
+   "status": "standing",
+   "lat": 40.771249,
+   "lon": -73.843733,
+   "approximate": true,
+   "placement": "30th Avenue and College Point Boulevard, Queens; the US Census geocoder's corner",
+   "about": "A cyclist fatally injured at 30th Avenue and College Point Boulevard, Queens, in 2023.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/goubin-liu/index.html",
+     "title": "Goubin Liu",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/goubin-liu/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-hugo-ramirez",
+   "name": "Hugo Ramirez",
+   "status": "unverified",
+   "lat": 40.732188,
+   "lon": -73.919008,
+   "approximate": true,
+   "placement": "48th Street and the Long Island Expressway, Queens; the point is ghostbikes.org's own",
+   "about": "A cyclist killed at 48th Street and the Long Island Expressway, Queens, on December 18, 2017.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/hugo-ramirez/index.html",
+     "title": "Hugo Ramirez",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/hugo-ramirez/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-jacobo-villano-pardo",
+   "name": "Jacobo Villano Pardo",
+   "status": "standing",
+   "lat": 40.797944,
+   "lon": -73.976619,
+   "approximate": true,
+   "placement": "the Hudson River Greenway near West 99th Street, Manhattan; the point is ghostbikes.org's own",
+   "about": "A cyclist fatally injured on the Hudson River Greenway near West 99th Street, Manhattan, in 2023.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/jacobo-villano-pardo/index.html",
+     "title": "Jacobo Villano Pardo",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/jacobo-villano-pardo/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-jamel-lewis",
+   "name": "Jamel Lewis",
+   "status": "unverified",
+   "lat": 40.822838,
+   "lon": -73.941894,
+   "approximate": true,
+   "placement": "West 145th Street and Eighth Avenue, Manhattan; the point is ghostbikes.org's own",
+   "about": "A cyclist killed at West 145th Street and Eighth Avenue, Manhattan, on November 30, 2006.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/jamel-lewis/index.html",
+     "title": "Jamel Lewis",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/jamel-lewis/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-james-giambalvo",
+   "name": "James Giambalvo",
+   "status": "standing",
+   "lat": 40.547806,
+   "lon": -74.159647,
+   "approximate": true,
+   "placement": "Armstrong and Wilson Avenues, Staten Island; the US Census geocoder's corner",
+   "about": "A cyclist killed at Armstrong and Wilson Avenues, Staten Island, on February 24, 2023.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/james-giambalvo/index.html",
+     "title": "James Giambalvo",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/james-giambalvo/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-james-langergaard",
+   "name": "James Langergaard",
+   "status": "unverified",
+   "lat": 40.740284,
+   "lon": -73.89585,
+   "approximate": true,
+   "placement": "Queens Boulevard and 69th Street, Queens; the point is ghostbikes.org's own",
+   "about": "A cyclist killed at Queens Boulevard and 69th Street, Queens, on August 14, 2009.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/james-langergaard/index.html",
+     "title": "James Langergaard",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/james-langergaard/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-jasmine-herron",
+   "name": "Jasmine Herron",
+   "status": "unverified",
+   "lat": 40.681071,
+   "lon": -73.964403,
+   "approximate": true,
+   "placement": "Atlantic and Washington Avenues, Brooklyn; the point is ghostbikes.org's own",
+   "about": "A cyclist killed at Atlantic and Washington Avenues, Brooklyn, on September 11, 2010.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/jasmine-herron/index.html",
+     "title": "Jasmine Herron",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/jasmine-herron/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-jeffrey-axelrod",
+   "name": "Jeffrey Axelrod",
+   "status": "unverified",
+   "lat": 40.720073,
+   "lon": -73.992876,
+   "approximate": true,
+   "placement": "Chrystie and Delancey Streets, Manhattan; the point is ghostbikes.org's own",
+   "about": "A cyclist killed at Chrystie and Delancey Streets, Manhattan, on August 18, 2011.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/jeffrey-axelrod/index.html",
+     "title": "Jeffrey Axelrod",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/jeffrey-axelrod/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-jen-shao",
+   "name": "Jen Shao",
+   "status": "removed",
+   "lat": 40.704636,
+   "lon": -74.008037,
+   "approximate": true,
+   "placement": "Water Street and Gouverneur Lane, Manhattan; the point is ghostbikes.org's own",
+   "about": "A cyclist killed at Water Street and Gouverneur Lane, Manhattan, on September 16, 2005.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/jen-shao/index.html",
+     "title": "Jen Shao",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/jen-shao/index.html",
+     "read": "2027-01-01",
+     "says": "A ghost bike was here; the page says it is gone"
+    }
+   ]
+  },
+  {
+   "id": "ghost-jerome-johnson",
+   "name": "Jerome Johnson",
+   "status": "unverified",
+   "lat": 40.660652,
+   "lon": -73.885782,
+   "approximate": true,
+   "placement": "Van Siclen Avenue and Linden Boulevard, Brooklyn; the point is ghostbikes.org's own",
+   "about": "A cyclist fatally injured at Van Siclen Avenue and Linden Boulevard, Brooklyn, in 2011.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/jerome-johnson/index.html",
+     "title": "Jerome Johnson",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/jerome-johnson/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-jonathan-millstein",
+   "name": "Jonathan Millstein",
+   "status": "removed",
+   "lat": 40.672849,
+   "lon": -73.973375,
+   "approximate": true,
+   "placement": "President Street and Eighth Avenue, Brooklyn; the point is ghostbikes.org's own",
+   "about": "A cyclist killed at President Street and Eighth Avenue, Brooklyn, on September 10, 2008.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/jonathan-millstein/index.html",
+     "title": "Jonathan Millstein",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/jonathan-millstein/index.html",
+     "read": "2027-01-01",
+     "says": "A ghost bike was here; the page says it is gone"
+    }
+   ]
+  },
+  {
+   "id": "ghost-jose-flamenco",
+   "name": "Jose Flamenco",
+   "status": "standing",
+   "lat": 40.838498,
+   "lon": -73.939827,
+   "approximate": true,
+   "placement": "St. Nicholas Avenue near West 165th Street, Manhattan; the US Census geocoder's corner",
+   "about": "A cyclist fatally injured at St. Nicholas Avenue near West 165th Street, Manhattan, in 2023.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/jose-flamenco/index.html",
+     "title": "Jose Flamenco",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/jose-flamenco/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-jose-alvarado",
+   "name": "José Alvarado",
+   "status": "standing",
+   "lat": 40.810351,
+   "lon": -73.917599,
+   "approximate": true,
+   "placement": "Brook Avenue and 142nd Street, the Bronx; the US Census geocoder's corner",
+   "about": "A cyclist fatally injured at Brook Avenue and 142nd Street, the Bronx, in 2023.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/jos%c3%a9-alvarado/index.html",
+     "title": "José Alvarado",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/jos%c3%a9-alvarado/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-julian-miller",
+   "name": "Julian Miller",
+   "status": "unverified",
+   "lat": 40.686669,
+   "lon": -73.965486,
+   "approximate": true,
+   "placement": "Greene and Washington Avenues, Brooklyn; the point is ghostbikes.org's own",
+   "about": "A cyclist killed at Greene and Washington Avenues, Brooklyn, on September 18, 2009.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/julian-miller/index.html",
+     "title": "Julian Miller",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/julian-miller/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-kerwon-j-p-alfred",
+   "name": "Kerwon \"J.P.\" Alfred",
+   "status": "unverified",
+   "lat": 40.663543,
+   "lon": -73.931637,
+   "approximate": true,
+   "placement": "Utica Avenue and Empire Boulevard, Brooklyn; the point is ghostbikes.org's own",
+   "about": "A cyclist fatally injured at Utica Avenue and Empire Boulevard, Brooklyn, in 2017.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/kerwon-jp-alfred/index.html",
+     "title": "Kerwon \"J.P.\" Alfred",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/kerwon-jp-alfred/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-kevin-flores",
+   "name": "Kevin Flores",
+   "status": "removed",
+   "lat": 40.684903,
+   "lon": -73.935377,
+   "approximate": true,
+   "placement": "Lewis and Jefferson Avenues, Brooklyn; the point is ghostbikes.org's own",
+   "about": "A cyclist killed at Lewis and Jefferson Avenues, Brooklyn, on January 26, 2018.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/kevin-flores/index.html",
+     "title": "Kevin Flores",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/kevin-flores/index.html",
+     "read": "2027-01-01",
+     "says": "A ghost bike was here; the page says it is gone"
+    }
+   ]
+  },
+  {
+   "id": "ghost-lauren-elizabeth-davis",
+   "name": "Lauren Elizabeth Davis",
+   "status": "unverified",
+   "lat": 40.686517,
+   "lon": -73.95965,
+   "approximate": true,
+   "placement": "Classon and Lexington Avenues, Brooklyn; the point is ghostbikes.org's own",
+   "about": "A cyclist killed at Classon and Lexington Avenues, Brooklyn, on April 15, 2016.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/lauren-elizabeth-davis/index.html",
+     "title": "Lauren Elizabeth Davis",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/lauren-elizabeth-davis/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-leah-elizabeth-sylvain",
+   "name": "Leah Elizabeth Sylvain",
+   "status": "unverified",
+   "lat": 40.69718,
+   "lon": -73.928815,
+   "approximate": true,
+   "placement": "Evergreen Avenue and Hart Street, Brooklyn; the point is ghostbikes.org's own",
+   "about": "A cyclist killed at Evergreen Avenue and Hart Street, Brooklyn, on June 7, 2016.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/leah-elizabeth-sylvain/index.html",
+     "title": "Leah Elizabeth Sylvain",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/leah-elizabeth-sylvain/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-liem-nhan",
+   "name": "Liem Nhan",
+   "status": "unverified",
+   "lat": 40.726276,
+   "lon": -73.949194,
+   "approximate": true,
+   "placement": "McGuinness Boulevard near Norman Avenue, Brooklyn; the US Census geocoder's corner",
+   "about": "A cyclist killed at McGuinness Boulevard near Norman Avenue, Brooklyn, on July 23, 2019.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/liem-nhan/index.html",
+     "title": "Liem Nhan",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/liem-nhan/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-louie-eddie-morales",
+   "name": "Louie Eddie Morales",
+   "status": "unverified",
+   "lat": 40.802884,
+   "lon": -73.920307,
+   "approximate": true,
+   "placement": "132nd Street and St. Ann's Avenue, the Bronx; the point is ghostbikes.org's own",
+   "about": "A cyclist killed at 132nd Street and St. Ann's Avenue, the Bronx, on May 3, 2011.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/louie-eddie-morales/index.html",
+     "title": "Louie Eddie Morales",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/louie-eddie-morales/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-madison-jane-lyden",
+   "name": "Madison Jane Lyden",
+   "status": "unverified",
+   "lat": 40.773031,
+   "lon": -73.978281,
+   "approximate": true,
+   "placement": "Central Park West and 67th Street, Manhattan; the US Census geocoder's corner",
+   "about": "A cyclist killed at Central Park West and 67th Street, Manhattan, on August 10, 2018.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/madison-jane-lyden/index.html",
+     "title": "Madison Jane Lyden",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/madison-jane-lyden/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-mario-valenzuela",
+   "name": "Mario Valenzuela",
+   "status": "unverified",
+   "lat": 40.740644,
+   "lon": -73.952247,
+   "approximate": true,
+   "placement": "Borden Avenue and 11th Street, Queens; the US Census geocoder's corner",
+   "about": "A cyclist killed at Borden Avenue and 11th Street, Queens, on September 21, 2019.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/mario-valenzuela/index.html",
+     "title": "Mario Valenzuela",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/mario-valenzuela/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-mark-grichevsky",
+   "name": "Mark Grichevsky",
+   "status": "unverified",
+   "lat": 40.611183,
+   "lon": -73.984187,
+   "approximate": true,
+   "placement": "Bay Parkway and West 10th Street, Brooklyn; the point is ghostbikes.org's own",
+   "about": "A cyclist fatally injured at Bay Parkway and West 10th Street, Brooklyn, in 2007.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/mark-grichevsky/index.html",
+     "title": "Mark Grichevsky",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/mark-grichevsky/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-mathieu-lefevre",
+   "name": "Mathieu Lefevre",
+   "status": "unverified",
+   "lat": 40.709263,
+   "lon": -73.932956,
+   "approximate": true,
+   "placement": "Morgan Avenue and Meserole Street, Brooklyn; the point is ghostbikes.org's own",
+   "about": "A cyclist killed at Morgan Avenue and Meserole Street, Brooklyn, on October 19, 2011.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/mathieu-lefevre/index.html",
+     "title": "Mathieu Lefevre",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/mathieu-lefevre/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-matthew-travis-palacios",
+   "name": "Matthew Travis Palacios",
+   "status": "unverified",
+   "lat": 40.801801,
+   "lon": -73.931301,
+   "approximate": true,
+   "placement": "East 125th Street and the Willis Avenue Bridge, Manhattan; OpenStreetMap's corner of East 125th Street and First Avenue, by the bridge's end",
+   "about": "A cyclist killed at East 125th Street and the Willis Avenue Bridge, Manhattan, on November 9, 2019.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/matthew-travis-palacios/index.html",
+     "title": "Matthew Travis Palacios",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/matthew-travis-palacios/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-matthew-von-ohlen",
+   "name": "Matthew von Ohlen",
+   "status": "unverified",
+   "lat": 40.711406,
+   "lon": -73.94482,
+   "approximate": true,
+   "placement": "Grand Street and Graham Avenue, Brooklyn; the point is ghostbikes.org's own",
+   "about": "A cyclist killed at Grand Street and Graham Avenue, Brooklyn, on July 2, 2016.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/matthew-von-ohlen/index.html",
+     "title": "Matthew von Ohlen",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/matthew-von-ohlen/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-meg-felice-charlop",
+   "name": "Meg Felice Charlop",
+   "status": "unverified",
+   "lat": 40.845313,
+   "lon": -73.891221,
+   "approximate": true,
+   "placement": "East Tremont and Crotona Avenues, the Bronx; the point is ghostbikes.org's own",
+   "about": "A cyclist killed at East Tremont and Crotona Avenues, the Bronx, on March 17, 2010.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/meg-felice-charlop/index.html",
+     "title": "Meg Felice Charlop",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/meg-felice-charlop/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-michael-needham",
+   "name": "Michael Needham",
+   "status": "unverified",
+   "lat": 40.86643,
+   "lon": -73.863401,
+   "approximate": true,
+   "placement": "Barnes Avenue, Allerton, the Bronx; the point is ghostbikes.org's own",
+   "about": "A cyclist fatally injured on Barnes Avenue, Allerton, the Bronx, in 2008.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/michael-needham/index.html",
+     "title": "Michael Needham",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/michael-needham/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-mireya-gomez",
+   "name": "Mireya Gomez",
+   "status": "removed",
+   "lat": 40.755216,
+   "lon": -73.843338,
+   "approximate": true,
+   "placement": "Roosevelt Avenue, Queens; the point is ghostbikes.org's own",
+   "about": "A cyclist killed on Roosevelt Avenue, Queens, on May 11, 2012.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/mireya-gomez/index.html",
+     "title": "Mireya Gomez",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/mireya-gomez/index.html",
+     "read": "2027-01-01",
+     "says": "A ghost bike was here; the page says it is gone"
+    }
+   ]
+  },
+  {
+   "id": "ghost-nancy-pease",
+   "name": "Nancy Pease",
+   "status": "unverified",
+   "lat": 40.641956,
+   "lon": -73.988494,
+   "approximate": true,
+   "placement": "12th Avenue and 39th Street, Brooklyn; the US Census geocoder's corner",
+   "about": "A cyclist fatally injured at 12th Avenue and 39th Street, Brooklyn, in 2017.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/nancy-pease/index.html",
+     "title": "Nancy Pease",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/nancy-pease/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-nicolas-djandji",
+   "name": "Nicolas Djandji",
+   "status": "unverified",
+   "lat": 40.710518,
+   "lon": -73.955136,
+   "approximate": true,
+   "placement": "Borinquen Place and Rodney Street, Brooklyn; the point is ghostbikes.org's own",
+   "about": "A cyclist killed at Borinquen Place and Rodney Street, Brooklyn, on September 2, 2011.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/nicolas-djandji/index.html",
+     "title": "Nicolas Djandji",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/nicolas-djandji/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-olga-evglevska-cook",
+   "name": "Olga Evglevska Cook",
+   "status": "unverified",
+   "lat": 40.717399,
+   "lon": -74.013108,
+   "approximate": true,
+   "placement": "West and Chambers Streets, Manhattan; the point is ghostbikes.org's own",
+   "about": "A cyclist killed at West and Chambers Streets, Manhattan, on June 12, 2016.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/olga-evglevska-cook/index.html",
+     "title": "Olga Evglevska Cook",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/olga-evglevska-cook/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-pedro-lopez",
+   "name": "Pedro Lopez",
+   "status": "unverified",
+   "lat": 40.727192,
+   "lon": -73.907415,
+   "approximate": true,
+   "placement": "Borden and Maurice Avenues, Queens; the point is ghostbikes.org's own",
+   "about": "A cyclist killed at Borden and Maurice Avenues, Queens, on November 26, 2013.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/pedro-lopez/index.html",
+     "title": "Pedro Lopez",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/pedro-lopez/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-rigoberto-diaz",
+   "name": "Rigoberto Diaz",
+   "status": "unverified",
+   "lat": 40.648635,
+   "lon": -74.013122,
+   "approximate": true,
+   "placement": "48th Street and Third Avenue, Brooklyn; the point is ghostbikes.org's own",
+   "about": "A cyclist killed at 48th Street and Third Avenue, Brooklyn, on August 5, 2015.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/rigoberto-diaz/index.html",
+     "title": "Rigoberto Diaz",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/rigoberto-diaz/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-robert-sommer",
+   "name": "Robert Sommer",
+   "status": "removed",
+   "lat": 40.605071,
+   "lon": -73.929868,
+   "approximate": true,
+   "placement": "Avenue U near East 33rd Street, Brooklyn; the US Census geocoder's corner",
+   "about": "A cyclist killed at Avenue U near East 33rd Street, Brooklyn, on May 12, 2019.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/robert-sommer/index.html",
+     "title": "Robert Sommer",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/robert-sommer/index.html",
+     "read": "2027-01-01",
+     "says": "A ghost bike was here; the page says it is gone"
+    }
+   ]
+  },
+  {
+   "id": "ghost-robert-spencer",
+   "name": "Robert Spencer",
+   "status": "unverified",
+   "lat": 40.742181,
+   "lon": -73.958872,
+   "approximate": true,
+   "placement": "Borden Avenue and Second Street, Queens; OpenStreetMap's corner",
+   "about": "A cyclist killed at Borden Avenue and Second Street, Queens, on March 20, 2019.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/robert-spencer/index.html",
+     "title": "Robert Spencer",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/robert-spencer/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-robyn-avril-hightman",
+   "name": "Robyn Avril Hightman",
+   "status": "unverified",
+   "lat": 40.74356,
+   "lon": -73.99232,
+   "approximate": true,
+   "placement": "Sixth Avenue and 24th Street, Manhattan; the point is ghostbikes.org's own",
+   "about": "A cyclist killed at Sixth Avenue and 24th Street, Manhattan, on June 24, 2019.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/robyn-avril-hightman/index.html",
+     "title": "Robyn Avril Hightman",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/robyn-avril-hightman/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-ronald-james-burke",
+   "name": "Ronald James Burke",
+   "status": "unverified",
+   "lat": 40.694265,
+   "lon": -73.918537,
+   "approximate": true,
+   "placement": "Linden Street and Central Avenue, Brooklyn; the point is ghostbikes.org's own",
+   "about": "A cyclist killed at Linden Street and Central Avenue, Brooklyn, on June 30, 2017.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/ronald-james-burke/index.html",
+     "title": "Ronald James Burke",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/ronald-james-burke/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-sam-hindy",
+   "name": "Sam Hindy",
+   "status": "unverified",
+   "lat": 40.708588,
+   "lon": -73.991418,
+   "approximate": true,
+   "placement": "the Manhattan Bridge; the point is ghostbikes.org's own",
+   "about": "A cyclist killed on the Manhattan Bridge, on November 16, 2007.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/sam-hindy/index.html",
+     "title": "Sam Hindy",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/sam-hindy/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-sarah-schick",
+   "name": "Sarah Schick",
+   "status": "standing",
+   "lat": 40.672604,
+   "lon": -73.993379,
+   "approximate": true,
+   "placement": "Ninth Street and Second Avenue, Brooklyn; the US Census geocoder's corner",
+   "about": "A cyclist killed at Ninth Street and Second Avenue, Brooklyn, on January 10, 2023.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/sarah-schick/index.html",
+     "title": "Sarah Schick",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/sarah-schick/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-solange-raulston",
+   "name": "Solange Raulston",
+   "status": "removed",
+   "lat": 40.724624,
+   "lon": -73.948186,
+   "approximate": true,
+   "placement": "Nassau Avenue and McGuinness Boulevard, Brooklyn; the point is ghostbikes.org's own",
+   "about": "A cyclist killed at Nassau Avenue and McGuinness Boulevard, Brooklyn, on December 13, 2009.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/solange-raulston/index.html",
+     "title": "Solange Raulston",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/solange-raulston/index.html",
+     "read": "2027-01-01",
+     "says": "A ghost bike was here; the page says it is gone"
+    }
+   ]
+  },
+  {
+   "id": "ghost-sze-man-josephine-chan",
+   "name": "Sze Man (Josephine) Chan",
+   "status": "unverified",
+   "lat": 40.707135,
+   "lon": -73.945001,
+   "approximate": true,
+   "placement": "Montrose and Manhattan Avenues, Brooklyn; the point is ghostbikes.org's own",
+   "about": "A cyclist fatally injured at Montrose and Manhattan Avenues, Brooklyn, in 2008.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/sze-man-josephine-chan/index.html",
+     "title": "Sze Man (Josephine) Chan",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/sze-man-josephine-chan/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-walter-ayala",
+   "name": "Walter Ayala",
+   "status": "unverified",
+   "lat": 40.835848,
+   "lon": -73.90283,
+   "approximate": true,
+   "placement": "St. Paul's Place and Third Avenue, the Bronx; the point is ghostbikes.org's own",
+   "about": "A cyclist killed at St. Paul's Place and Third Avenue, the Bronx, on October 30, 2013.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/walter-ayala/index.html",
+     "title": "Walter Ayala",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/walter-ayala/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-william-daniel-rodriguez",
+   "name": "William Daniel Rodriguez",
+   "status": "unverified",
+   "lat": 40.708954,
+   "lon": -73.968469,
+   "approximate": true,
+   "placement": "446 Kent Avenue, Brooklyn; the point is ghostbikes.org's own",
+   "about": "A cyclist killed at 446 Kent Avenue, Brooklyn, on October 10, 2007.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/william-daniel-rodriguez/index.html",
+     "title": "William Daniel Rodriguez",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/william-daniel-rodriguez/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-xin-kang-wang",
+   "name": "Xin Kang Wang",
+   "status": "unverified",
+   "lat": 40.738574,
+   "lon": -73.988229,
+   "approximate": true,
+   "placement": "East 20th Street near Broadway, Manhattan; the point is ghostbikes.org's own",
+   "about": "A cyclist fatally injured on East 20th Street near Broadway, Manhattan, in 2017.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/xin-kang-wang/index.html",
+     "title": "Xin Kang Wang",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/xin-kang-wang/index.html",
+     "read": "2027-01-01",
+     "says": "A page of its ghost bike list; its text says the bike was put there"
+    }
+   ]
+  },
+  {
+   "id": "ghost-ann-laure-decadt-nicholas-cleves-darren-drake-and-five-others",
+   "name": "Ann-Laure Decadt, Nicholas Cleves, Darren Drake and five others",
+   "status": "unverified",
+   "lat": 40.725723,
+   "lon": -74.01134,
+   "approximate": true,
+   "placement": "the Hudson River Greenway near Canal Street, Manhattan; the point is ghostbikes.org's own",
+   "about": "One bike for the eight people killed on the Hudson River Greenway on October 31, 2017.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/ann-laure-decadt/index.html",
+     "title": "Ann-Laure Decadt",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/ann-laure-decadt/index.html",
+     "read": "2027-01-01",
+     "says": "One bike for the eight, by the greenway"
+    }
+   ]
+  },
+  {
+   "id": "ghost-sara-rogers",
+   "osm": "n9982687255",
+   "name": "Sara Rogers",
+   "status": "standing",
+   "notes": "OpenStreetMap's name is the memorial's whole inscription, years of birth and death included: the name alone is shown."
   }
  ]
 }

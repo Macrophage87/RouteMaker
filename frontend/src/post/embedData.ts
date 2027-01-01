@@ -2,6 +2,7 @@
  * the map code so it can be tested without a browser. */
 import type { RouteResponse } from "../lib/api.ts";
 import { haversineM } from "../lib/geo.ts";
+import { tEs } from "../lib/i18n.ts";
 
 export type Position = [number, number];
 
@@ -38,8 +39,8 @@ export function pinsOf({ line, stops }: Pick<EmbedData, "line" | "stops">): Embe
   const [start, finish] = [line[0], line[line.length - 1]];
   const loop = haversineM(start, finish) <= LOOP_M;
   return [
-    { at: start, text: "S", label: loop ? "Start and finish" : "Start", kind: "start" },
-    ...stops.map((at, i): EmbedPin => ({ at, text: String(i + 1), label: `Stop ${i + 1}`, kind: "stop" })),
-    ...(loop ? [] : [{ at: finish, text: "F", label: "Finish", kind: "finish" } as EmbedPin]),
+    { at: start, text: "S", label: loop ? tEs("Start and finish") : tEs("Start"), kind: "start" },
+    ...stops.map((at, i): EmbedPin => ({ at, text: String(i + 1), label: tEs("Stop {number}", { number: i + 1 }), kind: "stop" })),
+    ...(loop ? [] : [{ at: finish, text: "F", label: tEs("Finish"), kind: "finish" } as EmbedPin]),
   ];
 }

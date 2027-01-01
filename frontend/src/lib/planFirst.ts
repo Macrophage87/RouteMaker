@@ -11,10 +11,10 @@
  * - whether the plan changed since the route was drawn (planChanged), and why Reset is unavailable.
  */
 import type { DescriptionEntry, RouteResponse } from "./api.ts";
-import { t } from "./i18n.ts";
+import { t, tEs } from "./i18n.ts";
 import { pathLengthM, type LonLat } from "./geo.ts";
 import { formatDistance, formatDistanceChange } from "./format.ts";
-import { namePoints } from "./pointKinds.ts";
+import { namePoints, namingSaid } from "./pointKinds.ts";
 import type { StressMetres } from "./stressBar.ts";
 
 /** Where a phrase of the plan takes the rider: a point's row, the ride type, or one of the two sliders. */
@@ -163,7 +163,7 @@ export function notWrittenOut(on: RouteOnScreen): string | null {
   if (on.samePoints && !on.edited) return null;
   return on.go ? STILL_PLANNING : UPDATE_FIRST;
 }
-/** The map bar's big button while routing (its progress is in the plan panel). */
+/** The map bar's big button while routing (its progress is in the popup, app/PlanSteps.tsx). */
 export const ROUTING_LABEL = t("Routing…");
 /** "Planning a Gravel route…", "Planning an Everyday route…": the article is English's alone, so the catalogs keep one phrase. */
 export const planningSaid = (ride: string): string => t("Planning a {ride} route…", { ride }).replace(/^Planning a (?=[AEIOU])/, "Planning an ");
@@ -178,11 +178,11 @@ export const OLD_FIGURES = t("Figures from before your change.");
 export const CLEAR_LABEL = t("Clear");
 
 /**
- * The plan panel's row (app/PlanPanel.tsx): while routing, on an empty plan, or with the plan changed. A route up to
+ * The plan panel's row (app/PlanPanel.tsx): on an empty plan, or with the plan changed; none while routing. A route up to
  * date shows none (Plan on a phone, P10: "Route ✓ up to date" said the obvious); the panel says it out of sight.
  */
 export function planRowShown(state: { routing: boolean; locate: boolean; unavailable: string | null }): boolean {
-  return state.routing || state.locate || state.unavailable !== ROUTE_UP_TO_DATE;
+  return !state.routing && (state.locate || state.unavailable !== ROUTE_UP_TO_DATE);
 }
 export const PLANNING_SAID = t("Planning route");
 export const CANCELLED_SAID = t("Routing cancelled. The plan is as you left it.");
@@ -285,7 +285,7 @@ function legsOf(drawn: LeggedRoute, isVia: (p: LonLat) => boolean, nameOf: (p: L
   const say = (i: number) => {
     const index = i % points.length;
     const place = nameOf(points[index]);
-    const role = named[index]?.name ?? "Start";
+    const role = named[index] ? namingSaid(named[index]) : tEs("Start");
     return place ? `${role} (${place})` : role;
   };
   return ends.map((end, k) => ({

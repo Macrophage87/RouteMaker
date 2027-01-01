@@ -1,7 +1,7 @@
 """How RouteMaker works: a short overview that links to the detail on the other pages.
 """
 
-from common import Refs, page
+from common import Refs, next_map, page
 from figures import how_it_works as fig
 
 REFS = Refs([
@@ -88,11 +88,11 @@ second, skeptical review. County and state ratings are shown beside ours but nev
 <div class="more-body">
 <ul>
 <li>The raters are Claude, an AI model made by Anthropic. The road panel's Why line gives each rater's reasons.
-A road not yet rated takes the level the LTS tables give it {c("mekuria", "furth")}.</li>
+A road not yet rated takes {next_map("0.56.0", "the LTS tables' level", "our trained model's estimate or, where the model can't read it, the LTS tables' level")} {c("mekuria", "furth")}.</li>
 <li>Montgomery County's, DDOT's and Maryland SHA's ratings (<a href="/about/acknowledgements.html#data">sources</a>)
 are shown beside ours on the road panel, but never used as the level, and the raters don't see them. One
 exception: a road Maryland SHA rates 5 (bicycles prohibited) stays closed to bikes.</li>
-<li>Each night a rater looks again at up to 150 roads whose facts changed (our default, unmeasured), likeliest to change level first, and a second rater
+<li>Each night a rater looks at up to 150 roads (our default, unmeasured): bike lanes and side paths nobody has rated{next_map("0.56.0", " beside busy roads", " and streets our trained model is least sure of")}, and roads whose facts changed, likeliest to change level first. A second rater
 checks each answer. They are also shown what is along the road, such as a school or shops, which can explain a
 busy count. Where the two agree, the new level goes on the live map that night or the next, and into routes
 with the map's following update, and the change is logged. A road whose OpenStreetMap way was edited in the last 14 days waits, so a mistaken edit can be put
@@ -186,7 +186,7 @@ direction you are heading. Sharing a ride live from the app is end-to-end encryp
 <details class="more"><summary>More: While you ride</summary>
 <div class="more-body">
 <ul>
-<li><strong>Cues</strong>: the first about 27 seconds before a turn, the second about 10 seconds before, and "now" at
+<li><strong>Cues</strong>: the first about 27 seconds before a turn (40 for a left off a busy road), the second about 10 seconds before, and "now" at
 the turn. More: <a href="/about/routing.html#riding">while you ride</a>.</li>
 <li><strong>Live sharing</strong> (Share ride, Share live, Group Ride and Mass Ride): the link carries a 128-bit
 secret after the #, which a browser never sends to a server. Each phone derives an AES-GCM 256-bit key from it

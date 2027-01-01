@@ -44,7 +44,7 @@ test("P12: saved routes: Save & load the page, My routes the list, Load route th
   assert.equal(ACCOUNT_ROUTES(), "Saved to your account");
   // Load route's popup has one title, from Plan's bar and Go's tile alike.
   assert.doesNotMatch(src("../LoadRouteDialog.tsx"), /title\?: string/);
-  for (const file of ["../App.tsx", "../app/Go.tsx", "../app/Sheets.tsx", "./sidebar.ts", "../YourRoutes.tsx", "./loadRoute.ts"])
+  for (const file of ["../App.tsx", "../app/Go.tsx", "../app/Sheets.tsx", "../app/PopupSheets.tsx", "./sidebar.ts", "../YourRoutes.tsx", "./loadRoute.ts"])
     assert.doesNotMatch(src(file), /t\("(Save and load|Saved routes|Your routes)"\)/, file);
   // Spanish: one short word for the page, and no entry left for the old names.
   assert.equal(es["Save & load"], "Rutas");

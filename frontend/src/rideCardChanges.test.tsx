@@ -22,10 +22,10 @@ test("before a route, and on a computer, nothing folds", async () => {
   assert.equal(page.get("heading", "Points").tagName, "H2");
 });
 
-test("the planning line reads as English for a ride type that starts with a vowel", async () => {
+test("Go's planning line reads as English for a ride type that starts with a vowel", async () => {
   let release = () => {};
   const held = new Promise<void>((resolve) => (release = resolve));
-  const page = await openApp({ mode: "plan", hash: TWO, answer: async (path, body: any) => (path === "/api/route" ? (await held, plannedRoute(body.points)) : null) });
+  const page = await openApp({ mode: "go", hash: TWO, answer: async (path, body: any) => (path === "/api/route" ? (await held, plannedRoute(body.points)) : null) });
   await page.until(() => page.text().includes("Planning an Everyday route"));
   release();
 });
@@ -78,12 +78,11 @@ test("a first route folds the points where nothing is typed in them, and the foc
 });
 
 test("Plan's keys for the next and the previous point open the folded points first", async (t) => {
-  // happy-dom lays nothing out: what shows has an offsetParent, and a closed dialog (Settings') no boxes.
+  // happy-dom lays nothing out: what shows has an offsetParent.
   Object.defineProperty(HTMLElement.prototype, "offsetParent", { configurable: true, get(this: HTMLElement) { return this.closest("[hidden]") ? null : this.parentElement; } });
   t.after(() => delete (HTMLElement.prototype as { offsetParent?: unknown }).offsetParent);
   const page = await openApp({ mode: "plan", hash: THREE, answer: site() });
   await drawn(page);
-  for (const dialog of page.container.querySelectorAll("[aria-modal=true]")) dialog.getClientRects = () => [] as unknown as DOMRectList;
   const key = async (name: string) => {
     await pressKey(document.activeElement as HTMLElement, name);
     await page.wait(20);
@@ -184,4 +183,52 @@ test("a Mass Ride says it covers DC only with its points folded too, once", asyn
   assert.equal(page.all("button", /^How the ride ends/).length, 0, "a Mass Ride has no such choice");
   await openPoints(page);
   assert.equal(lines(), 1);
+});
+
+for (const width of [390, 1280]) {
+  test(`Use this, after a setting was moved on the ride type's (i), plans the route again once (${width} px)`, async () => {
+    setWidth(width);
+    const page = await openApp({ hash: TWO, mode: "plan", answer: site() });
+    await page.until(() => page.container.querySelector(".plan-map-bar .plan-bar-start, .plan-map-bar .save-route-open"));
+    await page.wait(400);
+    const plans = () => page.asked.filter(({ path }) => path === "/api/route");
+    const before = plans().length;
+    await click(page.container.querySelector<HTMLElement>(".ride-type-current button")!);
+    await press(page, "About Everyday");
+    await press(page, "About Waiting at lights and stops");
+    const slider = await page.until(() => page.container.querySelector<HTMLInputElement>('.ride-setting input[type="range"]'));
+    await type(slider, "3");
+    await page.wait(400);
+    assert.equal(plans().length, before, "not while it moves");
+    await press(page, "Use this");
+    await page.until(() => plans().length > before);
+    await page.wait(600);
+    assert.equal(plans().length, before + 1);
+    assert.equal(plans().at(-1)!.body.wait_weight, 3);
+    assert.equal(page.container.querySelector("dialog.ride-types[open]"), null);
+    assert.ok(!page.all("button", "Update route").length, "the route is up to date");
+    await page.unmount();
+  });
+}
+
+test("Use this plans nothing where the points are too few, and keeps what the ride type said about the points", async () => {
+  const page = await openApp({ hash: TWO, mode: "plan", answer: site() });
+  await drawn(page);
+  const plans = () => page.asked.filter(({ path }) => path === "/api/route").length;
+  const live = () => [...page.container.querySelectorAll('[aria-live], [role="status"]')].map((el) => el.textContent).join(" ");
+  const useIt = async (tile: string) => {
+    await click(page.container.querySelector<HTMLElement>(".ride-type-current button")!);
+    if (!page.all("button", `About ${tile}`)[0]) await press(page, "More rides");
+    await press(page, `About ${tile}`);
+    await press(page, "Use this");
+  };
+  const before = plans();
+  await useIt("Rebalance Ride");
+  assert.match(live(), /no destination.*Planning route/s);
+  await page.until(() => plans() > before);
+  await page.wait(600);
+  const from = plans();
+  await useIt("Gravel");
+  await page.wait(800);
+  assert.equal(plans(), from, "one point: nothing to plan");
 });

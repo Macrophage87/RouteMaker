@@ -2130,3 +2130,10 @@ class TestAReadingTheClockCutsShort:
         )  # fmt: skip
         assert refine.events_of_raws([], ctx, ctx.deadline) == []
         assert seen["cut_short"] == (routing.DeadlineExceeded,)
+
+
+@pytest.mark.parametrize("kind", ["car", "bus", "truck", "taxi"])
+def test_an_edge_any_motor_traffic_drives_is_a_road_crossed(kind) -> None:
+    # US 219 Truck at Ridgway PA: closed to cars, open to trucks.
+    assert junctions._car({"edge": {"access": {"car": False, "bus": False, kind: True}}})
+    assert not junctions._car({"edge": {"access": {"car": False, "bicycle": True}}})
