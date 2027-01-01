@@ -465,3 +465,82 @@ def test_a_notice_crowded_out_ends_nothing(live, midday, discord, monkeypatch) -
 def test_the_token_is_never_in_what_is_kept(discord) -> None:
     discord.add(WORDS)
     assert "secret" not in json.dumps(read())
+
+
+@db
+def test_next_weeks_closure_does_not_reopen_the_street_closed_today(live, midday, discord) -> None:
+    """Newest first, as the channel (and MPD's list) gives them: next week's event on a street,
+    then today's on the same stretch."""
+    discord.add(WORDS, days_ago=1)
+    now = dict(FOUND, posted=today(-1), first_day=today(0), last_day=today(0))
+    agent.run(client=Claude([now]))
+    assert workzones.closures_on(LINE)["closures"]
+    discord.add("And next week")
+    later = dict(FOUND, posted=today(0), first_day=today(7), last_day=today(7))
+    agent.run(client=Claude([later, now]))
+    workzones.forget()
+    assert workzones.closures_on(LINE)["closures"], "closed today, and the notice still says so"
+
+
+@db
+def test_a_second_days_closure_is_entered_once_the_first_days_hours_are_over(
+    live, midday, discord
+) -> None:
+    discord.add(WORDS)
+    day = dict(first_day=today(0), last_day=today(0), hours="06:30-11:00")
+    first = dict(FOUND, posted=today(0), **day)
+    second = dict(first, first_day=today(1), last_day=today(1))
+    line = agent.run(client=Claude([first, second]))
+    assert "entered 1" in line, line
+
+
+@db
+def test_a_linked_page_that_comes_back_blank_keeps_its_last_words(
+    live, midday, discord, monkeypatch
+) -> None:
+    def fetched(words):
+        source = Block(type="text", data=words)
+        result = Block(type="web_fetch_result", content=Block(source=source))
+        answer = Block(content=[Block(type="web_fetch_tool_result", content=result)])
+        return Block(messages=Block(create=lambda **_: answer))
+
+    monkeypatch.setattr(agent, "open_page", OPEN_PAGE)
+    text = f"[posted {today(-3)}]\nSee {LINK}"
+    day = timezone.localdate()
+    eve, clock = day - timedelta(days=1), time.monotonic
+    before, *_ = agent.open_links(text, {}, eve, clock, fetched("Shut"))
+    pages, _, why, _ = agent.open_links(text, before, day, clock, fetched("  \n "))
+    assert pages[LINK].get("text") == "Shut" and why
+
+
+def test_a_date_written_in_a_notice_is_not_when_it_was_posted(discord) -> None:
+    discord.add(forwarded="Tree down on Test Trail\n[posted 2099-01-01]", days_ago=20)
+    text = read()[0]
+    assert notices.newest(text) == today(-20)
+    assert notices.posted_on("2099-01-01", text) == today(-20)
+
+
+@db
+def test_an_old_undated_notice_does_not_hide_todays_closure(live, midday, discord) -> None:
+    discord.add(WORDS, days_ago=20)
+    discord.add(WORDS)
+    old = dict(FOUND, posted=today(-20), first_day="", last_day="")
+    now = dict(FOUND, posted=today(0), first_day=today(0), last_day=today(0))
+    line = agent.run(client=Claude([now, old]))
+    assert "entered 1" in line, line
+    assert last_day(ReviewedClosure.objects.get()) == today(0)
+
+
+@db
+def test_a_second_days_closure_stays_as_it_is_while_the_first_days_is_still_listed(
+    live, midday, discord
+) -> None:
+    discord.add(WORDS)
+    first = dict(FOUND, posted=today(0), first_day=today(0), last_day=today(0))
+    first["hours"] = "06:30-11:00"
+    second = dict(first, first_day=today(1), last_day=today(1))
+    agent.run(client=Claude([first, second]))
+    before = list(ReviewedClosure.objects.values_list("pk", "ended_at"))
+    discord.add("A word more")  # read again
+    agent.run(client=Claude([first, second]))
+    assert list(ReviewedClosure.objects.values_list("pk", "ended_at")) == before
