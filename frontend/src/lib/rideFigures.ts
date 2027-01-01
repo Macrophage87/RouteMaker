@@ -5,9 +5,10 @@
  * QUOTED, which tests/test_ride_figures.py holds to the planner's.
  */
 import { dialFields, hillsGradePosition, rideStart, sharpTurnWeightOf, waitWeightOf, type Dials } from "./dials.ts";
-import { FEET_PER_METRE, formatDistance, formatFeet, formatSpeed, KM_PER_MILE, METRES_PER_FOOT, METRES_PER_MILE } from "./format.ts";
+import { FEET_PER_METRE, formatDistance, formatFeet, formatSpeed, KM_PER_MILE, METRES_PER_FOOT, METRES_PER_MILE, SEEK_MAX_SPAN_M, formatRoughDistance } from "./format.ts";
 import { t } from "./i18n.ts";
 import { rideIdOf, type PresetId } from "./presets.ts";
+import { SEEK_PER_PCT } from "./ridePriorities.ts";
 import { readSpeed, takesRiderSpeed, withSpeed } from "./ridingSpeed.ts";
 import { metricFirst } from "./units.ts";
 
@@ -44,6 +45,8 @@ export const QUOTED = {
   jogFt: 330,
   suburbanWeight: 2,
   mostWeight: 5,
+  climbFtPerMile: 79,
+  slowestKmh: 8,
 };
 
 /** The figures at these settings, or null where they did not come. */
@@ -155,6 +158,17 @@ function trafficSources(f: RideFigures, dials: Dials): Source[] {
 /** Where a setting started and, once the rider has moved it, where it is. */
 const started = (own: string, now: string) => (own === now ? t("Starts at {own}.", { own }) : t("Starts at {own}. Yours is {now}.", { own, now }));
 
+/** How Mountain Goat chooses a climb to ride out of its way for (core/hillseek.py, core/routing.py choose_climb). */
+export function seekSources(dials: Dials): Source[] {
+  const at = (hills: number) => `${Math.round(hills / SEEK_PER_PCT)}%`;
+  return [
+    from("default", t("Worth the detour"), t("{climb} of climbing per extra mile.", { climb: feet(QUOTED.climbFtPerMile) })),
+    from("choice", t("Busy climbs"), t("Skipped if a calmer climb is nearly as good.")),
+    from("default", t("Long rides"), t("No search between points over {span} apart.", { span: formatRoughDistance(SEEK_MAX_SPAN_M) })),
+    from("default", t("This ride type"), started(at(rideStart("mountain-goat").hills), at(dials.hills))),
+  ];
+}
+
 /** The ride types core/fit_round.py does not charge for rough unpaved path. */
 const DIRT_RIDES: ReadonlySet<PresetId> = new Set<PresetId>(["gravel", "mountain-bike", "mountain-goat"]);
 
@@ -166,6 +180,7 @@ export function sources(graph: GraphId, f: RideFigures, preset: PresetId, dials:
     const at = (hills: number) => `${hillsGradePosition(hills)}%`;
     return [
       from("study", t("Time"), t("Cycling physics: weight, grade, rolling and air drag (Martin 1998).")),
+      from("default", t("Slowest climb"), t("Never slower than {speed}. Steeper costs effort, not time.", { speed: formatSpeed(QUOTED.slowestKmh) })),
       from("study", t("Comfortable grade"), t("The steepest you can climb and still talk, about 75% of your one-hour power (Coggan).")),
       from("choice", t("Steeper"), t("Costs extra past your comfortable grade, rising fast.")),
       from("default", t("Too steep to ride"), t("Pushing counts {n} times its time.", { n: QUOTED.pushWeight })),

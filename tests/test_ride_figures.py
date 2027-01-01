@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from core import presets, refine, ride_figures, routing
+from core import hillseek, presets, refine, ride_figures, routing
 from routemaker import calm, hill_cost, intersections, junction_delay
 
 MILE = ride_figures.METRES_PER_MILE
@@ -162,10 +162,14 @@ def test_the_numbers_the_cards_sentences_state_are_the_planners():
         "jogFt": refine.JOG_M / 0.3048,
         "suburbanWeight": junction_delay.SUBURBAN_SIGNAL_WEIGHT,
         "mostWeight": junction_delay.MAX_STACKED_WEIGHT,
+        "climbFtPerMile": hillseek.CLIMB_PER_EXTRA_M * 5280,
+        "slowestKmh": hill_cost.V_MIN_MS * 3.6,
     }
     assert quoted.keys() == planner.keys()
     for name, own in planner.items():
         assert quoted[name] == pytest.approx(own, rel=0.02), name
+    # Mountain Goat's extra distance (ridePriorities.ts SEEK_PER_PCT, RideTypeGraph.tsx).
+    assert [presets.seek_distance_ratio(hills) for hills in (0, 20, 100)] == [1, 1.1, 1.5]
     # "at most 25%", "The second ... counts double", "About 8 seconds at 11 mph".
     assert refine.LTS45_DETOUR_SHARE == 0.25
     assert refine.JOG_TURN_EXTRA == 1.0

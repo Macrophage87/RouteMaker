@@ -4344,10 +4344,17 @@ export function App() {
     const kept = from && Date.now() - from.at <= REPLAN_LAPSES_MS ? from.route : shown;
     replanFrom.current = { route: kept, preset: next, ride: ride ?? (from && from.preset === next ? from.ride : null), at: Date.now() };
   };
+  // What choosing it said, for the route planned at once (reroute) to say again with its own line.
+  const choiceSaidNow = useRef("");
+  const sayChosen = (text: string) => {
+    choiceSaidNow.current = text;
+    announce(text);
+  };
   // A new ride type moves the sliders to where it starts them (RideTypePicker)
   // and keeps Make it a loop (rideTypeDialog.choose). Mass Ride has no loop, so
   // into or out of it renames the points; between two others nothing is said.
   const choosePreset = (id: PresetId, chosen: Dials) => {
+    choiceSaidNow.current = "";
     // An empty plan in Plan starts as a loop on whatever ride type is chosen (lib/loop.ts planStartDials).
     const next = mode === "plan" && points.length === 0 ? planStartDials(id, chosen) : chosen;
     const loopSaid = loopChangeSaid({ preset, dials }, { preset: id, dials: next }, points.length);
@@ -4370,7 +4377,7 @@ export function App() {
       if (current.length === 0) setFromHere((f) => [...f, rebalanceFrom[0]]);
       commit(rebalanceFrom, { ...rideRef.current, preset: id, dials: next });
       // The end and stops that went are said (Undo puts them back).
-      announce([loopSaid, current.length > 1 ? REBALANCE_START_ONLY : null].filter(Boolean).join(" "));
+      sayChosen([loopSaid, current.length > 1 ? REBALANCE_START_ONLY : null].filter(Boolean).join(" "));
       setStationPins({});
       return;
     }
@@ -4388,9 +4395,9 @@ export function App() {
         said.push(move.kind === "elevator" || move.kind === "osm-elevator" ? tEs("{point} moved to {station}'s elevator.", moving) : tEs("{point} moved to {station}'s nearest entrance.", moving));
       }
       commit(moved, { ...rideRef.current, preset: id, dials: next });
-      announce(said.join(" "));
+      sayChosen(said.join(" "));
     } else {
-      if (loopSaid) announce(loopSaid);
+      if (loopSaid) sayChosen(loopSaid);
       setPreset(id);
       setDials(next);
     }
@@ -7935,6 +7942,12 @@ export function App() {
       if (panelRef.current?.contains(document.activeElement)) routeHeadingRef.current?.focus({ preventScroll: true });
     }
   };
+  // Use this in the ride types, with a route planned: as Route pressed, where the points are enough for the ride type chosen.
+  const reroute = (id: PresetId, chosen: Dials) => {
+    if (points.length < 2 && !plansFromStart(id, points, chosen)) return;
+    pressRoute();
+    if (choiceSaidNow.current) announce(`${choiceSaidNow.current} ${PLANNING_SAID}`);
+  };
   const cancelRouting = () => {
     scheduler.current?.clear();
     // Nothing is asked now: a station chosen later re-plans only after the next Route.
@@ -8612,6 +8625,7 @@ export function App() {
           // On a phone this screen covers the map bar, so its Done is Update route once a setting changed.
           card: cardFolds,
           onUpdate: narrow && settingsEdited && !waitingNow && routeNow.unavailable === null ? pressRoute : null,
+          onReroute: drawn || waitingNow ? reroute : null,
           // Start from here (the owner, 2026-10-16: "You should be able to make changes then start from the edit
           // default"): the route these changes planned, ridden at once; the changes are saved as they are made. The
           // same Start as the route panel's, closing the settings first.

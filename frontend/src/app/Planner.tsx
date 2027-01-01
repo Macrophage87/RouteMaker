@@ -590,6 +590,8 @@ export interface RideSectionProps {
   end?: ReactNode;
   /** Plan on a phone, a setting changed since the route was drawn: Done reads Update route (lib/sidebarParts.ts RideSettings). */
   onUpdate?: (() => void) | null;
+  /** Plans the route shown again, after Use this in the ride types (RideTypePicker.tsx); null with none planned. */
+  onReroute?: ((id: PresetId, dials: Dials) => void) | null;
   /** On Plan's ride card (RideCard.tsx): the two buttons are its parts, in a few words. */
   card?: boolean;
 }
@@ -599,12 +601,12 @@ export interface RideSectionProps {
  * (OWNER-DECISIONS 312; edit-route redesign, Stephen 2026-10-18: one press to the ride types, not Edit then Change).
  */
 export const RideSection = planScoped(function RideSection(props: RideSectionProps) {
-  const { preset, dials, choosePreset, commitDials, route, typeCard, ridingSpeed, hideTarget, startTime, atvTrails, popout, shown, go, onDone, onSaid, ask, end, onUpdate, card } = props;
+  const { preset, dials, choosePreset, commitDials, route, typeCard, ridingSpeed, hideTarget, startTime, atvTrails, popout, shown, go, onDone, onSaid, ask, end, onUpdate, onReroute, card } = props;
   const ownList = useOwnRideTypes().list;
   // The rider's own ride type this is, if any (lib/ownRideTypes.ts): the popup is named for it.
   const matching = matchingOwn(ownList, preset, dials);
   const opens = useSettingsRequests();
-  const presetsSection = typeCard ? <RideTypePicker key="presets" preset={preset} dials={dials} onChoose={choosePreset} go={go} card={card} /> : null;
+  const presetsSection = typeCard ? <RideTypePicker key="presets" preset={preset} dials={dials} onChoose={choosePreset} onReroute={onReroute} go={go} card={card} /> : null;
   // The ride type's own settings, under its button; not on the folded ride card, whose parts are one row.
   const upFront = typeCard && !card;
   // Shown there, the target distance is not said again as a chip.
