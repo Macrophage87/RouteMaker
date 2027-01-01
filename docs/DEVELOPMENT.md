@@ -2462,7 +2462,7 @@ unless named; PLAN.md quotes the owner's words):
   and winding trails (`routemaker.winding`, 40 degrees of turning per 100 m or more) pay the LTS 3
   stress penalty (trail class only, `variants.is_trail_class`; the trail seek drops the same
   ways and no others, so a car-free parkway or a cycle track that bends stays a corridor:
-  `trailseek.corridor_segments`, T3-5); a Road bicycle at `avoid_bad_surfaces` 0.9 prices gravel at about seventeen
+  `trailseek.corridor_segments`, T3-5); a Road bicycle at `avoid_bad_surfaces` 0.9 prices gravel at about eleven
   times a paved path. Every other graph prices gravel as packed gravel (`compacted`, #877). A
   link or plan with the old box ticked plans as Road Bike on a rider's own bike
   (`presets.AVOID_GRAVEL_BECOMES`); elsewhere the box is dropped. When routes are ranked, its junction waits (signals,
@@ -11019,6 +11019,13 @@ rest into `frontend/src/i18n/<code>.ts` and `src/routemaker/lang_<code>.py`, kee
 phrases in `frontend/src/i18n/checked/<code>.json` (the next export marks them) and re-runs
 `sync`. From Excel the sheet must be saved as "CSV UTF-8" (the import says so otherwise; a
 semicolon-separated save is read). Review the diff before committing; `tests/test_translation_sheet.py` covers the round trip.
+
+**Plan and the cards: English and Spanish only** (the owner, 2026-12-31, picked "Planner and road cards"). A phrase only
+Plan or a card shows goes through `tEs()` instead of `t()`, with its Spanish in `es.ts`; on the server through
+`lang.es()`, with its Spanish in `routemaker/lang_es_plan.py`. The other languages show the English and need no entry.
+The road and junction cards' answers are put in Spanish at the end (`core/cards_es.py`, asked for with `lang=es`), and
+the server's refusals where the app shows them (`lib/serverSaid.ts`), so what travels and is compared stays English.
+Raters' reasons for a level and agency notices stay as written.
 
 **Adding or changing a phrase.** Write the English through `t()`, add its Spanish to `es.ts`
 (and, for a server sentence, to `lang_es.py` and the other 25 `lang_<code>.py`, then run

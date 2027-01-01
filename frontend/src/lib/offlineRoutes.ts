@@ -23,7 +23,7 @@ import { formatDistance } from "./format.ts";
 import type { LonLat } from "./geo.ts";
 import { encodePlan } from "./planHash.ts";
 import type { PresetId } from "./presets.ts";
-import { locale, t } from "./i18n.ts";
+import { locale, t, tEs } from "./i18n.ts";
 
 /** At most this many routes kept by the rider; the last ride is one more, replaced by the next. */
 export const MAX_KEPT = 10;
@@ -177,9 +177,9 @@ export function orphans(removed: KeptRoute, remaining: readonly KeptRoute[]): { 
 
 /** A route's name from its first and last points' names (the planner's), or Start and End. */
 export function routeTitle(start: string | undefined, end: string | undefined, loop: boolean): string {
-  const from = start?.trim() || "Start";
-  if (loop) return `Loop from ${from}`;
-  return `${from} to ${end?.trim() || "End"}`;
+  const from = start?.trim() || tEs("Start");
+  if (loop) return tEs("Loop from {place}", { place: from });
+  return tEs("{from} to {to}", { from, to: end?.trim() || tEs("End") });
 }
 
 /** "Oct 10" (this year) or "Oct 10, 2025". */
@@ -197,9 +197,10 @@ export function sizeText(bytes: number): string {
 
 /** The second line of a kept route's row: "4.7 mi (7.6 km). Last ride, kept Oct 10. About 12 MB." */
 export function keptDetail(route: KeptRoute, now: number = Date.now()): string {
-  const when = `${route.lastRide ? "Last ride, kept" : "Kept"} ${keptDate(route.savedAt, now)}`;
-  const map = route.complete ? "" : " Part of the map along it is not saved.";
-  return `${formatDistance(route.distanceM)}. ${when}. About ${sizeText(route.bytes)}.${map}`;
+  const date = keptDate(route.savedAt, now);
+  const when = route.lastRide ? tEs("Last ride, kept {date}.", { date }) : tEs("Kept {date}.", { date });
+  const map = route.complete ? "" : ` ${tEs("Part of the map along it is not saved.")}`;
+  return `${formatDistance(route.distanceM)}. ${when} ${tEs("About {size}.", { size: sizeText(route.bytes) })}${map}`;
 }
 
 // ---- Words -----------------------------------------------------------------------------------------
@@ -223,15 +224,15 @@ export type KeepOutcome = "kept" | "partial" | "no-map" | "full" | "failed";
 export function keepSaid(outcome: KeepOutcome, title: string): string {
   switch (outcome) {
     case "kept":
-      return `Kept for offline: ${title}, with its map. Open it from Save & load.`;
+      return tEs("Kept for offline: {title}, with its map. Open it from Save & load.", { title });
     case "partial":
-      return `Kept for offline: ${title}, with only the first part of its map. Open it from Save & load.`;
+      return tEs("Kept for offline: {title}, with only the first part of its map. Open it from Save & load.", { title });
     case "no-map":
-      return `Kept ${title}, but not its map. The map needs a signal.`;
+      return tEs("Kept {title}, but not its map. The map needs a signal.", { title });
     case "full":
-      return `${MAX_KEPT} routes are kept, the most there can be. Remove one in Save & load.`;
+      return tEs("{count} routes are kept, the most there can be. Remove one in Save & load.", { count: MAX_KEPT });
     default:
-      return "Not kept: this browser refused to store it.";
+      return tEs("Not kept: this browser refused to store it.");
   }
 }
 
@@ -239,16 +240,17 @@ export const KEEPING_SAID = (): string => t("Keeping the route and the map along
 
 /** The planner's notice when the network is gone and a kept route answers. */
 export function offlineRouteNotice(route: KeptRoute, now: number = Date.now()): string {
-  return `Your route kept on ${keptDate(route.savedAt, now)}. It may be out of date. Plan again later.`;
+  return tEs("Your route kept on {date}. It may be out of date. Plan again later.", { date: keptDate(route.savedAt, now) });
 }
 
 export function removedSaid(title: string, left: number): string {
-  return `Removed ${title}. ${left === 0 ? "No routes are kept." : left === 1 ? "1 route is kept." : `${left} routes are kept.`}`;
+  const rest = left === 0 ? tEs("No routes are kept.") : left === 1 ? tEs("1 route is kept.") : tEs("{count} routes are kept.", { count: left });
+  return `${tEs("Removed {title}.", { title })} ${rest}`;
 }
 
 /** Remove failed (storage refused): the route is still kept. */
 export function removeFailedSaid(title: string): string {
-  return `Could not remove ${title}. It is still kept; try again.`;
+  return tEs("Could not remove {title}. It is still kept; try again.", { title });
 }
 
 /** Where the focus goes after a removal: the next row's Remove, else the previous row's, else the heading. */

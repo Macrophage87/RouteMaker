@@ -10,6 +10,7 @@ import "../styles.css";
 import "../fonts/fonts.css";
 import * as maplibregl from "maplibre-gl";
 import { embedLayers } from "../lib/embedCode.ts";
+import { tEs } from "../lib/i18n.ts";
 import { ACKNOWLEDGEMENTS_LINK } from "../lib/mapStyle.ts";
 import { mapGlyphRequest } from "../lib/mapGlyphAssets.ts";
 import { mapStyle } from "./baseMap.ts";
@@ -42,7 +43,7 @@ function draw(host: HTMLElement, data: EmbedData): void {
     attributionControl: false,
     cooperativeGestures: true,
     transformRequest: mapGlyphRequest,
-    locale: { "Map.Title": "Map of the route" },
+    locale: { "Map.Title": tEs("Map of the route") },
   });
   map.addControl(new maplibregl.NavigationControl({ visualizePitch: false, showCompass: false }), "top-right");
   const credits = new maplibregl.AttributionControl({ compact: true, customAttribution: ACKNOWLEDGEMENTS_LINK });
@@ -66,7 +67,7 @@ export function start(doc: Document = document): void {
     doc.querySelector(".key")?.remove();
     const picture = doc.createElement("img");
     picture.src = data.picture;
-    picture.alt = "Map of the route";
+    picture.alt = tEs("Map of the route");
     host.replaceChildren(picture);
   }
 }

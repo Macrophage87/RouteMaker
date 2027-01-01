@@ -17,7 +17,7 @@ import { reverseKeepsStart } from "./loop.ts";
 import { twoPointsOnly, type PresetId } from "./presets.ts";
 import { pointName } from "./summary.ts";
 import { stopsOnly, withViasOnLegs } from "./pointKinds.ts";
-import { t } from "./i18n.ts";
+import { t, tEs } from "./i18n.ts";
 
 export const BEST_ORDER_LABEL = t("Best order");
 /** The most stops and ends Best order takes (core/api.py STOP_ORDER_MAX_POINTS): offered only up to it. */
@@ -101,7 +101,7 @@ export async function requestStopOrder(
       }),
     });
   } catch {
-    return { ok: false, message: "Best order did not get through. Check your connection and try again." };
+    return { ok: false, message: tEs("Best order did not get through. Check your connection and try again.") };
   }
   let body: unknown = null;
   try {
@@ -112,14 +112,14 @@ export async function requestStopOrder(
   if (response.ok && looksLikeOrder(body)) return { ok: true, answer: body };
   const error = describeError(response.ok ? 500 : response.status, body, response.headers.get("Retry-After"));
   // A busy planner says so in its title, its message only what to do (lib/api.ts describeError).
-  return { ok: false, message: `Best order not found. ${error.kind === "timed-out" ? `${error.title}. ` : ""}${error.message}` };
+  return { ok: false, message: `${tEs("Best order not found.")} ${error.kind === "timed-out" ? `${error.title}. ` : ""}${error.message}` };
 }
 
 /** How a point is said: its place name, or its coordinates. */
 type Names = { name: (point: LonLat) => { name: string } | undefined };
 
 function placeOf(point: LonLat, names: Names): string {
-  return names.name(point)?.name ?? `the point at ${coordinatesText(point)}`;
+  return names.name(point)?.name ?? tEs("the point at {coordinates}", { coordinates: coordinatesText(point) });
 }
 
 function savings(answer: StopOrder): string {
@@ -129,33 +129,39 @@ function savings(answer: StopOrder): string {
   const { before_s, after_s, before_m, after_m } = answer;
   const timed = answer.by !== "straight_line" && before_s !== null && after_s !== null;
   if (timed && before_s > after_s) {
-    parts.push(`about ${formatDuration(before_s - after_s)} less riding`);
+    parts.push(tEs("about {time} less riding", { time: formatDuration(before_s - after_s) }));
     allCosts = false;
   } else if (timed && answer.by === "route_cost" && after_s > before_s) {
-    parts.push(`about ${formatDuration(after_s - before_s)} more riding`);
+    parts.push(tEs("about {time} more riding", { time: formatDuration(after_s - before_s) }));
   }
   if (before_m !== null && after_m !== null && before_m !== after_m) {
-    const diff = formatDistance(Math.abs(before_m - after_m));
-    const way = after_m < before_m ? "shorter" : "longer";
-    if (after_m < before_m) allCosts = false;
-    parts.push(answer.by === "straight_line" ? `${diff} ${way} in straight lines` : `${diff} ${way}`);
+    const distance = formatDistance(Math.abs(before_m - after_m));
+    const straight = answer.by === "straight_line";
+    if (after_m < before_m) {
+      allCosts = false;
+      parts.push(straight ? tEs("{distance} shorter in straight lines", { distance }) : tEs("{distance} shorter", { distance }));
+    } else parts.push(straight ? tEs("{distance} longer in straight lines", { distance }) : tEs("{distance} longer", { distance }));
   }
   // By the router's cost, an order no quicker is chosen for its calmer or flatter ways.
   const calmer = answer.by === "route_cost" && !(timed && before_s > after_s);
-  if (parts.length === 0) return calmer ? " The new order is on calmer or flatter roads." : "";
-  const reason = allCosts ? ", but on calmer or flatter roads" : ", on calmer or flatter roads";
-  const text = calmer ? `${parts.join(" and ")}${reason}` : parts.join(", ");
+  if (parts.length === 0) return calmer ? ` ${tEs("The new order is on calmer or flatter roads.")}` : "";
+  const both = parts.length === 2 && calmer ? tEs("{first} and {second}", { first: parts[0], second: parts[1] }) : parts.join(", ");
+  const text = !calmer
+    ? both
+    : allCosts
+      ? tEs("{change}, but on calmer or flatter roads", { change: both })
+      : tEs("{change}, on calmer or flatter roads", { change: both });
   return ` ${text[0].toUpperCase()}${text.slice(1)}.`;
 }
 
-const STRAIGHT_LINE_NOTE = " By straight-line distance: riding times were not available.";
+const STRAIGHT_LINE_NOTE = tEs("By straight-line distance: riding times were not available.");
 /** Up to this many stops the server orders by the router's cost (core.stoporder.COST_MAX_STOPS). */
 export const COST_MAX_STOPS = 10;
 
 function ridingTimeNote(points: readonly LonLat[], loop: boolean): string {
   return stopsThatMove(points, loop) > COST_MAX_STOPS
-    ? ` By riding time alone, not stress or hills: more than ${COST_MAX_STOPS} stops.`
-    : " By riding time alone: stress and hills could not be weighed.";
+    ? tEs("By riding time alone, not stress or hills: more than {count} stops.", { count: COST_MAX_STOPS })
+    : tEs("By riding time alone: stress and hills could not be weighed.");
 }
 
 /**
@@ -164,9 +170,9 @@ function ridingTimeNote(points: readonly LonLat[], loop: boolean): string {
  * `points` are the points as they were before the reorder.
  */
 export function bestOrderSaid(points: readonly LonLat[], answer: StopOrder, names: Names, loop: boolean): string {
-  const note =
-    answer.by === "straight_line" ? STRAIGHT_LINE_NOTE : answer.by === "riding_time" ? ridingTimeNote(points, loop) : "";
-  if (!answer.changed) return `The stops are already in the best order.${note}`;
+  const why = answer.by === "straight_line" ? STRAIGHT_LINE_NOTE : answer.by === "riding_time" ? ridingTimeNote(points, loop) : "";
+  const note = why && ` ${why}`;
+  if (!answer.changed) return `${tEs("The stops are already in the best order.")}${note}`;
   const n = points.length;
   const last = lastMoves(points, loop) ? n : n - 1;
   const moved: string[] = [];
@@ -177,10 +183,10 @@ export function bestOrderSaid(points: readonly LonLat[], answer: StopOrder, name
       stayed += 1;
       continue;
     }
-    moved.push(`${pointName(at, n, loop)} is now ${placeOf(points[was], names)} (was ${pointName(was, n, loop)})`);
+    moved.push(tEs("{point} is now {place} (was {was})", { point: pointName(at, n, loop), place: placeOf(points[was], names), was: pointName(was, n, loop) }));
   }
-  const rest = stayed === 0 ? "" : stayed === 1 ? " The other stop stays." : ` The other ${stayed} stops stay.`;
-  return `Best order: ${moved.join(", ")}.${rest}${savings(answer)}${note} Undo puts the old order back.`;
+  const rest = stayed === 0 ? "" : stayed === 1 ? ` ${tEs("The other stop stays.")}` : ` ${tEs("The other {count} stops stay.", { count: stayed })}`;
+  return `${tEs("Best order: {moves}.", { moves: moved.join(", ") })}${rest}${savings(answer)}${note} ${tEs("Undo puts the old order back.")}`;
 }
 
 /** The ride a press asked about, and the ride when the answer came. */
@@ -208,12 +214,12 @@ export function applyAnswer(
   names: Names,
 ): { commit?: LonLat[]; say: string } {
   if (now.points !== asked.points || now.preset !== asked.preset || now.dials !== asked.dials) {
-    return { say: "The ride changed. Press Best order again." };
+    return { say: tEs("The ride changed. Press Best order again.") };
   }
   if (!result.ok) return { say: result.message };
   const ordered = asked.stops?.points ?? asked.points;
   if (!fitsOrder(result.answer.order, ordered, asked.loop)) {
-    return { say: "Best order not found. The planner's answer did not fit these points; try again." };
+    return { say: tEs("Best order not found. The planner's answer did not fit these points; try again.") };
   }
   const say = bestOrderSaid(ordered, result.answer, names, asked.loop);
   if (!result.answer.changed) return { say };

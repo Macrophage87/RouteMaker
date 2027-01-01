@@ -8,8 +8,8 @@
  * for once and kept (PHOTOS).
  */
 import { useEffect, useState } from "react";
-import { NO_PHOTO_TEXT, fetchStreetPhoto, makePhotoMemo, photoAlt, type PhotoAnswer, type PhotoPath } from "./lib/streetPhoto.ts";
-import { t } from "./lib/i18n.ts";
+import { NO_PHOTO_TEXT, fetchStreetPhoto, makePhotoMemo, photoAlt, photoDateWords, type PhotoAnswer, type PhotoPath } from "./lib/streetPhoto.ts";
+import { t, tEs } from "./lib/i18n.ts";
 
 /** Every road's photo, asked for once a session (a re-render, the road opened again or its row back in view asks nothing). */
 const PHOTOS = makePhotoMemo();
@@ -44,8 +44,8 @@ export function StreetPhotoView({ title, point, wayId, path = "/api/street-photo
         <span className="visually-hidden"> {t("(opens Mapillary in a new tab)")}</span>
       </a>
       <figcaption className="hint">
-        {photo.date_words}
-        {photo.creator ? `, by ${photo.creator}` : ""} ·{" "}
+        {photoDateWords(photo)}
+        {photo.creator ? tEs(", by {creator}", { creator: photo.creator }) : ""} ·{" "}
         <a href={photo.credit_url} target="_blank" rel="noopener noreferrer">
           {photo.credit}
         </a>{" "}

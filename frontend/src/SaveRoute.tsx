@@ -7,7 +7,7 @@
  */
 import { useEffect, useId, useRef, useState, type MouseEvent } from "react";
 import { DiscordLogo } from "./DiscordLogo.tsx";
-import { signInLabel } from "./lib/signIn.ts";
+import { signInHref, signInLabel } from "./lib/signIn.ts";
 import { signInHasChoice } from "./lib/stressEditor.ts";
 import { Icon } from "./Icon.tsx";
 import { InfoButton } from "./SettingRow.tsx";
@@ -222,7 +222,7 @@ export const SaveRoute = planScoped(function SaveRoute({ label = SAVE_ROUTE(), d
               </button>
             </>
           ) : signIn ? (
-            <a className="button save-route-sign-in" href="/auth/login" onClick={signIn} ref={signInRef}>
+            <a className="button save-route-sign-in" href={signInHref("/auth/login")} onClick={signIn} ref={signInRef}>
               {!signInHasChoice() && <DiscordLogo />}
               {signInLabel()}
             </a>
@@ -253,7 +253,7 @@ export const SaveRoute = planScoped(function SaveRoute({ label = SAVE_ROUTE(), d
         {keepsHere && keptHere && said.text && signIn && (
           <>
             {" "}
-            <a className="button save-route-sign-in save-route-sync" href="/auth/login" onClick={signIn}>
+            <a className="button save-route-sign-in save-route-sync" href={signInHref("/auth/login")} onClick={signIn}>
               {!signInHasChoice() && <DiscordLogo />}
               {t("Sign in to sync")}
             </a>

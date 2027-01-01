@@ -3872,17 +3872,18 @@ function closureCardParts(card: ClosureCard, withHeading: boolean, onAction: (by
     heading.textContent = card.heading;
     parts.push(heading);
   }
-  const line = (text: string, className = "", tag = "p") => {
+  const line = (text: string, className = "", tag = "p", lang?: string) => {
     if (!text) return;
     const element = document.createElement(tag);
     element.className = className;
+    if (lang) element.lang = lang;
     element.textContent = text;
     parts.push(element);
   };
-  line(card.what, "", withHeading ? "p" : "strong");
+  line(card.what, "", withHeading ? "p" : "strong", card.whatLang);
   line(card.when);
   // A notice's text is the agency's own paragraph: not in bold.
-  line(card.effect, card.notice ? "" : "closure-card-effect");
+  line(card.effect, card.notice ? "" : "closure-card-effect", "p", card.effectLang);
   const source = document.createElement("p");
   source.className = "closure-card-source";
   if (card.source.url) {

@@ -59,7 +59,7 @@ export function newWatchState(known: readonly string[] | null = null): WatchStat
 export function watchedOf(closures: readonly Closure[], fromM: number, streetAt: (atM: number) => string | null = () => null): Watched[] {
   return closures
     .filter((c) => (c.kind === "closed" || c.kind === "unknown") && !c.may_still_apply)
-    .map((c) => ({ id: c.id, name: (/^closed$/i.test(c.title ?? "") ? null : c.title) || c.road || streetAt(fromM + c.from_m) || c.title || CLOSED_AHEAD, atM: fromM + c.from_m, toM: fromM + c.to_m }));
+    .map((c) => ({ id: c.id, name: (/^(closed|cerrada)$/i.test(c.title ?? "") ? null : c.title) || c.road || streetAt(fromM + c.from_m) || c.title || CLOSED_AHEAD, atM: fromM + c.from_m, toM: fromM + c.to_m }));
 }
 
 export type WatchStep = { kind: "ask" | "note"; closure: Watched; aheadM: number };

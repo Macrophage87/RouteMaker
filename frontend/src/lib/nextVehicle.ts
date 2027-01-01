@@ -11,6 +11,8 @@
  */
 import type { NextVehicle, TransitStep } from "./api.ts";
 import type { LonLat } from "./geo.ts";
+import { language, tEs } from "./i18n.ts";
+import { serverSaid } from "./serverSaid.ts";
 
 /** How often the page asks while its rider waits: the server keeps train positions 20 s, bus positions 20 s. */
 export const POLL_MS = 25_000;
@@ -97,7 +99,7 @@ export function boarded(before: NextVehicle | null, now: NextVehicle | null): bo
 
 /** The line shown: the words, then the credit as the Metro live lines carry it. */
 export function vehicleShown(vehicle: NextVehicle): string {
-  return `${vehicle.text} (${vehicle.credit}, live)`;
+  return `${serverSaid(vehicle.text)} (${vehicle.credit}, ${tEs("live")})`;
 }
 
 /**
@@ -117,11 +119,18 @@ export interface VehicleMark {
   kind: "train" | "bus";
 }
 
+/** The mark's name: in Spanish built as the server builds its label (core/transit_live.py vehicle_out). */
+function markName(vehicle: NextVehicle): string {
+  if (language() !== "es") return vehicle.label;
+  const said = vehicleShown(vehicle).replace(/\. \(/, " (");
+  return vehicle.kind === "bus" ? `${tEs("Next bus")}: ${said}` : said;
+}
+
 export function vehicleMark(vehicle: NextVehicle | null): VehicleMark | null {
-  return vehicle ? { point: vehicle.point, label: vehicle.label, kind: vehicle.kind } : null;
+  return vehicle ? { point: vehicle.point, label: markName(vehicle), kind: vehicle.kind } : null;
 }
 
 /** The badge in the mark (aria-hidden: the mark's name says it). */
 export function vehicleBadge(kind: VehicleMark["kind"]): string {
-  return kind === "bus" ? "Next bus" : "Next train";
+  return kind === "bus" ? tEs("Next bus") : tEs("Next train");
 }

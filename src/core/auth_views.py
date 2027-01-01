@@ -39,6 +39,8 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_http_methods
 
+from routemaker import lang
+
 from . import ratelimit
 from .discord_oauth import (
     STATE_LIFETIME,
@@ -48,6 +50,7 @@ from .discord_oauth import (
     scopes_are_minimal,
 )
 from .models import BanTombstone, Session, User
+from .page_language import worded
 from .revocation import bump_session_epoch, tombstone
 
 STATE_SESSION_KEY = "discord_login_request"
@@ -121,14 +124,16 @@ def sign_in_available() -> bool:
     )
 
 
-SIGN_IN_OFF = "Sign-in is not set up on this server. Planning works without it."
+def sign_in_off() -> str:
+    return lang.es("Sign-in is not set up on this server. Planning works without it.")
 
 
 @require_http_methods(["GET"])
 @ratelimit.rate_limited(ratelimit.SIGN_IN)
+@worded()
 def login_start(request):
     if not sign_in_available():
-        return HttpResponse(SIGN_IN_OFF, status=503, content_type="text/plain; charset=utf-8")
+        return HttpResponse(sign_in_off(), status=503, content_type="text/plain; charset=utf-8")
     # With Google or Apple set up too (core.sign_in_views), the app's Sign in buttons, which link
     # here, open the choice; the choice's Discord button comes back with `pick=discord`.
     if request.GET.get("pick") != "discord" and request.GET.get("link") != "1":
@@ -137,7 +142,8 @@ def login_start(request):
         from .sign_in_views import offered
 
         if len(offered(request)) > 1:
-            query = urlencode({"next": request.GET["next"]}) if request.GET.get("next") else ""
+            asked = {"next": request.GET.get("next"), "lang": request.page_lang}
+            query = urlencode({name: value for name, value in asked.items() if value})
             return HttpResponseRedirect("/auth/sign-in" + (f"?{query}" if query else ""))
     url, pending = begin_login(
         client_id=settings.DISCORD_CLIENT_ID,
@@ -153,6 +159,7 @@ def login_start(request):
         "issued_at": pending.issued_at.isoformat(),
         "redirect_after": pending.redirect_after,
         "link_user": user.pk if link else None,
+        **({"lang": request.page_lang} if request.page_lang else {}),
     }
     if user is None or not user.is_authenticated:
         request.session.set_expiry(PENDING_SESSION_S)
@@ -161,10 +168,11 @@ def login_start(request):
 
 @require_http_methods(["GET"])
 @ratelimit.rate_limited(ratelimit.SIGN_IN)
+@worded(STATE_SESSION_KEY)
 def login_callback(request, exchange=None):
     """Complete the login. `exchange` is injected so the tests never call out."""
     if not sign_in_available():
-        return HttpResponse(SIGN_IN_OFF, status=503, content_type="text/plain; charset=utf-8")
+        return HttpResponse(sign_in_off(), status=503, content_type="text/plain; charset=utf-8")
     stored = request.session.pop(STATE_SESSION_KEY, None)
     pending = (
         LoginRequest(
@@ -211,11 +219,11 @@ def login_callback(request, exchange=None):
     ).exists():
         # Enforced before the account is created, so a deleted-then-returning
         # banned account does not get a fresh row and a fresh start.
-        return HttpResponseForbidden("this account is not permitted to sign in")
+        return HttpResponseForbidden(lang.es("this account is not permitted to sign in"))
 
     user, _created = User.objects.get_or_create(discord_user_id=discord_user_id)
     if user.is_banned or user.is_deleted:
-        return HttpResponseForbidden("this account is not permitted to sign in")
+        return HttpResponseForbidden(lang.es("this account is not permitted to sign in"))
 
     django_login(request, user, backend="core.auth_backend.DiscordStandingBackend")
     # The login request's short life is carried over by the key cycle: the default again.

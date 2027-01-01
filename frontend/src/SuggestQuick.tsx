@@ -10,7 +10,7 @@
  * honeypot field stays empty for a person (it is out of the tab order and the accessibility tree).
  */
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
-import { t } from "./lib/i18n.ts";
+import { t, tEs } from "./lib/i18n.ts";
 import { csrfFromCookie, countText } from "./lib/stressEditor.ts";
 import {
   QUICK_NOTE,
@@ -155,7 +155,7 @@ export function SuggestQuick({ origin, wayId, title, current, point, halfSteps, 
               <legend>{QUICK_REASONS_LABEL}</legend>
               {reasonList.map(([key, label], n) => (
                 <label key={key} className="suggest-quick-reason">
-                  <input id={id(`reason-${n}`)} type="checkbox" checked={reasons.includes(key)} onChange={() => toggle(key)} /> {label}
+                  <input id={id(`reason-${n}`)} type="checkbox" checked={reasons.includes(key)} onChange={() => toggle(key)} /> {tEs(label)}
                 </label>
               ))}
             </fieldset>
