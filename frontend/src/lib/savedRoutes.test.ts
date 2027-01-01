@@ -110,7 +110,7 @@ test("a fixed route: the Save form's box, never compared with today's map, and r
   // One box, ticked as the route on screen is; Plan's alone has the (i).
   assert.match(save, /setFixed\(defaultFixed\?\.\(\) \?\? false\)/);
   assert.match(save, /\{defaultTags && <InfoButton open=\{fixedInfo\}/);
-  assert.match(save, /onSave\(chosen, defaultTags \? parseTags\(tagText\) : undefined, defaultFixed \? fixed : undefined\)/);
+  // What the form sends, its tags and the box among it: src/saveAnd.test.tsx.
   const app = read("../App.tsx");
   // Plan alone offers it, unticked but on a fixed route (our default: by its via points); Go's Save is a name alone
   // (the owner, 2026-11-10: "Go shouldn't include it").

@@ -11483,6 +11483,47 @@ summary.closure-notices-heading {
   margin: 0;
   white-space: nowrap;
 }
+/* Save and share or send, a row of its own under Save. */
+.save-route-and {
+  flex: 1 0 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px 6px;
+}
+.save-route-and > button {
+  padding-inline: 10px;
+}
+.save-route-and > .hint {
+  flex: 1 0 100%;
+  margin: 0;
+}
+/* The link to copy by hand, in the place of the line it follows. */
+.plan-map-bar .save-route-bar .save-route-box {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: 480px;
+  margin: 8px auto 0;
+  padding: 10px 12px;
+  background: var(--bg);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+}
+.save-route-box > .hint {
+  flex: 1 0 100%;
+  margin: 0;
+}
+.save-route-box > .link-box {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+}
 /* Signed out, Save's form offers Discord sign-in in the name's place: a link drawn as the primary button. */
 .save-route-sign-in {
   display: inline-flex;
