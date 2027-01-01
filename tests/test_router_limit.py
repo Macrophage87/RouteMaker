@@ -312,6 +312,16 @@ def test_an_undo_that_cannot_move_the_routers_keeps_the_limit(host: Host) -> Non
     assert host.limit("undo").returncode == 0 and host.as_before()
 
 
+def test_undo_starts_the_routers_an_install_left_stopped_before_it_wrote_the_slice(
+    host: Host,
+) -> None:
+    left = host.tmp / "state" / "router-limit.running"
+    left.write_text("valhalla-standard\n")
+    done = host.limit("undo")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "nothing to undo" not in done.stdout and host.as_before() and not left.exists()
+
+
 def test_undo_still_works_when_the_slice_file_was_removed_by_hand(host: Host) -> None:
     """The one way to larger caps with no limit: the alert then says to run undo."""
     assert host.limit("undo").returncode == 0 and "sudo" not in host.calls()

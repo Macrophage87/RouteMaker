@@ -313,10 +313,13 @@ cmd_install() {
 	note "the eight routers now share 5 GiB. To go back: $here/router-limit.sh undo"
 }
 
+# Routers an install that broke off may have left stopped.
+unfinished() { (. "${RM_VARS:-$HOME/routemaker-beta-state/vars.sh}" && [ -s "$RM_STATE/router-limit.running" ]) 2>/dev/null; }
+
 cmd_undo() {
 	local left
 	# The file removed by hand leaves the routers on the larger caps with no limit: that is undone too.
-	if [ ! -e "$unit" ] && left=$(in_slice) && [ -z "$left" ]; then
+	if [ ! -e "$unit" ] && ! unfinished && left=$(in_slice) && [ -z "$left" ]; then
 		note "nothing to undo: $unit is not there, and no container uses the slice"
 		return 0
 	fi

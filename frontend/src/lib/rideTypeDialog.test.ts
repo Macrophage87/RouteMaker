@@ -104,4 +104,6 @@ test("the seconds a turn counts as come back after a look at a ride type that co
   const back = (dials: Partial<Dials>) => turnSecondsOf("default", choose("default", null, choose("road-bike", null, { ...startDials("default"), ...dials })));
   assert.deepEqual([back({ turnSeconds: 30 }), back({ turnSeconds: 45 }), back({ fewerTurns: true }), back({})], [30, 45, 30, 15]);
   assert.equal(choose("walk", null, { ...startDials("default"), turnSeconds: 30 }).turnSeconds, undefined);
+  const everyday = choose("default", null, { ...startDials("road-bike"), turnSeconds: 15 });
+  assert.equal(turnSecondsOf("tandem", choose("tandem", null, everyday)), 30, "never below the next ride type's own");
 });
