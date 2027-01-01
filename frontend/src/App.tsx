@@ -2346,7 +2346,7 @@ export function App() {
           setWinterHeld(held);
           setIceMode(to);
           setIceFirst(null);
-          send({ ...planDials, ice }, to);
+          send({ ...planDials, ice }, to, ice === planDials.ice ? kept : undefined);
         };
         setIceFirst({ why: found.why, choose });
       });

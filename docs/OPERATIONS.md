@@ -659,9 +659,9 @@ where the other plans averaged 9 s. Warm a fresh stack with one short plan befor
   check or pass skipped or stopped for want of time) is not kept. Bikeshare
   and transit plans are never kept.
 - The router's own `/route` and `/locate` answers are kept in the same memcached
-  (`core.router_memo`, v0.57.0), 2 minutes, or 30 (`TYPED_TTL_S`, our default, unmeasured) where
+  (`core.router_memo`, v0.57.0), until 2 minutes after the request came, or for 30 (`TYPED_TTL_S`, our default, unmeasured) where
   the request says every point is a picked place, none the rider's location or Home
-  (`X-Calmer-Later: typed`) and it is no ride's re-plan, so a changed plan asks the router only what is new,
+  (`X-Calmer-Later: typed`) and it is no ride's re-plan nor the connector's `think`, so a changed plan asks the router only what is new,
   whichever worker takes it; a worker then keeps no copy of its own. Without a memcached each
   worker keeps its own, up to 8 MB (`settings.ROUTER_MEMO_BYTES`). A graph keeps nothing for 25
   minutes after its `valhalla_upstream` row changes (`SETTLE_S`): until the router restarts it

@@ -34,9 +34,9 @@ smallest round.
 one, so a revised plan finds them whichever worker takes it; the worker then keeps no copy of
 its own. Without one, in the worker's own memory, at most `settings.ROUTER_MEMO_BYTES` (8 MB
 unless set), least recently used first out. Either way as compressed JSON, never pickle
-(anything on the compose network can write to memcached), and for the cache's life from when
-the router answered: a read never makes it longer, whichever plan reads it, and a worker's own
-are swept when it ends.
+(anything on the compose network can write to memcached), and a picked
+plan's for 30 minutes from the router's answer, any other's until 2 minutes after its request
+came: a read never makes it longer, and a worker's own are swept when it ends.
 A memcached that is down, full or slow is a miss and the router is asked. Nothing is written
 to disk or a log.
 """
