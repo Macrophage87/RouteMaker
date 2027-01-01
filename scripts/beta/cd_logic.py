@@ -590,7 +590,10 @@ def gate(
             result["frontend"] = True
             if path in ("frontend/package-lock.json", "frontend/package.json"):
                 result["lockfile_changed"] = True
-        if path in COMPOSE_FILES:
+        # The shared graphs' file (used only with BETA_SHARED_GRAPHS=1 in .env): a change makes the
+        # routers again, but it is not read for a new DATA_ROOT path, which would hold the release:
+        # it binds only tiles/, which is there.
+        if path in COMPOSE_FILES or path == "compose.beta.shared-graphs.yaml":
             result["compose_changed"] = True
         if path in AGENT_FILES:
             result["agent_changed"] = True
