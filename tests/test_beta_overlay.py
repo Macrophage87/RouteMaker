@@ -16,6 +16,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -2628,18 +2629,16 @@ def test_receive_data_loads_the_blanked_tables_and_updates_the_junction_ratings(
     assert "UPDATE public.junction_suggestion SET override_id = NULL" in text
     assert "UPDATE public.junction_suggestion SET avoid_id = NULL" in text
     assert "for t in junction_override avoid_junction; do" in text
-    # a missing file aborts the transaction instead of committing emptied tables with nothing
-    # loaded
-    assert (
-        'cat /tmp/beta-blanked.sql || echo "SELECT blanked_sql_missing_so_this_rolls_back();"; }'
-        " | psql" in text
-    )
+    # COMMIT only after the packed SQL was read to its end (tests/test_beta_staging_swap.py cuts it)
+    assert 'gzip -dc && echo "COMMIT;"' in text
+    # and no plain copy of it in the host's /tmp (memory on the beta) or the postgis container
+    assert "beta-blanked" not in text
     assert "restore again with: db --replace-db" in text
     counted = next(x for x in text.splitlines() if 'case "$qualified" in "$live_schema".*' in x)
     assert "public.junction_override" in counted
     assert "public.avoid_junction" in counted
-    # and the whole-database path loads every blanked table in one transaction
-    assert "-q -1 -v ON_ERROR_STOP=1 -f /tmp/beta-blanked.sql" in text
+    # and the whole-database path loads every blanked table the same way
+    assert 'pack_sql blanked_sql "${shipped_blank[@]}"\n\t\trun_packed_sql ""' in text
 
 
 def test_ship_data_clears_the_remote_manifest_before_sending() -> None:
@@ -2654,22 +2653,22 @@ def test_the_update_path_names_only_live_and_override_and_empties_the_stale_tile
     for table in shipped_exclusions():
         assert table not in line, table
     assert "public" not in line  # the public tables come blanked, not from the dump
-    assert 'blanked_sql "$extra.part" override' in text
+    assert "blanked_sql override || return 1" in text
     # the beta's stress suggestions and Review's rulings let go of stress_edit (and a ruling of its
     # access override) first, and stress_edit and override are emptied with DELETE: a TRUNCATE
     # refuses a table another table's foreign key points at, even with no row pointing
     # (tests/test_beta_update_sql.py runs these on the head schema)
     assert (
-        'echo "UPDATE public.stress_suggestion SET edit_id = NULL WHERE edit_id IS NOT NULL;";'
-        ' echo "UPDATE public.review_ruling SET edit_id = NULL WHERE edit_id IS NOT NULL;";'
-        ' echo "UPDATE public.review_ruling SET access_override_id = NULL'
-        ' WHERE access_override_id IS NOT NULL;";'
-        ' echo "DELETE FROM public.stress_edit;"; echo "DELETE FROM public.override;";'
-        ' echo "TRUNCATE public.stress_tile_cache;";' in text
+        "UPDATE public.stress_suggestion SET edit_id = NULL WHERE edit_id IS NOT NULL;\n"
+        "UPDATE public.review_ruling SET edit_id = NULL WHERE edit_id IS NOT NULL;\n"
+        "UPDATE public.review_ruling SET access_override_id = NULL"
+        " WHERE access_override_id IS NOT NULL;\n"
+        "DELETE FROM public.stress_edit;\nDELETE FROM public.override;\n"
+        "TRUNCATE public.stress_tile_cache;\n" in text
     )
     counted = next(x for x in text.splitlines() if 'case "$qualified" in "$live_schema".*' in x)
     assert "stress_tile_cache" not in counted
-    assert "-q -1 -v ON_ERROR_STOP=1" in text  # one transaction
+    assert 'if run_packed_sql "$swap_head" 2>"$swap_err"; then' in text  # one transaction
     assert "--delete-beta-accounts" in text
 
 
@@ -2709,6 +2708,182 @@ def test_receive_files_installs_only_listed_files_and_manifest_builds(tmp_path: 
     assert "skipping tiles/standard/20261004T0000Z" in done.stderr
     assert not (data / "frontend" / "stale.js").exists()
     assert "not in SHA256SUMS" in done.stderr
+
+
+OTHER_DISK = Path("/dev/shm")
+
+
+def _map_bundle(tmp_path: Path, build: str = "20261004T000000Z", base: str = "region") -> Path:
+    """A bundle with two graphs, a base map and a database dump, in tmp_path/incoming."""
+    bundle = tmp_path / "incoming"
+    shutil.rmtree(bundle, ignore_errors=True)
+    _bundle(tmp_path)
+    for variant in ("standard", "ebike"):
+        folder = bundle / "tiles" / variant / build
+        folder.mkdir(parents=True)
+        (folder / "tiles.tar").write_text(f"{variant} {build}")
+        (folder / "build-config.json").write_text("{}")
+        (folder / "tiles.tar").chmod(0o600)  # as a strict umask leaves a download
+    (bundle / "basemap").mkdir()
+    (bundle / "basemap" / "region.pmtiles").write_text(base)
+    (bundle / "db").mkdir()
+    (bundle / "db" / "routemaker.dump").write_text("dump")
+    names = sorted(
+        str(p.relative_to(bundle))
+        for p in bundle.rglob("*")
+        if p.is_file() and p.name not in ("SHA256SUMS", "MANIFEST.txt")
+    )
+    sums = subprocess.run(
+        ["sha256sum", *names], cwd=bundle, capture_output=True, text=True, check=True
+    ).stdout
+    (bundle / "SHA256SUMS").write_text(sums)
+    manifest = (bundle / "MANIFEST.txt").read_text()
+    manifest = manifest.replace("parts=frontend ", "parts=frontend tiles basemap db ")
+    (bundle / "MANIFEST.txt").write_text(f"{manifest}tiles=standard={build} ebike={build}\n")
+    return bundle
+
+
+def _receive_files(tmp_path: Path, data: Path, **env: str) -> subprocess.CompletedProcess:
+    (tmp_path / ".env").write_text(f"DATA_ROOT={data}\n")
+    return run(
+        "bash", "scripts/beta/receive-data.sh", "--bundle", str(tmp_path / "incoming"),
+        "--env-file", str(tmp_path / ".env"), "files", env=env,
+    )  # fmt: skip
+
+
+def _fake_df(tmp_path: Path, free: int) -> str:
+    """A PATH whose df says `free` bytes are left on every disk."""
+    folder = tmp_path / "df-bin"
+    folder.mkdir(exist_ok=True)
+    (folder / "df").write_text(f"#!/bin/sh\necho Avail\necho {free}\n")
+    (folder / "df").chmod(0o755)
+    return f"{folder}:{os.environ['PATH']}"
+
+
+needs_rsync = pytest.mark.skipif(
+    any(shutil.which(tool) is None for tool in ("bash", "rsync", "sha256sum")),
+    reason="needs bash, rsync and sha256sum",
+)
+
+
+@needs_rsync
+def test_receive_files_links_the_graphs_and_copies_what_reuses_its_name(tmp_path: Path) -> None:
+    data = tmp_path / "dr" / "routemaker"
+    data.mkdir(parents=True)
+    bundle = _map_bundle(tmp_path)
+    graph = Path("tiles/standard/20261004T000000Z/tiles.tar")
+    done = _receive_files(tmp_path, data)
+    assert done.returncode == 0, done.stderr
+    assert (data / graph).samefile(bundle / graph)
+    assert (data / graph).stat().st_mode & 0o777 == 0o644  # the routers' uid reads it
+    for copied in ("basemap/region.pmtiles", "frontend/index.html"):
+        assert not (data / copied).samefile(bundle / copied)
+    assert not list(data.rglob("*link*")) and not (data / "db").exists()
+
+    # Run again: the same files, still one of each.
+    inode = (data / graph).stat().st_ino
+    again = _receive_files(tmp_path, data)
+    assert again.returncode == 0, again.stderr
+    assert (data / graph).stat().st_ino == inode
+
+    # The next bundle takes this one's place, and then goes: each served graph stays whole.
+    bundle = _map_bundle(tmp_path, "20261011T000000Z", "region two")
+    done = _receive_files(tmp_path, data)
+    assert done.returncode == 0, done.stderr
+    shutil.rmtree(bundle)
+    standard = data / "tiles" / "standard"
+    assert (standard / "current" / "tiles.tar").read_text() == "standard 20261011T000000Z"
+    assert (standard / "previous" / "tiles.tar").read_text() == "standard 20261004T000000Z"
+    assert (data / "basemap" / "region.pmtiles").read_text() == "region two"
+
+
+@needs_rsync
+def test_receive_files_carries_on_after_an_install_that_stopped(tmp_path: Path) -> None:
+    """One graph linked, a second part way (a link not yet renamed), a third file a separate copy
+    from before graphs were linked, and a fourth cut short: all end as the bundle's."""
+    data = tmp_path / "dr" / "routemaker"
+    bundle = _map_bundle(tmp_path)
+    build = "20261004T000000Z"
+    for variant in ("standard", "ebike"):
+        (data / "tiles" / variant / build).mkdir(parents=True)
+    standard, ebike = (f"tiles/{v}/{build}" for v in ("standard", "ebike"))
+    (data / standard / "tiles.tar").hardlink_to(bundle / standard / "tiles.tar")
+    shutil.copy2(bundle / standard / "build-config.json", data / standard / "build-config.json")
+    (data / ebike / "tiles.tar.link-new").hardlink_to(bundle / ebike / "tiles.tar")
+    (data / ebike / "stale.link-new").hardlink_to(bundle / ebike / "tiles.tar")
+    (data / ebike / "build-config.json").write_text("{")
+    (data / "tiles" / ".link-probe").write_text("")
+    done = _receive_files(tmp_path, data)
+    assert done.returncode == 0, done.stderr
+    for name in ("tiles.tar", "build-config.json"):
+        for folder in (standard, ebike):
+            assert (data / folder / name).samefile(bundle / folder / name)
+    assert (bundle / ebike / "build-config.json").read_text() == "{}"
+    assert not list(data.rglob("*link*"))
+
+
+@needs_rsync
+@pytest.mark.skipif(
+    not OTHER_DISK.is_dir() or not os.access(OTHER_DISK, os.W_OK), reason="no second filesystem"
+)
+def test_receive_files_copies_the_graphs_from_another_disk(tmp_path: Path) -> None:
+    if OTHER_DISK.stat().st_dev == tmp_path.stat().st_dev:
+        pytest.skip("no second filesystem")
+    with tempfile.TemporaryDirectory(dir=OTHER_DISK) as other:
+        data = Path(other) / "routemaker"
+        data.mkdir()
+        bundle = _map_bundle(tmp_path)
+        graph = Path("tiles/ebike/20261004T000000Z/tiles.tar")
+        size = sum(
+            p.stat().st_size
+            for p in bundle.rglob("*")
+            if p.is_file() and p.parts[-2] != "db" and p.name not in ("SHA256SUMS", "MANIFEST.txt")
+        )
+        # Every graph is counted here, and the database is not.
+        short = _receive_files(tmp_path, data, PATH=_fake_df(tmp_path, size - 1))
+        assert short.returncode == 2 and "not enough room" in short.stderr
+        assert not (data / graph).exists()
+        done = _receive_files(tmp_path, data, PATH=_fake_df(tmp_path, size + size // 10))
+        assert done.returncode == 0, done.stderr
+        assert "the graphs are copied" in done.stderr
+        assert (data / graph).read_text() == (bundle / graph).read_text()
+        assert (data / graph).stat().st_mode & 0o777 == 0o644
+        assert (bundle / graph).stat().st_mode & 0o777 == 0o600
+
+
+@needs_rsync
+def test_receive_files_asks_no_room_for_linked_graphs_or_the_database(tmp_path: Path) -> None:
+    data = tmp_path / "dr" / "routemaker"
+    data.mkdir(parents=True)
+    _map_bundle(tmp_path)
+    copied = len("<html>") + len("region")
+    short = _receive_files(tmp_path, data, PATH=_fake_df(tmp_path, copied - 1))
+    assert short.returncode == 2 and "not enough room" in short.stderr
+    done = _receive_files(tmp_path, data, PATH=_fake_df(tmp_path, copied + copied // 10))
+    assert done.returncode == 0, done.stderr
+
+
+@needs_rsync
+def test_receive_files_checks_the_room_again_for_a_graph_it_cannot_link(tmp_path: Path) -> None:
+    """The first file links, a later one is refused: copied only when there is room for it."""
+    data = tmp_path / "dr" / "routemaker"
+    data.mkdir(parents=True)
+    bundle = _map_bundle(tmp_path)
+    path = _fake_df(tmp_path, 20)
+    ln = tmp_path / "df-bin" / "ln"
+    ln.write_text(
+        f'#!/bin/sh\ncase "$*" in */ebike/*/tiles.tar.link-new) exit 1 ;; esac\n'
+        f'exec {shutil.which("ln")} "$@"\n'
+    )
+    ln.chmod(0o755)
+    short = _receive_files(tmp_path, data, PATH=path)
+    assert short.returncode == 2 and "not enough room" in short.stderr
+    graph = Path("tiles/ebike/20261004T000000Z/tiles.tar")
+    assert not (data / graph).exists()
+    done = _receive_files(tmp_path, data, PATH=_fake_df(tmp_path, 10**9))
+    assert done.returncode == 0, done.stderr
+    assert (data / graph).read_text() == (bundle / graph).read_text()
+    assert not (data / graph).samefile(bundle / graph)
 
 
 @needs_sh
