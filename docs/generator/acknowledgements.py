@@ -57,6 +57,12 @@ railings for reviewed sidewalk ratings)</td><td><a href="https://creativecommons
 <tr><th scope="row"><a href="https://gis.penndot.gov/arcgis/rest/services/opendata">PennDOT</a></th><td>Speed limits, lanes, shoulders,
 surfaces and traffic counts in Pennsylvania</td><td>PennDOT Open Data (no terms published)</td></tr>
 <tr><th scope="row">New Jersey DOT (NJDOT)</th><td>Traffic counts in New Jersey</td><td>Provided without liability</td></tr>
+<tr><th scope="row"><a href="https://catalog.dvrpc.org/">Delaware Valley Regional Planning Commission (DVRPC)</a></th><td>Speed
+limits and traffic counts around Philadelphia and in South Jersey, read by our raters; linked, not included, in our data</td><td><a href="https://catalog.dvrpc.org/dvrpc_data_license.html">DVRPC's
+data license</a>: credit required, no warranty</td></tr>
+<tr><th scope="row"><a href="https://github.com/Macrophage87/RouteMaker/blob/v{VERSION}/src/routemaker/linked_sources.csv">City,
+county and regional road records</a> in Pennsylvania and South Jersey</th><td>Speed limits, street widths, traffic counts
+and speed humps, read by our raters; linked, not included, in our data</td><td>Each publisher's own; most state none</td></tr>
 <tr><th scope="row"><a href="https://enterprise.firstmap.delaware.gov/arcgis/rest/services/Transportation">Delaware DOT (DelDOT)</a></th><td>Speed limits,
 lanes, surfaces and traffic counts in Delaware; work zones</td><td>No license stated (<a href="https://opendatacouncil.delaware.gov/open-data-portal-terms-of-service/">Delaware's open data terms</a>); work zones CC0</td></tr>
 <tr><th scope="row"><a href="https://gis.transportation.wv.gov/arcgis/rest/services/Roads_And_Highways/Publication_LRS/MapServer">West Virginia Division of Highways (WVDOH)</a></th><td>Speed limits,
@@ -88,6 +94,8 @@ limits of the trails' hiker-biker campsites</td><td>U.S. public domain (NPS); fa
 Wilderness areas on the map</td><td>Free for any use; credit requested</td></tr>
 <tr><th scope="row"><a href="https://doi.org/10.5066/P96WBCHS">U.S. Geological Survey, PAD-US 4.1</a></th><td>New York
 State's wilderness in the Adirondacks and Catskills{area_map("upstate-new-york", ", once the map reaches upstate New York", "")}</td><td>U.S. public domain</td></tr>
+<tr><th scope="row"><a href="https://www.wikidata.org/">Wikidata</a></th><td>Which places to see show first, and the Wikipedia
+link on a place's card</td><td>CC0</td></tr>
 <tr><th scope="row"><a href="https://www.naturalearthdata.com/">Natural Earth</a></th><td>Shores outside the United States, past the
 map's edge</td><td>Public domain</td></tr>
 <tr><th scope="row"><a href="https://www.usgs.gov/3d-elevation-program">USGS 3D Elevation Program</a></th><td>Elevation, climbs, the Hills slider, contour lines</td><td>U.S. public domain</td></tr>
@@ -120,7 +128,9 @@ country around it.</li>
 <a href="https://zenodo.org/">Zenodo</a>, so you can cite the exact version. The release page links to it.</li>
 <li>License: <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a>, as it is built on OpenStreetMap:
 credit the sources and share what you derive from it under the same license.</li>
-<li>Each set also has our trained rating models. They rate no street. They estimate junctions our raters have not reached.</li>
+<li>Each set also has our trained rating models. {next_map("0.56.0", """They rate no street today. They estimate
+junctions our raters have not reached. From the next map update they also estimate streets and side paths no rater has
+read.""", "They estimate junctions, streets and side paths our raters have not reached.")}</li>
 <li>Every level is RouteMaker's own, reviewed across the whole map. Each road says how its level was set and
 whether each agency that rates it agrees (Maryland's State Highway Administration among them), and its Why note cites
 their figures where they differ.</li>
@@ -228,6 +238,7 @@ SOFTWARE = """<h2 id="software">Open source software</h2>
 <tr><th scope="row"><a href="https://github.com/openstreetmap/id-tagging-schema">iD tagging schema</a></th><td>Some of the words the search knows for kinds of place</td><td>ISC</td></tr>
 <tr><th scope="row"><a href="https://memcached.org/">memcached</a></th><td>The shared route-answer cache on the beta server</td><td>BSD-3-Clause</td></tr>
 <tr><th scope="row"><a href="https://caddyserver.com/">Caddy</a></th><td>Web server</td><td>Apache 2.0</td></tr>
+<tr><th scope="row"><a href="https://github.com/microsoft/LightGBM">LightGBM</a></th><td>Training our rating models</td><td>MIT</td></tr>
 <tr><th scope="row"><a href="https://gunicorn.org/">Gunicorn</a></th><td>Runs the app server</td><td>MIT</td></tr>
 <tr><th scope="row"><a href="https://react.dev/">React</a></th><td>The app's interface</td><td>MIT</td></tr>
 <tr><th scope="row"><a href="https://maplibre.org/">MapLibre GL JS</a></th><td>Draws the map</td><td>BSD-3-Clause</td></tr>

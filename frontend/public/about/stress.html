@@ -1142,9 +1142,11 @@ street, as set out under Table B.</figcaption>
     side path beside it is LTS 3.5 from 12,000 vehicles a day and LTS 4 from 20,000.</p>
     <p>An unnamed path or protected lane mapped as its own way beside a named street,
     once a flat LTS 1, takes a level from that street (owner's choice: fine for experienced riders, but not LTS 1): LTS
-    1.5 beside a street at LTS 3 or 3.5, and LTS 2 beside one at LTS 4 or above. It goes up half a level for every
-    20 points a mile of crossings along it, each street, driveway or service road it crosses scoring that road's own
-    level and a slip lane 2 more, and half a level more where it crosses a slip lane, never past 4.5. A named trail
+    1.5 beside a street at LTS 3 or 3.5, and LTS 2 beside one at LTS 4 or above. Until the next map
+    update, it also goes up half a level for every 20 points a mile of crossings along it, each street, driveway or
+    service road it crosses scoring that road's own level and a slip lane 2 more, and half a level more where it crosses
+    a slip lane, never past 4.5. After that, crossings along it are not counted, as junctions are rated on their
+    own. A named trail
     is left alone. These are our defaults, not measured. They set the stress on the map, in the road panel and in a
     route's figures; the planner does not yet weigh these paths by them.</p>
     <p>In Virginia, a street that no single VDOT count matches, because it bends or runs past several count
@@ -1657,8 +1659,8 @@ Road at Ammendale Road). A crosswalk over a slip lane adds a wait to the route's
       [8 km] added. LTS 4 and Avoid count for more.</li>
     </ul>
     <ul>
-      <li>Trailmaxxing, Cargo with passengers, Tandem and Calm never pick a
-      route with more LTS 4, Avoid and very high stress crossings, counted together,
+      <li>Trailmaxxing, Cargo with passengers, Tandem, Calm, Bikeshare, Rebalance Ride,
+      Bikeshare + transit and Mountain Bike never pick a route with more LTS 4, Avoid and very high stress crossings, counted together,
       than the router's own first route.</li>
       <li>On Trailmaxxing, Cargo with passengers and Tandem, a mile of LTS 2 also costs a
       quarter of what a mile of LTS 3 adds, so those routes lean toward LTS 1 streets.
@@ -1964,7 +1966,8 @@ Road at Ammendale Road). A crosswalk over a slip lane adds a wait to the route's
       roads are charged.</li>
       <li>Its map shows riders per minute each road can carry, in the District only, instead of stress levels.
       Avoid roads show the word "AVOID".</li>
-      <li>Its junction markers are orange for a crossing of an LTS 3 road and red for LTS 4 or Avoid.</li>
+      <li>Its junction markers are orange for a crossing of an LTS 2.5 or 3 road and red for
+      LTS 3.5 or higher, or Avoid.</li>
       <li>Above its elevation chart it shows riders per minute and the corker load (how many riders must hold
       cross traffic at the junctions ahead) instead of the stress chart <span class="cite">(<a href="#ref-36" aria-label="Source 36">36</a>)</span>.</li>
     </ul>

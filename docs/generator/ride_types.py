@@ -778,7 +778,7 @@ before any busy road without, however long).</li>
 <li><strong>Walk the bike:</strong> where a route still rides a road rated LTS 4 or worse for up to about 0.5 mi
 [800 m] and a sidewalk or path runs beside it, the directions say to walk your bike on the sidewalk there, the ride
 says so ahead, the walk is drawn on the map, and the route's time counts it at walking pace. A busy stretch and the
-next one less than a block on are walked as one. A stretch ridden along the busy road itself counts from about 80 ft
+next one less than about 80 ft [25 m] on are walked as one. A stretch ridden along the busy road itself counts from about 80 ft
 [25 m]; a shorter one, or one that only crosses the road, is a crossing. The 80 ft is our default, not measured.</li>
 <li><strong>Where no walk can be made</strong>, the plan looks once for a way around that stretch and takes it where it
 rides at least a block less of such road and is no worse otherwise. A busier crossing on the way around counts
@@ -1180,7 +1180,8 @@ from; for a point outside DC, the app offers Group Ride with trails off. Its met
 
 OPTIONS = f"""<h2 id="options">Options for any ride type</h2>
 <p>Two sliders and a few switches work on any ride type: how much traffic you accept, how you feel about hills, and
-whether to keep to roads.</p>
+whether to keep to roads. Under Advanced, Riding speed (also under the ride type in Plan), Waiting at lights and
+stops and Turns at junctions are on most ride types.</p>
 <figure id="fig-notches" class="has-narrow">
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 760 230" role="img" aria-labelledby="fig-notches-t fig-notches-d" focusable="false" style="min-width:547px">

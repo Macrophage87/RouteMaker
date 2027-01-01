@@ -315,8 +315,8 @@ points, or a button below it to change how it ends, the ride type or the setting
 screen, opens one big <strong>Using RouteMaker</strong> button to this page, whose menu leads to the other guides, then
 the app's version and the map's credits; a screen reader also hears where accessibility mode is. It starts closed. In Plan it also
 has the <strong>Accessibility mode</strong> switch, <strong>Keyboard shortcuts</strong> on a computer, and
-<strong>Tips</strong>, which opens short editing tips: taps and press-and-hold on a phone, the keys on a computer. With no points yet, <strong>Start at current location</strong> (in the
-<strong>Route</strong> button's place) sets your start where you are.</li>
+<strong>Tips</strong>, which opens short editing tips: taps and press-and-hold on a phone, the keys on a computer. With no points yet,
+<strong>Use my location</strong>, beside the start box, sets your start where you are.</li>
 <li>Type places into <strong>From</strong>, <strong>To</strong> and <strong>Add a stop</strong>, or tap
 the map: in Plan, the first tap or search is the start (on a loop, the start and finish), then the end; what later
 taps add is below. Up to 200 points in all (our default); on Walk, Walk + transit, both bike + transit types and Bikeshare, a start, up
@@ -483,7 +483,7 @@ you to confirm before it is planned.</li>
 </ul>
 <h3>Reading the route</h3>
 <p>After a change to the plan, press <strong>Update route</strong> at the top of the map; until then the route card is
-dimmed, without GPX or Share.</p>
+dimmed, without GPX or Share. While Plan works, a popup shows each step, with <strong>Cancel</strong>.</p>
 <p><strong>Compare</strong>, beside GPX and Share, keeps the route on the map, dashed. Change the plan and route again, and a table
 sets the kept route beside the new one: time, distance, climb, busy roads, heavy traffic, stressful junctions,
 turns, waiting at lights, unpaved, and paths and protected lanes (a row that is zero on both is left out), with
@@ -512,7 +512,8 @@ about half an hour before sunrise and after sunset in the DC area.
 </p>
 <p>On a screen at least 1200 px wide, the route's results (its totals, GPX, Share, Compare and these folds)
 sit in their own card on the right of the map, and the planner on the left keeps the points, the ride type,
-its settings and the Route button. The card stays while Layers, Reports, Save &amp; load or Settings is open.</p>
+its settings and the Route button. The card stays while Layers, Reports, Save &amp; load, Settings or a Find list
+is open.</p>
 <p>On the map, the route line carries the name of each street or path it follows, in Plan, Go and
 rides. A white dot marks every mile along it (every kilometer in metric), and every fifth is a larger dot with its
 number, counted as the turn list counts; the dots show as you zoom in, the numbered ones sooner. Small arrows show
@@ -543,8 +544,9 @@ and its summary with no place on it but the route's own name, if it has one, and
 <p id="winter"><strong>Snow and ice.</strong> On a day with possible ice or snow, the route steers round steep
 descents, bridges and riders' reports, and a card before Start says so: <strong>Route adjusted for possible ice or
 snow</strong>, how strongly (very light to strong) and up to three reasons, such as "Snow in the last 24
-hours: 0.4 in". <strong>Full</strong>, <strong>Reduced</strong> (half as strong) or <strong>Off</strong> plans again. In Plan, a route
-of about 10 miles (16 km) or more asks first. On a saved route, a fixed route, an opened GPX file, or a long route in Plan not adjusted, the card says
+hours: 0.4 in". <strong>Full</strong>, <strong>Reduced</strong> (half as strong) or <strong>Off</strong> plans again. In Plan, if your
+points are about 10 miles (16 km) or more apart in all, a popup asks before planning: <strong>Adjust the route</strong>,
+<strong>Adjust less</strong> or <strong>Don't adjust</strong>. On a saved route, a fixed route, an opened GPX file, or a long route in Plan not adjusted, the card says
 <strong>Possible ice or snow: route not adjusted</strong>, with Off pressed. Full or Reduced plans it again through
 its own points, and Off brings back the route as loaded. Not on a shared group ride or during a ride. </p>
 <p>In Ride,
@@ -1116,7 +1118,8 @@ bars bikes there, except on the few routes a national park opens, such as Old In
 York State bars them in its Adirondack and Catskill wilderness too.""")}{WILDERNESS_ROUTES}</li>
 <li><strong>Ferries</strong> are dashed lines, marked "No bikes" where OpenStreetMap says so. Routes use only some.
 {next_map("0.54.0", "From the next map update, routes", "Routes")} may walk your bike along a dock's footpath. Tap one for its
-landings, its website and, where bikes may board, <strong>Add to route</strong>. Check the schedule.</li>
+landings, its website and, where bikes may board, <strong>Add to route</strong> (<strong>Ride here</strong> with no route
+yet). Check the schedule.</li>
 <li><strong>Gray land</strong> has no routes.</li>
 <li><strong>Ghost bikes</strong>: white bikes, close in, where cyclists were killed. An outline means the bike may be
 gone. Tap for the name, a few words and any news; during a ride, only the name.</li>
