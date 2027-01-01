@@ -52,7 +52,7 @@ export const QUOTED = {
 /** The figures at these settings, or null where they did not come. */
 export async function loadFigures(preset: PresetId, dials: Dials, signal?: AbortSignal): Promise<RideFigures | null> {
   try {
-    const own = takesRiderSpeed(preset) ? withSpeed(dials, speedFor(readSpeeds(), preset)) : dials;
+    const own = takesRiderSpeed(preset) ? withSpeed(dials, speedFor(readSpeeds(), rideIdOf(preset, dials))) : dials;
     const response = await fetch("/api/ride-figures", {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },

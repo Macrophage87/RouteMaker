@@ -699,7 +699,7 @@ export function App() {
   const [weight, setWeight] = useState<StoredWeight | null>(() => weightStore.current?.load() ?? null);
   // The rider's riding speed for this ride type (lib/ridingSpeed.ts): like the weight, added only to the request.
   const [ridingSpeeds, setRidingSpeeds] = useState(() => readSpeeds());
-  const ridingSpeed = speedFor(ridingSpeeds, preset);
+  const ridingSpeed = speedFor(ridingSpeeds, rideInUse);
   // The stations the rider chose from the nearest-stations lists (OWNER-DECISIONS 466a), each
   // forgotten when its point moves; added to the request only, never to the link.
   const [stationPins, setStationPins] = useState<Pins>({});
@@ -8655,7 +8655,7 @@ export function App() {
           // The rider's own speed, under Hills (the owner, 2026-10-27: "next to hill speed or max grade").
           ridingSpeed: {
             mph: ridingSpeed,
-            onChange: (mph: number | null) => setRidingSpeeds((now) => keepSpeed(now, preset, mph)),
+            onChange: (mph: number | null) => setRidingSpeeds((now) => keepSpeed(now, rideInUse, mph)),
           },
         }}
       />

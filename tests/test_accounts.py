@@ -216,7 +216,7 @@ class TestSettings:
 
     def test_a_riding_speed_per_ride_type_is_kept(self) -> None:
         client, user, csrf = signed_in()
-        doc = {"v": 1, "speed": 18, "speeds": {"road-bike": 20, "cargo": None}}
+        doc = {"v": 1, "speed": 18, "speeds": {"road-bike": 20, "cargo": None, "bike-transit:ebike": 15}}
         r = send(client, "post", "/api/me/settings", {"settings": doc}, csrf)
         assert r.status_code == 200
         assert AccountSettings.objects.get(user=user).data == doc

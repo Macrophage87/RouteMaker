@@ -74,6 +74,8 @@ WEIGHT_KEYS = frozenset({"name", "totalKg", "parts", "setAt"})
 # SPEED_MAX_MPH).
 SPEED_MIN_MPH = 6
 SPEED_MAX_MPH = 30
+# A ride type as picked: "cargo", or "bike-transit:ebike" (frontend lib/presets.ts RideId).
+SPEED_RIDE_RE = re.compile(r"^[a-z][a-z0-9-]{0,31}(:[a-z]{1,16})?$")
 # The units setting's values (frontend lib/units.ts UNITS).
 UNITS = ("us", "metric")
 
@@ -222,7 +224,7 @@ def _speeds_ok(speeds) -> bool:
     return (
         isinstance(speeds, dict)
         and len(speeds) <= RIDE_LAYERS_MAX
-        and all(RIDE_TYPE_RE.fullmatch(k) and _speed_ok(v) for k, v in speeds.items())
+        and all(SPEED_RIDE_RE.fullmatch(k) and _speed_ok(v) for k, v in speeds.items())
     )
 
 

@@ -13,7 +13,7 @@
  * route or route post keeps the times it was planned with.
  */
 import type { Dials } from "./dials.ts";
-import type { PresetId } from "./presets.ts";
+import type { PresetId, RideId } from "./presets.ts";
 import { KMH_PER_MPH, formatSpeed, formatSpeedOneUnit } from "./format.ts";
 import { browserStore, type KeyValueStore } from "./accessMode.ts";
 import { t } from "./i18n.ts";
@@ -46,7 +46,8 @@ export function speedSetting(raw: string | null): number | null | undefined {
 
 /**
  * The rider's speeds by ride type, each kept on its own (2027-01-01: a road bike and a cargo bike are not ridden at one
- * speed); null is a ride type set back to its own. `all` is the one speed kept for every ride type before that: a ride
+ * speed); null is a ride type set back to its own. Keyed as the ride types are
+ * picked (RideId), so Own E-bike + transit has its own. `all` is the one speed kept for every ride type before that: a ride
  * type not set since still goes by it, so a speed set then plans the same routes.
  */
 export interface RidingSpeeds {
@@ -58,7 +59,7 @@ export interface RidingSpeeds {
 export function speedsOf(value: unknown): Record<string, number | null> {
   const out: Record<string, number | null> = {};
   if (!value || typeof value !== "object" || Array.isArray(value)) return out;
-  for (const [id, mph] of Object.entries(value)) if (/^[a-z][a-z0-9-]{0,31}$/.test(id) && (mph === null || speedOf(mph) !== null)) out[id] = mph === null ? null : speedOf(mph);
+  for (const [id, mph] of Object.entries(value)) if (/^[a-z][a-z0-9-]{0,31}(:[a-z]{1,16})?$/.test(id) && (mph === null || speedOf(mph) !== null)) out[id] = mph === null ? null : speedOf(mph);
   return out;
 }
 
@@ -81,13 +82,14 @@ export function readSpeeds(store: KeyValueStore | null = browserStore()): Riding
 }
 
 /** A ride type's speed in mph, or null for its own. */
-export const speedFor = (speeds: RidingSpeeds, preset: PresetId): number | null => (preset in speeds.by ? speeds.by[preset] : speeds.all);
+export const speedFor = (speeds: RidingSpeeds, ride: RideId): number | null => (ride in speeds.by ? speeds.by[ride] : speeds.all);
 
 /** The speeds with one ride type's set (null: back to its own), kept on this device. */
-export function keepSpeed(speeds: RidingSpeeds, preset: PresetId, mph: number | null, store: KeyValueStore | null = browserStore()): RidingSpeeds {
-  const by = { ...speeds.by, [preset]: mph };
+export function keepSpeed(speeds: RidingSpeeds, ride: RideId, mph: number | null, store: KeyValueStore | null = browserStore()): RidingSpeeds {
+  const by = { ...speeds.by, [ride]: mph };
   try {
-    store?.setItem(SPEEDS_STORAGE_KEY, JSON.stringify(by));
+    // Over what is kept now: another tab may have set another ride type.
+    store?.setItem(SPEEDS_STORAGE_KEY, JSON.stringify({ ...readSpeeds(store).by, [ride]: mph }));
   } catch {
     // Not kept: it holds for this visit.
   }

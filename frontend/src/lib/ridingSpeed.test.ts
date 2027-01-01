@@ -29,6 +29,15 @@ test("each ride type keeps its own; one set back to its own says so", () => {
   assert.deepEqual(readSpeeds(store), { all: null, by: { "road-bike": null, cargo: 8 } });
 });
 
+test("Own E-bike + transit keeps its own, and a second tab's change is not lost", () => {
+  const store = memory();
+  const tab = readSpeeds(store);
+  keepSpeed(readSpeeds(store), "bike-transit:ebike", 15, store);
+  keepSpeed(tab, "cargo", 8, store);
+  assert.deepEqual(readSpeeds(store).by, { "bike-transit:ebike": 15, cargo: 8 });
+  assert.equal(speedFor(readSpeeds(store), "bike-transit"), null);
+});
+
 test("the one speed kept before holds on every ride type until that one is set", () => {
   const store = memory();
   store.setItem(SPEED_STORAGE_KEY, "18");
@@ -86,6 +95,8 @@ test("signed in they sync, a set-back included", () => {
 test("an account read late keeps the ride type set here and another device's others", () => {
   const late = signInLate({ v: 1, speeds: { cargo: 8, tandem: 15 } }, { v: 1, speeds: { cargo: 8, "road-bike": 20 } }, { v: 1, speeds: { cargo: 8 } });
   assert.deepEqual(late.doc.speeds, { cargo: 8, tandem: 15, "road-bike": 20 });
+  const none = signInLate({ v: 1, topo: true }, { v: 1, speeds: { cargo: 8, "road-bike": 20 } }, { v: 1, speeds: { cargo: 8 } });
+  assert.deepEqual(none.doc.speeds, { cargo: 8, "road-bike": 20 }, "an account with none takes all of them");
 });
 
 test("offered on own-bike ride types only", () => {

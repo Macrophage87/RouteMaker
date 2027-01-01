@@ -340,8 +340,8 @@ export function signInLate(account: SettingsDoc | null, device: SettingsDoc, atL
       continue;
     }
     if (key === "speeds") {
-      // Ride type by ride type: one set here, and another device's others.
-      doc.speeds = mergeByKey(atLoad.speeds, device.speeds, step.doc.speeds);
+      // Ride type by ride type: one set here, and another device's others; all of this device's where the account has none.
+      doc.speeds = step.doc.speeds ? mergeByKey(atLoad.speeds, device.speeds, step.doc.speeds) : device.speeds;
       continue;
     }
     if (device[key] === undefined) delete doc[key];
