@@ -500,7 +500,8 @@ class RouteIn(Schema):
         description=(
             "The rider's own riding speed on the flat, in km/h (Plan's Riding speed): the pace"
             " the route is chosen and timed at instead of the ride type's (a faster rider loses"
-            " more at each stop), hills and junction waits still counted. Ignored on Mass Ride (its speed band) and on a share bike."
+            " more at each stop), hills and junction waits still counted. Ignored on Mass"
+            " Ride (its speed band) and on a share bike."
             " Absent: the ride type's own."
         ),
     )

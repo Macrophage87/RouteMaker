@@ -5968,8 +5968,8 @@ RIDE_OPTIONS = {
         "description": (
             "The rider's own speed on the flat, mph (the app's Riding speed), 5 to 31: the"
             " route is chosen and timed at it, and a faster rider loses more at each stop. On Run,"
-            " the running pace, 4 to 10. Absent: the ride type's own pace. Not on Mass Ride, a share"
-            " bike or Walk."
+            " the running pace, 4 to 10. Absent: the ride type's own pace. Not on Mass Ride, a"
+            " share bike or Walk."
         ),
     },
     "carrying": {"type": "string", "enum": ["cargo", "people"], "description": "Cargo only."},
