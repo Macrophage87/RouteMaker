@@ -3810,6 +3810,7 @@ export const ES: Readonly<Record<string, string>> = {
   "The least stressful route.": "La ruta menos estresante.",
   "Low-stress, unless much longer.": "Poco estrés, salvo que alargue mucho.",
   "Up to {grade}%": "Hasta el {grade} %",
+  "Graph: {name}": "Gráfico: {name}",
   "More than most riders.": "Más que la mayoría.",
   "Steeper climbs count extra.": "Las subidas más empinadas cuentan más.",
   "Dirt counts more than a busy street.": "La tierra cuenta más que una calle con tráfico.",
@@ -4889,6 +4890,12 @@ export const ES: Readonly<Record<string, string>> = {
   "Loading repair stands and bike shops…": "Cargando puestos de reparación y tiendas de bicicletas…",
   "Back to the start": "De vuelta al inicio",
   // end map
+  // ---- Plan: asked before a long plan on an icy day (IceFirstDialog.tsx, 2027-01-01) ----
+  "Possible ice or snow": "Posible hielo o nieve",
+  "Avoids steep descents and bridges.": "Evita bajadas empinadas y puentes.",
+  "Adjust the route": "Ajustar la ruta",
+  "Adjust less": "Ajustar menos",
+  "Don't adjust": "No ajustar",
   // ---- Plan: road and junction cards (tEs, 2026-12-31) ----
   "The route has the most points it can ({count}).": "La ruta ya tiene el máximo de puntos ({count}).",
   "Start set here.": "Inicio fijado aquí.",
