@@ -130,7 +130,7 @@ test("the cost table: one short-named region, a short caption, and LTS 1 and 2 s
   // Riding with kids became Calm (v0.7.0), which reads every road one level busier.
   assert.match(page, /<tr><th scope="row">Calm<\/th><td>11<\/td><td>16, as Avoid<\/td>/);
   assert.match(text, /Calm reads every road and junction one level busier than it is/);
-  assert.match(text, /Trailmaxxing, Cargo with passengers, Tandem and Calm never pick a route/);
+  assert.match(text, /Trailmaxxing, Cargo with passengers, Tandem, Calm, Bikeshare, Rebalance Ride, Bikeshare \+ transit and Mountain Bike never pick a route/);
   assert.doesNotMatch(text, /Riding with kids/);
 });
 
