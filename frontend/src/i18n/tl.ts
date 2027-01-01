@@ -2399,7 +2399,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Loaded {name}. It is in My ride types.": "Na-load ang {name}. Nasa Mga uri ng ride ko ito.",
   "Ride type's": "Ayon sa uri ng ride",
   "{weight}x the expected stop": "{weight}x ng inaasahang hinto",
-  "{weight}x the expected slowdown": "{weight}x ng inaasahang pagbagal",
   // The Surface setting in Ride settings (lib/surface.ts; 2026-11-21; needs a native check).
   "Surface": "Ibabaw ng daan",
   "Paved only": "Sementado lang",

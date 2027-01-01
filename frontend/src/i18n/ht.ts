@@ -2400,7 +2400,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Loaded {name}. It is in My ride types.": "{name} chaje. Li nan Kalite woulib pa m.",
   "Ride type's": "Pa kalite woulib la",
   "{weight}x the expected stop": "{weight}x kanpe prevwa a",
-  "{weight}x the expected slowdown": "{weight}x ralantisman prevwa a",
   // The Surface setting in Ride settings (lib/surface.ts; 2026-11-21; needs a native check).
   "Surface": "Sifas",
   "Paved only": "Asfalt sèlman",

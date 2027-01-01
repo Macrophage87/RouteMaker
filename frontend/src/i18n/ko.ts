@@ -2400,7 +2400,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Loaded {name}. It is in My ride types.": "{name}을(를) 불러왔습니다. 내 라이딩 유형에 있습니다.",
   "Ride type's": "라이딩 유형 기본",
   "{weight}x the expected stop": "예상 정지의 {weight}x",
-  "{weight}x the expected slowdown": "예상 감속의 {weight}x",
   // The Surface setting in Ride settings (lib/surface.ts; 2026-11-21; needs a native check).
   "Surface": "노면",
   "Paved only": "포장도로만",

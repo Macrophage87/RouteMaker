@@ -2400,7 +2400,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Loaded {name}. It is in My ride types.": "{name} ተጻዒኑ። ኣብ ናተይ ዓይነታት ጉዕዞ ኣሎ።",
   "Ride type's": "ናይ ዓይነት ጉዕዞ",
   "{weight}x the expected stop": "{weight}x ዝጽበ ደው ምባል",
-  "{weight}x the expected slowdown": "{weight}x ዝጽበ ምንካይ ፍጥነት",
   // The Surface setting in Ride settings (lib/surface.ts; 2026-11-21; needs a native check).
   "Surface": "ገጽ መንገዲ",
   "Paved only": "ዝተነጽፈ ጥራይ",

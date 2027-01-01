@@ -2400,7 +2400,6 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Loaded {name}. It is in My ride types.": "已經載入{name}。佢喺我嘅踩車類型度。",
   "Ride type's": "踩車類型預設",
   "{weight}x the expected stop": "預計停車嘅{weight}x",
-  "{weight}x the expected slowdown": "預計減速嘅{weight}x",
   // The Surface setting in Ride settings (lib/surface.ts; 2026-11-21; needs a native check).
   "Surface": "路面",
   "Paved only": "只走鋪裝路面",

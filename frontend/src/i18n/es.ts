@@ -3123,7 +3123,6 @@ export const ES: Readonly<Record<string, string>> = {
   "Loaded {name}. It is in My ride types.": "Cargado {name}. Está en Mis tipos de viaje.",
   "Ride type's": "Del tipo de viaje",
   "{weight}x the expected stop": "{weight}x la parada prevista",
-  "{weight}x the expected slowdown": "{weight}x la frenada prevista",
   // The Surface setting in Ride settings (lib/surface.ts; 2026-11-21; needs a native check).
   "Surface": "Superficie",
   "Paved only": "Solo pavimento",
