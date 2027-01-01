@@ -656,6 +656,9 @@ class ReferenceData:
     # Optional like `roadway.json`: without it the line says urban or rural alone.
     # Never read by the classifier.
     setting_by_way: dict[int, list] = field(default_factory=dict)
+    # Way id -> (highway, level) from the trained model's first pass over a new area
+    # (`street_estimates.load_first_pass`); empty where none is installed.
+    first_pass: dict[int, tuple[str, float]] = field(default_factory=dict)
     # The land managers' trail-use lines (`pipeline.trail_uses`), from `trail-uses.json`.
     # Optional like `roadway.json`: without it no trail is opened by a manager's record.
     trail_use_features: tuple[conflation.RoadFeature, ...] = ()
@@ -819,6 +822,7 @@ class ReferenceData:
                 )
             ),
             agency_signal_list=agency_signals.load(directory / agency_signals.FILE_NAME),
+            first_pass=street_estimates.load_first_pass(directory / street_estimates.FIRST_PASS),
             setting_by_way=(
                 setting_by_way
                 if setting_by_way is not None
@@ -5038,6 +5042,7 @@ def build_handlers(
                     context.reference.urban_way_ids,
                     context.reference.setting_by_way,
                     pinned,
+                    context.reference.first_pass,
                 )
             jurisdiction, jurisdiction_missing = overrides.apply_jurisdiction(context.ways, rows)
             surfaces, surface_missing = overrides.apply_surface(context.ways_by_id, rows)

@@ -819,7 +819,7 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
 
 ## New York's own wilderness (PAD-US) and its bicycle rules
 
-- Credit: `U.S. Geological Survey, Protected Areas Database of the United States (PAD-US) 4.1`
+- Credit, from the upstate New York map on (docs/OPERATIONS.md, "The build that adds the last four"): `U.S. Geological Survey, Protected Areas Database of the United States (PAD-US) 4.1`
   (<https://doi.org/10.5066/P96WBCHS>), asked for as a citation, not required.
 - Dataset: the USGS's own layer of PAD-US 4.1, ArcGIS item `d1c464bac63d44bc88a4a059dc69d259`. Fetched
   2027-01-01 by `scripts/build_wilderness.py` into the same two files as the federal areas: 25

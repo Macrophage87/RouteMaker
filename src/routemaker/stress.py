@@ -1231,10 +1231,11 @@ def level_of(result) -> float:
 def beside_busy_road_step(result: StressResult, road_level: float | None) -> StressResult:
     """The side-path step (`BESIDE_BUSY_ROAD_RULE`) over a trail-class way at a flat LTS 1,
     from the level of the street it runs beside (None where it runs beside none). A way an
-    owner row set (`result.adjustment`) and a way already above LTS 1 are left alone."""
+    owner row set (`result.adjustment`), one the side path model rated and a way already
+    above LTS 1 are left alone."""
     if road_level is None or getattr(result, "adjustment", None) is not None:
         return result
-    if result.tier is not Stress.LTS1 or result.half:
+    if result.tier is not Stress.LTS1 or result.half or ESTIMATED_RULE in result.rule:
         return result
     for at_least, level in BESIDE_BUSY_ROAD_STEPS:
         if road_level >= at_least:
