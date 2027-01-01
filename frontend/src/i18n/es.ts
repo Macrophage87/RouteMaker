@@ -3810,6 +3810,7 @@ export const ES: Readonly<Record<string, string>> = {
   "The least stressful route.": "La ruta menos estresante.",
   "Low-stress, unless much longer.": "Poco estrés, salvo que alargue mucho.",
   "Up to {grade}%": "Hasta el {grade} %",
+  "Graph: {name}": "Gráfico: {name}",
   "More than most riders.": "Más que la mayoría.",
   "Steeper climbs count extra.": "Las subidas más empinadas cuentan más.",
   "Dirt counts more than a busy street.": "La tierra cuenta más que una calle con tráfico.",

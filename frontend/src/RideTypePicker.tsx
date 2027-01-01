@@ -60,6 +60,8 @@ export const RideTypePicker = planScoped(function RideTypePicker({ preset, dials
   const [searching, setSearching] = useState(false);
   // The tile whose (i) is open, over the view it was on.
   const [asked, setAsked] = useState<{ choice: Choice; title: string } | null>(null);
+  // Its settings as moved over a graph, until Use this; gone with the card.
+  const [moved, setMoved] = useState<Dials | null>(null);
   // What opened from there: a setting's graph, or Compare.
   const [deeper, setDeeper] = useState<{ at: Deeper; title: string } | null>(null);
   useEffect(() => {
@@ -81,7 +83,10 @@ export const RideTypePicker = planScoped(function RideTypePicker({ preset, dials
     titleRef.current?.focus();
     titleRef.current?.scrollIntoView?.({ block: "end" });
   };
-  const ask = (choice: Choice | null, title = "") => setAsked(choice && { choice, title });
+  const ask = (choice: Choice | null, title = "") => {
+    setAsked(choice && { choice, title });
+    setMoved(null);
+  };
   const ride = rideIdOf(preset, dials);
   const current = rideOption(ride);
   const carrying = CARRYINGS.find((c) => c.id === dials.carrying);
@@ -93,7 +98,7 @@ export const RideTypePicker = planScoped(function RideTypePicker({ preset, dials
   const open = () => {
     lookAgain();
     setView("tiles");
-    setAsked(null);
+    ask(null);
     setDeeper(null);
     setSearching(false);
     setShown(true);
@@ -137,15 +142,24 @@ export const RideTypePicker = planScoped(function RideTypePicker({ preset, dials
 
   const inUse = (choice: Choice) => (choice.own || mine ? choice.own?.id === mine?.id : choice.id === ride && !!choice.people === (dials.carrying === "people"));
   // The one in use as the rider has it set, sliders moved and all (Stephen, 2026-12-31: "If you use a custom setup, will those be shown too?").
-  const setupOf = (choice: Choice) => (inUse(choice) ? { preset, dials } : choice.own ? ownSetup(choice.own, dials) : chosen(choice.id, choice.people ? "people" : undefined));
+  const asItComes = (choice: Choice) => (inUse(choice) ? { preset, dials } : choice.own ? ownSetup(choice.own, dials) : chosen(choice.id, choice.people ? "people" : undefined));
+  const movedFor = (choice: Choice) => (choice.own?.id === asked?.choice.own?.id && choice.id === asked?.choice.id && !!choice.people === !!asked?.choice.people ? moved : null);
+  const setupOf = (choice: Choice) => {
+    const setup = asItComes(choice);
+    return { ...setup, dials: movedFor(choice) ?? setup.dials };
+  };
   const use = (choice: Choice) => {
-    if (inUse(choice)) close();
+    if (movedFor(choice)) {
+      const setup = setupOf(choice);
+      onChoose(setup.preset, setup.dials);
+      close();
+    } else if (inUse(choice)) close();
     else if (choice.own) pickOwn(choice.own);
     else pick(choice.id, choice.people ? "people" : undefined);
   };
   const adjust = (choice: Choice) => {
     // The one in use keeps the sliders the rider moved.
-    if (!inUse(choice)) {
+    if (!inUse(choice) || movedFor(choice)) {
       const setup = setupOf(choice);
       onChoose(setup.preset, setup.dials);
     }
@@ -263,6 +277,7 @@ export const RideTypePicker = planScoped(function RideTypePicker({ preset, dials
                 deeper: deeper?.at ?? null,
                 onDeeper: (at, title) => setDeeper({ at, title }),
                 setupOf,
+                onDials: setMoved,
                 onUse: use,
                 onAdjust: adjust,
                 onPassengers: () => pick("cargo", "people"),
