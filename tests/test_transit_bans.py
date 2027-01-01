@@ -262,8 +262,12 @@ def test_metro_norths_part_days_are_by_the_hour_and_the_way() -> None:
     before_labor_day, after_thanksgiving = date(2027, 9, 3), date(2027, 11, 26)
     assert not out(before_labor_day, "11:55") and out(before_labor_day, "12:00")
     assert out(before_labor_day, "20:25") and not out(before_labor_day, "20:30")
-    assert barred("metro-north", after_thanksgiving, {"A": "5:40", "B": "6:00"}, "A", "B")
-    assert not barred("metro-north", after_thanksgiving, {"A": "12:05", "B": "12:30"}, "A", "B")
+    # "Arriving or departing Grand Central": a branch's own shuttle still takes bikes.
+    for barred_then, time in ((True, "5:40"), (False, "12:05"), (True, "15:00")):
+        train = {"Far": "5:00", center: time}
+        assert barred("metro-north", after_thanksgiving, train, "Far", center) is barred_then
+        assert out(after_thanksgiving, time) is barred_then
+    assert not barred("metro-north", after_thanksgiving, {"A": "5:40", "B": "6:00"}, "A", "B")
 
 
 def test_a_whole_day_ban_holds_past_midnight_on_either_date() -> None:

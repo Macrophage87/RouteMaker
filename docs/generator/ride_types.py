@@ -1,7 +1,7 @@
 """Ride types: what each ride type and the traffic slider change.
 """
 
-from common import VERSION, Refs, Text, page
+from common import VERSION, Refs, Text, next_map, page
 from figures import ride_types as fig
 
 REFS = Refs([
@@ -324,7 +324,7 @@ transit) from a start and an end only {c("rm_mcp_server")}. Rebalance Ride takes
 <ul>
 <li>Systems: Metro and Metrobus {c("wmata")}, MARC, Light RailLink and Metro SubwayLink {c("mta")},
 VRE {c("vre")}, Pittsburgh's light rail and inclines, Norfolk's Tide, SEPTA, PATCO and NJ TRANSIT, and the buses of about 90 more
-agencies across the map (<a href="https://github.com/Macrophage87/RouteMaker/blob/v{VERSION}/docs/SOURCES.md#transit-timetables-gtfs-and-bike-rules-transit-assist">the list</a>). Where a system bars bikes, Own Bike + transit uses it only
+agencies across the map{next_map("0.56.0", "; New York's, New England's and northern Pennsylvania's come with their map", ", New York's and New England's among them")} (<a href="https://github.com/Macrophage87/RouteMaker/blob/v{VERSION}/docs/SOURCES.md#transit-timetables-gtfs-and-bike-rules-transit-assist">the list</a>). Where a system bars bikes, Own Bike + transit uses it only
 on a trip that parks yours first; where an agency states no rule, the plan says "Ask the driver about bikes."</li>
 <li>On a trip leaving now, each Metro step boards the next train WMATA predicts in its
 direction that you can reach the station in time for, of any line on the same tracks to your stop: the Silver Line as well as the Orange. Metrobus steps on the chosen trip board their

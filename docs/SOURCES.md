@@ -2333,11 +2333,8 @@ app; where no terms are published, the agency publishes the feed openly for apps
 - **Breeze (Sarasota County):** `https://breezerider.tripsparkhost.com/gtfs/Realtime/GTFS_TripUpdates.pb`,
   no key (the same TripSpark host as its static GTFS).
 
-**Ready, but used by no system yet** (2026-12-24): New York's buses, until their area joins the map.
-The code and the server's variable exist; nothing is fetched until a system in systems.json carries
-the `live` block below. The MTA's terms, as NJ TRANSIT's, ask an app to say so when its data may be
-more than a minute old, so each credit ends "may not be real time". No request has been made with a
-key yet: try it once by hand when its area comes.
+**New York's buses** (v0.56.0; once `new-york-city` is on the map). The MTA's terms, as NJ TRANSIT's, ask
+an app to say so when its data may be more than a minute old, so each credit ends "may not be real time".
 
 - **MTA buses (BusTime):** one feed for all six bus systems (five boroughs and MTA Bus), fetched
   once for all; a trip is shown for the system whose GTFS has its route id (to check against each
@@ -2347,10 +2344,6 @@ key yet: try it once by hand when its area comes.
   <https://www.mta.info/developers/terms-and-conditions>: riders are served from our server, never
   the MTA's; no claim that the data is accurate, complete or timely; no logos or maps without a
   license.
-
-```
-"live": {"url": "https://gtfsrt.prod.obanyc.com/tripUpdates", "key_env": "MTA_BUS_API_KEY", "key_param": "key", "credit": "Data: MTA, may not be real time", "terms": "https://www.mta.info/developers/terms-and-conditions"}
-```
 
 **NJ TRANSIT, with the owner's account** (v0.54.0; the account was approved 2026-12-28).
 
@@ -2594,6 +2587,287 @@ agency's own pages, or they refused the cloud (GoPGC, TTA, New River Transit and
   fetched and built in 78 s and stored in 2.1 MB; before these it was 51 of 56, 72 s and 1.7 MB. With
   Pennsylvania and South Jersey, 107 of 113 in 79 s (67 s of processor time, 200 MB at the most in one
   process) and 3.2 MB; 66,385 stops.
+
+### Added 2026-12-31: the rest of Pennsylvania, New York, North Jersey and New England (v0.56.0)
+
+The owner, 2026-12-31: "Has bikeshare and transit been built for these new areas? If not, do so." The rules for
+what goes in are those of 2026-12-27, above. Each system waits for its `area`. Every feed was fetched and built on
+2026-12-31, and each train's and ferry's bike page was read then; "Unclear" as above.
+
+**Northern Pennsylvania** (`northern-pennsylvania`, 11):
+
+| System | Feed | Bikes, from |
+| --- | --- | --- |
+| LANTA (Lehigh and Northampton Transportation Authority) | `https://realtimelanta.availtec.com/InfoPoint/GTFS-Zip.ashx` | Yes: <https://lantabus.com/how-to-ride/>. Use the front bike rack. |
+| Carbon Transit (Lehigh and Northampton Transportation Authority) | `https://realtimelanta.availtec.com/InfoPoint/GTFS-Zip.ashx` | No: <https://www.carbontransit.com/>. No bikes. |
+| CATA (State College) (Centre Area Transportation Authority) | `https://realtime.catabus.com/InfoPoint/GTFS-Zip.ashx` | Yes: <https://catabus.com/about/policies/bike-policy/>. Use the front bike rack. |
+| River Valley Transit (River Valley Transit Authority) | `https://my.ridervt.com/InfoPoint/GTFS-Zip.ashx` | Yes: <https://ridervt.com/additional-information/bring-your-bike/>. Use the front bike rack; no e-bikes. |
+| BeST Transit (Endless Mountains Transportation Authority) | `https://best.rideralerts.com/InfoPoint/GTFS-Zip.ashx` | Yes: <https://www.gobesttransit.com/>. Use the front bike rack; none inside. |
+| COLTS (County of Lackawanna Transit System) | `https://coltsivl.availtec.com/InfoPoint/GTFS-Zip.ashx` | Yes: <https://coltsbus.com/bike-racks-2/>. Front bike rack; none on routes 11, 44, 71, 72, 80. |
+| LCTA (Luzerne County Transportation Authority) | `https://realtimelctabus.availtec.com/InfoPoint/GTFS-Zip.ashx` | Unclear: <https://lctabus.com/>. |
+| Hazleton Public Transit (City of Hazleton) | `https://realtimehpts.availtec.com/InfoPoint/GTFS-Zip.ashx` | Unclear: <https://www.hazletoncity.org/>. |
+| Pocono Pony (Monroe County Transportation Authority) | `https://ponytracker.availtec.com/InfoPoint/GTFS-Zip.ashx` | Yes: <https://www.gomcta.com/fixedRouteAbout.php>. Use the front bike rack. |
+| STS (Schuylkill) (Schuylkill Transportation System) | `https://sts.rideralerts.com/InfoPoint/GTFS-Zip.ashx` | Unclear: <https://www.go-sts.com/>. |
+| TAWC (Transit Authority of Warren County) | `https://tawc.rideralerts.com/InfoPoint/GTFS-Zip.ashx` | Unclear: <https://tawcbus.com/>. |
+
+**New York City, Long Island and North Jersey** (`new-york-city`, 44):
+
+| System | Feed | Bikes, from |
+| --- | --- | --- |
+| New York City Subway (MTA New York City Transit) | `https://rrgtfsfeeds.s3.amazonaws.com/gtfs_subway.zip` | Yes: <https://www.mta.info/guides/bikes>. Any time, at either end of a car; avoid rush hour. |
+| PATH (Port Authority Trans-Hudson (Port Authority of New York and New Jersey)) | `https://www.panynj.gov/content/dam/path/gtfs/PATH_GTFS.zip` | Yes: <https://www.panynj.gov/path/en/rider-info.html>. None weekdays 6:30-9:30 am, 3:30-6:30 pm; never the first car. |
+| Staten Island Railway (MTA) | `https://rrgtfsfeeds.s3.amazonaws.com/gtfs_subway.zip` | Yes: <https://www.mta.info/guides/bikes>. None weekdays to St George 6-9 am, to Tottenville 4-7 pm. |
+| Long Island Rail Road (MTA Long Island Rail Road) | `https://rrgtfsfeeds.s3.amazonaws.com/gtfslirr.zip` | Yes: <https://www.mta.info/guides/bikes/bike-regulations-lirr>. None weekdays to NYC 6-10 am, from it 3-8 pm; some holidays. |
+| Metro-North Railroad (MTA Metro-North Railroad) | `https://rrgtfsfeeds.s3.amazonaws.com/gtfsmnr.zip` | Yes: <https://www.mta.info/guides/bikes/bike-regulations-mnr>. None weekdays to NYC 6-10 am, from it 4-8 pm; some holidays. |
+| Hudson-Bergen Light Rail (NJ TRANSIT) | by hand (below) | Yes: <https://www.njtransit.com/bikes>. None weekdays 6-9:30 am or 4-7 pm, but on holidays. |
+| Newark Light Rail (NJ TRANSIT) | by hand (below) | Yes: <https://www.njtransit.com/bikes>. None weekdays 6-9:30 am or 4-7 pm, but on holidays. |
+| AirTrain JFK (Port Authority of New York and New Jersey) | `https://s3.amazonaws.com/datatools-511ny/public/AirTrain_JFK.zip` | Yes: <https://www.jfkairport.com/transportation/airtrain>. Any time, 4 bikes a car; no biking on terminal roads. |
+| Roosevelt Island Tram (Roosevelt Island Operating Corporation) | `https://data.trilliumtransit.com/gtfs/rooseveltisland-ny-us/rooseveltisland-ny-us.zip` | Yes: <https://www.rioc.ny.gov/community/transportation/tram>. Bikes ride in the cabin. |
+| NYC Ferry | `https://nycferry.connexionz.net/rtt/public/utility/gtfs.aspx` | Yes: <https://www.ferry.nyc/about/faq/>. Kept on the bow, about 8 to 10 a boat. |
+| Staten Island Ferry (New York City Department of Transportation) | `https://www.nyc.gov/html/dot/downloads/misc/siferry-gtfs.zip` | Yes: <https://siferry.com/faqs-trip-tips/>. Walk it aboard on the lower level. |
+| NY Waterway | `https://nywaterway.connexionz.net/rtt/public/resource/gtfs.zip` | Yes: <https://nywaterway.com/CompanyPolicies.aspx>. Free, e-bikes too; no gas mopeds. |
+| Seastreak | `https://seastreak.com/api/transit/google_transit.zip` | Yes: <https://seastreak.com/what-to-know/faq/onboard/>. For a fee, stored outside; say so when booking. |
+| Haverstraw-Ossining Ferry (NY Waterway for MTA Metro-North) | `https://nywaterway.connexionz.net/rtt/public/resource/gtfs.zip` | Yes: <https://www.mta.info/agency/metro-north-railroad/connecting-services/haverstraw-ossining>. At most 10 bikes a trip; groups should reserve. |
+| MTA Bronx buses (MTA New York City Transit) | `https://rrgtfsfeeds.s3.amazonaws.com/gtfs_bx.zip` | No: <https://www.mta.info/guides/bikes>. Folding bikes only. |
+| MTA Brooklyn buses (MTA New York City Transit) | `https://rrgtfsfeeds.s3.amazonaws.com/gtfs_b.zip` | No: <https://www.mta.info/guides/bikes>. Folding bikes only, and none on express buses. |
+| MTA Manhattan buses (MTA New York City Transit) | `https://rrgtfsfeeds.s3.amazonaws.com/gtfs_m.zip` | Yes: <https://www.mta.info/guides/bikes>. Only the M60-SBS has racks; else folding bikes only. |
+| MTA Queens buses (MTA New York City Transit) | `https://rrgtfsfeeds.s3.amazonaws.com/gtfs_q.zip` | Yes: <https://www.mta.info/guides/bikes>. Only the Q44-SBS has racks; else folding bikes only. |
+| MTA Staten Island buses (MTA New York City Transit) | `https://rrgtfsfeeds.s3.amazonaws.com/gtfs_si.zip` | Yes: <https://www.mta.info/guides/bikes>. Only the S53, S79-SBS and S93 have racks. |
+| MTA Bus Company | `https://rrgtfsfeeds.s3.amazonaws.com/gtfs_busco.zip` | Yes: <https://www.mta.info/guides/bikes>. Only the Bx23 and Q50 have racks; else folding bikes only. |
+| Roosevelt Island Red Bus (Roosevelt Island Operating Corporation) | `https://data.trilliumtransit.com/gtfs/rooseveltisland-ny-us/rooseveltisland-ny-us.zip` | Unclear: <https://www.rioc.ny.gov/community/transportation/bus>. |
+| Downtown Connection (Alliance for Downtown New York) | `https://passio3.com/downtownny/passioTransit/gtfs/google_transit.zip` | Unclear: <https://downtownny.com/about-us/services/downtown-connection-bus/>. |
+| NICE Bus (Nassau Inter-County Express) | by hand (below) | Yes: <https://www.nicebus.com/service/start>. Racks only on some n6 and n88X buses; none inside. |
+| Suffolk County Transit | `https://tracksctbus.org/gtfs` | Unclear: <https://www.suffolkcountyny.gov/>. |
+| HART (Town of Huntington) | `https://s3.amazonaws.com/datatools-511ny/public/HART_Huntington_Area_Rapid_Transit.zip` | Unclear: <https://www.huntingtonny.gov/HART>. |
+| Long Beach Bus (City of Long Beach) | `https://s3.amazonaws.com/datatools-511ny/public/City_of_Long_Beach.zip` | Unclear: <https://www.longbeachny.gov/>. |
+| Glen Cove Loop Bus (City of Glen Cove) | `https://s3.amazonaws.com/datatools-511ny/public/City_Of_Glen_Cove.zip` | Unclear: <https://glencoveny.gov/>. |
+| ShortLine (Coach USA) | `https://api.prod.coachusa.com/gtfs` | No: <https://help.coachusa.com/portal/en/kb/articles/baggage>. No bikes. |
+| Rockland Coaches (Coach USA) | `https://api.prod.coachusa.com/gtfs` | No: <https://help.coachusa.com/portal/en/kb/articles/baggage>. No bikes. |
+| Orange Westchester Link (Coach USA) | `https://api.prod.coachusa.com/gtfs` | No: <https://help.coachusa.com/portal/en/kb/articles/baggage>. No bikes. |
+| Community Coach (Coach USA) | `https://api.prod.coachusa.com/gtfs` | No: <https://help.coachusa.com/portal/en/kb/articles/baggage>. No bikes. |
+| Newark Airport Express (Coach USA) | `https://api.prod.coachusa.com/gtfs` | No: <https://help.coachusa.com/portal/en/kb/articles/baggage>. No bikes. |
+| Suburban Transit (Coach USA) | `https://api.prod.coachusa.com/gtfs` | Yes: <https://help.coachusa.com/portal/en/kb/articles/baggage>. For a fee: $20, or $10 boxed. |
+| Somerset County shuttles (Somerset County Office of Transportation) | `https://passio3.com/somerset/passioTransit/gtfs/google_transit.zip` | Unclear: <https://www.co.somerset.nj.us/government/human-services/transportation>. |
+| The HOP (City of Hoboken) | `https://passio3.com/hoboken/passioTransit/gtfs/google_transit.zip` | Unclear: <https://www.hobokennj.gov/resources/hop>. |
+| West Orange Jitney (Township of West Orange) | `https://passio3.com/westorange/passioTransit/gtfs/google_transit.zip` | Unclear: <https://www.westorange.org/>. |
+| Bee-Line (Westchester County) | `https://s3.amazonaws.com/datatools-511ny/public/Westchester_County_Bee-Line_System.zip` | Yes: <https://transportation.westchestercountyny.gov/images/stories/pdfs/SmartC/bikerackbro07212025eng.pdf>. Use the front bike rack; no e-bikes. |
+| TOR (Transport of Rockland (Rockland County)) | `https://s3.amazonaws.com/datatools-511ny/public/TOR_Transport_of_Rockland.zip` | Unclear: <https://www.rocklandcountyny.gov/departments/public-transportation/>. |
+| Clarkstown Mini-Trans (Town of Clarkstown) | `https://s3.amazonaws.com/datatools-511ny/public/Clarkstown_Mini_Trans.zip` | Unclear: <https://www.clarkstown.gov/>. |
+| Hudson Link (Coach USA Community for NYSDOT) | `https://s3.amazonaws.com/datatools-511ny/public/Hudson_Link.zip` | Yes: <https://www.ridehudsonlink.com/the-bridge-path>. Use the bike rack; folded bikes may ride inside. |
+| PART (Putnam) (Putnam County) | `https://s3.amazonaws.com/datatools-511ny/public/PART_Putnam_Area_Rapid_Transit.zip` | Unclear: <https://www.putnamcountyny.gov/>. |
+| Leprechaun Lines | `https://s3.amazonaws.com/datatools-511ny/public/Leprechaun_Connection.zip` | Unclear: <https://leprechaunlines.com/white-plains-bus-service/>. |
+| Monroe Bus Lines | `https://s3.amazonaws.com/datatools-511ny/public/Monroe_Bus_Lines_-_Kiryas_Yoel.zip` | Unclear: <https://ebstours.com/monroe/>. |
+| Monsey Trails (Monsey New Square Trails Corp.) | `https://s3.amazonaws.com/datatools-511ny/public/Monsey_Trails.zip` | Unclear: <https://www.monseytrail.com/>. |
+
+**New England and the lower Hudson** (`new-england`, 83):
+
+| System | Feed | Bikes, from |
+| --- | --- | --- |
+| MBTA subway | `https://cdn.mbta.com/MBTA_GTFS.zip` | Yes: <https://www.mbta.com/bikes>. None weekdays 7-10 am, 4-7 pm (Blue: in 7-9, out 4-6). |
+| MBTA Commuter Rail | `https://cdn.mbta.com/MBTA_GTFS.zip` | Yes: <https://www.mbta.com/bikes>. Weekdays, only trains with the bike symbol; weekends, any. |
+| CTrail Hartford Line (Connecticut Department of Transportation) | `https://ctrides.com/hlgtfs.zip` | Yes: <https://hartfordline.com/faqs-news/policies/>. Bike storage area, if there is room; the conductor directs you. |
+| CTrail Shore Line East (Connecticut Department of Transportation) | `https://content.amtrak.com/content/gtfs/GTFS.zip` | Yes: <https://shorelineeast.com/rider-resources/policies/>. Stay by your bike and keep the exits clear. |
+| MBTA Green Line and Mattapan Trolley | `https://cdn.mbta.com/MBTA_GTFS.zip` | No: <https://www.mbta.com/bikes>. No bikes, except fully folded ones. |
+| MBTA ferries | `https://cdn.mbta.com/MBTA_GTFS.zip` | Yes: <https://www.mbta.com/bikes>. Any bike, any time; the captain may limit how many. |
+| Block Island Ferry (Interstate Navigation) | `https://data.trilliumtransit.com/gtfs/blockislandferry-ri-us/blockislandferry-ri-us.zip` | Yes: <https://www.blockislandferry.com/schedules-and-fares/>. Buy the bike a ticket. |
+| Hy-Line Nantucket ferry (Hy-Line Cruises) | `https://data.trilliumtransit.com/gtfs/hylinecruises-ma-us/hylinecruises-ma-us.zip` | Yes: <https://hylinecruises.com/faqs/>. Buy the bike a ticket. |
+| Provincetown fast ferry (Bay State Cruise Company) | `https://data.trilliumtransit.com/gtfs/baystatecruisecompany-ma-us/baystatecruisecompany-ma-us.zip` | Yes: <https://baystatecruisecompany.com/faqs/>. Carried for a fee; include the bike in your reservation. |
+| Casco Bay Lines (Casco Bay Island Transit District) | `https://gtfs.remix.com/Casco_Bay_Lines_Portland_ME_USA.zip` | Yes: <https://www.cascobaylines.com/about-us/frequently-asked-questions/>. A bike needs its own ticket: $7. |
+| Isle au Haut Mailboat (Isle au Haut Boat Services) | `https://rapid.nationalrtap.org/GTFSFileManagement/UserUploadFiles/13053/isleauhaut_me_gtfs.zip` | Yes: <https://www.isleauhaut.com/important-guidelines>. $15 a bike, to Town Landing only; none to Duck Harbor. |
+| Lake Champlain Ferries (Lake Champlain Transportation Company) | `https://data.trilliumtransit.com/gtfs/lctferries-vt-us/lctferries-vt-us.zip` | Yes: <https://ferries.com/vt-ny-ferry-routes/grand-isle-vt-to-plattsburgh-ny/rates-restrictions/>. The fare with a bike is $6.75. |
+| MBTA bus | `https://cdn.mbta.com/MBTA_GTFS.zip` | Yes: <https://www.mbta.com/bikes/using-bus-bike-racks>. Front rack, but on some electric buses; none inside. |
+| MBTA Silver Line | `https://cdn.mbta.com/MBTA_GTFS.zip` | Yes: <https://www.mbta.com/bikes>. Front rack, but on some electric buses; none inside. |
+| BAT (Brockton Area Transit Authority) | `https://passio3.com/brockton/passioTransit/gtfs/google_transit.zip` | Unclear: <https://ridebat.com/rider-guidelines/>. |
+| BRTA (Berkshire Regional Transit Authority) | `https://data.trilliumtransit.com/gtfs/berkshire-ma-us/berkshire-ma-us.zip` | Yes: <https://berkshirerta.gov/plan-your-trip/rules-policies/>. Use the front bike rack. |
+| Link413 (BRTA, FRTA and PVTA) | `https://data.trilliumtransit.com/gtfs/berkshire-ma-us/berkshire-ma-us.zip` | Unclear: <https://berkshirerta.gov/link413/>. |
+| Cape Ann CATA (Cape Ann Transportation Authority) | `https://data.trilliumtransit.com/gtfs/capeann-ma-us/capeann-ma-us.zip` | Unclear: <https://www.canntran.com/faqs>. |
+| CCRTA (Cape Cod Regional Transit Authority) | `https://data.trilliumtransit.com/gtfs/capecod-ma-us/capecod-ma-us.zip` | Yes: <https://capecodrta.org/how-to-ride/bikes/>. Use the front bike rack; no motorized bikes. |
+| EZRide (Charles River TMA) | `https://passio3.com/charlesriver/passioTransit/gtfs/google_transit.zip` | Yes: <https://charlesrivertma.org/fare-information-and-holidays>. Use the front bike rack. |
+| FRTA (Franklin Regional Transit Authority) | `https://data.trilliumtransit.com/gtfs/frta-ma-us/frta-ma-us.zip` | Yes: <https://www.frta.org/getting-around/how-to-ride/bicycles-on-buses/>. Use the front bike rack. |
+| GATRA (Greater Attleboro Taunton Regional Transit Authority) | `https://gtfs.gatra.cadavl.com/GATRA/GTFS/GTFS_GATRA.zip` | Unclear: <https://www.gatra.org/>. |
+| Lexpress (Town of Lexington) | `https://passio3.com/lexpress/passioTransit/gtfs/google_transit.zip` | Yes: <https://www.lexingtonma.gov/389/Rider-Info-FAQs>. Use the front bike rack; none inside. |
+| Logan Express (Massport) | `https://feed.actionfigure.ai/massport-ma.zip` | Yes: <https://www.massport.com/logan-airport/getting-to-logan/logan-express/frequently-asked-questions>. Back Bay: if there is room. Others: ask the driver. |
+| Logan Airport shuttle (Massport) | `https://feed.actionfigure.ai/massport-ma.zip` | Unclear: <https://www.massport.com/logan-airport/getting-to-logan/on-airport-shuttle>. |
+| Longwood M2 shuttle (Longwood Collective) | `https://passio3.com/longwoodcollective/passioTransit/gtfs/google_transit.zip` | Unclear: <https://www.longwoodcollective.org/shuttle-policies>. |
+| LRTA (Lowell Regional Transit Authority) | `https://gtfs.lrta.cadavl.com/LRTA/GTFS/GTFS_LRTA.zip` | Unclear: <https://lrta.com/how-to-ride/>. |
+| MART (Montachusett Regional Transit Authority) | `https://data.trilliumtransit.com/gtfs/montachusett-ma-us/montachusett-ma-us.zip` | Unclear: <https://www.mrta.us/>. |
+| VTA (Martha's Vineyard Transit Authority) | `https://data.trilliumtransit.com/gtfs/marthasvineyard-ma-us/marthasvineyard-ma-us.zip` | Unclear: <https://www.vineyardtransit.com/about-us/pages/bike-transport-policy>. |
+| MeVa (Merrimack Valley Regional Transit Authority) | `https://meva.syncromatics.com/gtfs` | Yes: <https://mevatransit.com/how-to-ride/>. Use the front bike rack; none inside. |
+| MWRTA (MetroWest Regional Transit Authority) | `https://vc.mwrta.com/gtfs/google_transit.zip` | Unclear: <https://www.mwrta.com/about/faq>. |
+| The Wave (Nantucket Regional Transit Authority) | `https://data.trilliumtransit.com/gtfs/nantucket-ma-us/nantucket-ma-us.zip` | Yes: <https://nrtawave.com/fares/>. Use the front bike rack. |
+| Plymouth & Brockton (Plymouth & Brockton Street Railway Co.) | `https://data.trilliumtransit.com/gtfs/plymouthbrockton-ma-us/plymouthbrockton-ma-us.zip` | Unclear: <https://www.p-b.com/>. |
+| Blue Apple Bus (Blue Apple Bus Company) | `https://data.trilliumtransit.com/gtfs/blueapplebus-ma-us/blueapplebus-ma-us.zip` | Unclear: <https://blueapplebus.com/>. |
+| PVTA (Springfield) (Pioneer Valley Transit Authority) | `https://www.pvta.com/g_trans/google_transit.zip` | Yes: <https://www.pvta.com/rider_resources/bikes_on_buses.php>. Use the front bike rack. |
+| RIPTA (Rhode Island Public Transit Authority) | `https://ripta.com/RIPTA-GTFS.zip` | Unclear: <https://www.ripta.com/>. |
+| SRTA (Southeastern Regional Transit Authority) | `https://data.trilliumtransit.com/gtfs/srta-ma-us/srta-ma-us.zip` | Yes: <https://www.srtabus.com/bikes/>. Use the bike rack. |
+| WRTA (Worcester Regional Transit Authority) | `https://gtfs.wrta.cadavl.com/WRTA/GTFS/GTFS_WRTA.zip` | Yes: <https://therta.com/bikes-on-board/>. Use the front bike rack; no e-bikes. |
+| Yankee Line | `https://data.trilliumtransit.com/gtfs/yankeeline-ma-us/yankeeline-ma-us.zip` | Unclear: <https://yankeeline.us/acton-and-concord/>. |
+| Greater Bridgeport Transit (Greater Bridgeport Transit Authority) | `https://data.trilliumtransit.com/gtfs/gbt-ct-us/gbt-ct-us.zip` | Yes: <https://gogbt.com/how-to-ride/service-information/>. Front bike rack; bikes up to 37 lb (17 kg). |
+| Norwalk Transit (Norwalk Transit District) | `https://mystop.norwalktransit.com/InfoPoint/gtfs-zip.ashx` | Yes: <https://norwalktransit.com/how-to-ride/>. Use the front bike rack. |
+| HARTransit (Housatonic Area Regional Transit) | `https://passio3.com/hart/passioTransit/gtfs/google_transit.zip` | Yes: <https://hartransit.com/bikes-board-0>. Front rack; no motorized bikes, none over 50 lb (23 kg). |
+| River Valley Transit (Connecticut) (Estuary Transit District) | `https://data.trilliumtransit.com/gtfs/ninetown-connecticut-us/ninetown-connecticut-us.zip` | Yes: <https://rivervalleytransit.com/faqs/>. Use the front bike rack. |
+| SEAT (Southeast Area Transit District) | `https://gtfs.remix.com/seat_preston_ct_us.zip` | Yes: <https://www.southeastareatransitdistrict.com/rider-guide/>. Use the front bike rack; no e-bikes. |
+| WRTD (Windham Region Transit District) | `https://passio3.com/uconn/passioTransit/gtfs/google_transit.zip` | Yes: <https://wrtd.org/general-information/>. Front rack on local buses; none on routes 991 and 993. |
+| UConn shuttles (University of Connecticut) | `https://passio3.com/uconn/passioTransit/gtfs/google_transit.zip` | Unclear: <https://transpo.uconn.edu/bicycling/>. |
+| Milford Transit (Milford Transit District) | `https://hosted-gtfs-feeds.s3.amazonaws.com/Milford/gtfs.zip` | Unclear: <https://www.milfordtransit.com/>. |
+| Northwestern CT Transit (Northwestern Connecticut Transit District) | `https://hosted-gtfs-feeds.s3.amazonaws.com/NWCTD/gtfs.zip` | Unclear: <https://www.nwcttransit.com/about-localbusroute/>. |
+| Northeastern CT Transit (Northeastern Connecticut Transit District) | `https://hosted-gtfs-feeds.s3.amazonaws.com/NECTD/gtfs.zip` | Yes: <https://www.nectd.org/riders/bicycles.php>. Use the front bike rack. |
+| Vermont Translines | `https://data.trilliumtransit.com/gtfs/vttranslines-vt-us/vttranslines-vt-us.zip` | Yes: <https://vttranslines.com/faq/>. Luggage bay if there is room after the bags; boxed preferred. |
+| Greater Portland Metro (Greater Portland Transit District) | `https://gtfs.gptd.cadavl.com/GPTD/GTFS/GTFS_GPTD.zip` | Yes: <https://www.gpmetro.org/fares-guides/how-to-ride-the-bus/bike-racks-on-buses/>. Use the front bike rack. |
+| BSOOB Transit (Biddeford Saco Old Orchard Beach Transit) | `https://gtfs.remix.com/bsoob_transit_biddeford_me_us.zip` | Yes: <https://bsoobtransit.org/rider-info/rider-information/>. Use the front bike rack. |
+| Lakes Region Explorer (Regional Transportation Program) | `https://data.trilliumtransit.com/gtfs/rtp-me-us/rtp-me-us.zip` | Unclear: <https://www.rtprides.org/lakes-region-explorer/>. |
+| YCCAC Transit (York County Community Action Corporation) | `https://gtfs.remix.com/york_county_community_action_corporation_us.zip` | Yes: <https://yccac.org/transportation/bus-routes-schedules/>. Use the bike rack. |
+| citylink (Lewiston-Auburn) (Lewiston-Auburn Transit Committee) | `https://passio3.com/avcog/passioTransit/gtfs/google_transit.zip` | Yes: <https://www.avcog.org/908/Bike-Racks>. Use the front bike rack. |
+| Community Connector (Bangor) (City of Bangor) | `https://passio3.com/bangor/passioTransit/gtfs/google_transit.zip` | Yes: <https://bangormaine.gov/266/Guidelines-for-Passengers>. Use the front bike rack. |
+| West's Coastal Connection (West's Transportation) | `https://westbusservice.com/west_gtfs.zip` | Yes: <https://westbusservice.com/>. Taken if there is room; $7. |
+| Midcoast DASH (Waldo Community Action Partners) | `https://rapid.nationalrtap.org/GTFSFileManagement/UserUploadFiles/12036/WCAP_GTFS_ZIP.zip` | Unclear: <https://waldocap.org/public-transportation/>. |
+| Manchester MTA (Manchester Transit Authority) | `https://rapid.nationalrtap.org/GTFSFileManagement/UserUploadFiles/7841/NHMTAGTFS.zip` | Yes: <https://mtabus.org/wp-content/uploads/2022/03/Transit-Bus-Rider-Guide.pdf>. Use the front bike rack. |
+| Nashua CityBus (Nashua Transit System (City of Nashua)) | `https://rapid.nationalrtap.org/GTFSFileManagement/UserUploadFiles/11685/Nashua_Transit_System_GTFS.zip` | Yes: <https://www.nashuanh.gov/m/faq?cat=30>. Use the front bike rack. |
+| COAST (Cooperative Alliance for Seacoast Transportation) | `https://passio3.com/COAST/passioTransit/gtfs/google_transit.zip` | Yes: <https://coastbus.org/wp-content/uploads/2026/10/coast-policy-10-coasts-customer-code-of-conduct.pdf>. Use the bike rack, if the bus has one. |
+| Wildcat Transit (University of New Hampshire) | `https://rapid.nationalrtap.org/GTFSFileManagement/UserUploadFiles/11637/google_transit.zip` | Yes: <https://www.unh.edu/transportation/buses-shuttles/fares-information>. Use the outside bike rack. |
+| Concord Area Transit (Community Action Program Belknap-Merrimack Counties) | `https://cnhrpc.org/wp-content/uploads/cat-nh-us.zip` | Yes: <https://concordareatransit.com/wp-content/uploads/2026/06/CAT-rider-guide-Mar2026.pdf>. Use the bike rack; call first about a fat-tire or e-bike. |
+| City Express (Keene) (Home Healthcare, Hospice & Community Services) | `https://www.swrpc.org/wp-content/uploads/2024/03/HCS_GTFS.zip` | Yes: <https://www.hcsservices.org/wp-content/uploads/2024/01/2024-CE-Brochure-NEW-ROUTE-Jan2024.pdf>. Use the bike rack. |
+| Sullivan County Transportation (Southwestern Community Services) | `https://rapid.nationalrtap.org/GTFSFileManagement/UserUploadFiles/11917/sct_agency.zip` | Yes: <https://www.scshelps.org/wp-content/uploads/2024/07/SCT-Customer-Code-of-Conduct-Final.pdf>. Use the bike rack, if the bus has one. |
+| Tri-County Transit (Tri-County Community Action Program) | `https://tricountytransit.org/GTFS/GTFS.zip` | Unclear: <https://tricountytransit.org/>. |
+| Boston Express (Boston Express Bus) | `https://rapid.nationalrtap.org/GTFSFileManagement/UserUploadFiles/11782/GTFS.zip` | Yes: <https://www.bostonexpressbus.com/faqs/>. Luggage bay, if there is room after the bags. |
+| Advance Transit | `https://data.trilliumtransit.com/gtfs/advancetransit-vt-us/advancetransit-vt-us.zip` | Yes: <https://advancetransit.com/riding-at/how-to-ride/special-assistance-and-bikes/>. Use the front bike rack; an e-bike rides powered off. |
+| Green Mountain Transit (Green Mountain Transit Authority) | `https://data.trilliumtransit.com/gtfs/ccta-vt-us/ccta-vt-us.zip` | Unclear: <https://www.ridegmt.com/>. |
+| The Bus (Rutland) (Marble Valley Regional Transit District) | `https://data.trilliumtransit.com/gtfs/thebus-vt-us/thebus-vt-us.zip` | Unclear: <https://thebus.com/>. |
+| Tri-Valley Transit | `https://data.trilliumtransit.com/gtfs/trivalleytransit-vt-us/trivalleytransit-vt-us.zip` | Yes: <https://www.trivalleytransit.org/riders-guide/>. Bike rack, or inside if there is room; no e-bikes. |
+| RCT (Rural Community Transportation) | `https://data.trilliumtransit.com/gtfs/ruralcommunity-vt-us/ruralcommunity-vt-us.zip` | Yes: <https://www.riderct.org/faqs/>. Use the bike rack; if full, ask the driver. |
+| MOOver (Southeast Vermont Transit) | `https://data.trilliumtransit.com/gtfs/sevt-vt-us/sevt-vt-us.zip` | Yes: <https://www.moover.com/moover-bike-racks-ready-for-summer/>. Use the bike rack; none on Wilmington buses in winter. |
+| Green Mountain Express (Green Mountain Community Network) | `https://data.trilliumtransit.com/gtfs/greenmtncn-vt-us/greenmtncn-vt-us.zip` | Unclear: <https://greenmountainexpress.com/>. |
+| CTfastrak (Connecticut Department of Transportation) | `https://www.cttransit.com/sites/default/files/gtfs/googlect_transit.zip` | Yes: <https://www.cttransit.com/how-ride/bikes-board>. Board at the rear bike-symbol door; strap it in the rack inside. |
+| CTtransit (Connecticut Department of Transportation) | `https://www.cttransit.com/sites/default/files/gtfs/googlect_transit.zip` | Yes: <https://www.cttransit.com/how-ride/bikes-board>. Front bike rack; bikes up to 55 lb (25 kg). |
+| Dutchess County Public Transit | `https://s3.amazonaws.com/etatransit.gtfs/dutchesscounty.etaspot.net/gtfs.zip` | Yes: <https://www.dutchessny.gov/Departments/Public-Transit/Bikes.htm>. Use the front bike rack; none inside. |
+| Newburgh Area Transit (Leprechaun Lines for Orange County) | `https://s3.amazonaws.com/datatools-511ny/public/TransitOrange_-_Newburgh_Area_Transit.zip` | Yes: <https://leprechaunlines.com/newburgh-area-transit-service/>. Use the bike rack. |
+| Middletown Area Transit | `https://s3.amazonaws.com/datatools-511ny/public/TransitOrange_-_Middletown_Area_Transit.zip` | Unclear: <https://www.ridetransitorange.com/middletown>. |
+| Newburgh-Beacon Bridge Shuttle (Leprechaun Lines for NYSDOT) | `https://s3.amazonaws.com/datatools-511ny/public/Newburgh-Beacon_Bridge_Shuttle.zip` | Unclear: <https://leprechaunlines.com/stewart-newburgh-beacon-shuttle/>. |
+| Town of Monroe Express Loop | `https://s3.amazonaws.com/datatools-511ny/public/TransitOrange_-_Town_of_Monroe.zip` | Unclear: <https://monroeny.org/>. |
+| Columbia County bus (Columbia County, New York) | `https://s3.amazonaws.com/datatools-511ny/public/Columbia_County_Public_Transit.zip` | Unclear: <https://publictransportation.columbiacountyny.com>. |
+| Greene County Transit | `https://s3.amazonaws.com/datatools-511ny/public/Greene_County_Transit.zip` | Unclear: <https://www.greenecountytransit.com/>. |
+
+**Upstate New York** (`upstate-new-york`, 44):
+
+| System | Feed | Bikes, from |
+| --- | --- | --- |
+| NFTA Metro Rail (Niagara Frontier Transportation Authority) | `https://metro.nfta.com/__googletransit/rail/google_transit.zip` | Yes: <https://metro.nfta.com/getting-around/guides/bikes-metro>. At most 2 bikes a car; no escalators. |
+| UCAT (Ulster County Area Transit) | `https://data.peaktransit.com/staticgtfs/72/gtfs.zip` | Yes: <https://ucat.ulstercountyny.gov/how-to-ride/>. Use the front bike rack; none over 55 lb (25 kg). |
+| Move Sullivan (Sullivan County) | `https://s3.amazonaws.com/datatools-511ny/public/Sullivan_County.zip` | Unclear: <https://www.sullivanny.gov/Departments/Transportation/MoveSullivan>. |
+| CDTA (Capital District Transportation Authority) | `https://www.cdta.org/schedules/google_transit.zip` | Yes: <https://www.cdta.org/bikeable-bus>. Use the front bike rack. |
+| Yankee Trails (Yankee Trails for Rensselaer County) | `https://s3.amazonaws.com/datatools-511ny/public/Rensselaer_County_Yankee_Trails.zip` | Unclear: <https://www.yankeetrails.com/>. |
+| Mechanicville Public Transit (City of Mechanicville) | `https://s3.amazonaws.com/datatools-511ny/public/City_of_Mechanicville_Public_Transit.zip` | Unclear: <https://www.mechanicvilleny.gov/publictransportationsystem>. |
+| SCPT (Schoharie County Public Transportation) | `https://s3.amazonaws.com/datatools-511ny/public/Schoharie_County_Public_Transit.zip` | Unclear: <https://ridescpt.com/>. |
+| Gloversville Transit (City of Gloversville) | `https://s3.amazonaws.com/datatools-511ny/public/Gloversville_Transit_System.zip` | Unclear: <https://cityofgloversvilleny.gov/>. |
+| Essex County Transit | `https://essexcountytransit.etch.app/api/exports/gtfs` | Unclear: <https://essexcountyny.gov/transportation/>. |
+| CCPT (Clinton County) | `https://s3.amazonaws.com/datatools-511ny/public/Clinton_County_Public_Transit.zip` | Unclear: <https://transit.clintoncountyny.gov/>. |
+| Franklin County bus | `https://s3.amazonaws.com/datatools-511ny/public/Franklin_County_Public_Transportation.zip` | Unclear: <https://www.franklincountyny.gov/departments/transportation/index.php>. |
+| St. Lawrence County bus | `https://passio3.com/stlawrence/passioTransit/gtfs/google_transit.zip` | Yes: <https://slcnypublictransit.com/>. Most buses have a bike rack; ask the driver. |
+| CitiBus (City of Watertown) | `https://passio3.com/watertown/passioTransit/gtfs/google_transit.zip` | Yes: <https://www.watertown-ny.gov/media/CitiBus/CitiBus%20Schedule%202026.pdf>. Use the bike rack. |
+| JCPT (Jefferson County Public Transit) | `https://feeds.gtfsfoundry.com/feeds/JCPT-NY-045/static.zip` | Unclear: <https://jeffcopublictransit.com/>. |
+| LCPT (Lewis County) | `https://s3.amazonaws.com/datatools-511ny/public/Lewis_County.zip` | Unclear: <https://lewiscountyny.gov/departments/public-transportation/>. |
+| Centro (Central New York Regional Transportation Authority) | `https://www.centro.org/CentroGTFS/CentroGTFS.zip` | Yes: <https://www.centro.org/faqs>. Use the front bike rack; none inside. |
+| Centro Utica, Rome and Cortland (Central New York Regional Transportation Authority) | `https://www.centro.org/CentroGTFS/CentroGTFS.zip` | Unclear: <https://www.centro.org/faqs>. |
+| OPT (Oswego County Opportunities) | `https://s3.amazonaws.com/etatransit.gtfs/oswego.etaspot.net/gtfs.zip` | Unclear: <https://www.oco.org/services/transportation/>. |
+| Madison Transit System (Madison County) | `https://s3.amazonaws.com/datatools-511ny/public/Madison_Transit_Services.zip` | Yes: <https://www.madisoncounty.ny.gov/370/Transportation>. Use the bike rack. |
+| Birnie Bus (Birnie Bus Service) | `https://s3.amazonaws.com/datatools-511ny/public/Birnie_Bus.zip` | Unclear: <https://birniebus.com/>. |
+| Otsego Express (Otsego County) | `https://s3.amazonaws.com/datatools-511ny/public/Otsego_Express_Public_Transit.zip` | Unclear: <https://www.otsegocounty.com/departments/otsego_express/index.php>. |
+| Oneonta Public Transit (City of Oneonta) | `https://s3.amazonaws.com/datatools-511ny/public/Oneonta_Public_Transportation.zip` | Unclear: <https://www.optrides.com/schedules/>. |
+| First Transit (Chenango) (Chenango County) | `https://s3.amazonaws.com/datatools-511ny/public/Chenango_First_Transit.zip` | Yes: <https://chenango-first-transit.webnode.page/rider-information/rider-guide/>. Outside rack only, where the bus has one. |
+| BC Transit (Broome County) | `https://broomecounty.connexionz.net/rtt/public/resource/gtfs.zip` | Yes: <https://broomecountyny.gov/transit/bikerack/>. Use the front bike rack; no e-bikes. |
+| TCAT (Tompkins Consolidated Area Transit) | `https://s3.amazonaws.com/tcat-gtfs/tcat-ny-us.zip` | Yes: <https://tcatbus.com/ride/bikes-on-buses/>. Use the front bike rack. |
+| C TRAN (Chemung County) | `https://passio3.com/chemung/passioTransit/gtfs/google_transit.zip` | Unclear: <https://ridectran.com/>. |
+| Schuyler County Transit | `https://s3.amazonaws.com/datatools-511ny/public/Schuyler_County_Transit.zip` | Unclear: <https://www.schuylercountytransit.org/>. |
+| CEATS (City of Corning) | `https://s3.amazonaws.com/datatools-511ny/public/Corning_Erwin_Area_Transit_System_CEATS.zip` | Unclear: <https://cityofcorningny.gov/>. |
+| Steuben County Transit | `https://s3.amazonaws.com/datatools-511ny/public/Steuben_County_Transit.zip` | Unclear: <https://ridesteuben.com/>. |
+| HAT (Hornell Area Transit (City of Hornell)) | `https://s3.amazonaws.com/datatools-511ny/public/Hornell_Area_Transit.zip` | Yes: <https://www.hatrides.com/rider-guide>. Use the bike rack; none inside. |
+| RTS (Rochester-Genesee Regional Transportation Authority) | `https://scheduledata.rgrta.com/google_transit.zip` | Yes: <https://www.myrts.com/Monroe/Enjoy-the-Ride-Guide/Bikes-and-Scooters>. Use the front bike rack. |
+| RTS Genesee (Rochester-Genesee Regional Transportation Authority) | `https://scheduledata.rgrta.com/Regionals/Genesee.zip` | Yes: <https://www.myrts.com/Genesee/Enjoy-the-Ride-Guide/Bike-and-Ride>. Use the front bike rack. |
+| RTS Livingston (Rochester-Genesee Regional Transportation Authority) | `https://scheduledata.rgrta.com/Regionals/Livingston.zip` | Yes: <https://www.myrts.com/Livingston/Enjoy-the-Ride-Guide/Bike-and-Ride>. Use the front bike rack. |
+| RTS Ontario (Rochester-Genesee Regional Transportation Authority) | `https://scheduledata.rgrta.com/Regionals/Ontario.zip` | Yes: <https://www.myrts.com/Ontario/Enjoy-the-Ride-Guide/Bike-and-Ride>. Some buses have a front bike rack; ask the driver. |
+| RTS Orleans (Rochester-Genesee Regional Transportation Authority) | `https://scheduledata.rgrta.com/Regionals/Orleans.zip` | Yes: <https://www.myrts.com/Orleans/Enjoy-the-Ride-Guide/Bike-and-Ride>. Use the front bike rack. |
+| RTS Seneca (Rochester-Genesee Regional Transportation Authority) | `https://scheduledata.rgrta.com/Regionals/Seneca.zip` | Yes: <https://www.myrts.com/Seneca/Enjoy-the-Ride-Guide/Bike-Ride>. Use the front bike rack. |
+| RTS Wayne (Rochester-Genesee Regional Transportation Authority) | `https://scheduledata.rgrta.com/Regionals/Wayne.zip` | Yes: <https://www.myrts.com/Wayne/Enjoy-the-Ride-Guide/Bike-and-Ride>. Use the front bike rack. |
+| RTS Wyoming (Rochester-Genesee Regional Transportation Authority) | `https://scheduledata.rgrta.com/Regionals/Wyoming.zip` | Unclear: <https://www.myrts.com/Wyoming/Enjoy-the-Ride-Guide>. |
+| NFTA Metro Bus (Niagara Frontier Transportation Authority) | `https://metro.nfta.com/__googletransit/google_transit.zip` | Yes: <https://metro.nfta.com/getting-around/guides/bikes-metro>. Use the front bike rack. |
+| Connect Niagara (Niagara County) | `https://s3.amazonaws.com/datatools-511ny/public/Niagara_County.zip` | Unclear: <https://www.niagaracounty.gov/government/county_information/public_transportation_schedule.php>. |
+| Seneca Transit System (Seneca Nation of Indians) | `https://passio3.com/senecanation/passioTransit/gtfs/google_transit.zip` | Yes: <https://senecatransit.com/ride-nice-policy/>. Outside rack only; none inside. |
+| OATS (City of Olean) | `https://s3.amazonaws.com/datatools-511ny/public/Olean_Area_Transit_System.zip` | Unclear: <https://cityofolean.gov/departments/community-development/olean-area-transit-system>. |
+| Access Allegany (Allegany County) | `https://s3.amazonaws.com/datatools-511ny/public/Access_Allegany.zip` | Yes: <https://www.accessallegany.com/fares-passes>. Use the bike rack. |
+| CHQ Transit (Chautauqua County) | `https://s3.amazonaws.com/datatools-511ny/public/CARTS_Chautauqua_Area_Regional_Transit_System_-_City_Routes.zip` | Yes: <https://chautauquacountyny.gov/carts/Learn>. Bike racks from May to October only. |
+
+- **Licenses the owner accepted**, 2026-12-31 ("Accept all three"): the MassDOT Developers License Agreement
+  (<https://www.mass.gov/doc/developers-license-agreement-11132009/download>; the MBTA and most of Massachusetts, whose
+  credits name MassDOT), CTtransit's (<https://www.cttransit.com/about/developers/terms-of-use>; CTtransit, CTfastrak,
+  the Hartford Line and Shore Line East) and PVTA's (<https://www.pvta.com/bus_service/real_time_data.php>). The last two
+  ask for indemnity; PVTA and MassDOT ask for credit. None of their logos is used.
+- **Other terms.** The MTA's are above. CDTA asks to be clearly credited, and it and NFTA bar their trademarks.
+  The other feeds' terms were not read one by one.
+- **NICE Bus is saved by hand.** Its page, <https://www.nicebus.com/opendata>, says a download accepts its terms, and the
+  file's address changes (docs/OPERATIONS.md, "Files saved by hand").
+- **The two light rails in northern New Jersey** come from NJ TRANSIT's rail file, already saved by hand, with no live times.
+- **Bike hours.** LIRR, Metro-North, PATH, the MBTA's Blue Line and its commuter rail bar bikes by hour and direction: `bike.bans`.
+  Left unwritten: limits of a number of bikes a car, trains barred by name, and days the pages do not date.
+- **Colors** are the feeds' or the agency's page's, but for the Hartford Line (ours).
+- **Dates that run out.** About ten files ended by 2027-01-02, most of them New York State's copies. The addresses serve
+  whatever is current, and until then those systems are left out of plans. Seastreak's ended 2026-12-30.
+- **The Staten Island Ferry's zip** holds its files in a folder; the build and the fetch read it.
+- **RIPTA's** site certificate expired 2026-12-31: its timetable cannot be fetched until it is renewed.
+- **Live times** (GTFS-realtime). Each answered on 2026-12-31 or 2026-12-24 and its ids were compared with the timetable. River Valley
+  Transit in Connecticut matched half its stops, and some feeds were empty on the holiday evening. BusTime's route ids are
+  still to be compared on the server, with the key.
+  - LANTA: `https://realtimelanta.availtec.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate`
+  - CATA (State College): `https://realtime.catabus.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate`
+  - River Valley Transit: `https://my.ridervt.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate`
+  - BeST Transit: `https://best.rideralerts.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate`
+  - COLTS: `https://coltsivl.availtec.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate`
+  - LCTA: `https://realtimelctabus.availtec.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate`
+  - Hazleton Public Transit: `https://realtimehpts.availtec.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate`
+  - Pocono Pony: `https://ponytracker.availtec.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate`
+  - STS (Schuylkill): `https://sts.rideralerts.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate`
+  - TAWC: `https://tawc.rideralerts.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate`
+  - New York City Subway: `https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs`, `https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-ace`, `https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-bdfm`, `https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-g`, `https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-jz`, `https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-nqrw`, `https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-l`
+  - Staten Island Railway: `https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs-si`
+  - Long Island Rail Road: `https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/lirr%2Fgtfs-lirr`
+  - Metro-North Railroad: `https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/mnr%2Fgtfs-mnr`
+  - NYC Ferry: `https://nycferry.connexionz.net/rtt/public/utility/gtfsrealtime.aspx/tripupdate`
+  - NY Waterway: `https://nywaterway.connexionz.net/rtt/public/utility/gtfsrealtime.aspx/tripupdate2`
+  - MTA Bronx buses: `https://gtfsrt.prod.obanyc.com/tripUpdates`; key `MTA_BUS_API_KEY`
+  - Downtown Connection: `https://passio3.com/downtownny/passioTransit/gtfs/realtime/tripUpdates`
+  - Suffolk County Transit: `https://tracksctbus.org/gtfs-rt/tripupdates`
+  - Somerset County shuttles: `https://passio3.com/somerset/passioTransit/gtfs/realtime/tripUpdates`
+  - West Orange Jitney: `https://passio3.com/westorange/passioTransit/gtfs/realtime/tripUpdates`
+  - Bee-Line: `https://westchester.gmv.com/gtfsrtapi/api/tripupdates`
+  - MBTA subway: `https://cdn.mbta.com/realtime/TripUpdates.pb`
+  - BAT: `https://passio3.com/brockton/passioTransit/gtfs/realtime/tripUpdates`
+  - EZRide: `https://passio3.com/charlesriver/passioTransit/gtfs/realtime/tripUpdates`
+  - GATRA: `https://gtfsrt.gatra.cadavl.com/ProfilGtfsRt2_0RSProducer-GATRA/TripUpdate.pb`
+  - Lexpress: `https://passio3.com/lexpress/passioTransit/gtfs/realtime/tripUpdates`
+  - Longwood M2 shuttle: `https://passio3.com/longwoodcollective/passioTransit/gtfs/realtime/tripUpdates`
+  - LRTA: `https://gtfsrt.lrta.cadavl.com/ProfilGtfsRt2_0RSProducer-LRTA/TripUpdate.pb`
+  - MeVa: `https://meva.syncromatics.com/gtfs-rt/tripupdates`
+  - SRTA: `https://bustime.srtabus.com/gtfsrt/trips`
+  - WRTA: `https://gtfsrt.wrta.cadavl.com/ProfilGtfsRt2_0RSProducer-WRTA/TripUpdate.pb`
+  - Norwalk Transit: `https://mystop.norwalktransit.com/InfoPoint/gtfs-realtime.ashx?type=tripupdate`
+  - HARTransit: `https://passio3.com/hart/passioTransit/gtfs/realtime/tripUpdates`
+  - River Valley Transit (Connecticut): `https://passio3.com/9town/passioTransit/gtfs/realtime/tripUpdates`
+  - WRTD: `https://passio3.com/uconn/passioTransit/gtfs/realtime/tripUpdates`
+  - Greater Portland Metro: `https://gtfsrt.gptd.cadavl.com/ProfilGtfsRt2_0RSProducer-GPTD/TripUpdate.pb`
+  - citylink (Lewiston-Auburn): `https://passio3.com/avcog/passioTransit/gtfs/realtime/tripUpdates`
+  - Community Connector (Bangor): `https://passio3.com/bangor/passioTransit/gtfs/realtime/tripUpdates`
+  - COAST: `https://passio3.com/COAST/passioTransit/gtfs/realtime/tripUpdates`
+  - CTfastrak: `https://cttprdtmgtfs.ctttrpcloud.com/TMGTFSRealTimeWebService/TripUpdate/TripUpdates.pb`
+  - UCAT: `https://data.peaktransit.com/gtfsrt/72/TripUpdate.pb`
+  - St. Lawrence County bus: `https://passio3.com/stlawrence/passioTransit/gtfs/realtime/tripUpdates`
+  - CitiBus: `https://passio3.com/watertown/passioTransit/gtfs/realtime/tripUpdates`
+  - BC Transit: `https://broomecounty.connexionz.net/rtt/public/utility/gtfsrealtime.aspx/tripupdate`
+  - TCAT: `https://realtimetcatbus.availtec.com/InfoPoint/GTFS-Realtime.ashx?Type=TripUpdate`
+  - C TRAN: `https://passio3.com/chemung/passioTransit/gtfs/realtime/tripUpdates`
+  - Seneca Transit System: `https://passio3.com/senecanation/passioTransit/gtfs/realtime/tripUpdates`
+- **Left out:** systems that need a reservation or a boxed bike (Trailways of New York, AMC's shuttle), are for members only,
+  have no feed or one that has ended (most of Maine's island ferries, Cross Sound, Bridgeport-Port Jefferson), or whose terms were not
+  accepted (Western Maine). Academy, Lakeland, Warren County and Skylands Ride are on NJ TRANSIT's file host and wait for
+  the owner to save them. Every one, with why, is kept with the owner's project files.
 
 ### Metro's typical timetable (until WMATA's rail GTFS is built)
 
