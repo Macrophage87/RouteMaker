@@ -734,8 +734,6 @@ test("privacy: the location state reaches only the note, the hint and the circle
     /start=\{fromHere\.includes\(points\[0\]\) \? YOUR_LOCATION : goPlaceName\(namer\.name\(points\[0\]\)\?\.name, points\[0\]\)\}/,
     // Go's Rebalance Ride (2026-11-07): only whether its one point is the location, so a fresher fix moves the start.
     /pointsRef\.current\.length === 1 && fromHere\.includes\(pointsRef\.current\[0\]\);$/,
-    // The note beside Share in Plan's Save box (2027-01-01).
-    /^\s*shareNote: linkNote,$/,
     // The note, handed to Plan's From and To boxes (Plan streamline, 2026-10-17).
     /locateNote=\{hereInPlan && here \? approximateHint\(here\.accuracyM\) : ""\}/,
     // The circle: also Go's dot's, before a destination (the owner, 2026-10-30), from the same fix.
@@ -762,7 +760,7 @@ test("privacy: the location state reaches only the note, the hint and the circle
   for (const line of lines) assert.ok(allowed.some((rule) => rule.test(line)), `unexpected use: ${line.trim()}`);
   // The note's own uses: shown, described (Go's Share too), said on Copy link, and (as a yes/no) the sign-in exception.
   const noteUse =
-    /const linkNote =|const note = linkNote;|linkNote \? "link-note"|\{linkNote && \(|\{linkNote\}|isPlainClick\(e\) && rememberPlanForSignIn\(tabSession\(\), window\.location\.hash, linkNote !== ""\)|^\s*routedLoop, linkNote, shareImage|const \{ compare, linkNote, shareImage,|linkNote: string;|linkNote=\{linkNote\}|detail=\{actions\.linkNote \? <p id="go-link-note" className="hint link-note">\{actions\.linkNote\}<\/p> : null\}|describedBy=\{actions\.linkNote \? "go-link-note" : undefined\}/;
+    /const linkNote =|const note = linkNote;|linkNote \? "link-note"|\{linkNote && \(|\{linkNote\}|isPlainClick\(e\) && rememberPlanForSignIn\(tabSession\(\), window\.location\.hash, linkNote !== ""\)|^\s*routedLoop, linkNote, shareImage|const \{ compare, linkNote, shareImage,|linkNote: string;|^\s*shareNote: linkNote,$|linkNote=\{linkNote\}|detail=\{actions\.linkNote \? <p id="go-link-note" className="hint link-note">\{actions\.linkNote\}<\/p> : null\}|describedBy=\{actions\.linkNote \? "go-link-note" : undefined\}/;
   for (const line of app.split("\n").filter((l) => /\blinkNote\b/.test(l))) assert.match(line, noteUse, line.trim());
   // The circle round the located point goes to the map's accuracy prop and nowhere else.
   const circleUse = /const hereCircle =|^\s*hereCircle=\{hereCircle\}$/;
