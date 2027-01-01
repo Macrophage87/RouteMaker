@@ -50,6 +50,8 @@ export interface DockInfo {
   classic: number | null;
   ebikes: number | null;
   docks: number | null;
+  /** Both kinds together, where a feed does not tell them apart (Reddy's). */
+  bikes?: number | null;
   closed: boolean;
 }
 
@@ -104,6 +106,19 @@ export const KNOWN_OPERATORS: readonly OperatorInfo[] = [
   { id: "lancaster", name: "Bike It Lancaster", initial: "L", colour: "#9a3412", licensed: true, on_by_default: true, docked: true },
   { id: "wyoways", name: "WYOways", initial: "W", colour: "#3730a3", licensed: true, on_by_default: true, docked: true },
   { id: "meadville", name: "Meadville Bikeshare", initial: "M", colour: "#3f6212", licensed: true, on_by_default: true, docked: true },
+  // New York and New England (v0.56.0): Citi Bike, Wolf Ride, Bluebikes and Reddy with counts.
+  { id: "citibike", name: "Citi Bike", initial: "C", colour: "#003b70", licensed: true, on_by_default: true, docked: true },
+  { id: "wolfride", name: "Wolf Ride", initial: "W", colour: "#990000", licensed: true, on_by_default: true, docked: true },
+  { id: "mover", name: "Project MOVER", initial: "M", colour: "#0e7490", licensed: true, on_by_default: true, docked: true },
+  { id: "bluebikes", name: "Bluebikes", initial: "B", colour: "#1d5fa8", licensed: true, on_by_default: true, docked: true },
+  { id: "newhaven", name: "Ride New Haven", initial: "N", colour: "#4338ca", licensed: true, on_by_default: true, docked: true },
+  { id: "valleybike", name: "ValleyBike", initial: "V", colour: "#166534", licensed: true, on_by_default: true, docked: true },
+  { id: "minuteman", name: "Minuteman Bike Share", initial: "M", colour: "#7c2d12", licensed: true, on_by_default: true, docked: true },
+  { id: "port", name: "Port Bikeshare", initial: "P", colour: "#155e75", licensed: true, on_by_default: true, docked: true },
+  { id: "portland", name: "Portland Bikeshare", initial: "P", colour: "#1e40af", licensed: true, on_by_default: true, docked: true },
+  { id: "cdphp", name: "CDPHP Cycle!", initial: "C", colour: "#b45309", licensed: true, on_by_default: true, docked: true },
+  { id: "ithaca", name: "Ithaca Bikeshare", initial: "I", colour: "#6b21a8", licensed: true, on_by_default: true, docked: true },
+  { id: "reddy", name: "Reddy Bikeshare", initial: "R", colour: "#b91c1c", licensed: true, on_by_default: true, docked: true },
 ];
 
 /** Below it each service is one label. Our choice: under 12 a computer's view is wider than the server's largest for docks. */
@@ -206,6 +221,7 @@ export function parseDocks(value: unknown): DocksAnswer | null {
       classic: count(d.classic),
       ebikes: count(d.ebikes),
       docks: count(d.docks),
+      bikes: count(d.bikes),
       closed: d.closed === true,
     });
   }
@@ -345,13 +361,15 @@ export function mergeOperators(known: readonly OperatorInfo[], told: readonly Op
 
 // --- Words ---------------------------------------------------------------------------------
 
-/** A line each: "5 classic", "2 e-bikes", "3 open docks"; or "Closed", or "Bike and dock counts unknown". */
-export function dockCounts(dock: Pick<DockInfo, "classic" | "ebikes" | "docks" | "closed">): string[] {
+/** A line each: "5 classic", "2 e-bikes", "3 open docks"; "7 bikes" where the kinds are not told apart; or "Closed", or "Bike and dock counts unknown". */
+export function dockCounts(dock: Pick<DockInfo, "classic" | "ebikes" | "docks" | "bikes" | "closed">): string[] {
   if (dock.closed) return [t("Closed")];
-  if (dock.classic === null || dock.ebikes === null || dock.docks === null) return [t("Bike and dock counts unknown")];
-  const classic = t("{n} classic", { n: dock.classic });
-  const ebikes = dock.ebikes === 1 ? t("{n} e-bike", { n: 1 }) : t("{n} e-bikes", { n: dock.ebikes });
+  const unsorted = dock.classic === null || dock.ebikes === null;
+  if (dock.docks === null || (unsorted && typeof dock.bikes !== "number")) return [t("Bike and dock counts unknown")];
   const docks = dock.docks === 1 ? t("{n} open dock", { n: 1 }) : t("{n} open docks", { n: dock.docks });
+  if (unsorted) return [dock.bikes === 1 ? t("{n} bike", { n: 1 }) : t("{n} bikes", { n: dock.bikes! }), docks];
+  const classic = t("{n} classic", { n: dock.classic! });
+  const ebikes = dock.ebikes === 1 ? t("{n} e-bike", { n: 1 }) : t("{n} e-bikes", { n: dock.ebikes! });
   return [classic, ebikes, docks];
 }
 

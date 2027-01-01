@@ -29,7 +29,8 @@ export interface NearbyStation {
   /** Straight line from the point, in metres. */
   distance_m: number;
   bikes: number;
-  ebikes: number;
+  /** Null where the feed does not tell them apart. */
+  ebikes: number | null;
   docks: number;
   /** The riding the station adds, straight-line metres; null (or absent) without the trip's other end. */
   extra_m?: number | null;
@@ -59,10 +60,12 @@ export function stationCounts(station: Pick<NearbyStation, "bikes" | "ebikes" | 
 }
 
 function countsOf({ bikes, ebikes, docks }: Pick<NearbyStation, "bikes" | "ebikes" | "docks">): string[] {
+  const open = docks === 1 ? tEs("{n} open dock", { n: 1 }) : tEs("{n} open docks", { n: docks });
+  if (ebikes === null) return [bikes === 1 ? tEs("{n} bike", { n: 1 }) : tEs("{n} bikes", { n: bikes }), open];
   return [
     tEs("{n} classic", { n: Math.max(0, bikes - ebikes) }),
     ebikes === 1 ? tEs("{n} e-bike", { n: 1 }) : tEs("{n} e-bikes", { n: ebikes }),
-    docks === 1 ? tEs("{n} open dock", { n: 1 }) : tEs("{n} open docks", { n: docks }),
+    open,
   ];
 }
 

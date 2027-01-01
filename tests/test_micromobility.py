@@ -9,6 +9,7 @@ import json
 import re
 from dataclasses import replace
 from datetime import date
+from itertools import combinations
 from pathlib import Path
 
 import pytest
@@ -22,6 +23,7 @@ DOCKS = "/api/bikeshare/docks"
 pytestmark = pytest.mark.usefixtures("every_area")
 # The systems whose docks are the Bureau of Transportation Statistics' list.
 BTS = ["danville", "chestertown", "susquecycle", "hershey", "lancaster", "wyoways", "meadville"]
+BTS_NORTH = ["mover", "newhaven", "minuteman", "port", "portland", "cdphp"]
 VIEW = "-77.06,38.88,-76.99,38.93"  # the sampled stations' part of DC
 
 
@@ -38,8 +40,11 @@ def feeds(monkeypatch, db):
 def test_every_system_is_on_by_default():
     # Lime (internal-only) and Veo (no published data terms) were left out (the owner, 2026-10-15);
     # POGOH is CC BY 4.0 (the owner, 2026-12-19), with Capital Bikeshare's defaults: one switch.
-    ids = ["cabi", "pogoh", "rva", "indego", *BTS]
-    assert [o.id for o in micromobility.OPERATORS] == ids
+    first = ["cabi", "pogoh", "rva", "indego", *BTS]
+    ids = [o.id for o in micromobility.OPERATORS]
+    assert ids[: len(first)] == first
+    live = {"citibike", "wolfride", "bluebikes", "reddy"}
+    assert set(ids[len(first) :]) == {*live, *BTS_NORTH, "ithaca", "valleybike"}
     assert [o.id for o in micromobility.OPERATORS if micromobility.usable(o)] == ids
     assert [o.id for o in micromobility.OPERATORS if o.on_by_default] == ids
     pogoh = micromobility.BY_ID["pogoh"]
@@ -96,8 +101,8 @@ def test_every_licensed_operator_has_its_licence_recorded_in_sources():
     for o in micromobility.OPERATORS:
         if not o.licensed:
             continue
-        # One section for the seven whose docks are all the Bureau's list; it names each.
-        title = o.credit if o.id in BTS else o.name
+        # One section for those whose docks are all the Bureau's list; it names each.
+        title = o.credit if o.id in [*BTS, *BTS_NORTH] else o.name
         section = re.search(rf"^## {re.escape(title)}\n(.*?)(?=^## )", sources, re.S | re.M)
         assert section and o.name in f"{title}{section.group(1)}", f"no section for {o.name}"
         assert "- Licence:" in section.group(1) and f"- Credit: `{o.credit}`" in section.group(1)
@@ -118,8 +123,20 @@ def test_the_front_end_knows_the_same_operators():
 
 
 def test_each_operator_has_an_initial_and_a_colour():
-    initials = [o.initial for o in micromobility.OPERATORS]
-    assert len(set(initials)) == len(initials) and all(len(i) == 1 for i in initials)
+    """A colour of its own each, and, since colour is never the only cue, another initial than any
+    system that can be in one view of docks with it."""
+    operators = micromobility.OPERATORS
+    assert all(len(o.initial) == 1 for o in operators)
+    assert len({o.colour for o in operators}) == len(operators)
+    for a, b in combinations(operators, 2):
+        west, south, east, north = a.area
+        near = (
+            west - micromobility.MAX_SPAN_LON,
+            south - micromobility.MAX_SPAN_LAT,
+            east + micromobility.MAX_SPAN_LON,
+            north + micromobility.MAX_SPAN_LAT,
+        )
+        assert a.initial != b.initial or not micromobility.serves(b, near), (a.id, b.id)
     assert all(re.fullmatch(r"#[0-9a-f]{6}", o.colour) for o in micromobility.OPERATORS)
 
 
@@ -206,6 +223,7 @@ def test_the_endpoint_answers_the_view(client, feeds):
         "classic",
         "ebikes",
         "docks",
+        "bikes",
         "closed",
         "app_links",
     }
@@ -229,6 +247,18 @@ def test_the_endpoint_answers_the_view(client, feeds):
         "lancaster": ("Bike It Lancaster", "L", "#9a3412"),
         "wyoways": ("WYOways", "W", "#3730a3"),
         "meadville": ("Meadville Bikeshare", "M", "#3f6212"),
+        "citibike": ("Citi Bike", "C", "#003b70"),
+        "wolfride": ("Wolf Ride", "W", "#990000"),
+        "mover": ("Project MOVER", "M", "#0e7490"),
+        "bluebikes": ("Bluebikes", "B", "#1d5fa8"),
+        "newhaven": ("Ride New Haven", "N", "#4338ca"),
+        "valleybike": ("ValleyBike", "V", "#166534"),
+        "minuteman": ("Minuteman Bike Share", "M", "#7c2d12"),
+        "port": ("Port Bikeshare", "P", "#155e75"),
+        "portland": ("Portland Bikeshare", "P", "#1e40af"),
+        "cdphp": ("CDPHP Cycle!", "C", "#b45309"),
+        "ithaca": ("Ithaca Bikeshare", "I", "#6b21a8"),
+        "reddy": ("Reddy Bikeshare", "R", "#b91c1c"),
     }
 
 
@@ -333,6 +363,7 @@ def pogoh(monkeypatch):
         discovery_url=operator.discovery_url or "",
         wall=lambda: float(POGOH_NOW),
         allowed=gbfs.hosts_only(operator.hosts),
+        system=operator.system,
     )
     monkeypatch.setitem(micromobility._clients, "pogoh", client)
     return net

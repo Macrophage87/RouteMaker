@@ -6417,7 +6417,7 @@ class NearbyStationOut(Schema):
     percent_full: int = Field(description="Bikes as a percentage of bikes and free docks.")
     distance_m: float = Field(description="Straight line from the point.")
     bikes: int = Field(description="Bikes available, e-bikes included.")
-    ebikes: int
+    ebikes: int | None = Field(description="Null where the feed does not tell them apart.")
     docks: int = Field(description="Free docks.")
     extra_m: float | None = Field(
         default=None,
@@ -6546,6 +6546,9 @@ class DockOut(Schema):
     classic: int | None = Field(description="Classic bikes; null when availability is unknown.")
     ebikes: int | None = Field(description="E-bikes; null when availability is unknown.")
     docks: int | None = Field(description="Empty docks; null when availability is unknown.")
+    bikes: int | None = Field(
+        description="Bikes of both kinds; known where a feed does not tell them apart."
+    )
     closed: bool = Field(description="Out of service, or silent for 30 minutes.")
     app_links: dict[str, str] = Field(
         description="https links into the operator's app, from its feed: android, ios, web."
@@ -6641,8 +6644,8 @@ def bikeshare_docks(request, params: Query[DocksIn], response: HttpResponse):
                 "unknown" if snapshot.status is None else ("stale" if snapshot.stale else "live")
             )
             as_of = snapshot.as_of
-        if (mine or bikes) and operator.credit not in credit:
-            credit.append(operator.credit)
+        if (mine or bikes) and snapshot.system.credit not in credit:
+            credit.append(snapshot.system.credit)
         docks += mine[: micromobility.MAX_DOCKS - len(docks)]
         free += bikes[: micromobility.MAX_FREE_BIKES - len(free)]
     return Status(

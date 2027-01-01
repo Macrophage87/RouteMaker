@@ -1359,6 +1359,92 @@ No credit: nothing from these is used.
   terms of Indego's website bar commercial use of the website. Not legal advice.
 - Records: docs/OPERATIONS.md, "Bikeshare feeds"; deploy/beta/env.beta.template (the egress host).
 
+## Citi Bike
+
+- Credit: `Citi Bike`
+- Dataset: station information and station status, New York City, Jersey City and Hoboken, from the
+  official GBFS 2.3 feed (discovery feed <https://gbfs.citibikenyc.com/gbfs/2.3/gbfs.json>, which lists
+  the feeds on `gbfs.lyft.com`; 2,520 stations, 2027-01-01; v0.56.0). Used as Capital Bikeshare's is,
+  once New York is on the map; asked only for a place there, only the latest reading kept.
+- Publisher: Lyft, which runs Citi Bike. Named in text only: no logo, no wording of affiliation.
+- Licence: the NYCBS Data Use Policy (<https://citibikenyc.com/data-sharing-policy>, read 2026-12-24), the same terms as Capital Bikeshare's
+  above (both are Lyft's): any lawful use in an app, no handing the data on as a stand-alone dataset,
+  no marks, no implied affiliation. Not legal advice.
+- Records: docs/OPERATIONS.md, "Bikeshare feeds"; deploy/beta/env.beta.template (the egress hosts).
+
+## Bluebikes
+
+- Credit: `Bluebikes`
+- Dataset: station information and station status, Boston and its neighbors, from the official GBFS 2.3
+  feed (discovery feed <https://gbfs.bluebikes.com/gbfs/2.3/gbfs.json>, which lists the feeds on
+  `gbfs.lyft.com`; 600 stations, 2027-01-01; v0.56.0). Used as Citi Bike's is, once New England is on
+  the map.
+- Publisher: Lyft, which runs Bluebikes for its towns. Named in text only: no logo, no wording of affiliation.
+- Licence: the Bluebikes Data License Agreement (<https://www.bluebikes.com/data-license-agreement>, read 2026-12-24), the same terms as Capital Bikeshare's
+  above (both are Lyft's): any lawful use in an app, no handing the data on as a stand-alone dataset,
+  no marks, no implied affiliation. Not legal advice.
+- Records: docs/OPERATIONS.md, "Bikeshare feeds"; deploy/beta/env.beta.template (the egress hosts).
+
+## Wolf Ride
+
+- Credit: `Wolf Ride`
+- Dataset: station information, station status and vehicle types, Stony Brook University, Long Island,
+  from its GBFS 2.3 feed (discovery feed
+  <https://stonybrook.publicbikesystem.net/customer/gbfs/v2/gbfs.json>, all its feeds on the same host; 14
+  stations, 2027-01-01; v0.56.0). Used as POGOH's is, once New York is on the map. Classic bikes only
+  (no e-bike in its feed). For "students, faculty, staff and visitors", April 1 to December 15
+  (<https://www.stonybrook.edu/mobility-and-parking/transportation/sustainability/bike-share.html>, read
+  2026-12-24); hidden January to March, and its feed says what is out in December.
+- Publisher: Stony Brook University. Named in text only: no logo, no wording of affiliation.
+- Licence: none stated. The Mobility Database labels the feed CC BY 4.0, its default for one that states
+  none; the owner's rule for an operator with no page on its feed is "We can use the one from the
+  mobility database" (2026-12-19). Not legal advice.
+- Records: docs/OPERATIONS.md, "Bikeshare feeds"; deploy/beta/env.beta.template (the egress host).
+
+## Reddy Bikeshare
+
+- Credit: `Reddy Bikeshare`
+- Dataset: station information, station status and free bikes, Buffalo and Niagara Falls, from its GBFS
+  1.0 feed (discovery feed <https://reddybikeshare.socialbicycles.com/opendata/gbfs.json>; 144 stations,
+  2027-01-01; v0.56.0). Used as Capital Bikeshare's is, once upstate New York is on the map. The feed
+  lists its addresses as http; they are asked only on https. Its clock was 34 minutes slow on 2026-12-24
+  and 2027-01-01, so a station's last report is timed by the feed's own clock (`core.gbfs`, `slow_clock`).
+  On a winter pause, back in "early Spring" (its site, 2026-12-24; March 17 in 2026): hidden December to
+  February, our default.
+- Publisher: Shared Mobility Inc. Named in text only: no logo, no wording of affiliation.
+- Licence: none stated; as for Wolf Ride, the Mobility Database's CC BY 4.0 label by the owner's rule
+  (2026-12-19). Not legal advice.
+- Records: docs/OPERATIONS.md, "Bikeshare feeds"; deploy/beta/env.beta.template (the egress host).
+
+## Ithaca Bikeshare
+
+- Credit: `Ithaca Bikeshare`
+- Dataset: the middles of its 224 hubs, from the map on its own site (<https://ithacabikeshare.org/>,
+  "Last updated Nov 3, 2026", read 2026-12-24; v0.56.0), committed as `src/core/geodata/docks-ithaca.json`
+  by `scripts/build_bikeshare_docks.py --points`. The site names no hub, so each is named by its streets,
+  from the Census Bureau's TIGERweb (public domain). Counts are unknown until the operator gives us a key
+  (the owner, 2026-12-31: "put the dock locations on as a fallback until they do"). All e-bikes, which may end
+  outside a hub for a fee the page gives. No winter closure found.
+- Publisher: the Center for Community Transportation. Named in text only: no logo, no wording of affiliation.
+- Licence: none stated, and no term against this found on its site; only the places are used. Not legal
+  advice.
+- Records: docs/OPERATIONS.md, "Bikeshare feeds".
+
+## ValleyBike
+
+- Credit: `ValleyBike`
+- Dataset: 69 stations from Springfield to Northampton and Amherst, MA (v0.56.0), committed as
+  `src/core/geodata/docks-valleybike.json` the same way: 66 places from its own site
+  (<https://valleybike.org/>, read 2026-12-24), most named by MassDOT's 2022 station list, and 3 in
+  Westfield from OpenStreetMap (ODbL). Counts unknown, as for Ithaca. All e-bikes.
+- **Check that it still runs before New England goes on the map.** On 2027-01-01 its site's address led
+  to an empty parked page, though its app was updated on December 11, 2026 and no news of an end was
+  found. Hidden December to March, our default: earlier operators put it away for some winters.
+- Publisher: the City of Northampton, for its towns; run by Drop Mobility. Named in text only: no logo,
+  no wording of affiliation.
+- Licence: none stated, by it or on MassDOT's list; only the places and names are used. Not legal advice.
+- Records: docs/OPERATIONS.md, "Bikeshare feeds".
+
 ## Apps at the dock
 
 The button at a bikeshare's dock opens the operator's app (`frontend/src/lib/bikeshareApps.ts`, v0.53.1).
@@ -1380,10 +1466,20 @@ Our Android app opens the installed app by its package name instead (v0.54.0), e
   Android app (`com.movatic.userapp`), and it leads to the app store on a phone without the app.
 - Meadville Bikeshare: Koloni, from <https://www.catabus.org/bike-share>.
 
+Added in v0.56.0, each store page read 2027-01-01, none yet opened on a phone:
+
+- Citi Bike and Bluebikes: the links their feeds give at every station, as Capital Bikeshare's.
+- Wolf Ride: PBSC, from the university's page (above).
+- CDPHP Cycle!, Ride New Haven and Ithaca Bikeshare: their own apps, from <https://www.cdphpcycle.org/>,
+  <https://ridenewhaven.com/> and <https://ithacabikeshare.org/>.
+- Project MOVER and ValleyBike: their own apps, by the same maker (Drop Mobility).
+- Minuteman, Port and Portland: Movatic, as the other systems Tandem Mobility runs.
+- Reddy Bikeshare: Social Bicycles, whose site and feed it uses.
+
 ## Bureau of Transportation Statistics
 
 - Credit: `Bureau of Transportation Statistics`
-- Dataset: where the docks of seven public bikeshares with no open live feed are, from "Bikeshare
+- Dataset: where the docks of thirteen public bikeshares with no open live feed are, from "Bikeshare
   Docked Stations" (<https://data.bts.gov/d/7m5x-ubud>, the 2026 rows, as of 2026-08; v0.53.0;
   Stephen, 2026-12-27: "Generally, add every transit system and bikeshare with the map"). Committed
   as `src/core/geodata/docks-<id>.json` by `scripts/build_bikeshare_docks.py --bts`. Bikes and free
@@ -1398,6 +1494,15 @@ Our Android app opens the installed app by its package name instead (v0.54.0), e
   | Bike It Lancaster, PA | 18 | Warehouse (likely storage) | None found |
   | WYOways, Wyomissing, PA | 4 | | December to March: "closed for the Season" on its page, read 2026-12-24, with no dates |
   | Meadville Bikeshare, PA | 8 | Oil Heritage, Clarion, Buhl Park, Conneaut Lake and Lake Wilhelm: one dock each, too far off to ride between | December to March: April to November in a Shared-Use Mobility Center case study (2022, revised 2025) |
+  | Project MOVER, Westchester, NY | 54 | | January to March: paused December 19, 2025, back April 2026 (Yonkers Times, 2026-05-05) |
+  | Ride New Haven, CT | 43 | | None found |
+  | Minuteman Bike Share, Acton and Concord, MA | 4 | | December to March: April 1 to November 30 (Acton's page, read 2026-12-24) |
+  | Port Bikeshare, Newburyport, MA | 5 | | December to March: "returns this spring" (April 2026), with no dates |
+  | Portland Bikeshare, ME | 40 | | December to March: out "seven months out of the year" (Bicycle Coalition of Maine, April 2025) |
+  | CDPHP Cycle!, Albany to Lake George, NY | 179 | | December to March: opened April 1, 2026, put away November 23, 2025 (CDTA) |
+
+  The last six are from v0.56.0, shown once their areas are on the map. Three of Minuteman's seven
+  stations are not in the list: South Acton, Maynard and Lincoln.
 
   A closed system is not on the map, in the ride types or in routes; a trip from its area is told it is
   closed for the season, with no dates.
@@ -1406,7 +1511,10 @@ Our Android app opens the installed app by its package name instead (v0.54.0), e
   where its page does not say, both are accepted:
   - Chestertown: classic only, "10 pedal bikes" (<https://www.tandem-mobility.com/bikeshare-town-of-chestertown>).
   - Lancaster: both, with a rate for each (<https://www.tandem-mobility.com/bike-it-lancaster>).
-  - Not said: Danville, SusqueCycle, Hershey and WYOways (`danville`, `susquecycle`, `hershey-bikes` and
+  - Project MOVER and Ride New Haven: e-bikes only; Minuteman: classic only (4 and an adaptive one a station).
+  - CDPHP Cycle!: both. Its page lets an e-bike end outside a rack for a fee (<https://www.cdphpcycle.org/>,
+    read 2027-01-01).
+  - Not said: Port, Portland, Danville, SusqueCycle, Hershey and WYOways (`danville`, `susquecycle`, `hershey-bikes` and
     `wyoways` on the same site), and Meadville (<https://www.catabus.org/bike-share>).
 
   Eight of Lancaster's docks are
@@ -1433,6 +1541,13 @@ terms allow it. Left out:
   Lynnewood Gardens, PA.
 - Gone, or never opened, as far as we found: Towson, MD; West Virginia Wesleyan, WV; York, PA (closed 2020).
 - Southwest Florida (Sarasota to Naples and Shark Valley): no docked system found.
+
+For New York, North Jersey, northern Pennsylvania and New England (2026-12-24 to 2027-01-01):
+
+- No places found: Rideable Nashua, NH (its hubs are only in its app; season over).
+- Not shown to be running: JOCO, New York; Woodbridge and Mercer County, NJ; Canandaigua, NY.
+- Private, for members of a school, or brought back to where it was taken: Duke Farms, NJ; Binghamton
+  University, NY; Metro Mobility and CargoB, Boston; libraries' and colleges' own.
 
 ## Other bikeshare and e-bike operators (left out)
 
