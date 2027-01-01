@@ -26,6 +26,14 @@ export function planStepSaid(step: PlanStep | null): string {
   return t("Step {n} of {count}: {step}", { n: ORDER.indexOf(step) + 1, count: ORDER.length, step: words(step) });
 }
 
+export type PlanStepState = "done" | "now" | "later";
+
+/** Every step in order, each done, under way or still to come; all to come where the server has not said. */
+export function planSteps(step: PlanStep | null): { words: string; state: PlanStepState }[] {
+  const now = step === null ? -1 : ORDER.indexOf(step);
+  return ORDER.map((one, i) => ({ words: words(one), state: i < now ? "done" : i === now ? "now" : "later" }));
+}
+
 /** The share of the steps behind the plan, for the bar; undefined where the step is not known. */
 export function stepsDone(step: PlanStep | null): number | undefined {
   return step === null ? undefined : ORDER.indexOf(step) / ORDER.length;

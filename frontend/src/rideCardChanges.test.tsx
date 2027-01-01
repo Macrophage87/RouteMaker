@@ -22,10 +22,10 @@ test("before a route, and on a computer, nothing folds", async () => {
   assert.equal(page.get("heading", "Points").tagName, "H2");
 });
 
-test("the planning line reads as English for a ride type that starts with a vowel", async () => {
+test("Go's planning line reads as English for a ride type that starts with a vowel", async () => {
   let release = () => {};
   const held = new Promise<void>((resolve) => (release = resolve));
-  const page = await openApp({ mode: "plan", hash: TWO, answer: async (path, body: any) => (path === "/api/route" ? (await held, plannedRoute(body.points)) : null) });
+  const page = await openApp({ mode: "go", hash: TWO, answer: async (path, body: any) => (path === "/api/route" ? (await held, plannedRoute(body.points)) : null) });
   await page.until(() => page.text().includes("Planning an Everyday route"));
   release();
 });
