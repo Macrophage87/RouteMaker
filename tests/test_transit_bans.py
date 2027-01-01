@@ -1,9 +1,8 @@
 """Bans on bikes by day, hour and direction (core.transit_bans, systems.json `bike.bans`), and the
 trip that parks the bike where one stands in the way (core.transit `_parked`).
 
-tests/data/transit_bans.json has six agencies' own rules, with their pages; none is in
-systems.json yet. SEPTA's and NJ TRANSIT's are read from systems.json. Each is judged on a line
-of a few stations whose times are arithmetic.
+The agencies' own rules are read from systems.json. Each is judged on a line of
+a few stations whose times are arithmetic.
 The plans run on test_transit.py's fixture.
 """
 
@@ -38,10 +37,9 @@ from core import gbfs, transit, transit_bans
 
 router, segments = API_FIXTURES
 REPO = Path(__file__).resolve().parents[1]
-RULES = json.loads((Path(__file__).parent / "data" / "transit_bans.json").read_text())
 _SYSTEMS = json.loads((REPO / "src/core/transitdata/systems.json").read_text())["systems"]
-RULES |= {s["id"]: s["bike"] for s in _SYSTEMS if "bans" in s["bike"]}
-AGENCIES = [key for key in RULES if key != "about"]
+RULES = {s["id"]: s["bike"] for s in _SYSTEMS if "bans" in s["bike"]}
+AGENCIES = list(RULES)
 # A Wednesday, a Saturday and a Sunday with nothing special about them.
 WEDNESDAY, SATURDAY, SUNDAY = date(2027, 1, 13), date(2027, 1, 16), date(2027, 1, 17)
 
@@ -173,13 +171,14 @@ def test_the_l_and_path_bar_both_ways_for_any_part_of_the_ride() -> None:
         ("path", SATURDAY, ("8:00", "8:25"), False),
         # PATH's page gives no holiday exception.
         ("path", date(2027, 5, 31), ("8:00", "8:25"), True),
-        ("mbta-red-orange", WEDNESDAY, ("9:45", "10:05"), True),
-        ("mbta-red-orange", WEDNESDAY, ("10:00", "10:20"), False),
+        ("mbta-subway", WEDNESDAY, ("9:45", "10:05"), True),
+        ("mbta-subway", WEDNESDAY, ("10:00", "10:20"), False),
     ):
         there = dict(zip("AB", times, strict=True))
         back = dict(zip("BA", times, strict=True))
-        assert barred(agency, day, there, "A", "B") is said, (agency, day, times)
-        assert barred(agency, day, back, "B", "A") is said, (agency, day, times)
+        line = "Red Line"  # the MBTA's rule is by line; the others' are not
+        assert barred(agency, day, there, "A", "B", line) is said, (agency, day, times)
+        assert barred(agency, day, back, "B", "A", line) is said, (agency, day, times)
 
 
 @pytest.mark.parametrize(
@@ -187,19 +186,21 @@ def test_the_l_and_path_bar_both_ways_for_any_part_of_the_ride() -> None:
     [
         ("lirr", "Penn Station", ("6:00", "9:59"), ("15:00", "19:59")),
         ("metro-north", "Grand Central", ("6:00", "9:59"), ("16:00", "19:59")),
-        ("mta-staten-island-railway", "St George", ("6:00", "8:59"), ("16:00", "18:59")),
-        ("mbta-blue", "Government Center", ("7:00", "8:59"), ("16:00", "17:59")),
+        ("staten-island-railway", "St George", ("6:00", "8:59"), ("16:00", "18:59")),
+        ("mbta-subway", "Government Center", ("7:00", "8:59"), ("16:00", "17:59")),
         ("njt-rail", "NEW YORK PENN STATION", ("6:00", "9:59"), ("16:00", "18:59")),
     ],
 )
 def test_the_lines_into_a_center_are_barred_in_by_morning_and_out_by_evening(
     agency, center, inbound, outbound
 ) -> None:
+    line = "Blue Line"  # the MBTA's rule is by line; the others' are not
+
     def into(time):
-        return barred(agency, WEDNESDAY, {"Far": "5:00", center: time}, "Far", center)
+        return barred(agency, WEDNESDAY, {"Far": "5:00", center: time}, "Far", center, line)
 
     def out_of(time):
-        return barred(agency, WEDNESDAY, {center: time, "Far": "23:00"}, center, "Far")
+        return barred(agency, WEDNESDAY, {center: time, "Far": "23:00"}, center, "Far", line)
 
     def after(time):
         return f"{int(time[:-3]) + 1}:00"
@@ -207,7 +208,7 @@ def test_the_lines_into_a_center_are_barred_in_by_morning_and_out_by_evening(
     assert all(into(time) for time in inbound) and all(out_of(time) for time in outbound)
     assert not into("5:59") and not into(after(inbound[1])) and not out_of(after(outbound[1]))
     assert not any(out_of(time) for time in inbound) and not any(into(time) for time in outbound)
-    assert not barred(agency, SUNDAY, {"Far": "7:00", center: "8:00"}, "Far", center)
+    assert not barred(agency, SUNDAY, {"Far": "7:00", center: "8:00"}, "Far", center, line)
 
 
 def test_njts_newark_riders_are_barred_to_new_york_as_everyone_further_out_is() -> None:
@@ -253,6 +254,38 @@ def test_a_holiday_bars_all_day_only_where_the_agency_says(agency, day, noon) ->
     assert barred(agency, day, {"Far": "12:10", "Farther": "12:30"}, "Far", "Farther") is noon
 
 
+def test_lirrs_trains_from_jamaica_and_its_summer_montauk_trains() -> None:
+    def out(day, center, time, route):
+        return barred("lirr", day, {center: time, "Far": "23:00"}, center, "Far", route)
+
+    def into(day, center, time):
+        train = {"Far": "5:00", center: time}
+        return barred("lirr", day, train, "Far", center, "Montauk Branch")
+
+    # A few diesels start and end at Jamaica, which is in New York City too.
+    assert out(WEDNESDAY, "Jamaica", "18:31", "Montauk Branch")
+    assert into(WEDNESDAY, "Jamaica", "8:00") and not into(WEDNESDAY, "Jamaica", "18:31")
+    summer, spring = (date(2027, 7, 9), date(2027, 7, 11)), (date(2027, 5, 21), date(2027, 5, 23))
+    for center in ("Penn Station", "Jamaica"):
+        assert out(summer[0], center, "10:30", "Montauk Branch")
+        assert not out(summer[0], center, "10:30", "Babylon Branch")
+        assert not out(spring[0], center, "10:30", "Montauk Branch")
+        assert into(summer[1], center, "16:30") and not into(spring[1], center, "16:30")
+    # The last Sunday of it, in a summer of 14 weeks and in one of 15.
+    assert into(date(2027, 9, 5), "Jamaica", "17:00") and into(date(2026, 9, 6), "Jamaica", "17:00")
+    # A holiday that runs the weekend's trains takes the weekend's rule.
+    assert not out(date(2027, 2, 15), "Penn Station", "17:00", "Babylon Branch")
+
+
+def test_mid_line_riders_are_barred_too_on_the_railway_and_the_blue_line() -> None:
+    island = {"Tottenville": "7:00", "New Dorp": "7:25", "St George": "7:42"}
+    assert barred("staten-island-railway", WEDNESDAY, island, "Tottenville", "New Dorp")
+    blue = {"Wonderland": "7:30", "Airport": "7:42", "Bowdoin": "7:53"}
+    assert barred("mbta-subway", WEDNESDAY, blue, "Wonderland", "Airport", "Blue Line")
+    back = dict(zip(("Bowdoin", "Airport", "Wonderland"), blue.values(), strict=True))
+    assert not barred("mbta-subway", WEDNESDAY, back, "Airport", "Wonderland", "Blue Line")
+
+
 def test_metro_norths_part_days_are_by_the_hour_and_the_way() -> None:
     center = "Grand Central"
 
@@ -262,8 +295,12 @@ def test_metro_norths_part_days_are_by_the_hour_and_the_way() -> None:
     before_labor_day, after_thanksgiving = date(2027, 9, 3), date(2027, 11, 26)
     assert not out(before_labor_day, "11:55") and out(before_labor_day, "12:00")
     assert out(before_labor_day, "20:25") and not out(before_labor_day, "20:30")
-    assert barred("metro-north", after_thanksgiving, {"A": "5:40", "B": "6:00"}, "A", "B")
-    assert not barred("metro-north", after_thanksgiving, {"A": "12:05", "B": "12:30"}, "A", "B")
+    # "Arriving or departing Grand Central": a branch's own shuttle still takes bikes.
+    for barred_then, time in ((True, "5:40"), (False, "12:05"), (True, "15:00")):
+        train = {"Far": "5:00", center: time}
+        assert barred("metro-north", after_thanksgiving, train, "Far", center) is barred_then
+        assert out(after_thanksgiving, time) is barred_then
+    assert not barred("metro-north", after_thanksgiving, {"A": "5:40", "B": "6:00"}, "A", "B")
 
 
 def test_a_whole_day_ban_holds_past_midnight_on_either_date() -> None:

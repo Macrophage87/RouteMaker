@@ -23,6 +23,7 @@ def built(line=LINE, **tags):
 
 def test_a_crossing_is_kept_with_its_name_and_the_zoom_its_length_shows_from() -> None:
     [found] = built(name="Tangier Ferry", bicycle="yes")
+    del found["properties"]["cross"]
     assert found["properties"] == {"zoom": 7, "name": "Tangier Ferry"}
     assert found["geometry"]["coordinates"] == [[-76.3, 37.8], [-76.0, 37.8]]
     assert built([(-76.05, 37.8), (-76.0, 37.8)])[0]["properties"] == {"zoom": 9}
@@ -59,3 +60,80 @@ def test_an_overpass_answer_cut_short_is_refused(tmp_path) -> None:
     answer.write_text(json.dumps({"remark": "runtime error: timed out", "elements": []}))
     with pytest.raises(ValueError, match="not whole"):
         bf.from_overpass([answer])
+
+
+def test_a_ferry_has_what_its_card_says() -> None:
+    [found] = built(
+        name="Bay Ferry (Seasonal)",
+        operator="Bay Boats",
+        website="bayboats.com",
+        **{"from": "North Dock", "to": "South Dock"},
+    )
+    assert found["properties"] == {
+        "zoom": 7,
+        "name": "Bay Ferry (Seasonal)",
+        "by": "Bay Boats",
+        "web": "https://bayboats.com",
+        "ends": ["North Dock", "South Dock"],
+        "seasonal": True,
+    }
+    [named] = built(name="North Dock - South Dock", **{"from": "North Dock", "to": "South Dock"})
+    assert "ends" not in named["properties"], "its name says them"
+
+
+def test_the_potomac_water_taxis_old_company_and_site_are_put_right() -> None:
+    [found] = built(operator="Potomac Riverboat Company", website="https://gone.example.com")
+    said = found["properties"]
+    assert said["by"] == "Potomac Water Taxi"
+    assert said["web"].startswith("https://citycruises.com/")
+    assert said["seasonal"] is True
+
+
+@pytest.mark.parametrize(
+    ("tags", "rides"),
+    [
+        ({"bicycle": "yes"}, True),
+        ({"bicycle": "dismount"}, True),
+        ({"bicycle": "no", "motor_vehicle": "yes"}, False),
+        ({}, False),
+        ({"motor_vehicle": "no"}, False),
+        ({"motor_vehicle": "yes"}, True),
+        ({"ferry": "secondary"}, True),
+    ],
+)
+def test_a_crossing_is_offered_only_where_routes_take_the_ferry(tags, rides) -> None:
+    assert ("cross" in built(**tags)[0]["properties"]) is rides
+
+
+def test_a_ferry_mapped_in_pieces_is_one_crossing() -> None:
+    tags = {"route": "ferry", "name": "River Ferry", "bicycle": "yes"}
+    lanes = [[(-76.3, 37.8), (-76.3, 37.801)], [(-76.3, 37.801), (-76.3, 37.83)]]
+    found = bf.build({i: (tags, line) for i, line in enumerate(lanes)}, BOX)["features"]
+    for piece in found:
+        a, on, b = piece["properties"]["cross"]
+        assert sorted([a, b]) == [[-76.3, 37.8], [-76.3, 37.83]]
+        assert 37.801 < on[1] < 37.83
+
+
+def test_a_lane_by_the_dock_is_its_ferrys() -> None:
+    name = {"route": "ferry", "name": "Bay Ferry"}
+    ways = {
+        1: ({**name, "bicycle": "yes", "operator": "Bay Boats"}, [(-76.3, 37.8), (-76.2, 37.8)]),
+        2: (name, [(-76.3, 37.802), (-76.298, 37.803)]),
+        3: ({**name, "operator": "Others"}, [(-76.3, 37.802), (-76.298, 37.803)]),
+    }
+    whole, lane, other = (f["properties"] for f in bf.build(ways, BOX)["features"])
+    assert lane["by"] == "Bay Boats"
+    assert lane["cross"] == whole["cross"]
+    assert other["by"] == "Others"
+    assert "cross" not in other
+
+
+def test_the_crossings_own_point_is_clear_of_a_ferry_beside_it() -> None:
+    tags = {"route": "ferry", "bicycle": "yes"}
+    ways = {
+        1: ({**tags, "name": "A"}, [(-76.3, 37.8), (-76.2, 37.8), (-76.1, 37.85)]),
+        2: ({**tags, "name": "B"}, [(-76.3, 37.8), (-76.2, 37.8), (-76.1, 37.75)]),
+    }
+    for piece in bf.build(ways, BOX)["features"]:
+        assert piece["properties"]["cross"][1][0] > -76.2

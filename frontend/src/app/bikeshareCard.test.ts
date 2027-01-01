@@ -30,6 +30,8 @@ test("a bikeshare's card: its name, its counts, its app's store page and its doc
   assert.equal(seen, 1);
   device = IPHONE;
   assert.equal(cardOf("cabi", "Capital Bikeshare").querySelector("a")!.href, "https://apps.apple.com/us/app/capital-bikeshare/id1233403073");
+  assert.equal(cardOf("citibike", "Citi Bike").querySelector("a")!.href, "https://apps.apple.com/us/app/citi-bike/id641194843");
+  assert.equal(cardOf("bluebikes", "Bluebikes").querySelector("a")!.href, "https://apps.apple.com/us/app/bluebikes/id1250203009");
   device = COMPUTER;
   assert.equal(cardOf("cabi", "Capital Bikeshare").querySelector("a")!.href, "https://capitalbikeshare.com/how-it-works");
 });

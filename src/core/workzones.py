@@ -47,7 +47,7 @@ from datetime import UTC, datetime
 from functools import lru_cache, reduce
 from pathlib import Path
 
-from routemaker import coverage
+from routemaker import coverage, lang
 from routemaker import workzones as rules
 from routemaker.lang import t
 
@@ -1439,7 +1439,7 @@ def unchecked_text(status: dict[str, str]) -> str | None:
     never routed round and give no warning or cue (owner), so their feed being down
     changes nothing on the route."""
     names = [
-        NAMES.get(s, s)
+        lang.es(NAMES.get(s, s))
         for s, v in sorted(status.items())
         if v == UNAVAILABLE and s not in rules.POSSIBLE_SOURCES
     ]
@@ -1573,7 +1573,9 @@ def closure_row(
     a = zone.line[(len(zone.line) - 1) // 2]
     b = zone.line[len(zone.line) // 2]
     middle = zone.line[0] if zone.approximate else ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
-    return {
+    possible = effect == rules.POSSIBLE
+    title, title_lang = (_possible_title(zone), None) if possible else _shown_title(zone)
+    row = {
         "id": zone.zone_id,
         "source": zone.source,
         "source_name": rules.source_text(zone, now),
@@ -1581,9 +1583,9 @@ def closure_row(
         "kind": zone.kind,
         "severity": "amber" if zone.kind == rules.LANE else "red",
         "winter": zone.winter,
-        "title": _possible_title(zone) if effect == rules.POSSIBLE else zone.title or _title(zone),
+        "title": title,
         "road": zone.road,
-        "when_text": rules.when_text(zone, now, future, possible=effect == rules.POSSIBLE),
+        "when_text": rules.when_text(zone, now, future, possible=possible),
         "start": None if zone.start is None else zone.start.isoformat(),
         "end": None if zone.end is None else zone.end.isoformat(),
         "effect": effect,
@@ -1596,6 +1598,9 @@ def closure_row(
         "point": [round(middle[0], 6), round(middle[1], 6)],
         "line": [] if zone.approximate else [[round(p[0], 6), round(p[1], 6)] for p in zone.line],
     }
+    if title_lang:
+        row["title_lang"] = title_lang
+    return row
 
 
 # --- Closures on the map with no route (v0.12.0) -----------------------------------
@@ -1665,17 +1670,26 @@ def _meets_box(a, b, box) -> bool:
     return True
 
 
-def area_rows(box, permits: bool = False, now: datetime | None = None) -> list[dict]:
+def area_rows(
+    box, permits: bool = False, now: datetime | None = None, soon: bool = False
+) -> list[dict]:
     """The closures in force now with any part of their line in `box`, as the map and its card
-    show them (`closure_row`, effect "none", with words for the map instead of a route's)."""
+    show them (`closure_row`, effect "none", with words for the map instead of a route's). `soon`:
+    also those that start later today or tomorrow (`rules.soon`), not permits or construction."""
     now = now or _now()
     west, south, east, north = box
     cx, cy = (west + east) / 2, (south + north) / 2
     rows = []
     for zone in snapshot().zones:
-        if zone.kind not in AREA_KINDS or not rules.active(zone, now) or len(zone.line) < 2:
+        if zone.kind not in AREA_KINDS or len(zone.line) < 2:
             continue
         possible = rules.possible(zone)
+        starts = None
+        if not rules.active(zone, now):
+            if soon and not possible and zone.kind != rules.PENALTY:
+                starts = rules.soon(zone, now)
+            if starts is None:
+                continue
         if possible and (not permits or zone.kind == rules.PENALTY):
             continue
         lons = [lon for lon, _lat in zone.line]
@@ -1689,12 +1703,16 @@ def area_rows(box, permits: bool = False, now: datetime | None = None) -> list[d
         if zone.kind == rules.PENALTY:
             row["severity"] = "amber"
         row["can_bypass"] = False
-        if not possible:
-            row["effect_text"] = AREA_EFFECT_TEXT[zone.kind]
+        if starts:
+            row["soon"] = starts
+            row["effect_text"] = lang.es("Open until then.")
+        elif not possible:
+            row["effect_text"] = lang.es(AREA_EFFECT_TEXT[zone.kind])
         rows.append(row)
     rows.sort(
         key=lambda r: (
             r["effect"] == rules.POSSIBLE,
+            "soon" in r,
             r["winter"],  # last of those in force, as the map hides them zoomed out
             r["severity"] != "red",
             (r["point"][0] - cx) ** 2 + (r["point"][1] - cy) ** 2,
@@ -1707,19 +1725,36 @@ def area_rows(box, permits: bool = False, now: datetime | None = None) -> list[d
 def _possible_title(zone: rules.Zone) -> str:
     """A permit's title (v0.9.1): what it may close, never "closed"; the stored title says
     "road closed", so it is not used."""
-    road = zone.road or "Road"
-    return f"{road}: bike lane may be blocked" if zone.kind == rules.LANE else f"{road}: may close"
+    road = zone.road or lang.es("Road")
+    if zone.kind == rules.LANE:
+        return lang.es("{road}: bike lane may be blocked", road=road)
+    return lang.es("{road}: may close", road=road)
 
 
 def _title(zone: rules.Zone) -> str:
-    road = zone.road or "Road"
+    road = zone.road or lang.es("Road")
     if zone.kind == rules.LANE:
-        return f"{road}: bike lane blocked"
+        return lang.es("{road}: bike lane blocked", road=road)
     if zone.kind == rules.UNKNOWN:
-        return f"{road}: every lane closed"
+        return lang.es("{road}: every lane closed", road=road)
     if zone.kind == rules.PENALTY:
-        return f"{road}: construction"
-    return f"{road}: closed"
+        return lang.es("{road}: construction", road=road)
+    return lang.es("{road}: closed", road=road)
+
+
+def _shown_title(zone: rules.Zone) -> tuple[str, str | None]:
+    """The zone's own title, else `_title`, and "en" where a Spanish card holds the agency's
+    English. A stored title that only says closed is ours, so it is worded."""
+    title = zone.title
+    if not title:
+        return _title(zone), None
+    if not lang.spanish():
+        return title, None
+    if title == "Closed":
+        return lang.es("Closed"), None
+    if title.endswith(": closed"):
+        return lang.es("{road}: closed", road=title.removesuffix(": closed")), None
+    return title, "en"
 
 
 def notice_row(notice, now: datetime | None, future: bool) -> dict:
@@ -1891,7 +1926,7 @@ def with_work_zones(body: dict, plan: rules.PlanZones | None, now: datetime | No
         ],
         "routed_round": len(plan.excluded) - len(missed) + len(plan.avoided),
         "status": status,
-        "stale": [NAMES.get(s, s) for s in stale],
+        "stale": [lang.es(NAMES.get(s, s)) for s in stale],
         "unchecked": unchecked,
         "sources": [rules.SOURCES[s] for s in sorted(status) if s in rules.SOURCES],
         "disclaimer": t(rules.DISCLAIMER),
@@ -1981,18 +2016,18 @@ def warn_blocked(body: dict, passages) -> dict:
 def _until_words(zone: rules.Zone, future: bool = False) -> str:
     if zone.end is None:
         if zone.source == "reviewer":
-            return "until a reviewer ends it"
+            return lang.es("until a reviewer ends it")
         if future:
-            return "no end date given, so it may still apply on your ride day"
-        return "no end date given"
-    from routemaker import ridetime
-
+            return lang.es("no end date given, so it may still apply on your ride day")
+        return lang.es("no end date given")
     last = rules.last_day(zone.source, zone.end)
-    local = (last or zone.end).astimezone(ridetime.ZONE)
-    word = "through" if last is not None else "until"
-    if last is not None and zone.open_ended:
-        word = "at least through"
-    return f"{word} {local.strftime('%b')} {local.day}, {local.year}"
+    # Always with its year: `now` is any other year.
+    date = rules.date_text(last or zone.end, datetime(1970, 1, 2, tzinfo=UTC))
+    if last is None:
+        return lang.es("until {date}", date=date)
+    if zone.open_ended:
+        return lang.es("at least through {date}", date=date)
+    return lang.es("through {date}", date=date)
 
 
 def _mi_km(metres: float) -> str:
@@ -2043,7 +2078,8 @@ def closures_on(
     for p in passages:
         zone = p.zone
         uncertain = future and not zone.firm_end and zone.kind == rules.CLOSED
-        road = zone.road or "A road with no name in the feed"
+        road = zone.road or lang.es("A road with no name in the feed")
+        title, title_lang = _shown_title(zone)
         row = {
             "id": zone.zone_id,
             "kind": zone.kind,
@@ -2052,12 +2088,15 @@ def closures_on(
             "to_m": round(p.to_m),
             "end": None if zone.end is None else zone.end.isoformat(),
             "source": rules.source_name(zone),
-            "text": (
-                f"{road}, from {_mi_km(p.from_m)} to {_mi_km(p.to_m)} along the route,"
-                f" {_until_words(zone, future)}."
+            "text": lang.es(
+                "{road}, from {start} to {end} along the route, {until}.",
+                road=road,
+                start=_mi_km(p.from_m),
+                end=_mi_km(p.to_m),
+                until=_until_words(zone, future),
             ),
             "may_still_apply": uncertain,
-            "title": zone.title or _title(zone),
+            "title": title,
             "source_key": zone.source,
             "open_ended": zone.open_ended,
             "source_name": rules.source_text(zone, now),
@@ -2065,6 +2104,8 @@ def closures_on(
             "when_text": rules.when_text(zone, now, future),
             "line": [[round(c[0], 6), round(c[1], 6)] for c in zone.line],
         }
+        if title_lang:
+            row["title_lang"] = title_lang
         if zone.kind == rules.LANE:
             lanes.append(row)
         elif zone.zone_id in skip:

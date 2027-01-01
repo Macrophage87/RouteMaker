@@ -22,7 +22,7 @@
  */
 import { Fragment, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type MouseEvent } from "react";
 import { DiscordLogo } from "./DiscordLogo.tsx";
-import { signInLabel } from "./lib/signIn.ts";
+import { signInHref, signInLabel } from "./lib/signIn.ts";
 import { signInHasChoice } from "./lib/stressEditor.ts";
 import { Icon } from "./Icon.tsx";
 import { LoadRouteGpx } from "./LoadRouteGpx.tsx";
@@ -70,7 +70,7 @@ import type { PresetId } from "./lib/presets.ts";
 import { SAVED_SAID, SAVE_FAILED, SAVE_SHORT, changeRoute, listRoutes, readRoute, tagsInUse, type SavedRoute, type SavedSummary } from "./lib/savedRoutes.ts";
 import { DRAFT_DELETE, DRAFT_UNREACHABLE, deleteDraft, draftDeleteLabel, draftDeletedSaid, draftSaveLabel, listDrafts, saveDraft, type DraftSummary } from "./lib/drafts.ts";
 import { readShared, type SharedRoute } from "./lib/sharedRoutes.ts";
-import { t } from "./lib/i18n.ts";
+import { t, tEs } from "./lib/i18n.ts";
 import { RouteSketch } from "./RouteSketch.tsx";
 
 /** How long Undo stays after Archive. */
@@ -492,7 +492,7 @@ export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, inGo 
       return;
     }
     if (row.kind === "draft") {
-      setSaid(`Opening ${row.name}…`);
+      setSaid(tEs("Opening {name}…", { name: row.name }));
       void readShared(window.location.origin, row.id).then((route) => {
         if (mine !== latestPick.current) return;
         if (route && route !== "gone" && route !== "revoked") onOpenDraft(route);
@@ -501,7 +501,7 @@ export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, inGo 
       });
       return;
     }
-    setSaid(`Opening ${row.name}…`);
+    setSaid(tEs("Opening {name}…", { name: row.name }));
     void readRoute(window.location.origin, row.id).then((route) => {
       if (mine !== latestPick.current) return;
       if (route) onOpenSaved(route);
@@ -730,7 +730,7 @@ export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, inGo 
             </div>
             {!archivedView && !signedIn && signIn && (
               <>
-                <a className="button save-route-sign-in load-route-sign-in" href="/auth/login" onClick={signIn}>
+                <a className="button save-route-sign-in load-route-sign-in" href={signInHref("/auth/login")} onClick={signIn}>
                   {!signInHasChoice() && <DiscordLogo />}
                   {signInLabel()}
                 </a>

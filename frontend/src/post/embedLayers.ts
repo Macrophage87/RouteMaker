@@ -6,6 +6,7 @@
  */
 import * as maplibregl from "maplibre-gl";
 import type { EmbedLayer } from "../lib/embedCode.ts";
+import { tEs } from "../lib/i18n.ts";
 import { type OverlayMap, type RouteSectionsMap, addStressOverlay, routeLineData, setRouteSections } from "../lib/mapGlue.ts";
 import { type MtbAreaMap, syncMtbAreas } from "../lib/mtbAreas.ts";
 import { routeClasses } from "../lib/routeColours.ts";
@@ -38,8 +39,8 @@ export function drawLook(map: maplibregl.Map, data: EmbedData, layers: readonly 
 export function stressKey(doc: Document): HTMLElement {
   const key = doc.createElement("p");
   key.className = "key";
-  key.append("Traffic stress:");
-  const words: Partial<Record<string, string>> = { path: "Off-road path", 1: "1 calm", 2: "2", 3: "3", 4: "4 busy", 5: "Best avoided" };
+  key.append(tEs("Traffic stress:"));
+  const words: Partial<Record<string, string>> = { path: tEs("Off-road path"), 1: tEs("1 calm"), 2: "2", 3: "3", 4: tEs("4 busy"), 5: tEs("Best avoided") };
   for (const { key: name, color, halo, ring } of routeClasses()) {
     const label = words[name];
     if (!label) continue;

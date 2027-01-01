@@ -19,6 +19,7 @@
  * Pure, so it is tested without a map or a DOM.
  */
 import type { LonLat } from "./geo.ts";
+import { language, tEs } from "./i18n.ts";
 
 /**
  * "possible" (v0.9.1): a DDOT permit, which allows closing the road some time in its window. Flagged only: dashed on
@@ -38,7 +39,11 @@ export interface ClosureItem {
   severity: "red" | "amber";
   /** Closed only because it is winter (v0.51.0): its own sign, and off the map until zoomed in (`drawnAtZoom`). */
   winter?: boolean;
+  /** Open now, and when it closes: "today 9 pm", "tomorrow". Its own sign and color. Only in the view's closures. */
+  soon?: string | null;
   title: string;
+  /** "en": the agency's own title, left in English in a Spanish answer. */
+  title_lang?: "en" | null;
   road: string | null;
   when_text: string;
   start: string | null;
@@ -133,7 +138,7 @@ export function areaClosuresAsk(view: View, zoom: number, permits = false, km = 
   const r = (v: number) => Math.round(v * 1e4) / 1e4;
   const box = { west: r(cx - halfLon), south: r(cy - halfLat), east: r(cx + halfLon), north: r(cy + halfLat) };
   const bbox = [box.west, box.south, box.east, box.north].join(",");
-  return { path: `/api/closures/map?bbox=${encodeURIComponent(bbox)}${permits ? "&permits=true" : ""}`, box };
+  return { path: `/api/closures/map?bbox=${encodeURIComponent(bbox)}&soon=true${permits ? "&permits=true" : ""}${language() === "es" ? "&lang=es" : ""}`, box };
 }
 
 /** The request's path for the map's view (`areaClosuresAsk`); null when zoomed out. */
@@ -157,7 +162,7 @@ export function closuresNear(items: readonly ClosureItem[], box: View): ClosureI
 
 /** What tells two answers apart for the map: the same ids, ends and wording draw the same, so the map is left alone. */
 export function closuresKey(items: readonly ClosureItem[]): string {
-  return items.map((i) => `${i.id}|${i.end ?? ""}|${i.when_text}|${i.severity}|${i.winter ? 1 : 0}`).join("\n");
+  return items.map((i) => `${i.id}|${i.end ?? ""}|${i.when_text}|${i.severity}|${i.winter ? 1 : 0}|${i.soon ?? ""}`).join("\n");
 }
 
 /** The answer's closures, each checked; [] when it is not the answer's shape. */
@@ -193,7 +198,10 @@ export async function loadAreaClosures(
 /** The closures to draw: the route's (with its delays and choices), then the view's that the route does not carry. */
 export function mergeClosures(route: readonly ClosureItem[], area: readonly ClosureItem[], permits = false): ClosureItem[] {
   const seen = new Set(route.map((item) => item.id));
-  return [...route, ...area.filter((item) => !seen.has(item.id) && (permits || item.effect !== "possible"))];
+  // One closure's nearer pieces may be the route's (a ride planned for its day): no second sign for the rest.
+  const whole = (id: string) => PIECE.exec(id)?.[1] ?? id;
+  const carried = new Set(route.map((item) => whole(item.id)));
+  return [...route, ...area.filter((item) => !seen.has(item.id) && !(item.soon && carried.has(whole(item.id))) && (permits || item.effect !== "possible"))];
 }
 
 /**
@@ -241,6 +249,8 @@ export function parkNoticesOf(route: WithClosures | null | undefined): ClosureNo
 /** Line colours: the route's own red and an amber that both hold 3:1 against the basemap's light and dark greys. */
 export const CLOSED_RED = "#c62828";
 export const LANE_AMBER = "#b26a00";
+/** One that closes later today or tomorrow (Stephen, 2026-12-31): no color of a closure in force. */
+export const SOON_VIOLET = "#6d28d9";
 /** The winter closure's sign: no color of a closure in force or of a rider's snow report (lib/winterMarks.ts). */
 export const WINTER_SLATE = "#334155";
 
@@ -284,51 +294,70 @@ export function closureFeatures(items: readonly ClosureItem[]) {
       .filter((item) => item.line.length >= 2 && !item.bypassed)
       .map((item) => ({
         type: "Feature" as const,
-        properties: { id: item.id, severity: item.severity, maybe: item.effect === "may_still_apply" || item.effect === "possible" ? 1 : 0, near: zoomedInOnly(item) ? 1 : 0 },
+        properties: { id: item.id, severity: item.soon ? "soon" : item.severity, maybe: item.soon || item.effect === "may_still_apply" || item.effect === "possible" ? 1 : 0, near: zoomedInOnly(item) ? 1 : 0 },
         geometry: { type: "LineString" as const, coordinates: item.line },
       })),
   };
 }
 
-const WINTER_HEADING = "Closed for winter";
+const winterHeading = () => tEs("Closed for winter");
+const closedHeading = () => tEs("Road closed");
+const parkOf = (notice: ClosureNotice) => notice.area_name ?? tEs("park");
+
+/** "Tomorrow 6:30 am", beside the sign (Stephen, 2026-12-31: "Put clearly on the map when that closure would start"). */
+export const soonLabel = (item: ClosureItem): string => (item.soon ? item.soon[0].toUpperCase() + item.soon.slice(1) : "");
+/** "Road closes tomorrow", "Bike lane blocked from later today" (the hour is in the next lines): the card's heading and the sign's name. */
+const soonHeading = (item: ClosureItem): string => {
+  const today = /^(today|hoy)\b/.test(item.soon ?? "");
+  if (item.kind === "lane") return today ? tEs("Bike lane blocked from later today") : tEs("Bike lane blocked from tomorrow");
+  return today ? tEs("Road closes later today") : tEs("Road closes tomorrow");
+};
+/** Its hours or days, unless they are only the day the heading says. */
+const soonWhen = (item: ClosureItem): string => (item.when_text.endsWith(` ${item.soon}`) ? "" : item.when_text);
 
 /** What the marker is called, to a screen reader: "Road closed: G St NW (permit PA261001). Detour adds about 4 min". */
 export function closureMarkerName(item: ClosureItem): string {
+  if (item.soon) return [`${soonHeading(item)}: ${closedName(item.title) || tEs("closure")}`, soonWhen(item), item.effect_text.replace(/\.$/, "")].filter(Boolean).join(". ");
   const lead = item.bypassed
-    ? "Routed through closure"
+    ? tEs("Routed through closure")
     : item.effect === "possible"
-      ? item.kind === "lane" ? "Bike lane may be blocked" : "Possible closure"
+      ? item.kind === "lane" ? tEs("Bike lane may be blocked") : tEs("Possible closure")
       : item.kind === "lane"
-        ? "Bike lane blocked"
+        ? tEs("Bike lane blocked")
         : item.kind === "penalty"
-          ? "Construction"
-          : item.winter ? WINTER_HEADING : "Road closed";
+          ? tEs("Construction")
+          : item.winter ? winterHeading() : closedHeading();
   // "Closed" once (P11), as the card says it.
   const name = closedName(item.title);
-  if (lead === "Road closed" || lead === WINTER_HEADING) return `${name ? `${lead}: ${name}` : lead}. ${item.effect_text.replace(/^Closed to bikes: r/, "R").replace(/\.$/, "")}`;
+  if (lead === closedHeading() || lead === winterHeading()) return `${name ? `${lead}: ${name}` : lead}. ${item.effect_text.replace(/^Closed to bikes: r/, "R").replace(/\.$/, "")}`;
   return `${lead}: ${item.title}. ${item.effect_text.replace(/\.$/, "")}`;
 }
 
 export function noticeMarkerName(notice: ClosureNotice): string {
-  return `Check before you go, ${notice.area_name ?? "park"}: ${notice.title}`;
+  return tEs("Check before you go, {park}: {title}", { park: parkOf(notice), title: notice.title });
 }
 
-/** A closure's title without its "closed", which its heading says (P11); "" for a title that is only that. */
-export const closedName = (title: string): string => title.replace(/:\s*closed$/i, "").replace(/^closed$/i, "");
+/** A closure's title without its "closed" ("cerrada" in Spanish), which its heading says (P11); "" for a title that is only that. */
+export const closedName = (title: string): string => title.replace(/:\s*(closed|cerrada)$/i, "").replace(/^(closed|cerrada)$/i, "");
 
-export const ROUTE_THROUGH_LABEL = "Route through anyway";
-export const UNDO_BYPASS_LABEL = "Undo: route round it again";
-export const CLOSURE_CARD_CLOSE = "Close closure card";
+export const ROUTE_THROUGH_LABEL = tEs("Route through anyway");
+export const UNDO_BYPASS_LABEL = tEs("Undo: route round it again");
+export const CLOSURE_CARD_CLOSE = tEs("Close closure card");
 
 /** The card's lines, in order, as text (MapView builds the DOM from it; a screen reader reads it in this order). */
 export interface ClosureCard {
   heading: string;
   /** "" where the source says only "Closed", as the heading does: not drawn. */
   what: string;
+  /** An agency's own words on a page in another language. */
+  whatLang?: "en";
+  effectLang?: "en";
   source: { name: string; url: string | null };
   /** "" where the heading says it ("Road closed through Aug 31"): not drawn. */
   when: string;
   effect: string;
+  /** Not closed yet: the card's edge in its sign's color. */
+  soon?: true;
   /** An agency's own text (never bold, cut or folded). */
   notice?: true;
   /** The card's button, or null where it has none (a blocked lane is not routed round, so there is nothing to bypass). */
@@ -336,28 +365,33 @@ export interface ClosureCard {
 }
 
 export function closureCard(item: ClosureItem): ClosureCard {
+  const whatLang = item.title_lang ? { whatLang: item.title_lang } : {};
+  const source = { name: tEs("Source: {source}", { source: item.source_name }), url: item.url };
+  if (item.soon)
+    return { heading: soonHeading(item), what: closedName(item.title), ...whatLang, source, when: soonWhen(item), effect: item.effect_text, soon: true, action: null };
   const heading = item.bypassed
-    ? "Closure you route through"
+    ? tEs("Closure you route through")
     : item.effect === "possible"
       ? item.kind === "lane"
-        ? "Bike lane may be blocked (permit)"
-        : item.source === "dc" ? "Possible closure (permit)" : "Possible closure (planned work)"
+        ? tEs("Bike lane may be blocked (permit)")
+        : item.source === "dc" ? tEs("Possible closure (permit)") : tEs("Possible closure (planned work)")
       : item.kind === "lane"
-        ? "Bike lane blocked"
+        ? tEs("Bike lane blocked")
         : item.kind === "penalty"
-          ? "Construction"
-          : item.winter ? WINTER_HEADING : "Road closed";
+          ? tEs("Construction")
+          : item.winter ? winterHeading() : closedHeading();
   let action: ClosureCard["action"] = null;
   if (item.bypassed) action = { label: UNDO_BYPASS_LABEL, bypass: false };
   else if (item.can_bypass && (item.effect === "routed_round" || item.effect === "may_still_apply" || item.effect === "on_route"))
     action = { label: ROUTE_THROUGH_LABEL, bypass: true };
   // "Closed" once (P11): a road closed says when in its heading ("Road closed through Aug 31, 2027"), its title
   // without its ": closed", and its effect without "Closed to bikes:" (an older answer's words).
-  const closedFor = (heading === "Road closed" || heading === WINTER_HEADING) && /^Closed /.test(item.when_text) ? item.when_text.slice("Closed ".length) : null;
+  const closedFor = heading === closedHeading() || heading === winterHeading() ? (/^(?:Closed|Cerrada) (.+)/s.exec(item.when_text)?.[1] ?? null) : null;
   return {
     heading: closedFor ? `${heading} ${closedFor}` : heading,
     what: closedFor || !closedName(item.title) ? closedName(item.title) : item.title,
-    source: { name: `Source: ${item.source_name}`, url: item.url },
+    ...whatLang,
+    source,
     when: closedFor ? "" : item.when_text,
     effect: closedFor ? item.effect_text.replace(/^Closed to bikes: r/, "R") : item.effect_text,
     action,
@@ -366,9 +400,10 @@ export function closureCard(item: ClosureItem): ClosureCard {
 
 export function noticeCard(notice: ClosureNotice): ClosureCard {
   return {
-    heading: `Check before you go: ${notice.area_name ?? "park"}`,
+    heading: tEs("Check before you go: {park}", { park: parkOf(notice) }),
     what: notice.title,
-    source: { name: `Source: ${notice.source_name}${notice.category ? ` (${notice.category})` : ""}`, url: notice.url },
+    ...(language() === "es" ? { whatLang: "en" as const, effectLang: "en" as const } : {}),
+    source: { name: tEs("Source: {source}", { source: `${notice.source_name}${notice.category ? ` (${notice.category})` : ""}` }), url: notice.url },
     when: notice.when_text,
     effect: notice.text,
     notice: true,
@@ -403,8 +438,8 @@ export const CLOSURE_JOIN_STRONG_PX = 44;
 /** The signs are grouped again once the zoom has changed this much, so a small zoom moves none of them. */
 export const CLOSURE_REGROUP_ZOOM = 0.25;
 
-/** The worst first: closed, closed for winter, blocked in part, a permit's perhaps, one routed through. */
-const closureRank = (i: ClosureItem) => (i.bypassed ? 4 : i.effect === "possible" ? 3 : i.severity === "amber" ? 2 : i.winter ? 1 : 0);
+/** The worst first: closed, closed for winter, blocked in part, closing soon, a permit's perhaps, one routed through. */
+const closureRank = (i: ClosureItem) => (i.bypassed ? 5 : i.effect === "possible" ? 4 : i.soon ? 3 : i.severity === "amber" ? 2 : i.winter ? 1 : 0);
 
 /**
  * The closures one sign stands for at this zoom, each group's worst first: the sign stands on that one. Each group
@@ -436,17 +471,17 @@ export interface ClosureListCard {
 }
 
 /** "6 park notices", the marker's count said in words and the list's heading. */
-export const parkNoticesText = (count: number): string => `${count} park notices`;
-export const closuresHereText = (count: number): string => `${count} closures here`;
+export const parkNoticesText = (count: number): string => tEs("{count} park notices", { count });
+export const closuresHereText = (count: number): string => tEs("{count} closures here", { count });
 
 /** A park's notices on its one spot: the marker's name, every title in it. */
 export function noticesMarkerName(group: readonly ClosureNotice[]): string {
   if (group.length === 1) return noticeMarkerName(group[0]);
-  return `${parkNoticesText(group.length)}, ${group[0].area_name ?? "park"}: ${group.map((n) => n.title).join("; ")}`;
+  return `${parkNoticesText(group.length)}, ${parkOf(group[0])}: ${group.map((n) => n.title).join("; ")}`;
 }
 
 export function noticeListCard(group: readonly ClosureNotice[]): ClosureListCard {
-  return { heading: `${parkNoticesText(group.length)}: ${group[0].area_name ?? "park"}`, entries: group.map(noticeCard), entryHeadings: false };
+  return { heading: `${parkNoticesText(group.length)}: ${parkOf(group[0])}`, entries: group.map(noticeCard), entryHeadings: false };
 }
 
 /** How many of a sign's closures its name says before "and 4 more": its card lists them all. */
@@ -455,7 +490,7 @@ const NAMED = 3;
 /** Closures under one sign: the marker's name, the worst closures' in turn. */
 export function closuresMarkerName(group: readonly ClosureItem[]): string {
   if (group.length === 1) return closureMarkerName(group[0]);
-  return `${closuresHereText(group.length)}. ${group.slice(0, NAMED).map(closureMarkerName).join(". ")}${group.length > NAMED ? `. And ${group.length - NAMED} more` : ""}`;
+  return `${closuresHereText(group.length)}. ${group.slice(0, NAMED).map(closureMarkerName).join(". ")}${group.length > NAMED ? `. ${tEs("And {count} more", { count: group.length - NAMED })}` : ""}`;
 }
 
 export function closureListCard(group: readonly ClosureItem[]): ClosureListCard {
@@ -489,5 +524,5 @@ export function toggleBypass(bypass: Bypass | null, plan: string, id: string, on
 
 /** What is said when the choice is made, before the route is planned again. */
 export function bypassSaid(item: Pick<ClosureItem, "title">, on: boolean): string {
-  return on ? `Routing through ${item.title}. Planning again.` : `Routing round ${item.title} again. Planning again.`;
+  return on ? tEs("Routing through {title}. Planning again.", { title: item.title }) : tEs("Routing round {title} again. Planning again.", { title: item.title });
 }

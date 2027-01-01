@@ -80,6 +80,8 @@ FAILURE_PAUSE_S = 15.0
 # A station whose last report is older than this is treated as unavailable: a dock
 # that has been silent for half an hour may be broken, and its counts are guesses.
 STATION_STALE_S = 30 * 60
+# Our default: twice what Reddy's was found to be (34 minutes).
+CLOCK_BEHIND_MAX_S = 3600.0
 # While another API worker is reading the feeds, how long this one waits for its
 # result before serving what it has, and how often it looks.
 SHARED_WAIT_S = 6.0
@@ -168,12 +170,19 @@ def hosts_only(hosts: frozenset[str]) -> Callable[[str], bool]:
     return lambda url: allowed_url(url, hosts)
 
 
+def _no_key(url: str) -> str:
+    """The address as a log may have it, its host alone: the rest may hold an operator's key."""
+    return urllib.parse.urlsplit(url).hostname or "?"
+
+
 class _SameHostsOnly(urllib.request.HTTPRedirectHandler):
     hosts: frozenset[str] = ALLOWED_HOSTS
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         if not allowed_url(newurl, self.hosts):
-            raise urllib.error.URLError(f"redirect off the operator's hosts refused: {newurl}")
+            raise urllib.error.URLError(
+                f"redirect off the operator's hosts refused: {_no_key(newurl)}"
+            )
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
@@ -189,7 +198,7 @@ def _opener_on(hosts: frozenset[str]) -> urllib.request.OpenerDirector:
 def http_get(url: str, timeout: float, hosts: frozenset[str] = ALLOWED_HOSTS) -> bytes:
     """GET one official GBFS URL: https, on `hosts` (`ALLOWED_HOSTS`), no cookies, no body."""
     if not allowed_url(url, hosts):
-        raise Unavailable(f"not an official GBFS endpoint: {url}")
+        raise Unavailable(f"not an official GBFS endpoint: {_no_key(url)}")
     opener = _OPENER if hosts == ALLOWED_HOSTS else _opener_on(hosts)
     request = urllib.request.Request(
         url, headers={"Accept": "application/json", "User-Agent": USER_AGENT}
@@ -243,7 +252,7 @@ class StationStatus:
     last_reported: int | None = None
     # False where the feed gives no `num_ebikes_available` and its vehicle types could not be
     # read either: `ebikes` (0) is then not a count, and the map says the e-bikes are unknown
-    # (core.micromobility.docks_in). Every system routing uses publishes the count or its types.
+    # (core.micromobility.docks_in). Reddy's has both kinds and counts only the two together.
     ebikes_known: bool = True
 
     @property
@@ -251,7 +260,14 @@ class StationStatus:
         return max(0, self.bikes - self.ebikes)
 
     def bikes_of(self, bike: str) -> int:
+        """Those of the kind; of either where the feed does not tell them apart."""
+        if not self.ebikes_known:
+            return self.bikes
         return min(self.ebikes, self.bikes) if bike == "ebike" else self.classic
+
+    def said_of(self, bike: str) -> int | None:
+        """`bikes_of` as a rider may be told it: None for e-bikes the feed does not count."""
+        return self.bikes_of(bike) if self.ebikes_known or bike != "ebike" else None
 
     @property
     def can_rent(self) -> bool:
@@ -369,8 +385,14 @@ def parse_discovery(
         if not isinstance(feed, dict):
             continue
         name, url = feed.get("name"), feed.get("url")
-        if isinstance(name, str) and isinstance(url, str) and allowed(url):
+        if not isinstance(name, str) or not isinstance(url, str):
+            continue
+        # Reddy's feed lists http addresses that answer on https too: asked only so.
+        url = re.sub(r"^http://", "https://", url)
+        if allowed(url):
             found[name] = url
+        elif name == REQUIRED_FEED:
+            logger.warning("bikeshare feeds: %s is on %s, not allowed", name, _no_key(url))
     return found
 
 
@@ -637,6 +659,8 @@ class Snapshot:
     as_of: float | None = None
     # Whose docks these are. One snapshot holds one system's, so a ride never crosses two.
     system: System = CAPITAL_BIKESHARE
+    # How far the feed's clock is behind ours, in seconds (`Gbfs`'s `slow_clock`).
+    clock_behind: float = 0.0
 
     def reporting_stale(self, status: StationStatus) -> bool:
         """Whether the station has not reported for `STATION_STALE_S` (OWNER-DECISIONS 466:
@@ -647,7 +671,7 @@ class Snapshot:
             return False
         if status.last_reported is None:
             return True
-        return self.as_of - status.last_reported > STATION_STALE_S
+        return self.as_of - self.clock_behind - status.last_reported > STATION_STALE_S
 
 
 def without_stations(snapshot: Snapshot, ids: list[str] | None) -> Snapshot:
@@ -815,6 +839,7 @@ class Gbfs:
         allowed: Callable[[str], bool] = allowed_url,
         system: System = CAPITAL_BIKESHARE,
         area: tuple[float, float, float, float] | None = None,
+        slow_clock: bool = False,
     ) -> None:
         self._fetch = fetch
         self._allowed = allowed
@@ -822,6 +847,7 @@ class Gbfs:
         # A station outside this box (west, south, east, north) is not a dock of the system's:
         # Indego lists an event at a made-up place. None: every station is kept.
         self._area = area
+        self._slow_clock = slow_clock
         self._clock = clock
         self._wall = wall
         self._sleep = sleep
@@ -1036,7 +1062,15 @@ class Gbfs:
             failed=frozenset(failed - {REQUIRED_FEED}),
             as_of=as_of,
             system=self._system,
+            clock_behind=_behind(docs.get("station_status"), as_of) if self._slow_clock else 0.0,
         )
+
+
+def _behind(status, as_of: float) -> float:
+    """How far behind our clock the feed says it was written, at most `CLOCK_BEHIND_MAX_S`: one
+    that stopped is not a slow clock."""
+    written = _reported(status.get("last_updated")) if isinstance(status, dict) else None
+    return 0.0 if written is None else min(max(as_of - written, 0.0), CLOCK_BEHIND_MAX_S)
 
 
 # The one cache of the process, which the API reads; its copy is shared by every worker.
@@ -1068,3 +1102,17 @@ class StationFile:
                 system=self._system,
             )
         return self._snapshot
+
+
+class LiveOrPlaces:
+    """An operator's feed we were given a key to, and its docks file while that cannot be read."""
+
+    def __init__(self, live: Gbfs, places: StationFile) -> None:
+        self._live = live
+        self._places = places
+
+    def snapshot(self) -> Snapshot:
+        try:
+            return self._live.snapshot()
+        except Unavailable:
+            return self._places.snapshot()

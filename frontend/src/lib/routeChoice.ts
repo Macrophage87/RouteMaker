@@ -11,7 +11,7 @@ import type { RouteResponse } from "./api.ts";
 import type { LonLat } from "./geo.ts";
 import { formatDistanceChange, formatDuration } from "./format.ts";
 import { hasCorridors } from "./candidates.ts";
-import { t } from "./i18n.ts";
+import { t, tEs } from "./i18n.ts";
 import { NEIGHBOUR_NAME } from "./neighbours.ts";
 import { routeCasing } from "./routeColours.ts";
 
@@ -57,7 +57,7 @@ export function choiceColours(picked: RouteResponse | null): string[] | null {
 export function choiceName(route: RouteResponse, index: number): string {
   if (index === 0) return t("Your route");
   if (route.neighbour) return NEIGHBOUR_NAME[route.neighbour.kind];
-  return `Route ${index + 1}`;
+  return tEs("Route {number}", { number: index + 1 });
 }
 
 /** Points sampled along a line, at most `max`, ends included. */
@@ -116,8 +116,8 @@ export function choiceTradeoff(route: RouteResponse, own: RouteResponse): string
   const dt = route.duration_s - own.duration_s;
   if (Math.abs(dt) >= SAID_S) parts.push(`${dt > 0 ? "+" : "\u2212"}${formatDuration(Math.abs(dt))}`);
   const dBusy = busyM(route) - busyM(own);
-  if (Math.abs(dBusy) >= SAID_M) parts.push(`${dBusy > 0 ? "+" : "\u2212"}${formatDistanceChange(dBusy)} on busy roads`);
-  return parts.length > 0 ? parts.join(", ") : "about the same time and traffic";
+  if (Math.abs(dBusy) >= SAID_M) parts.push(tEs("{change} on busy roads", { change: `${dBusy > 0 ? "+" : "\u2212"}${formatDistanceChange(dBusy)}` }));
+  return parts.length > 0 ? parts.join(", ") : tEs("about the same time and traffic");
 }
 
 /** A route's words on the map: its name, then its time (the rider's own) or what it trades against the rider's own. */

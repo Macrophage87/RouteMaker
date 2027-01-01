@@ -24,7 +24,7 @@ import {
   type HazardLevel,
   type HazardProps,
 } from "./lib/massHazards.ts";
-import { t } from "./lib/i18n.ts";
+import { t, tEs } from "./lib/i18n.ts";
 
 interface Props {
   origin: string;
@@ -67,7 +67,7 @@ export function HazardReport({ origin, wayId, title, point, current, onClose }: 
     if (sending || sent) return;
     const problem = hazardProblem(level, reason);
     if (problem || level === null) {
-      fail(problem?.field ?? "level", problem?.message ?? "Choose Caution or Warning.");
+      fail(problem?.field ?? "level", problem?.message ?? tEs("Choose Caution or Warning."));
       return;
     }
     setError(null);
@@ -149,7 +149,7 @@ export function HazardReport({ origin, wayId, title, point, current, onClose }: 
           </div>
           <div className="stress-editor-buttons">
             <button type="submit" aria-disabled={sending ? true : undefined}>
-              {sending ? "Sending…" : HAZARD_SEND}
+              {sending ? t("Sending…") : HAZARD_SEND}
             </button>
             <button type="button" className="secondary" onClick={onClose}>
               {t("Cancel")}

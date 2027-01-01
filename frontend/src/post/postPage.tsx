@@ -42,7 +42,7 @@ import { MINIMAP_LABEL, showMinimaps } from "./minimaps.ts";
 import { wireSends } from "./sends.ts";
 import { wirePhotos } from "./photos.ts";
 import { type PostPhoto, besideOffset, photoPins, photosNear, pinLabel } from "./photoPins.ts";
-import { t } from "../lib/i18n.ts";
+import { language, locale, t, tEs } from "../lib/i18n.ts";
 
 /** What the server puts in the page (route_posts.page_data). */
 export interface PostData {
@@ -60,7 +60,7 @@ export interface PostData {
 }
 
 export const WAHOO_NOT_CONNECTED =
-  "Wahoo isn't connected in RouteMaker's Settings.";
+  tEs("Wahoo isn't connected in RouteMaker's Settings.");
 export const PICTURE_MAKING = "Drawing the map…";
 export const PICTURE_DONE = "Done. This map is now the link picture. Chat apps may show the old one for a while.";
 export const PICTURE_FAILED = "The picture could not be made or sent. Try again.";
@@ -325,6 +325,7 @@ function showMinimap(host: HTMLElement, data: PostData, stretch: number[][]): ()
   // The figure's caption says where the stretch is; the label only says what the picture is.
   map.getCanvas().setAttribute("role", "img");
   map.getCanvas().setAttribute("aria-label", MINIMAP_LABEL);
+  if (language() === "es") map.getCanvas().lang = locale();
   const lineOf = (line: number[][]) => ({ type: "Feature" as const, properties: {}, geometry: { type: "LineString" as const, coordinates: line.map((p) => [p[0], p[1]]) } });
   map.on("load", () => {
     map.addSource("post-whole", { type: "geojson", data: lineOf(data.line) });
@@ -384,6 +385,8 @@ function showCharts(host: HTMLElement, data: PostData, map: MapLibreMap | null):
   const fallback = host.querySelector(".chart-text");
   const box = document.createElement("div");
   box.className = "post-charts";
+  // The page around them is in English.
+  if (language() === "es") box.lang = locale();
   host.append(box);
   createRoot(box).render(
     <StrictMode>

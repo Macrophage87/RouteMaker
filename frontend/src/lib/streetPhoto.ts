@@ -9,8 +9,9 @@
  * nothing at all. No buttons, switches or map layer come with it.
  */
 import type { LonLat } from "./geo.ts";
+import { tEs, language, locale } from "./i18n.ts";
 
-export const NO_PHOTO_TEXT = "No street photo here.";
+export const NO_PHOTO_TEXT = tEs("No street photo here.");
 
 export interface StreetPhoto {
   image_url: string;
@@ -96,10 +97,20 @@ export async function fetchStreetPhoto(
   }
 }
 
+/** The month the photo was taken, "June 2021", in the page's language (the server words it in English). */
+function photoMonth(photo: StreetPhoto): string {
+  const english = photo.date_words.replace(/^Photo from /, "");
+  const [year, month] = photo.captured.split("-").map(Number);
+  if (language() !== "es" || !year || !month) return english;
+  return new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString(locale(), { month: "long", year: "numeric", timeZone: "UTC" });
+}
+
+/** The line under the photo: "Photo from June 2021". */
+export const photoDateWords = (photo: StreetPhoto): string => (language() === "es" ? tEs("Photo from {when}", { when: photoMonth(photo) }) : photo.date_words);
+
 /** The photo's alt text: the road's name and the date, "Street photo of Oak Street, from June 2021". */
 export function photoAlt(title: string, photo: StreetPhoto): string {
-  const when = photo.date_words.replace(/^Photo from /, "");
-  return `Street photo of ${title}, from ${when}`;
+  return tEs("Street photo of {road}, from {when}", { road: title, when: photoMonth(photo) });
 }
 
 /**

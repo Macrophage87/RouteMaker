@@ -20,8 +20,9 @@
 #                                  (docs/BETA-RUNBOOK.md, "Alerts"). Out-of-memory kills inside a
 #                                  container (its cgroup's oom_kill count) are posted at once for
 #                                  the worker and postgis; the api's, with its gunicorn workers'
-#                                  SIGKILL and WORKER TIMEOUT lines, at 3 in an hour. Skipped
-#                                  while a deploy pass runs.
+#                                  SIGKILL and WORKER TIMEOUT lines, at 3 in an hour. So is the
+#                                  routers' shared memory limit being reached, or not in force
+#                                  with routers in it (router-limit.sh). Skipped while a deploy pass runs.
 #   alert.sh daily                 one short post a day, even when all is well: memory kills,
 #                                  the api's killed workers, the newest backup, disk, certificate
 #                                  and how many watch runs finished in 24 h
@@ -70,7 +71,8 @@
 # CURL names the curl binary [curl]; RM_ALERT_COMPOSE and RM_ALERT_SMOKE stand in for
 # beta-compose.sh and smoke-test.sh, and RM_ALERT_DOCKER, RM_ALERT_OPENSSL, RM_ALERT_DF and
 # RM_ALERT_MEMINFO for docker, openssl, df and /proc/meminfo, RM_ALERT_PROC and
-# RM_ALERT_CGROUP_ROOT for /proc and /sys/fs/cgroup (the tests use stubs).
+# RM_ALERT_CGROUP_ROOT for /proc and /sys/fs/cgroup, and RM_ALERT_ROUTER_LIMIT for router-limit.sh
+# (the tests use stubs).
 # Thresholds, all our defaults and unmeasured until beta has a dozen riders; any can be set in
 # vars.sh: RM_ALERT_TRAILS (1: the smoke tests plan on the trail graphs too; 0 for a host
 # without trail routers), RM_ALERT_CERT_DAYS (14), RM_ALERT_5XX (3 in the last 10 minutes),
@@ -227,7 +229,7 @@ same_id() { printf '%s' "$1" | sed 's/[0-9][0-9.]*/N/g' | sha256sum | cut -c1-16
 
 # Who an alert tags: $RM_STATE/alert-tag's first line, else @everyone (the owner, 2026-12-23, so
 # a night alert reaches his phone). "none" tags no one; a user is <@ID>.
-QUIET_KEYS=" transit scorecard scorecard-failed kept-db reports-live slow-plans "
+QUIET_KEYS=" router-limit transit scorecard scorecard-failed kept-db reports-live slow-plans "
 # check_operations' lines that mean backups may be lost (a dead worker runs none; with it stopped,
 # Docker's error comes instead): only these tag an operations alert
 # (a missing backup posts under its own key, backup-missing, tagged).
@@ -340,6 +342,7 @@ cmd_watch() {
 	watch_api_log
 	watch_containers
 	watch_memory_kills
+	watch_router_limit
 	watch_host
 	note_event watch 1
 	prune_events
@@ -550,6 +553,36 @@ watch_memory_kills() {
 	fi
 }
 
+# The routers' shared memory limit (scripts/beta/router-limit.sh), where it is set up. A router killed
+# because the eight together reached it counts in its own container's oom_kill like any other kill,
+# and a router is its container's first process, so that count goes with the container. The
+# slice's stays: `oom` in its memory.events.local rises when its own limit, not a container's, runs
+# out (by 1 to 3 for one kill, measured 2027-01-01), so each check notes it once, not a number of kills.
+ROUTER_SLICE=system-rmrouters.slice
+watch_router_limit() {
+	local n old ids said prev="$state/router-limit-count"
+	n=$(awk '$1 == "oom" { print $2 + 0; exit }' "${RM_ALERT_CGROUP_ROOT:-/sys/fs/cgroup}/system.slice/$ROUTER_SLICE/memory.events.local" 2>/dev/null)
+	if [ -n "$n" ]; then
+		old=$(cat "$prev" 2>/dev/null) || old=$n
+		# A smaller count is a slice made again (a reboot), so from 0.
+		[ "$n" -ge "$old" ] || old=0
+		mkdir -p "$state" && printf '%s\n' "$n" >"$prev"
+		if [ "$n" -gt "$old" ]; then
+			note_event router-limit 1
+			cmd_send router-limit "$n" "the routers together ran out of their shared 5 GiB since the last check; the kernel stopped the largest one, which starts again (docs/BETA-RUNBOOK.md, \"One memory limit for the routers\")"
+		fi
+	fi
+	# Routers made for the slice have caps the host cannot hold without its limit.
+	ids=$("${RM_ALERT_COMPOSE:-$RM_SRC/scripts/beta/beta-compose.sh}" --profile offroad ps -q 2>/dev/null </dev/null | grep -E '^[0-9a-f]+$') || return 0
+	# shellcheck disable=SC2086
+	if "${RM_ALERT_DOCKER:-docker}" inspect -f '{{.HostConfig.CgroupParent}}' $ids 2>/dev/null </dev/null | grep -qx "$ROUTER_SLICE" &&
+		! said=$("${RM_ALERT_ROUTER_LIMIT:-$RM_SRC/scripts/beta/router-limit.sh}" check 2>&1 </dev/null); then
+		failing router-limit-off "off" "routers run with the larger caps, but their shared limit is not in force, so the host can run out of memory (${said:-no answer}). Run scripts/beta/router-limit.sh undo"
+	else
+		cmd_clear router-limit-off "the routers' shared memory limit is in force, or no router depends on it"
+	fi
+}
+
 # Free space on /, Docker's disk, DATA_ROOT and RM_STATE, one line per disk: "dir free-MiB".
 disks_free() {
 	local root data dir line free mount seen=" "
@@ -579,13 +612,14 @@ cert_days() { # host
 
 # The daily post (12:00 UTC), sent whatever it says, so a day without one is itself the alarm.
 cmd_daily() {
-	local kills api_kill api_timeout runs newest at bytes name disks host cert bad="" text line
+	local kills api_kill api_timeout shared runs newest at bytes name disks host cert bad="" text line
 	kills=$(awk -v since=$(($(date +%s) - 86400)) '$1 >= since && $2 ~ /^oom-/ { n[substr($2, 5)] += $3 } END { for (s in n) printf "%s %d, ", s, n[s] }' "$state/events" 2>/dev/null)
 	kills=${kills%, }
 	api_kill=$(events_since 86400 '^api-kill$')
 	api_timeout=$(events_since 86400 '^api-timeout$')
 	runs=$(events_since 86400 '^watch$')
-	[ -z "$kills" ] && [ "$api_kill" = 0 ] && [ "$api_timeout" = 0 ] || bad=1
+	shared=$(events_since 86400 '^router-limit$')
+	[ -z "$kills" ] && [ "$api_kill" = 0 ] && [ "$api_timeout" = 0 ] && [ "$shared" = 0 ] || bad=1
 	[ "$runs" -ge "${RM_ALERT_DAILY_RUNS:-100}" ] || bad=1
 	# Read through the worker: the backups folder is 0700 for the containers' uid, and this
 	# script has no sudo.
@@ -621,6 +655,7 @@ cmd_daily() {
 	text="daily, last 24 h: ${bad:+ATTENTION}"
 	[ -n "$bad" ] || text="${text}OK"
 	text="$text"$'\n'"memory kills: ${kills:-none}; api workers lost: $api_kill killed, $api_timeout timed out"
+	[ "$shared" = 0 ] || text="$text; the routers' shared 5 GiB ran out in $shared check(s)"
 	text="$text"$'\n'"$line"
 	text="$text"$'\n'"disk free: ${disks%, }${cert:+ | certificate: ${cert%% *} days}"
 	text="$text"$'\n'"watch: $runs runs"

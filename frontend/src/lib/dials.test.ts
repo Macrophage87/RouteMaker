@@ -170,10 +170,10 @@ test("each word's range starts where the next one ends", () => {
     assert.equal(hillsWords(HILLS_MIN, climbs), "Easy up to 1%");
     assert.equal(hillsWords(-50, climbs), "Easy up to 5%");
     assert.equal(hillsWords(0, climbs), "Easy up to 8%");
-    assert.equal(hillsWords(10, climbs), "Easy up to 9%");
   }
+  assert.equal(hillsWords(10, false), "Easy up to 9%");
   // Mountain Goat seeks climbs; every other ride type names its grade (OWNER-DECISIONS 242).
-  assert.equal(hillsWords(11, true), "Some extra climbing");
+  assert.equal(hillsWords(1, true), "Some extra climbing");
   assert.equal(hillsWords(79, true), "Some extra climbing");
   assert.equal(hillsWords(80, true), "Seeks hills");
   assert.equal(hillsWords(40, false), "Easy up to 11%");

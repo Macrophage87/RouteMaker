@@ -172,6 +172,11 @@ def cls(tier, half=False):
     return routing.PieceClass(tier, "none", half=half)
 
 
+def ranking():
+    """What the worth rule reads of a plan at Default's position."""
+    return SimpleNamespace(rate=0.0, maxcalm=False, exposure=presets.EXPOSURE_STANDARD)
+
+
 class TestTheRankingsFigures:
     def test_half_steps_count_at_their_midpoints(self) -> None:
         stress = {"1": 0.0, "2": 0.0, "3": 100.0, "4": 200.0, "5": 50.0, "unknown": 0.0}
@@ -202,9 +207,7 @@ class TestTheRankingsFigures:
         lts2 = 50.0 + 100.0 + 50.0  # 1.5's half, LTS 2, 2.5's half
         expected = w.lts3 * 50.0 + w.lts3 * 0.5 * lts2  # 2.5's other half is LTS 3
         assert read.lts2_m == lts2
-        assert refine.stress_weight_m(
-            read, refine.Context.__new__(refine.Context)
-        ) == pytest.approx(expected)
+        assert refine.stress_weight_m(read, ranking()) == pytest.approx(expected)
 
     def test_the_worth_figure_counts_four_and_a_half_at_the_midpoint_of_lts4_and_avoid(
         self,
@@ -218,10 +221,9 @@ class TestTheRankingsFigures:
             + w.lts4 * (100.0 + 50.0)  # 4.5 and 3.5's half (Avoid apart)
             + w.avoid * 100.0
             + (w.avoid - w.lts4) / 2 * 100.0  # 4.5's lift to the midpoint
+            + presets.LTS45_EXTRA_QUIET_M * 200.0  # 4.5's and Avoid's own price (ratio 1 here)
         )
-        assert refine.stress_weight_m(
-            read, refine.Context.__new__(refine.Context)
-        ) == pytest.approx(expected)
+        assert refine.stress_weight_m(read, ranking()) == pytest.approx(expected)
         # 4.5 weighs between LTS 4 and Avoid.
         w45 = w.lts4 + (w.avoid - w.lts4) / 2
         assert w.lts4 < w45 < w.avoid

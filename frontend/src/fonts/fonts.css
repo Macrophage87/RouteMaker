@@ -38,12 +38,21 @@
 }
 
 /*
- * Atkinson Hyperlegible has no Vietnamese letters with two marks (ế, ữ) nor Turkish ğ, ş and İ: a word would mix two
- * fonts letter by letter. Those two languages read the system stack whole (lib/i18n.ts sets the page's lang). The
+ * Atkinson Hyperlegible has no Vietnamese letters with two marks (ế, ữ) nor Turkish ğ, ş and İ, nor Polish ą, ł and ż: a word would mix two
+ * fonts letter by letter. Those languages read the system stack whole (lib/i18n.ts sets the page's lang). The
  * other scripts (Arabic, Chinese, Ge'ez and the rest) take the phone's own fonts for their letters already, the
  * names in Latin letters keeping Atkinson Hyperlegible.
  */
 :root:lang(vi),
-:root:lang(tr) {
+:root:lang(tr),
+:root:lang(pl) {
   --font: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+}
+
+/*
+ * Urdu in a Naskh face where the phone lets a page name one: the Nastaliq that iPhones give Urdu is about twice as
+ * tall as its line, so labels ran over their icons and the line above (the 320 px fit check, 2026-12-31).
+ */
+:root:lang(ur) {
+  --font: "Atkinson Hyperlegible", "Geeza Pro", "Noto Naskh Arabic UI", "Noto Naskh Arabic", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }

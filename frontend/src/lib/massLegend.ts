@@ -9,6 +9,7 @@ import { createElement as h, Fragment, type ReactElement } from "react";
 import { MASS_AVOID, MASS_BANDS } from "../massStyle.js";
 import type { RouteResponse } from "./api.ts";
 import { Bullets } from "./bullets.ts";
+import { tEs } from "./i18n.ts";
 import { DC_BOUNDARY_CREDIT, MASS_DC_ONLY } from "./dcBoundary.ts";
 import { formatDistance } from "./format.ts";
 import { HazardLegend } from "./massHazards.ts";
@@ -150,7 +151,7 @@ export function CapacityFigures({ route }: { route: Pick<RouteResponse, "stress_
     summary.outsideM > 0 ? h("p", { className: "hint capacity-outside-dc" }, OUTSIDE_DC_FIGURES) : null,
     h(
       "ul",
-      { className: "stress-list", "aria-label": "Share of the route in each riders-per-minute band" },
+      { className: "stress-list", "aria-label": tEs("Share of the route in each riders-per-minute band") },
       ...capacityRows(summary).map((r) =>
         h(
           "li",
@@ -190,7 +191,7 @@ export function CapacityStats({
   return h(
     Fragment,
     null,
-    h("h3", { className: "visually-hidden" }, "Carrying capacity"),
+    h("h3", { className: "visually-hidden" }, tEs("Carrying capacity")),
     h(
       "dl",
       { className: "stats capacity-stats" },

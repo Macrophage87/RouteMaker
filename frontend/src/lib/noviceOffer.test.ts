@@ -86,7 +86,7 @@ test("the trips are asked start to end, on each transit ride type with its novic
 
 test("the trips are found unasked as the offer shows (the panel itself: src/NoviceFlag.test.tsx)", () => {
   const app = readFileSync(new URL("../App.tsx", import.meta.url), "utf8");
-  assert.match(app, /choosePreset\(id, \{ \.\.\.chooseRideType\(id, null, dials\), noviceLegs: true \}\);/);
+  assert.match(app, /choosePreset\(id, \{ \.\.\.chooseRideType\(id, null, dials, preset\), noviceLegs: true \}\);/);
   assert.match(app, /setNoviceHopPick\(hop \? \{ trip: optionsKey\(points, id\), hop \} : null\);/);
   assert.match(app, /noviceHopPick\?\.trip === trip && base\.noviceLegs \? \{ \.\.\.base, noviceHop: noviceHopPick\.hop \} : base/);
   // Found as the offer shows, without a press: both ride types, keyed on the routed points.
