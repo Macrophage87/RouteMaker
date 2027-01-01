@@ -222,6 +222,17 @@ def test_the_committed_sites_and_barriers_mapped_are_the_files_parsed() -> None:
         assert (list(one.keys), list(one.rows)) == (list(two.keys), list(two.rows))
 
 
+def test_a_route_s_box_loses_no_climb_it_rides() -> None:
+    climbs = hillseek.load()
+    for climb in climbs[:: len(climbs) // 20]:
+        # Ridden about 65 ft beside its own line: the route's own box need not touch it.
+        line = [(x + 2e-4, y + 1e-4) for x, y in climb.line]
+        ends = line[0], line[-1], climb.length_m * 1.2
+        every = hillseek.ridden(line, hillseek.candidates_for_naming(climbs, *ends))
+        boxed = hillseek.candidates_for_naming(climbs, *ends, hillseek.route_box(line))
+        assert climb in [r.climb for r in every] and hillseek.ridden(line, boxed) == every
+
+
 # --- the committed files --------------------------------------------------------------------
 
 

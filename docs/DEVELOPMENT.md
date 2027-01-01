@@ -5441,9 +5441,10 @@ each many lookups across the map; the full map is the Virginia-to-Maine trial's 
 | Start to first answer | 5.3 s | 6.8 s | 9.1 s | 11.5 s |
 
 The workers' share fell more than the master's because reading a Python object copies its page. The
-temporary files take about 70 MB of the container's disk today and 125 MB for the full map. Each
-time a hilly plan gathers the climbs in its reach it takes about 10 to 20 ms longer at 40 miles, and
-0.05 to 0.25 s longer at 120. Tests: tests/test_compact.py.
+temporary files take about 70 MB of the container's disk today and 125 MB for the full map. Making
+the climbs' rows would add up to 0.35 s to a 120-mile hilly plan. Two changes to the search more than
+make up for it: a plan's climb lookups take 0.6 to 1.3 s at 120 miles, against 0.8 to 2.3 s before.
+Tests: tests/test_compact.py.
 
 ### The transit timetable in the api's memory (2026-12-24)
 
