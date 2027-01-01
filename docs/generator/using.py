@@ -1206,7 +1206,8 @@ route</strong> beside it once you've picked a line, if there is more than one (o
 signed in, Save, in Plan and in Go, keeps the route on this device, as Keep for offline does, and says so with
 <strong>Sign in to sync</strong> beside it. A route someone sent you by link can be saved the same way. Plan's Save form has an optional
 <strong>Tags</strong> field (commas between tags; up to 8 a route, of up to 30 characters each), which offers the tags you
-already use. Only Plan's Save has a <strong>Fixed route</strong> box, unticked unless you tick it (our default).
+already use. Under it, <strong>Save and</strong> saves and shares the link, or sends the route to Garmin, or to Wahoo
+once connected, in one press. Only Plan's Save has a <strong>Fixed route</strong> box, unticked unless you tick it (our default).
 A fixed route keeps its exact line unless you press Reroute: off it, Ride shows the way back, and only a closure on
 its line offers Update route. Each saved route records when it was last opened. </li>
 <li><strong>When My routes is full:</strong> at 200 routes a save first deletes the route archived
