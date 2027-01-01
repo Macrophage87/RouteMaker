@@ -20,9 +20,12 @@ export interface Factor {
   /** The same weight on its own scale, 0 to 1, for the bar. */
   share: number;
   line: string;
-  /** Mountain Goat's climb seeking, a color of its own (Stephen, 2026-12-28: "that's uncommon"). */
+  /** Mountain Goat's climb seeking: its (i) says how far it goes for climbs, no graph of costs. In a color of its own (Stephen, 2026-12-28: "that's uncommon"). */
   climbs?: true;
 }
+
+/** Steps of Mountain Goat's hills setting to each 1% of extra distance (core/presets.py seek_distance_ratio). */
+export const SEEK_PER_PCT = 2;
 
 /** From this grade a ride type is "more climb tolerant than most" (Stephen, 2026-12-28, of 8%). */
 const TOLERANT_PCT = 8;
@@ -69,10 +72,10 @@ function traffic(preset: PresetId, stress: number): Factor {
 }
 
 function hills(preset: PresetId, at: number, stress: number): Factor {
-  if (seeksClimbs(preset) && at > 10) {
+  if (seeksClimbs(preset) && at >= 0) {
     // In words, no number (Stephen, 2026-12-28: "take the number off and put that description on the card"): core/presets.py
     // seek_distance_ratio, but at the top of the traffic slider the calm search decides (lib/dialsPanel.ts SEEK_CALM_NOTE).
-    const line = stress === 100 ? t("Climbs only choose between equally calm routes.") : t("Will add up to {n}% more distance to find the most climbing.", { n: Math.round(at / 2) });
+    const line = stress === 100 ? t("Climbs only choose between equally calm routes.") : at === 0 ? t("Adds no distance to find climbs.") : t("Will add up to {n}% more distance to find the most climbing.", { n: Math.round(at / SEEK_PER_PCT) });
     return { id: "hills", name: t("Seeking climbs"), share: stress === 100 ? 0 : at / 100, line, climbs: true };
   }
   const grade = hillsGradePosition(at);

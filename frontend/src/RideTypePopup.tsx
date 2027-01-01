@@ -27,7 +27,7 @@ import { canAddTrails, rideFactors, rideSpecials, rideWays, wayName, type Way } 
 import { sign } from "./lib/stressLegend.ts";
 import type { GraphId } from "./lib/rideFigures.ts";
 import { RideTypeCompare, type CompareOption } from "./RideTypeCompare.tsx";
-import { adjustable, RideSettingGraph } from "./RideTypeGraph.tsx";
+import { adjustable, RideSettingGraph, SeekClimbs } from "./RideTypeGraph.tsx";
 import { InfoLines } from "./SettingRow.tsx";
 import { planScoped } from "./lib/planScope.ts";
 import { GoStartsOn, ownSummary, RideTypeCards, type GoDefault } from "./lib/rideTypeCards.ts";
@@ -256,7 +256,11 @@ export const RideTypePopup = planScoped(function RideTypePopup({ preset, dials, 
     if (deeper) {
       return (
         <div className="ride-popup">
-          <RideSettingGraph key={deeper} graph={deeper} ride={{ name: saidOf(choice), ...setup }} onDials={plan.onDials} />
+          {deeper === "hills" && rideFactors(setup.preset, setup.dials).some((one) => one.climbs) ? (
+            <SeekClimbs dials={setup.dials} onDials={plan.onDials} />
+          ) : (
+            <RideSettingGraph key={deeper} graph={deeper} ride={{ name: saidOf(choice), ...setup }} onDials={plan.onDials} />
+          )}
           {adjustable(deeper, setup.preset, setup.dials) && (
             <div className="ride-about-foot">
               <button type="button" className="ride-about-use" onClick={() => plan.onUse(choice)}>
@@ -441,14 +445,14 @@ const RideTypeAbout = planScoped(function RideTypeAbout({ choice, preset, dials,
       {factors.length > 0 && (
         <ul role="list" className="ride-factors" aria-label={t("What it weighs")}>
           {factors.map(({ id, graph, name, value, share, line, climbs }) => (
-            <li key={name} className={climbs ? "ride-factor-climbs" : graph && "graphed"}>
+            <li key={name} className={climbs ? "ride-factor-climbs graphed" : graph && "graphed"}>
               <strong>{name}</strong>
               {value && <span className="ride-factor-value">{value}</span>}
               <span className="ride-factor-bar" aria-hidden="true">
                 <i style={{ width: `${share * 100}%` }} />
               </span>
               <span className="hint">{line}</span>
-              {graph && (
+              {(graph || climbs) && (
                 <button type="button" id={`ride-deeper-${id}`} className="info-tip" aria-label={t("About {about}", { about: name })} onClick={() => onGraph(id as GraphId, value && !adjustable(id as GraphId, preset, dials) ? `${name}: ${value}` : name)}>
                   <Icon name="info" size={18} />
                 </button>

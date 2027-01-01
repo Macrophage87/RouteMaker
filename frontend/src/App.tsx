@@ -8515,6 +8515,7 @@ export function App() {
           // On a phone this screen covers the map bar, so its Done is Update route once a setting changed.
           card: cardFolds,
           onUpdate: narrow && settingsEdited && !routingNow && routeNow.unavailable === null ? pressRoute : null,
+          onReroute: drawn || routingNow ? pressRoute : null,
           // Start from here (the owner, 2026-10-16: "You should be able to make changes then start from the edit
           // default"): the route these changes planned, ridden at once; the changes are saved as they are made. The
           // same Start as the route panel's, closing the settings first.

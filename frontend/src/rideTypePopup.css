@@ -636,6 +636,33 @@ dialog#sheet-ride:modal > .sheet-header,
   transition: opacity 0.2s 0.4s;
 }
 
+.ride-seek-said {
+  margin: 0 0 8px;
+  font-size: 1.05rem;
+}
+
+/* How long a trip may get for climbs (SeekClimbs). */
+.ride-seek-bars {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.ride-seek-bars i {
+  display: block;
+  height: 18px;
+  border-radius: 4px;
+  background: var(--accent);
+}
+
+.ride-seek-bars div + div i {
+  background: #9d174d;
+}
+
+:root.theme-dark .ride-seek-bars div + div i {
+  background: #f9a8d4;
+}
+
 .ride-graph-wait {
   min-height: 12rem;
 }

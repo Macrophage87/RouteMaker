@@ -260,3 +260,48 @@ test("Plan's button shows the ride type's picture", async () => {
   await screen.rerender(<RideTypePicker preset="gravel" dials={startDials("gravel")} onChoose={() => {}} />);
   assert.ok(screen.button(/Change$/).querySelector(".ride-art svg"));
 });
+
+test("Seeking climbs has an (i) that moves how much distance it may add, with no planner figures asked for", async () => {
+  const { screen, chosen } = await card("Mountain Goat");
+  await click(screen.button("About Seeking climbs"));
+  assert.ok(screen.dialog("Seeking climbs"));
+  assert.equal(range(screen).getAttribute("aria-valuetext"), "Up to 50%");
+  assert.match(screen.text(), /A trip of 10 miles can grow to 15 miles\./);
+  await type(range(screen), "20");
+  assert.match(screen.text(), /can grow to 12 miles\..*Starts at 50%\. Yours is 20%\./s);
+  assert.equal(asked.length, 0);
+  await type(range(screen), "0");
+  assert.match(screen.text(), /Adds no distance to find climbs\./);
+  await type(range(screen), "20");
+  await click(screen.button("Back to Mountain Goat"));
+  assert.match(screen.text(), /Will add up to 20% more distance/);
+  assert.equal(document.activeElement, screen.button("About Seeking climbs"));
+  await click(screen.button("Use this"));
+  assert.deepEqual([chosen.length, chosen[0].preset, chosen[0].dials.hills], [1, "mountain-goat", 40]);
+});
+
+test("at the top of the traffic setting, Seeking climbs says climbs only break ties", async () => {
+  const { screen } = await card("Mountain Goat", "mountain-goat", { ...startDials("mountain-goat"), stress: 100 });
+  await click(screen.button("About Seeking climbs"));
+  assert.match(screen.text(), /Climbs only choose between equally calm routes\./);
+  assert.doesNotMatch(screen.text(), /can grow to/);
+});
+
+test("with a route planned, Use this plans it again once, and only for a change; moving a slider does not", async () => {
+  const did: string[] = [];
+  const screen = await render(<RideTypePicker preset="default" dials={startDials("default")} onChoose={() => did.push("choose")} onReroute={() => did.push("reroute")} />);
+  await click(screen.button(/Change$/));
+  await click(screen.button("About Everyday"));
+  await click(screen.button("Use this"));
+  assert.deepEqual(did, [], "nothing changed");
+  await click(screen.button(/Change$/));
+  await click(screen.button("About Everyday"));
+  await click(screen.button("About Waiting at lights and stops"));
+  await type(range(screen), "3");
+  await rest();
+  assert.deepEqual(did, [], "not while it moves");
+  await click(screen.button("Use this"));
+  assert.deepEqual(did, ["choose", "reroute"]);
+  assert.equal(screen.all("dialog").length, 0);
+  assert.equal(document.activeElement, screen.button(/Change$/));
+});
