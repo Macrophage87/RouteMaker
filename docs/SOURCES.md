@@ -1361,7 +1361,7 @@ No credit: nothing from these is used.
 
 ## Citi Bike
 
-- Credit: `Citi Bike`
+- Credit, from its area's first map on (docs/OPERATIONS.md, "Bikeshare feeds"): `Citi Bike`
 - Dataset: station information and station status, New York City, Jersey City and Hoboken, from the
   official GBFS 2.3 feed (discovery feed <https://gbfs.citibikenyc.com/gbfs/2.3/gbfs.json>, which lists
   the feeds on `gbfs.lyft.com`; 2,520 stations, 2027-01-01; v0.56.0). Used as Capital Bikeshare's is,
@@ -1374,7 +1374,7 @@ No credit: nothing from these is used.
 
 ## Bluebikes
 
-- Credit: `Bluebikes`
+- Credit, from its area's first map on (docs/OPERATIONS.md, "Bikeshare feeds"): `Bluebikes`
 - Dataset: station information and station status, Boston and its neighbors, from the official GBFS 2.3
   feed (discovery feed <https://gbfs.bluebikes.com/gbfs/2.3/gbfs.json>, which lists the feeds on
   `gbfs.lyft.com`; 600 stations, 2027-01-01; v0.56.0). Used as Citi Bike's is, once New England is on
@@ -1387,7 +1387,7 @@ No credit: nothing from these is used.
 
 ## Wolf Ride
 
-- Credit: `Wolf Ride`
+- Credit, from its area's first map on (docs/OPERATIONS.md, "Bikeshare feeds"): `Wolf Ride`
 - Dataset: station information, station status and vehicle types, Stony Brook University, Long Island,
   from its GBFS 2.3 feed (discovery feed
   <https://stonybrook.publicbikesystem.net/customer/gbfs/v2/gbfs.json>, all its feeds on the same host; 14
@@ -1403,7 +1403,7 @@ No credit: nothing from these is used.
 
 ## Reddy Bikeshare
 
-- Credit: `Reddy Bikeshare`
+- Credit, from its area's first map on (docs/OPERATIONS.md, "Bikeshare feeds"): `Reddy Bikeshare`
 - Dataset: station information, station status and free bikes, Buffalo and Niagara Falls, from its GBFS
   1.0 feed (discovery feed <https://reddybikeshare.socialbicycles.com/opendata/gbfs.json>; 144 stations,
   2027-01-01; v0.56.0). Used as Capital Bikeshare's is, once upstate New York is on the map. The feed
@@ -1418,7 +1418,7 @@ No credit: nothing from these is used.
 
 ## Ithaca Bikeshare
 
-- Credit: `Ithaca Bikeshare`
+- Credit, from its area's first map on (docs/OPERATIONS.md, "Bikeshare feeds"): `Ithaca Bikeshare`
 - Dataset: the middles of its 224 hubs, from the map on its own site (<https://ithacabikeshare.org/>,
   "Last updated Nov 3, 2026", read 2026-12-24; v0.56.0), committed as `src/core/geodata/docks-ithaca.json`
   by `scripts/build_bikeshare_docks.py --points`. The site names no hub, so each is named by its streets,
@@ -1432,7 +1432,7 @@ No credit: nothing from these is used.
 
 ## ValleyBike
 
-- Credit: `ValleyBike`
+- Credit, from its area's first map on (docs/OPERATIONS.md, "Bikeshare feeds"): `ValleyBike`
 - Dataset: 69 stations from Springfield to Northampton and Amherst, MA (v0.56.0), committed as
   `src/core/geodata/docks-valleybike.json` the same way: 66 places from its own site
   (<https://valleybike.org/>, read 2026-12-24), most named by MassDOT's 2022 station list, and 3 in
