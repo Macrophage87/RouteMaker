@@ -179,6 +179,17 @@ test("Best order asks at the rider's own speed", async () => {
   assert.ok(bodies(page, "/api/stop-order")[0].cycling_speed_kmh > 0);
 });
 
+test("a speed kept for one ride type plans that ride type only", async () => {
+  const sent = async (type: string) => {
+    const page = await openApp({ mode: "plan", stored: { "routemaker.speeds": '{"cargo":8}' }, hash: FOUR.replace(/preset=[a-z-]+/, `preset=${type}`), answer: site() });
+    const body = await page.until(() => bodies(page, "/api/route")[0]);
+    assert.equal(body.preset, type);
+    return body.cycling_speed_kmh;
+  };
+  assert.equal(await sent("cargo"), 12.9);
+  assert.equal(await sent("road-bike"), undefined);
+});
+
 test("a RouteMaker file opened again has its stop's name and details; another app's description of a point is left out", async () => {
   const page = await openApp({ mode: "plan", answer: site() });
   const input = await page.until(() => page.container.querySelector<HTMLInputElement>('input[type="file"][accept*="gpx"]'));

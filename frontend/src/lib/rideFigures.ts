@@ -9,7 +9,7 @@ import { FEET_PER_METRE, formatDistance, formatFeet, formatSpeed, KM_PER_MILE, M
 import { t } from "./i18n.ts";
 import { rideIdOf, type PresetId } from "./presets.ts";
 import { SEEK_PER_PCT } from "./ridePriorities.ts";
-import { readSpeed, takesRiderSpeed, withSpeed } from "./ridingSpeed.ts";
+import { readSpeeds, speedFor, takesRiderSpeed, withSpeed } from "./ridingSpeed.ts";
 import { metricFirst } from "./units.ts";
 
 export type GraphId = "traffic" | "hills" | "surface" | "turns" | "waits";
@@ -52,7 +52,7 @@ export const QUOTED = {
 /** The figures at these settings, or null where they did not come. */
 export async function loadFigures(preset: PresetId, dials: Dials, signal?: AbortSignal): Promise<RideFigures | null> {
   try {
-    const own = takesRiderSpeed(preset) ? withSpeed(dials, readSpeed()) : dials;
+    const own = takesRiderSpeed(preset) ? withSpeed(dials, speedFor(readSpeeds(), preset)) : dials;
     const response = await fetch("/api/ride-figures", {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },

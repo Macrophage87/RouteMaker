@@ -448,7 +448,7 @@ export const RideTypeSettings = planScoped(function RideTypeSettings({ preset, d
           />
         )}
         {target && <TargetDial preset={preset} dials={dials} view={target} onCommit={onCommit} line />}
-        {speed && <SpeedSlider speed={speed} own={ownSpeedMph(preset, dials.assist)} />}
+        {speed && <SpeedSlider key={preset} speed={speed} own={ownSpeedMph(preset, dials.assist)} />}
       </div>
     </Compact.Provider>
   );
@@ -763,7 +763,7 @@ export const DialsPanel = planScoped(function DialsPanel({ preset, dials, onComm
       {/* The rider's own speed, under Hills (the owner, 2026-10-27: "Some people who ride much faster than the
           defaults would like to be able to override the speed as an advanced feature", "next to hill speed or max
           grade"). Not on a ride type that keeps its own pace (Mass Ride, a share bike). */}
-      {ridingSpeed && takesRiderSpeed(preset) && <SpeedSlider speed={ridingSpeed} own={ownSpeedMph(preset, dials.assist)} />}
+      {ridingSpeed && takesRiderSpeed(preset) && <SpeedSlider key={preset} speed={ridingSpeed} own={ownSpeedMph(preset, dials.assist)} />}
       {/* Stops and turns (the owner, 2026-11-20), in the Ride settings popup (Plan and Go): how much a wait counts, then Fewer turns. */}
       {stopsAndTurns && view.waits && (
         <Slider
@@ -847,7 +847,7 @@ export const DialsPanel = planScoped(function DialsPanel({ preset, dials, onComm
       {/* The rider's own speed, under Hills (the owner, 2026-10-27: "Some people who ride much faster than the
           defaults would like to be able to override the speed as an advanced feature", "next to hill speed or max
           grade"). Not on a ride type that keeps its own pace (Mass Ride, a share bike). */}
-      {ridingSpeed && takesRiderSpeed(preset) && <SpeedSlider speed={ridingSpeed} own={ownSpeedMph(preset, dials.assist)} />}
+      {ridingSpeed && takesRiderSpeed(preset) && <SpeedSlider key={preset} speed={ridingSpeed} own={ownSpeedMph(preset, dials.assist)} />}
       {/* The rider and bike weight is in Settings (the owner, 2026-10-18: "somewhere hidden, and probably belongs in settings"). */}
       {/* Roads, not trails: a riding choice, which a walk does not take. */}
       {!onFoot(preset) && !runs(preset) && (

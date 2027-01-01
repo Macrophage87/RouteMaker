@@ -12,8 +12,8 @@
  *   for signed in users"): kept with the account so it follows the rider, never in the plan setting, a
  *   link, a log or an AI assistant's answer, and erased with the rest by Delete account. Cleared, it is
  *   `weight: null`, so every signed-in device clears its copy rather than putting its own back.
- * - The rider's riding speed ("speed", lib/ridingSpeed.ts), whole mph; null once set back to the ride type's own,
- *   so every signed-in device goes back too.
+ * - The rider's riding speed by ride type ("speeds", lib/ridingSpeed.ts), whole mph; null once set back to the ride
+ *   type's own, so every signed-in device goes back too. "speed" is the one speed kept for every ride type before.
  * - The rider's saved layers (lib/mapViews.ts): the sets they named ("maps") and their own default for a ride type
  *   ("rideLayers"). The view chosen stays the device's.
  * - The units ("units", lib/units.ts): "us" or "metric" (the owner, 2026-11-03: "have a metric mode in settings").
@@ -36,7 +36,7 @@ import type { PresetId, RideId } from "./presets.ts";
 import { csrfFromCookie } from "./stressEditor.ts";
 import { TOPO_STORAGE_KEY } from "./topoLines.ts";
 import { WEIGHT_CLEARED, WEIGHT_STORAGE_KEY, migrate as weightOf, storedSetting, type StoredWeight } from "./weight.ts";
-import { SPEED_OWN, SPEED_STORAGE_KEY, speedOf, speedSetting } from "./ridingSpeed.ts";
+import { SPEEDS_STORAGE_KEY, SPEED_OWN, SPEED_STORAGE_KEY, speedOf, speedSetting, speedsOf, speedsSetting } from "./ridingSpeed.ts";
 import { WATER_PREFS_KEY, type WaterPrefs } from "./waterRestrooms.ts";
 import { UNITS_STORAGE_KEY, unitsOf, unitsSetting, type Units } from "./units.ts";
 
@@ -63,8 +63,10 @@ export interface SettingsDoc {
   rideLayers?: RideLayers;
   /** The rider and bike weight (lib/weight.ts StoredWeight), or null once cleared. */
   weight?: StoredWeight | null;
-  /** The rider's riding speed in whole mph (lib/ridingSpeed.ts), or null for the ride type's own. */
+  /** One riding speed for every ride type, whole mph or null (lib/ridingSpeed.ts RidingSpeeds.all): carried, no longer set. */
   speed?: number | null;
+  /** The rider's riding speed by ride type, whole mph, or null for the ride type's own. */
+  speeds?: Record<string, number | null>;
   /** The units shown and said (lib/units.ts). */
   units?: Units;
 }
@@ -165,6 +167,7 @@ export function parseSettings(raw: unknown): SettingsDoc | null {
   }
   if (body.speed === null) doc.speed = null;
   else if (speedOf(body.speed) !== null) doc.speed = speedOf(body.speed);
+  if (body.speeds && typeof body.speeds === "object") doc.speeds = speedsOf(body.speeds);
   const units = unitsOf(body.units);
   if (units) doc.units = units;
   return doc;
@@ -212,6 +215,8 @@ export function deviceSettings(
   if (weight !== undefined) doc.weight = weight;
   const speed = speedSetting(read(store, SPEED_STORAGE_KEY));
   if (speed !== undefined) doc.speed = speed;
+  const speeds = speedsSetting(read(store, SPEEDS_STORAGE_KEY));
+  if (speeds) doc.speeds = speeds;
   const units = unitsSetting(read(store, UNITS_STORAGE_KEY));
   if (units) doc.units = units;
   return doc;
@@ -245,6 +250,7 @@ export function applyToDevice(doc: SettingsDoc, store: Store | null = local()): 
   }
   if (doc.weight !== undefined) write(WEIGHT_STORAGE_KEY, doc.weight === null ? WEIGHT_CLEARED : JSON.stringify(doc.weight));
   if (doc.speed !== undefined) write(SPEED_STORAGE_KEY, doc.speed === null ? SPEED_OWN : String(doc.speed));
+  if (doc.speeds) write(SPEEDS_STORAGE_KEY, JSON.stringify(doc.speeds));
   if (doc.units) write(UNITS_STORAGE_KEY, doc.units);
 }
 
@@ -259,7 +265,7 @@ export function onSignIn(account: SettingsDoc | null, device: SettingsDoc): Sign
 }
 
 /** The settings a document holds, by key, for comparing one with another. */
-const KEYS: readonly (keyof SettingsDoc)[] = ["plan", "water", "climbs", "climbsFrom", "topo", "sections", "bikeshare", "favorites", "own", "goOwn", "maps", "rideLayers", "weight", "speed", "units"];
+const KEYS: readonly (keyof SettingsDoc)[] = ["plan", "water", "climbs", "climbsFrom", "topo", "sections", "bikeshare", "favorites", "own", "goOwn", "maps", "rideLayers", "weight", "speed", "speeds", "units"];
 
 /**
  * A named list one by one (review of #1385): what was saved, changed or removed here since load, and the account's others
@@ -331,6 +337,11 @@ export function signInLate(account: SettingsDoc | null, device: SettingsDoc, atL
     if (key === "rideLayers") {
       // Ride type by ride type: a default saved here, or set back to ours, and another device's others.
       doc.rideLayers = parseRideLayers(mergeByKey(atLoad.rideLayers, device.rideLayers, step.doc.rideLayers));
+      continue;
+    }
+    if (key === "speeds") {
+      // Ride type by ride type: one set here, and another device's others.
+      doc.speeds = mergeByKey(atLoad.speeds, device.speeds, step.doc.speeds);
       continue;
     }
     if (device[key] === undefined) delete doc[key];

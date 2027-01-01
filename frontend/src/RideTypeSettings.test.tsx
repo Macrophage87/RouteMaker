@@ -107,7 +107,7 @@ test("Riding speed is on the page, at the ride type's own until moved, and back 
   assert.equal(seen.mph, null);
 });
 
-test("a speed the rider set holds on another ride type, and arrow keys set it", async () => {
+test("a speed the rider set shows, and arrow keys set it", async () => {
   const { seen, onPage } = await plan("cargo", startDials("cargo"), { mph: 18 });
   const slider = onPage<HTMLInputElement>('input[type="range"]')[0];
   assert.equal(slider.value, "18");

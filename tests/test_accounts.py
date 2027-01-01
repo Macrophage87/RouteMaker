@@ -214,6 +214,22 @@ class TestSettings:
         r = send(client, "post", "/api/me/settings", {"settings": {"v": 1, "speed": speed}}, csrf)
         assert r.status_code == 400
 
+    def test_a_riding_speed_per_ride_type_is_kept(self) -> None:
+        client, user, csrf = signed_in()
+        doc = {"v": 1, "speed": 18, "speeds": {"road-bike": 20, "cargo": None}}
+        r = send(client, "post", "/api/me/settings", {"settings": doc}, csrf)
+        assert r.status_code == 200
+        assert AccountSettings.objects.get(user=user).data == doc
+
+    @pytest.mark.parametrize(
+        "speeds", [{"cargo": 31}, {"cargo": True}, {"Road Bike": 18}, [18], 18]
+    )
+    def test_a_riding_speed_per_ride_type_out_of_form_is_refused(self, speeds) -> None:
+        client, _user, csrf = signed_in()
+        doc = {"v": 1, "speeds": speeds}
+        r = send(client, "post", "/api/me/settings", {"settings": doc}, csrf)
+        assert r.status_code == 400
+
     @pytest.mark.parametrize("units", ["us", "metric"])
     def test_the_units_choice_is_kept(self, units) -> None:
         # The owner, 2026-11-03: "have a metric mode in settings".
