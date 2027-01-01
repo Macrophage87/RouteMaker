@@ -165,7 +165,7 @@ and neither 18. So expect most second looks to confirm the rating.
   9,527 (14 of 3,336). None of these squares is in New York City.
 - **The fifth versions** (2027-01-01) also learned from what our raters read in New England and the rest of New York: 18,266
   street groups and 2,119 junctions outside the hidden squares. Each half of an area was tested by a model that had learned
-  from the other half. Nearly all these groups are ones the earlier version was least sure of:
+  from the other half. Most of these groups are ones the earlier version was least sure of:
 
   | Within half a level | Fourth version | Fifth version | Stressful called calm, before and after |
   | --- | --- | --- | --- |
@@ -178,9 +178,9 @@ and neither 18. So expect most second looks to confirm the rating.
   | Crossing, New England | 93.1% | 94.9% | 6 and 6 of 43 |
   | Turning left, New England | 90.2% | 98.2% | 4 and 3 of 94 |
 
-  In the older areas' hidden squares streets do not change (-0.1 standard errors). In the new areas' the gain is 9.2. For
-  junctions, two steps of learning gained -0.4 and 1.2 standard errors for crossing, 1.2 and 2.6 for turning left, all
-  hidden squares together. We kept these versions for the new areas.
+  In the older areas' hidden squares streets do not change (-0.1 standard errors). In the new areas' the gain is 9.2. Junctions
+  gain 2.5 standard errors over all hidden squares, 0.6 in the older areas', so they pass our rule only with the new areas.
+  We kept these versions for the new areas.
 - **First pass on the new areas:** before it learned from an area, the model was within half a level of the raters on 98.8%
   to 99.7% of 600 random streets in each of the four.
 - **The fourth versions** (2026-12-31) also learned from what our raters read in New York City: 3,617 street groups and
