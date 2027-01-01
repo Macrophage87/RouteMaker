@@ -172,18 +172,7 @@ test("App puts the ride type's button first and every dial behind the Ride setti
   assert.equal(settingsSummary("default", startDials("default")), "quiet streets · hills up to 6% · now");
   assert.equal(settingsSummarySpoken("default", startDials("default")), "quiet streets, hills up to 6%, now");
   const dials = src("../DialsPanel.tsx");
-  const at = (text: string) => {
-    const i = dials.indexOf(text);
-    assert.ok(i > 0, text);
-    return i;
-  };
-  const order = [
-    'label={t("Traffic")}',
-    'label={t("Hills")}',
-    '<label className="when-pick">',
-    "{view.target && !hideTarget && (",
-  ].map(at);
-  assert.deepEqual(order, [...order].sort((a, b) => a - b), "Traffic, Hills, When, target distance");
+  // Their order is rendered in RideTypeSettings.test.tsx.
   // The Avoid gravel box became the Road Bike ride type (Stephen, 2026-11-02).
   assert.equal(dials.includes('t("Avoid gravel")'), false);
   // "Make it a loop" is no longer behind the Edit button (OWNER-DECISIONS 388): it is by the search, in the Points section.

@@ -9399,9 +9399,10 @@ or "Not allowed, military area", and "Room for: About 160 riders a minute" on th
 only); a line with nothing useful is left out, but bike access is always in Details and sources. A nearby
 station's pages follow, then a closed native `<details>` "Details and sources" with every
 section (a heading each, the figures a description list with the source in words), the
-way's OSM id and distance, and the credit; then one **More** button (2026-12-27, the owner:
-"Simplicity should be the default") that shows Add note, Save to Favorites and the action row (441m), links drawn
-as buttons: "Street View" (its privacy note its description) and "Edit in OSM"
+way's OSM id and distance, and the credit; then "Street View" (the owner, 2027-01-01: "It's used quite a lot"; its privacy note its title; both
+junction cards have it too, `streetViewLink`) beside one **More** button (2026-12-27, the owner:
+"Simplicity should be the default") that shows Add note, Save to Favorites and the action row (441m), with a link drawn
+as a button, "Edit in OSM"
 (`https://www.openstreetmap.org/edit?way=ID`, hidden without a way id, its note "Needs an
 OpenStreetMap account. Don't copy from Google Street View."). "Change LTS" is an instance
 admin's button behind More too (StressEditor.tsx; docs/OPERATIONS.md, "Change LTS"); a rider
