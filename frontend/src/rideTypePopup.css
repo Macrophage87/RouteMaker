@@ -482,7 +482,8 @@ dialog#sheet-ride:modal > .sheet-header,
 }
 
 @media (forced-colors: active) {
-  .ride-factor-bar i {
+  .ride-factor-bar i,
+  .ride-seek-bars i {
     forced-color-adjust: none;
     background: Highlight;
   }
@@ -630,6 +631,39 @@ dialog#sheet-ride:modal > .sheet-header,
   font-size: 1rem;
 }
 
+/* The last setting's graph, while a slow connection brings the next. */
+.ride-graph-now[aria-busy="true"] {
+  opacity: 0.45;
+  transition: opacity 0.2s 0.4s;
+}
+
+.ride-seek-said {
+  margin: 0 0 8px;
+  font-size: 1.05rem;
+}
+
+/* How long a trip may get for climbs (SeekClimbs). */
+.ride-seek-bars {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.ride-seek-bars i {
+  display: block;
+  height: 18px;
+  border-radius: 4px;
+  background: var(--accent);
+}
+
+.ride-seek-bars div + div i {
+  background: #9d174d;
+}
+
+:root.theme-dark .ride-seek-bars div + div i {
+  background: #f9a8d4;
+}
+
 .ride-graph-wait {
   min-height: 12rem;
 }
@@ -699,6 +733,13 @@ dialog#sheet-ride:modal > .sheet-header,
   gap: 10px;
   padding: 7px 0;
   border-top: 1px solid var(--border);
+}
+
+/* Room to press each on a phone. */
+.ride-graph-sources a {
+  display: inline-block;
+  margin-right: 14px;
+  padding: 9px 0;
 }
 
 .ride-graph-tag {

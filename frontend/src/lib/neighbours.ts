@@ -103,7 +103,7 @@ export function neighbourKinds(final: RouteResponse, go: boolean): NeighbourKind
   // Bikeshare's option is its ride between the same docks: More direct and Calmer only.
   if (final.preset === "bikeshare") return kinds.length ? kinds : null;
   // Not where the route was already planned with Fewer turns (Plan's switch, 2026-11-20): it would be the same route.
-  if (turnsOf(final) >= ASK_FEWER_TURNS_AT && final.dials?.fewer_turns !== true) kinds.push("fewer_turns");
+  if (turnsOf(final) >= ASK_FEWER_TURNS_AT && final.dials?.fewer_turns !== true && (final.dials?.turn_cost_s ?? 0) < 30) kinds.push("fewer_turns");
   // Nor where it was already planned Paved only (the Surface setting): the API answers none.
   if (unpavedOf(final) >= PAVED_BY_M && final.dials?.paved !== true) kinds.push("paved");
   // Nor where its waits already weigh the most (the Ride settings' Stops).
@@ -426,6 +426,8 @@ export function rideDials(planDials: Dials, shown: RouteResponse | null): Dials 
     ...(neighbour.kind === "less_waiting" ? { waitWeight: WAIT_WEIGHT_MAX } : {}),
   };
   // All paved and Easy MTB trails are never both (the Surface setting, 2026-11-21): All paved wins.
+  // In place of the rider's own Turns setting, which would win over it.
+  if (neighbour.kind === "fewer_turns") delete dials.turnSeconds;
   if (neighbour.kind === "paved") {
     delete dials.easyMtb;
     // A harder trail level goes with Easy MTB trails, but on Mountain Bike, where it is its own.

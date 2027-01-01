@@ -434,6 +434,19 @@ class RouteIn(Schema):
             " types."
         ),
     )
+    turn_cost_s: float | None = Field(
+        default=None,
+        ge=0.0,
+        le=presets.MAX_TURN_COST_S,
+        allow_inf_nan=False,
+        description=(
+            'The Ride settings\' "Turns": how many seconds of riding a plain turn counts as when'
+            " routes are planned and ranked, in place of the ride type's own (15; 30 on Road"
+            " Bike, Tandem and Group Ride) and of `fewer_turns`. What sharp turns, U-turns,"
+            " quick second turns and braking add moves in step. null: the ride type's. Bike ride"
+            " types only; ignored on the transit and Bikeshare ride types."
+        ),
+    )
     options: list[NeighbourKind] | None = Field(
         default=None,
         max_length=5,
@@ -499,9 +512,10 @@ class RouteIn(Schema):
         ge=presets.RIDER_SPEED_MIN_KMH,
         le=presets.RIDER_SPEED_MAX_KMH,
         description=(
-            "The rider's own riding speed on the flat, in km/h (Settings' Riding speed): the"
-            " pace the route is timed at instead of the ride type's, hills and junction waits"
-            " still counted. Ignored on Mass Ride (its speed band) and on a share bike."
+            "The rider's own riding speed on the flat, in km/h (Plan's Riding speed): the pace"
+            " the route is chosen and timed at instead of the ride type's (a faster rider loses"
+            " more at each stop), hills and junction waits still counted. Ignored on Mass"
+            " Ride (its speed band) and on a share bike."
             " Absent: the ride type's own."
         ),
     )
@@ -1352,6 +1366,9 @@ class DialsOut(Schema):
             "What a sharp turn's extra and the seconds turns lose braking counted when routes"
             " were ranked: the ride type's own, or the request's `sharp_turn_weight`."
         ),
+    )
+    turn_cost_s: float | None = Field(
+        default=None, description="The request's `turn_cost_s`, or null for the ride type's own."
     )
     trails_off: bool = False
     easy_mtb: bool = Field(
@@ -5645,6 +5662,7 @@ class RideFiguresIn(Schema):
     paved: StrictBool = False
     wait_weight: float | None = Field(default=None, ge=1, le=10)
     sharp_turn_weight: float | None = Field(default=None, ge=0, le=presets.MAX_SHARP_TURN_WEIGHT)
+    turn_cost_s: float | None = Field(default=None, ge=0, le=presets.MAX_TURN_COST_S)
     system_weight_kg: StrictInt | None = None
     target_distance_m: StrictInt | None = Field(default=None, gt=0)
     cycling_speed_kmh: float | None = Field(
@@ -5706,6 +5724,7 @@ def ride_figures_for(request, body: RideFiguresIn):
         paved=body.paved,
         wait_weight=body.wait_weight,
         sharp_turn_weight=body.sharp_turn_weight,
+        turn_cost_s=body.turn_cost_s,
         system_weight_kg=share.system_weight_kg if share else body.system_weight_kg,
         target_distance_m=body.target_distance_m,
         cycling_speed_kmh=presets.rider_speed(body.preset, body.cycling_speed_kmh),
@@ -6090,7 +6109,7 @@ def route_neighbours(request, body: RouteIn):
         # Nor where the ride type already charges a turn that much (Group Ride, Road Bike).
         "fewer_turns": None
         if body.fewer_turns
-        or presets.costing(body.preset)["bicycle"].get("maneuver_penalty", 0)
+        or (presets.own_turn_s(body.preset) if body.turn_cost_s is None else body.turn_cost_s)
         >= presets.FEWER_TURNS_PENALTY_S
         else same,
         "paved": None if body.paved or body.preset == presets.ROAD_BIKE else same,
@@ -6144,6 +6163,8 @@ def route_neighbours(request, body: RouteIn):
                 "corridors": False,
                 "options": None,
                 **({kind: True} if kind in ("fewer_turns", "paved") else {}),
+                # In place of a lower "Turns" of the rider's.
+                **({"turn_cost_s": None} if kind == "fewer_turns" else {}),
                 **({"wait_weight": presets.MAX_WAIT_WEIGHT} if kind == "less_waiting" else {}),
             }
         )
@@ -6195,6 +6216,9 @@ class LoopShapesIn(Schema):
     mtb_level: StrictInt | None = Field(default=None, ge=0, le=4, description="As a plan's.")
     depart_at: datetime | None = Field(default=None, description="As a plan's.")
     fewer_turns: StrictBool = Field(default=False, description='"Fewer turns", as a plan\'s.')
+    turn_cost_s: float | None = Field(
+        default=None, ge=0, le=presets.MAX_TURN_COST_S, description='"Turns", as a plan\'s.'
+    )
     paved: StrictBool = Field(default=False, description='"All paved", as a plan\'s.')
     cycling_speed_kmh: float | None = Field(
         default=None,
@@ -6316,6 +6340,7 @@ def route_loop_shapes(request, body: LoopShapesIn):
         mtb_done=_no_mtb_trails(body),
         fewer_turns=body.fewer_turns,
         paved=body.paved,
+        turn_cost_s=body.turn_cost_s,
         avoid_gravel=body.preset == presets.ROAD_BIKE,
         closure_bypass=tuple(body.closure_bypass),
         closures_now=body.closures_now,
@@ -7311,7 +7336,7 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
         if stress is None:
             stress = presets.stress_start(leg_preset, body.carrying)
         candidate_costing = presets.costing(leg_preset, stress, leg_hills, assist=motor)
-    # The rider's own pace (Settings' Riding speed), so the trips are ranked as they are timed.
+    # The rider's own pace (Plan's Riding speed), so the trips are ranked as they are timed.
     own_speed = presets.rider_speed(body.preset, body.cycling_speed_kmh)
     if own_speed is None and body.novice_legs and motor and not share:
         # Novice has no motor of its own: its legs ride at the e-bike's pace all the same.
@@ -8663,6 +8688,7 @@ def _bike_dials(body: RouteIn) -> routing.Dials:
         paved=body.paved,
         wait_weight=body.wait_weight,
         sharp_turn_weight=body.sharp_turn_weight,
+        turn_cost_s=body.turn_cost_s,
         trails_off=body.trails_off,
         easy_mtb=body.easy_mtb,
         target_distance_m=body.target_distance_m,
@@ -9028,6 +9054,7 @@ def stop_order(request, body: RouteIn, response: HttpResponse):
         # "Fewer turns" and "All paved", as the plan prices them (`routing.ride_costing`).
         fewer_turns=body.fewer_turns,
         paved=body.paved,
+        turn_cost_s=body.turn_cost_s,
         trails_off=body.trails_off,
         easy_mtb=body.easy_mtb,
         # Mountain Bike with no trails (level 0): on the graph its plan takes (`_no_mtb_trails`).
@@ -9221,6 +9248,7 @@ def nearest_places(request, body: NearestIn, response: HttpResponse):
         # "Fewer turns" and "All paved", as the plan prices them (`routing.ride_costing`).
         fewer_turns=body.fewer_turns,
         paved=body.paved,
+        turn_cost_s=body.turn_cost_s,
         trails_off=body.trails_off,
         easy_mtb=body.easy_mtb,
         # Mountain Bike with no trails (level 0): on the graph its plan takes (`_no_mtb_trails`).
@@ -9331,6 +9359,9 @@ class ReachIn(Schema):
     avoid_gravel: StrictBool = Field(default=False, description="As a plan's.")
     trails_off: StrictBool = Field(default=False, description="Keep to roads, not trails.")
     fewer_turns: StrictBool = Field(default=False, description='"Fewer turns", as a plan\'s.')
+    turn_cost_s: float | None = Field(
+        default=None, ge=0, le=presets.MAX_TURN_COST_S, description='"Turns", as a plan\'s.'
+    )
     paved: StrictBool = Field(default=False, description='"All paved", as a plan\'s.')
     cycling_speed_kmh: float | None = Field(
         default=None,
@@ -9541,6 +9572,7 @@ def _reach_answer(request, body: ReachIn):
         avoid_gravel=body.avoid_gravel,
         fewer_turns=body.fewer_turns,
         paved=body.paved,
+        turn_cost_s=body.turn_cost_s,
         trails_off=body.trails_off,
     )
     started = getattr(request, "routing_started", None)

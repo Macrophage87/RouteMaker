@@ -226,9 +226,9 @@ COMPARE = f"""<h2 id="compare">Ride types compared</h2>
 <p>On a day with possible ice or snow, every bike ride type, share bikes, a trip's bike legs, runs and walks
 are adjusted for ice (<a href="/about/routing.html#ice">Ice and snow</a>); climb search and Mass Ride count the ice in their own
 choice of route and look for no way round after it.</p>
-<p>Paces are speeds on smooth, flat roads, only for estimating times. <strong>Riding speed</strong>, in the
-ride settings under Advanced, puts your own pace in place of the ride type's: <strong>Ride type's
-speed</strong> (the default) or 6 to 30 mph [10 to 48 km/h]. Mass Ride, Bikeshare, Rebalance and Bikeshare + Transit
+<p>Paces are speeds on smooth, flat roads. They set a route's time, and a faster one makes each stop cost more when
+routes are compared. <strong>Riding speed</strong>, under the ride type in Plan and in the ride settings under
+Advanced, starts at the ride type's pace; move it to your own, 6 to 30 mph [10 to 48 km/h]. Mass Ride, Bikeshare, Rebalance and Bikeshare + Transit
 keep their own pace and don't show it. A whole ride averages
 slower: climbs, rough surfaces and waits at junctions all add time (<a href="/about/routing.html#route-time">How
 a route's time is worked out</a>). The Hills column is the grade the Hills slider starts at (our defaults, not measured): the steepest you climb

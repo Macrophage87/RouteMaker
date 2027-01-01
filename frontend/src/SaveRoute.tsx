@@ -4,6 +4,8 @@
  * too, optional (the owner, 2026-11-07): the account's tags are offered as they are typed. One box, Fixed route
  * (the owner, 2026-11-10), keeps the line as it is, never planned again; unticked (our default), by its via points.
  * Plan's alone, with an (i) with both kinds: Go's Save is a name alone (the owner: "Go shouldn't include it").
+ * Plan's map bar also saves and shares, or sends to Garmin or Wahoo, in one press (the owner, 2027-01-01: "Give the
+ * options to share a route and send to garmin/wahoo when saving").
  */
 import { useEffect, useId, useRef, useState, type MouseEvent } from "react";
 import { DiscordLogo } from "./DiscordLogo.tsx";
@@ -15,20 +17,41 @@ import { firstWordAndRest, t } from "./lib/i18n.ts";
 import { KEEPING_SAID } from "./lib/offlineRoutes.ts";
 import { FIXED_ABOUT, FIXED_HINT, FIXED_ROUTE, NAME_MAX, SAVE_ROUTE, TAGS_MAX, listRoutes, parseTags, tagHints, tagsInUse, takeHint } from "./lib/savedRoutes.ts";
 import { planScoped, usePlanWords } from "./lib/planScope.ts";
+import { LinkBox } from "./LinkBox.tsx";
+import { canSendToGarmin } from "./lib/sendToGarmin.ts";
+import { GARMIN_LABEL } from "./lib/garminLink.ts";
+import { WAHOO_LABEL, readWahoo } from "./lib/wahooLink.ts";
 
 /** How long the bar's "Saved" line stays on the map. */
 export const SAID_ON_MAP_MS = 6000;
 /** How long a keep's line (signed out, with Sign in to sync on it) stays on the map. */
 export const KEPT_ON_MAP_MS = 20000;
 
+/** Says what a share or send did; `box`, the link to copy by hand where it could be neither shared nor copied. */
+export type SayAlso = (line: string, box?: string) => void;
+
+/** What the form offers beside Save ("Save and"), each saving too. */
+export interface SaveAnd {
+  /** Run inside the press, beside the save: the share sheet opens only from a press. */
+  share: (say: SayAlso) => void;
+  /** The location line (OWNER-DECISIONS 395), describing Share; "" with none. */
+  shareNote: string;
+  /** Run once the route is saved, so it goes under its saved name and a later send updates it. */
+  garmin: (say: SayAlso) => void;
+  /** As garmin; shown only once Wahoo is connected, as in Save & load. */
+  wahoo: (say: SayAlso) => void;
+}
+
 export interface SaveRouteProps {
   /** The button's name; Save route, worded where it renders (Plan's English, or the rider's language in Go). */
   label?: string;
   /** The name offered: "Start to End" from the plan's place names. */
   defaultName: () => string;
-  /** Saves under the name (and the tags, where asked); resolves to the line to say. Null signed out (the map bar's
-   * form only). */
-  onSave: ((name: string, tags?: string[], fixed?: boolean) => Promise<string>) | null;
+  /** Saves under the name (and the tags, where asked); resolves to the line to say. `onSaved` runs only once it is
+   * saved, after a full account's question too. Null signed out (the map bar's form only). */
+  onSave: ((name: string, tags?: string[], fixed?: boolean, onSaved?: () => void) => Promise<string>) | null;
+  /** Plan's map bar: Share, Send to Garmin and Send to Wahoo in the form. */
+  saveAnd?: SaveAnd;
   /** The Fixed route box, ticked as this says (the route's own, saved again); absent, no box and by its via points. */
   defaultFixed?: () => boolean;
   /** Plan's: asks for tags too, offering these first (the route's own, saved again). Absent (Go), no tags field. */
@@ -54,7 +77,7 @@ export interface SaveRouteProps {
   keepHere?: (() => Promise<{ said: string; kept: boolean }>) | null;
 }
 
-export const SaveRoute = planScoped(function SaveRoute({ label = SAVE_ROUTE(), defaultName, onSave, chip = false, shown, bar = false, onGpx, signIn, defaultTags, defaultFixed, keepHere = null }: SaveRouteProps) {
+export const SaveRoute = planScoped(function SaveRoute({ label = SAVE_ROUTE(), defaultName, onSave, chip = false, shown, bar = false, onGpx, signIn, defaultTags, defaultFixed, keepHere = null, saveAnd }: SaveRouteProps) {
   const [asking, setAsking] = useState(false);
   const [name, setName] = useState("");
   const [fixed, setFixed] = useState(false);
@@ -73,8 +96,21 @@ export const SaveRoute = planScoped(function SaveRoute({ label = SAVE_ROUTE(), d
       live = false;
     };
   }, [asking, wantsTags]);
+  const [wahooOn, setWahooOn] = useState(false);
+  const wantsWahoo = Boolean(saveAnd && onSave);
+  useEffect(() => {
+    if (!asking || !wantsWahoo) return;
+    let live = true;
+    void readWahoo(window.location.origin).then((state) => live && setWahooOn(state?.connected === true));
+    return () => {
+      live = false;
+    };
+  }, [asking, wantsWahoo]);
   const [busy, setBusy] = useState(false);
-  const [said, setSaid] = useState({ text: "", count: 0 });
+  const [box, setBox] = useState("");
+  // The last save: what an earlier one's send says late is not put over it.
+  const saves = useRef(0);
+  const [said, setSaid] = useState<{ text: string; count: number; long?: boolean }>({ text: "", count: 0 });
   const planWords = usePlanWords();
   // The said line is a keep's (signed out): Sign in to sync shows beside it.
   const [keptHere, setKeptHere] = useState(false);
@@ -90,14 +126,50 @@ export const SaveRoute = planScoped(function SaveRoute({ label = SAVE_ROUTE(), d
   // On the map, the line that says it saved goes after a while: it would cover the map chips under the bar.
   useEffect(() => {
     // Not while a keep is still under way: "Keeping…" stays until it ends (the PR review's 8).
-    if (!bar || !said.text || busy) return;
+    if (!bar || !said.text || busy || box) return;
     // A keep's line, with Sign in to sync on it, stays longer: there is a link on it to reach.
-    const timer = setTimeout(() => setSaid((s) => ({ ...s, text: "" })), keptHere ? KEPT_ON_MAP_MS : SAID_ON_MAP_MS);
+    const timer = setTimeout(() => setSaid((s) => ({ ...s, text: "" })), keptHere || said.long ? KEPT_ON_MAP_MS : SAID_ON_MAP_MS);
     return () => clearTimeout(timer);
-  }, [bar, said, keptHere, busy]);
+  }, [bar, said, keptHere, busy, box]);
   const close = () => {
     setAsking(false);
     openerRef.current?.focus();
+  };
+  const save = (also?: "share" | "garmin" | "wahoo") => {
+    if (busy || !onSave) return;
+    const mine = ++saves.current;
+    // The save's line, then what the share or send did, in that order whichever ends first.
+    const lines = { save: "", also: "" };
+    let ended = false;
+    const say = () => {
+      if (mine !== saves.current) return;
+      setSaid((s) => ({ text: [lines.save, lines.also].filter(Boolean).join(" "), count: s.count + 1, long: lines.also !== "" }));
+    };
+    const sayAlso: SayAlso = (line, link = "") => {
+      // A send still under way when the next save was pressed: what it did is added to what is said.
+      if (mine !== saves.current) return setSaid((s) => ({ text: `${s.text} ${line}`.trim(), count: s.count + 1, long: true }));
+      lines.also = line;
+      setBox(link);
+      // Before the save has ended, it waits for the save's own line.
+      if (ended) say();
+    };
+    setBusy(true);
+    setBox("");
+    // Before a question opens (Same ride, a full account): its dialog gives the focus back here, the form being gone.
+    openerRef.current?.focus();
+    if (also === "share") saveAnd?.share(sayAlso);
+    const onSaved = also && (() => {
+      // Saved after a full account's question: the page has said so, and "Your account is full" no longer holds.
+      if (ended) lines.save = "";
+      if (also !== "share") saveAnd?.[also](sayAlso);
+    });
+    void onSave(name.trim() || defaultName(), defaultTags ? parseTags(tagText) : undefined, defaultFixed ? fixed : undefined, onSaved).then((text) => {
+      setBusy(false);
+      ended = true;
+      lines.save = text;
+      say();
+      close();
+    });
   };
   return (
     <div className={bar ? "save-route save-route-bar" : "save-route"}>
@@ -150,14 +222,7 @@ export const SaveRoute = planScoped(function SaveRoute({ label = SAVE_ROUTE(), d
           className="save-route-form"
           onSubmit={(event) => {
             event.preventDefault();
-            const chosen = name.trim() || defaultName();
-            if (busy || !onSave) return;
-            setBusy(true);
-            void onSave(chosen, defaultTags ? parseTags(tagText) : undefined, defaultFixed ? fixed : undefined).then((text) => {
-              setBusy(false);
-              setSaid((s) => ({ text, count: s.count + 1 }));
-              close();
-            });
+            save();
           }}
           onKeyDown={(event) => {
             if (event.key === "Escape") {
@@ -245,9 +310,32 @@ export const SaveRoute = planScoped(function SaveRoute({ label = SAVE_ROUTE(), d
           <button type="button" className="secondary" onClick={close}>
             {t("Cancel")}
           </button>
+          {onSave && saveAnd && (
+            <div className="save-route-and" role="group" aria-labelledby={`${formId}-and`}>
+              <span id={`${formId}-and`}>{t("Save and:")}</span>
+              <button type="button" className="save-and-share" aria-disabled={busy} aria-describedby={saveAnd.shareNote ? `${formId}-note` : undefined} onClick={() => save("share")}>
+                {t("Share")}
+              </button>
+              {canSendToGarmin() && (
+                <button type="button" className="save-and-garmin" aria-disabled={busy} aria-label={t("Send to Garmin")} onClick={() => save("garmin")}>
+                  {GARMIN_LABEL}
+                </button>
+              )}
+              {wahooOn && (
+                <button type="button" className="save-and-wahoo" aria-disabled={busy} aria-label={t("Send to Wahoo")} onClick={() => save("wahoo")}>
+                  {WAHOO_LABEL}
+                </button>
+              )}
+              {saveAnd.shareNote && (
+                <p className="hint" id={`${formId}-note`}>
+                  {saveAnd.shareNote}
+                </p>
+              )}
+            </div>
+          )}
         </form>
       )}
-      <p id={saidId} className="hint save-route-said" role="status">
+      <p id={saidId} className={box && !asking ? "visually-hidden" : "hint save-route-said"} role="status">
         {said.text}
         {said.count % 2 === 1 ? " " : ""}
         {keepsHere && keptHere && said.text && signIn && (
@@ -260,6 +348,24 @@ export const SaveRoute = planScoped(function SaveRoute({ label = SAVE_ROUTE(), d
           </>
         )}
       </p>
+      {box && !asking && (
+        <div className="save-route-box">
+          <p className="hint" aria-hidden="true">
+            {said.text}
+          </p>
+          <LinkBox link={box} describedBy={saidId} />
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => {
+              setBox("");
+              openerRef.current?.focus();
+            }}
+          >
+            {t("Close")}
+          </button>
+        </div>
+      )}
     </div>
   );
 });

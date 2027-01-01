@@ -5,6 +5,13 @@
 # is one listing. Until vars.sh sets both of these it does nothing:
 #   RM_BACKUP_BUCKET, RM_BACKUP_REGION   the bucket's name and its AWS region
 #
+# RM_BACKUP_LOCAL_KEEP (3 to 7) in vars.sh is how many backups stay on the server. Unset it is 7,
+# what the worker keeps (config.procrastinate BACKUP_KEEP), and nothing is deleted here. Set lower,
+# a pass that ends ok deletes the older ones on the server, each only if S3 lists it, name and
+# size, at that moment, and none while S3's newest is over 36 hours old. Not to be set before the
+# owner agrees to it and a copy from S3 has been test-restored (docs/OPERATIONS.md, "Fewer backups
+# on the server").
+#
 # Only routemaker-*.dump.age files travel, never the plain pre-*.dump ones. The worker's sha256 of
 # the file is checked against the copy, then goes with the upload, and S3 refuses bytes that do not
 # match it, so a cut-off copy is never stored. The deleting is done here, by the time in the file's
@@ -16,7 +23,7 @@
 # After a pass that ends ok, $RM_STATE/s3-backup holds the newest copy's name, dated when that
 # backup was made. A failed pass exits 1 and is tried again the next hour; its reason is in
 # $RM_STATE/s3-backup-error, and $RM_STATE/s3-backup-failing is as old as the first failure in a
-# row. alert.sh watch reads all three. It never touches the backup itself.
+# row. alert.sh watch reads all three. It never changes a backup, only deletes as above.
 #
 # AWS access is the server's own role: saved sign-ins and keys are ignored, because an expired
 # `aws login` on the beta would win over the role.
@@ -123,9 +130,37 @@ if ! grep -qxF "$newest" <<<"$copies" && [ "$(printf '%s\n%s\n' "$newest" "$copi
 	prune
 fi
 
+# Fewer backups on the server than the worker's seven, once S3 holds the rest (the header).
+LOCAL_KEPT=7
+RECENT_S=$((36 * 3600)) # alert.sh's S3_STALE_MIN
+trim_server() { # the newest copy's name in S3
+	local keep=${RM_BACKUP_LOCAL_KEEP:-$LOCAL_KEPT} there here line
+	[[ $keep =~ ^[3-7]$ ]] || fail "RM_BACKUP_LOCAL_KEEP is a number from 3 to 7, not '$keep'; no backup was deleted on the server"
+	[ "$keep" -lt "$LOCAL_KEPT" ] || return 0
+	if [ $(($(date +%s) - $(made "$1"))) -gt "$RECENT_S" ]; then
+		echo "backup-s3: the newest copy in S3 is over 36 hours old; all backups on the server stay"
+		return 0
+	fi
+	# Listed again: prune above may have deleted old copies there.
+	there=$(stored 2>"$work/err") || fail "cannot list the bucket: $(tail -n 2 "$work/err")"
+	here=$(worker find /data/backups -maxdepth 1 -type f -name 'routemaker-*.dump.age' -printf '%f %s\n' 2>/dev/null) ||
+		fail "could not list the backups on the server"
+	while read -r line; do
+		[[ ${line% *} =~ $NAME_RE ]] || continue
+		if ! grep -qxF -- "$line" <<<"$there"; then
+			echo "backup-s3: ${line% *} is not in S3; it stays on the server"
+		elif worker rm -f -- "/data/backups/${line% *}" 2>"$work/err"; then
+			echo "backup-s3: deleted ${line% *} on the server (S3 has it; the newest $keep stay)"
+		else
+			fail "could not delete ${line% *} on the server: $(tail -n 2 "$work/err")"
+		fi
+	done < <(sort -r <<<"$here" | tail -n +$((keep + 1)))
+}
+
 name=$(cut -d' ' -f1 <<<"$copies" | sort | tail -n 1)
 printf '%s\n' "$name" >"$work/mark" && touch -d "@$(made "$name")" "$work/mark" && mv -f "$work/mark" "$mark" ||
 	fail "cannot write $mark"
 [ -z "$undeleted" ] || fail "$undeleted"
+trim_server "$name"
 rm -f "$RM_STATE/s3-backup-error" "$RM_STATE/s3-backup-failing"
 echo "backup-s3: ok: newest $name"

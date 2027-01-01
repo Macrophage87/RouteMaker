@@ -114,6 +114,10 @@ def figures(preset: str, dials: routing.Dials) -> dict:
     rank_s = presets.FEWER_TURNS_PENALTY_S if dials.fewer_turns else refine.TURN_RANK_S
     own_s = max(rank_s, float(options.get("maneuver_penalty") or 0.0))
     sharp = presets.sharp_turn_weight_for(preset, dials.sharp_turn_weight)
+    if dials.turn_cost_s is not None:
+        own_s = dials.turn_cost_s
+        sharp *= presets.turn_scale(preset, own_s)
+        rank_s = refine.TURN_RANK_S
     wait = presets.wait_weight_for(preset, dials.wait_weight)
     stop_s = junction_delay.STOP_DELAY_S + junction_delay.stop_speed_extra_s(kmh)
     city_s = junction_delay.CITY_RED_S[True][0]

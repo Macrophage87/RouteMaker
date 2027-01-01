@@ -189,7 +189,7 @@ class TestPage:
             "a year after it was last opened",  # shared_routes.KEEP
             "deleted within 2 days",  # signed_out_suggestions.KEEP, pruned at sends and nightly
             "about 30 hours",  # ratelimit.RETENTION and the sweep
-            "the last seven kept",  # procrastinate.BACKUP_KEEP
+            "at most the last seven kept",  # BACKUP_KEEP; backup-s3.sh may keep fewer
             "leaves them within a week",  # procrastinate.BACKUP_MAX_AGE
             "with the next one that succeeds",  # retention.prune_backups keeps the newest
             "kept on the server for less than a week",  # prune_snapshots
@@ -265,6 +265,8 @@ class TestPage:
         # The copies at Amazon S3, deleted by an hourly job at this age.
         s3 = (ROOT / "scripts/beta/backup-s3.sh").read_text()
         assert re.search(r"^MAX_AGE_S=\$\(\(6 \* 86400\)\)$", s3, re.M)
+        # Fewer may stay on the server once S3 has them, never more: "at most the last seven".
+        assert re.search(r"^LOCAL_KEPT=7$", s3, re.M) and "=~ ^[3-7]$ ]]" in s3
         assert {"app_session", "django_session", "rate_limit_window", "cached_membership"} <= set(
             procrastinate.BACKUP_EXCLUDED_TABLES
         )

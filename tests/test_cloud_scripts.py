@@ -18,6 +18,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 from pathlib import Path
@@ -3890,6 +3891,71 @@ def test_on_the_beta_the_room_is_for_the_new_maps_tables_not_the_served_ones(fak
     assert " s3 sync " not in fake.calls()
 
 
+def sent(fake, name: str, size: int) -> None:
+    """A file of the run's beta/ that the bucket's listing gives `size` bytes."""
+    path = fake.in_bucket("beta") / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("sent")
+    (fake.dir / f"s3_size_{path.name}").write_text(str(size))
+
+
+def free_everywhere(fake, size: int) -> dict[str, str]:
+    """The environment in which df says every disk has `size` bytes free."""
+    folder = fake.root / "df-bin"
+    folder.mkdir(exist_ok=True)
+    (folder / "df").write_text(f"#!/bin/sh\necho Avail\necho {size}\n")
+    (folder / "df").chmod(0o755)
+    return {"PATH": f"{folder}:{os.environ['PATH']}"}
+
+
+@pytest.mark.parametrize("same_disk", [True, False])
+def test_on_the_beta_the_room_leaves_out_linked_graphs_and_the_database(
+    fake, beta, same_disk
+) -> None:
+    """receive-data.sh links the graphs where it can and never installs db/; it copies the rest."""
+    sent(fake, f"tiles/standard/{BUILD}/tiles.tar", 5 * GIB)
+    sent(fake, "elevation/N38.hgt", 2 * GIB)
+    sent(fake, "db/blanked/override.copy", 3 * GIB)
+    short = free_everywhere(fake, GIB)
+    if same_disk:
+        done = beta.run(**short)
+        assert "download 10 GB, install 2 GB" in done.stderr, done.stdout
+    else:
+        shm = Path("/dev/shm")
+        if not os.access(shm, os.W_OK) or shm.stat().st_dev == beta.data.stat().st_dev:
+            pytest.skip("no second filesystem")
+        with tempfile.TemporaryDirectory(dir=shm) as other:
+            (beta.live / ".env").write_text(
+                f"DATA_ROOT={other}\nCOMPOSE_PROJECT_NAME=routemaker-beta\n"
+            )
+            done = beta.run(**short)
+        assert "install 7 GB" in done.stdout + done.stderr
+    assert done.returncode == 2 and "Nothing was downloaded" in done.stderr
+    assert not list(beta.incoming.glob("*link*"))
+
+
+def test_on_the_beta_deleting_a_graph_that_is_installed_too_frees_no_room(fake, beta) -> None:
+    sent(fake, f"tiles/standard/{BUILD}/tiles.tar", 5 * GIB)
+    short = free_everywhere(fake, 3 * GIB)
+    beta.incoming.mkdir()
+    (beta.incoming / "MANIFEST.txt").write_text("bundle_format=1\n")
+    earlier = beta.incoming / "tiles" / "standard" / "earlier" / "tiles.tar"
+    earlier.parent.mkdir(parents=True)
+    with earlier.open("wb") as out:
+        out.truncate(4 * GIB)
+    served = beta.data / "tiles" / "standard" / "earlier" / "tiles.tar"
+    served.parent.mkdir(parents=True)
+    served.hardlink_to(earlier)
+
+    done = beta.run(**short)
+    assert done.returncode == 2 and "has 3 GB free" in done.stderr, done.stderr
+
+    served.unlink()
+    short = free_everywhere(fake, 2 * GIB)
+    done = beta.run(**short)
+    assert "GB free and needs" not in done.stderr, done.stderr
+
+
 def test_on_the_beta_the_download_keeps_nothing_from_an_earlier_bundle(fake, beta) -> None:
     # 2026-12-19: an earlier bundle's db/row-counts.tsv, the same name and size, was kept by a
     # plain sync, and verify failed. Home's bundle (ship-data.sh) shares the folder too.
@@ -4109,7 +4175,7 @@ def test_on_the_beta_the_swap_holds_the_deploy_lock_against_the_router_timer(fak
 def test_on_the_beta_the_swap_starts_road_bikes_routers_only_with_room(
     fake, beta, available_mib, started
 ) -> None:
-    # The agent's gate (RM_CD_PAVED_MIN_MIB, 11004 MiB of available memory plus what the
+    # The agent's gate (RM_CD_PAVED_MIN_MIB, 10504 MiB of available memory plus what the
     # project's containers hold): the beta has a thin margin and no swap.
     for variant in ("paved", "paved-weekend"):
         (beta.data / "tiles" / variant / BUILD).mkdir(parents=True, exist_ok=True)
@@ -4128,7 +4194,7 @@ def test_on_the_beta_the_swap_starts_road_bikes_routers_only_with_room(
         assert start in calls, calls
     else:
         assert "--force-recreate valhalla-paved" not in calls, calls
-        assert "valhalla-paved-weekend left stopped: 6000 MiB of the 11004" in done.stdout
+        assert "valhalla-paved-weekend left stopped: 6000 MiB of the 10504" in done.stdout
     assert "beta-compose exec -T api ./manage.py sync_upstreams" in calls
 
 

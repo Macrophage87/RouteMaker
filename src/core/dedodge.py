@@ -381,6 +381,9 @@ def turn_lts3_m(ctx: refine.Context) -> float:
     rank_s = presets.FEWER_TURNS_PENALTY_S if ctx.fewer_turns else refine.TURN_RANK_S
     # A ride type that charges more (Group Ride's and Road Bike's 30 s) is priced at its own.
     rank_s = max(rank_s, float((ctx.costing.get("bicycle") or {}).get("maneuver_penalty") or 0))
+    # The rider's "Turns", lower or higher, is the price.
+    if ctx.turn_cost_s is not None:
+        rank_s = ctx.turn_cost_s
     return refine.QUIET_COST_FACTOR * rank_s / ctx.quiet_cost / added
 
 

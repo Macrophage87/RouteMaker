@@ -2,7 +2,8 @@
 import { afterEach, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { act } from "react";
-import { choose, click, press, render, type Screen } from "./testSupport/render.ts";
+import { choose, click, press, render, type, type Screen } from "./testSupport/render.ts";
+import { adjustable } from "./RideTypeGraph.tsx";
 import { RideTypePicker, RideTypeTiles } from "./RideTypePicker.tsx";
 import { rideStart, startDials, type Dials } from "./lib/dials.ts";
 import { removeOwn, saveOwn } from "./lib/ownRideTypes.ts";
@@ -47,7 +48,7 @@ const said = (screen: Screen) => screen.container.querySelector(".ride-graph-sai
 test("a setting's (i) opens its graph, the keys and a tap choose a level, and Back gives the focus back", async () => {
   const { screen } = await card("Everyday");
   await click(screen.button("About Avoiding traffic"));
-  assert.ok(screen.dialog("Avoiding traffic: 70 of 100"));
+  assert.ok(screen.dialog("Avoiding traffic"));
   assert.equal(said(screen), "LTS 4: a mile of road counts as 14 calm miles. A junction counts as 4.2 calm mi.");
   const graph = screen.get("slider");
   await press(graph, "End");
@@ -78,7 +79,7 @@ test("every setting has a graph and its sources; a climb seeker's hills and a Ma
 test("the graph is asked for at the rider's own settings, and Use this keeps them", async () => {
   const { screen, chosen } = await card("Everyday", "default", { ...startDials("default"), stress: 35, hills: 40, waitWeight: 3 });
   await click(screen.button("About Avoiding traffic"));
-  assert.ok(screen.dialog("Avoiding traffic: 35 of 100"));
+  assert.ok(range(screen));
   assert.deepEqual([asked[0].preset, asked[0].stress, asked[0].hills, asked[0].wait_weight], ["default", 35, 40, 3]);
   await click(screen.button("Back to Everyday"));
   await click(screen.button("About Waiting at lights and stops"));
@@ -89,10 +90,100 @@ test("the graph is asked for at the rider's own settings, and Use this keeps the
   assert.equal(screen.all("dialog").length, 0);
 });
 
+const range = (screen: Screen) => screen.container.querySelector<HTMLInputElement>('.ride-setting input[type="range"]')!;
+const rest = () => act(async () => void (await new Promise((done) => setTimeout(done, 200))));
+
+test("moving climb tolerance asks for the graph again, the card follows, and Use this plans with it", async () => {
+  const { screen, chosen } = await card("Gravel");
+  await click(screen.button("About Climb tolerance"));
+  const first = asked.length;
+  assert.equal(range(screen).getAttribute("aria-valuetext"), "Up to 8%");
+  const easy = () => Number(screen.container.querySelector(".ride-graph-easy")!.getAttribute("width"));
+  const before = easy();
+  await type(range(screen), "10");
+  await type(range(screen), "12");
+  assert.ok(easy() > before, "the comfortable part follows at once");
+  assert.ok(screen.get("slider"), "the graph stays while the next is on its way");
+  await rest();
+  assert.equal(asked.length, first + 1, "asked once the slider rests");
+  const sent = asked.at(-1)!.hills;
+  assert.equal(chosen.length, 0);
+  assert.match(screen.text(), /Yours is 12%\./);
+  assert.match(screen.text(), /Never slower than 5 mph \(8 km\/h\)\. Steeper costs effort, not time\./);
+  await click(screen.button("Back to Gravel"));
+  assert.match(screen.text(), /Climb toleranceUp to 12%/);
+  await click(screen.button("About Climb tolerance"));
+  await click(screen.button("Use this"));
+  assert.deepEqual([chosen.length, chosen[0].preset, chosen[0].dials.hills], [1, "gravel", sent]);
+  assert.equal(screen.all("dialog").length, 0);
+});
+
+test("a setting moved on the ride type in use is used; Back to the tiles drops it", async () => {
+  const { screen, chosen } = await card("Everyday");
+  await click(screen.button("About Waiting at lights and stops"));
+  await type(range(screen), "3");
+  await click(screen.button("Back to Everyday"));
+  assert.match(screen.text(), /Waiting at lights and stops3×/);
+  await click(screen.button("Back"));
+  await click(screen.button("About Everyday"));
+  assert.match(screen.text(), /Waiting at lights and stops1×/);
+  await click(screen.button("About Turns at junctions"));
+  await type(range(screen), "45");
+  await click(screen.button("Use this"));
+  assert.deepEqual([chosen.length, chosen[0].dials.turnSeconds, chosen[0].dials.waitWeight], [1, 45, undefined]);
+});
+
+test("offline after a move, the slider stays and Try again brings the graph; Change settings takes the move", async () => {
+  const { screen, chosen } = await card("Gravel");
+  await click(screen.button("About Avoiding traffic"));
+  online = false;
+  await type(range(screen), "0");
+  assert.match(screen.text(), /this route may use busy, fast roads/);
+  await rest();
+  assert.match(screen.text(), /It needs a connection\./);
+  assert.equal(range(screen).value, "0");
+  online = true;
+  await click(screen.button("Try again"));
+  assert.ok(screen.get("slider", /^Graph: Avoiding traffic, Gravel/));
+  await click(screen.button("Back to Gravel"));
+  await click(screen.button("Change settings"));
+  assert.deepEqual([chosen[0].preset, chosen[0].dials.stress], ["gravel", 0]);
+});
+
+test("passengers and the rider's own ride type keep their own moves", async () => {
+  const mine = saveOwn("Slow Sunday", "gravel", { ...startDials("gravel"), stress: 90 })!;
+  for (const name of ["Slow Sunday", /passengers/i]) {
+    const screen = await render(<RideTypePicker preset="default" dials={startDials("default")} onChoose={(p, d) => took.push({ preset: p, dials: d })} />);
+    await click(screen.button(/Change$/));
+    await click(screen.button("More rides"));
+    await click(screen.button(typeof name === "string" ? `About ${name}` : /^About .*passengers/i));
+    await click(screen.button("About Avoiding traffic"));
+    await type(range(screen), "35");
+    await click(screen.button("Use this"));
+    await screen.unmount();
+  }
+  assert.deepEqual(took.map(({ preset, dials }) => [preset, dials.stress, dials.carrying]), [["gravel", 35, null], ["cargo", 35, "people"]]);
+  removeOwn(mine.id);
+});
+const took: Array<{ preset: PresetId; dials: Dials }> = [];
+
+test("Mountain Goat's climb tolerance stops where seeking climbs starts; pavement and a share bike's waits have nothing to move", async () => {
+  const goat = await card("Mountain Goat", "mountain-goat", { ...startDials("mountain-goat"), hills: -20 });
+  await click(goat.screen.button("About Climb tolerance"));
+  await type(range(goat.screen), range(goat.screen).max);
+  assert.ok(goat.screen.get("slider"));
+  await goat.screen.unmount();
+  const { screen } = await card("Everyday");
+  await click(screen.button("About Smooth pavement"));
+  assert.ok(screen.dialog("Smooth pavement: 25 of 100"));
+  assert.equal(range(screen), null);
+  assert.equal(adjustable("waits", "bikeshare", startDials("bikeshare")), false);
+});
+
 test("offline, the graph says it needs a connection, and Try again asks again", async () => {
   online = false;
   const { screen } = await card("Everyday");
-  await click(screen.button("About Fewer turns"));
+  await click(screen.button("About Turns at junctions"));
   assert.match(screen.text(), /Couldn't load the graph\. It needs a connection\./);
   online = true;
   await click(screen.button("Try again"));
@@ -169,4 +260,60 @@ test("Plan's button shows the ride type's picture", async () => {
   await new Promise((done) => setTimeout(done, 50));
   await screen.rerender(<RideTypePicker preset="gravel" dials={startDials("gravel")} onChoose={() => {}} />);
   assert.ok(screen.button(/Change$/).querySelector(".ride-art svg"));
+});
+
+test("Seeking climbs has an (i) that moves how much distance it may add, with no planner figures asked for", async () => {
+  const { screen, chosen } = await card("Mountain Goat");
+  await click(screen.button("About Seeking climbs"));
+  assert.ok(screen.dialog("Seeking climbs"));
+  assert.equal(range(screen).getAttribute("aria-valuetext"), "Up to 50%");
+  assert.match(screen.text(), /20 mi \(32 km\) can become 30 mi \(48 km\)\./);
+  await type(range(screen), "20");
+  assert.match(screen.text(), /can become 24 mi \(39 km\)\..*Starts at 50%\. Yours is 20%\./s);
+  assert.equal(asked.length, 0);
+  await type(range(screen), "0");
+  assert.match(screen.text(), /Adds no distance to find climbs\./);
+  await type(range(screen), "20");
+  await click(screen.button("Back to Mountain Goat"));
+  assert.match(screen.text(), /Will add up to 20% more distance/);
+  assert.equal(document.activeElement, screen.button("About Seeking climbs"));
+  await click(screen.button("Use this"));
+  assert.deepEqual([chosen.length, chosen[0].preset, chosen[0].dials.hills], [1, "mountain-goat", 40]);
+});
+
+test("at the top of the traffic setting, Seeking climbs says climbs only break ties", async () => {
+  const { screen } = await card("Mountain Goat", "mountain-goat", { ...startDials("mountain-goat"), stress: 100 });
+  await click(screen.button("About Seeking climbs"));
+  assert.match(screen.text(), /Climbs only choose between equally calm routes\./);
+  assert.doesNotMatch(screen.text(), /can become/);
+  assert.equal(range(screen), null);
+});
+
+test("with a route planned, Use this plans it again once, and only for a change; moving a slider does not", async () => {
+  const did: string[] = [];
+  const screen = await render(<RideTypePicker preset="default" dials={startDials("default")} onChoose={() => did.push("choose")} onReroute={() => did.push("reroute")} />);
+  await click(screen.button(/Change$/));
+  await click(screen.button("About Everyday"));
+  await click(screen.button("Use this"));
+  assert.deepEqual(did, [], "nothing changed");
+  await click(screen.button(/Change$/));
+  await click(screen.button("About Everyday"));
+  await click(screen.button("About Waiting at lights and stops"));
+  await type(range(screen), "3");
+  await rest();
+  assert.deepEqual(did, [], "not while it moves");
+  await click(screen.button("Use this"));
+  assert.deepEqual(did, ["choose", "reroute"]);
+  assert.equal(screen.all("dialog").length, 0);
+  assert.equal(document.activeElement, screen.button(/Change$/));
+});
+
+test("a line that cites a study links to it, in a new tab", async () => {
+  const { screen } = await card("Everyday");
+  await click(screen.button("About Climb tolerance"));
+  const links = screen.all("link").map((link) => [link.textContent, link.getAttribute("href"), link.getAttribute("target"), link.getAttribute("rel")]);
+  assert.deepEqual(links, [
+    ["Martin 1998 (opens in a new tab)", "https://doi.org/10.1123/jab.14.3.276", "_blank", "noopener noreferrer"],
+    ["Allen, Coggan 2019 (opens in a new tab)", "https://books.google.com/books?vid=ISBN9781948006101", "_blank", "noopener noreferrer"],
+  ]);
 });

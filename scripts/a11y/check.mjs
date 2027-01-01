@@ -295,7 +295,7 @@ if (mine(11)) {
 
   // The slider: named once, described by the calm note (in Plan's Ride settings popup, 2026-11-20).
   await openRide(p);
-  const slider = await axNode(p, ".dial input[type=range]");
+  const slider = await axNode(p, "dialog .dial input[type=range]");
   check("slider: its name is its label alone", slider?.name === "Traffic", JSON.stringify(slider?.name));
   check("slider: the calm note is its description", /^Calmest: the least stressful route, within a distance limit\./.test(slider?.description ?? ""), (slider?.description ?? "").slice(0, 60));
 
@@ -303,7 +303,7 @@ if (mine(11)) {
   await p.eval(`window.__said = []; new MutationObserver(() => { const t = document.querySelector('.status-line').textContent.trim(); if (t) window.__said.push(t); })
     .observe(document.querySelector('.status-line'), { childList: true, subtree: true, characterData: true }); true`);
   const before = p.routeRequests;
-  await p.eval("document.querySelector('.dial input[type=range]').focus(); true");
+  await p.eval("document.querySelector('dialog .dial input[type=range]').focus(); true");
   for (let i = 0; i < 4; i++) {
     await p.key("ArrowLeft", "ArrowLeft", 37);
     await sleep(120);
@@ -331,7 +331,7 @@ if (mine(6)) for (const [label, size] of [["phone", { width: 390, height: 844, m
     upToDate && JSON.stringify(upToDate.buttons.map((x) => x.name)) === JSON.stringify(["Save route", size.mobile ? "Start ride" : "Simulate ride", "Manual mode", "Clear the plan"]) && upToDate.buttons.every((x) => x.h >= 44 && x.w >= 44), JSON.stringify(upToDate));
   const before = p.routeRequests;
   // A slider moved (set as a rider's drag would: the phone's sheet may have it out of view).
-  await p.eval("(() => { const i = document.querySelector('.dial input[type=range]'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; const d = Number(i.step || 1) * 5; const v = Number(i.value); i.focus(); set.call(i, String(v - d >= Number(i.min) ? v - d : v + d)); i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new FocusEvent('focusout', { bubbles: true })); return true; })()");
+  await p.eval("(() => { const i = document.querySelector('dialog .dial input[type=range]'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; const d = Number(i.step || 1) * 5; const v = Number(i.value); i.focus(); set.call(i, String(v - d >= Number(i.min) ? v - d : v + d)); i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new FocusEvent('focusout', { bubbles: true })); return true; })()");
   await sleep(600);
   const changed = await bar();
   const zoom = await p.eval("(() => { const z = document.querySelector('.maplibregl-ctrl-top-right'); return z ? Math.round(z.getBoundingClientRect().left) : 9999; })()");
@@ -453,7 +453,7 @@ if (mine(4)) for (const [label, size] of [["phone", { width: 390, height: 844, m
   await p.eval("[...document.querySelectorAll('.plan-map-bar .save-route-form button')].find((b) => b.textContent.trim() === 'Cancel').click(); true");
   await sleep(200);
   const back = escBack && fits && await p.eval("document.activeElement === document.querySelector('.plan-map-bar .save-route-open')");
-  await p.eval("(() => { const i = document.querySelector('.dial input[type=range]'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; const d = Number(i.step || 1) * 5; const v = Number(i.value); set.call(i, String(v - d >= Number(i.min) ? v - d : v + d)); i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new FocusEvent('focusout', { bubbles: true })); return true; })()");
+  await p.eval("(() => { const i = document.querySelector('dialog .dial input[type=range]'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; const d = Number(i.step || 1) * 5; const v = Number(i.value); set.call(i, String(v - d >= Number(i.min) ? v - d : v + d)); i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new FocusEvent('focusout', { bubbles: true })); return true; })()");
   await sleep(600);
   const changed = await names();
   // Update route pressed: once the route is up to date, Save route takes its place and the focus with it.
@@ -464,7 +464,7 @@ if (mine(4)) for (const [label, size] of [["phone", { width: 390, height: 844, m
   check(`plan bar (${label}): pressing Update route hands the focus to Save route in its place`, handed, await p.eval("document.activeElement?.textContent?.trim() || document.activeElement?.tagName"));
   check(`plan bar (${label}): signed in, the route up to date shows Save route big in Update route's place; it opens the name form (focused, named, whole on the screen; GPX is the route row's since #1398), Escape and Cancel return to it, and a change brings Update route back in its place`,
     JSON.stringify(upToDate) === JSON.stringify(["Save route", size.mobile ? "Start ride" : "Simulate ride", "Manual mode", "Clear the plan"]) && big?.h >= 52 && big.top <= 16 && big.expanded === "false" &&
-      form.open && form.focused && !!form.name && form.expanded === "true" && JSON.stringify(form.buttons) === JSON.stringify(["About Fixed route", "Save", "Cancel"]) && back &&
+      form.open && form.focused && !!form.name && form.expanded === "true" && JSON.stringify(form.buttons) === JSON.stringify(["About Fixed route", "Save", "Cancel", "Share", "Garmin"]) && back &&
       JSON.stringify(changed) === JSON.stringify(["Update route", "Manual mode", "Clear the plan"]),
     JSON.stringify({ upToDate, big, form, back, changed }));
   await p.close();
@@ -979,15 +979,16 @@ if (mine(4)) {
 if (mine(12)) {
   const p = await open({ route: S_TRAIL, hash: hashFor("trailmaxxing", 100) });
   await openRide(p);
-  const target = await axNode(p, "input[placeholder=Default]");
+  // Ride settings' own field: Trailmaxxing's is on the page too, in one line (src/RideTypeSettings.test.tsx).
+  const target = await axNode(p, ".plan-ride-settings input[placeholder=Default]");
   check("target distance: the field's name is its label, in miles", target?.role === "textbox" && target?.name === "Target distance (miles)", JSON.stringify(target?.name));
   check("target distance: its description says what it does, miles first, in under 150 characters", /^Optional: aims for the calmest route within this\./.test(target?.description ?? "") && /up to 1\.6 times/.test(target?.description ?? "") && (target?.description ?? "").length < 150, (target?.description ?? "").slice(0, 80));
   // P10: the detail is behind the row's one (i), in Settings' style, in place of its "How this works" disclosure.
-  const how = await p.eval(DIAL_INFO("document.querySelector('input[placeholder=Default]').closest('.dial')"));
+  const how = await p.eval(DIAL_INFO("document.querySelector('.plan-ride-settings input[placeholder=Default]').closest('.dial')"));
   check("target distance: the detail is behind its closed (i), \"About target distance\", not in the description", how?.name === "About target distance" && how.expanded === "false" && how.hidden === true && how.text.length > 0 && !(target?.description ?? "").includes(how.text.slice(0, 40)), JSON.stringify(how));
   const line = await p.eval("document.querySelector('.weight-line')?.textContent ?? null");
-  check("rider and bike weight: the panel shows only whether one is set, no number field (313, 314)", line === "Rider and bike weight: not set, defaults used" && (await p.eval("document.querySelectorAll('input[placeholder=Default]').length")) === 1, JSON.stringify(line));
-  const field = "document.querySelector('input[placeholder=Default]')";
+  check("rider and bike weight: the panel shows only whether one is set, no number field (313, 314)", line === "Rider and bike weight: not set, defaults used" && (await p.eval("document.querySelectorAll('.plan-ride-settings input[placeholder=Default]').length")) === 1, JSON.stringify(line));
+  const field = "document.querySelector('.plan-ride-settings input[placeholder=Default]')";
   // Typing plans nothing; Enter plans once.
   const before = p.routeRequests;
   await p.eval(`${field}.focus(); true`);
@@ -1002,7 +1003,7 @@ if (mine(12)) {
   await sleep(1500);
   check("target distance: Enter plans nothing, then Route plans once", entered === 0 && p.routeRequests - before === 1, `${entered} plans on Enter, ${p.routeRequests - before} in all`);
   check("target distance: the plan is in the address in miles", /targetmi=60\.0/.test(await p.eval("location.hash")), await p.eval("location.hash"));
-  const set = await axNode(p, "input[placeholder=Default]");
+  const set = await axNode(p, ".plan-ride-settings input[placeholder=Default]");
   // Trailmaxxing's ceiling is 1.6 times the target (#1660, lib/dials.ts targetCeilingRatio): 96.0 mi for 60.
   check("target distance: once set, its description gives the ceiling in miles first", /Never past 96\.0 mi \(154\.5 km\)\./.test(set?.description ?? ""), (set?.description ?? "").slice(0, 200));
   // A bad entry is said in words and marked invalid, and plans nothing.
@@ -1031,7 +1032,7 @@ if (mine(12)) {
 }
 if (mine(3)) {
   const p = await open({ route: S_DEFAULT, hash: hashFor("default", 70) });
-  const none = await p.eval("document.querySelectorAll('input[placeholder=Default]').length");
+  const none = await p.eval("document.querySelectorAll('.plan-ride-settings input[placeholder=Default]').length");
   check("target distance: not offered below the top of the traffic slider", none === 0, String(none));
   // How the ride ends: One way, Loop or Out and back (Stephen 2026-11-13, #1238; it was the "Make it a loop" box).
   const ways = await p.eval("(() => { const f = document.querySelector('fieldset.loop-ways'); return { legend: f?.querySelector('legend')?.textContent, radios: [...(f?.querySelectorAll('input[type=radio]') ?? [])].map((r) => [r.closest('label').textContent.trim(), r.checked]) }; })()");
@@ -1472,7 +1473,7 @@ if (mine(4)) {
   await pressRoute(p);
   await sleep(1000);
   const during = await p.eval(`(() => { const g = document.querySelector('progress.planning'); return g ? { label: g.getAttribute('aria-label'), indeterminate: !g.hasAttribute('value'), shown: g.getBoundingClientRect().height > 0, live: !!g.closest('[aria-live]'), loading: document.querySelector('.loading')?.textContent, bars: document.querySelectorAll('progress.planning').length, inPanel: !!g.closest('.plan-panel') } : null; })()`);
-  // In Plan the Route button becomes the bar. The server is first asked for its step after 2 s (lib/planProgress.ts), so
+  // In Plan the popup of steps (app/PlanSteps.tsx) holds the bar. The server is first asked for its step after 2 s (lib/planProgress.ts), so
   // until then the bar says only that it is planning, with no share done.
   check("slow plan: a labelled, indeterminate progress bar shows while it plans, outside the live region", during?.label === "Planning route: Planning" && during.indeterminate && during.shown && !during.live, JSON.stringify(during));
   const early = await p.eval("window.__said.length");
@@ -1660,6 +1661,26 @@ if (mine(9)) {
   await p.eval("document.querySelector('#sheet-settings .sheet-back').click(); true");
   await sleep(300);
   check("plan: Back still returns the focus to the bar button that opened the sheet", await p.eval("document.activeElement?.classList.contains('bar-button') && document.activeElement.textContent.startsWith('Settings')"), await focused(p));
+  await p.close();
+}
+// The route card on the map's right stays on every bar tab (Stephen, 2027-01-01), the tab's sheet alone in the left column;
+// under 1200 px there is no card, and a tab hides the route with the planner.
+if (mine(5)) {
+  const p = await open({ ride: false });
+  const seen = `(() => {
+    const box = (s) => { const r = document.querySelector(s)?.getBoundingClientRect(); return r && r.width > 0 && r.height > 0 ? { left: Math.round(r.left), right: Math.round(r.right), top: Math.round(r.top) } : null; };
+    return { card: box('.route-section .summary'), start: box('.route-section .totals'), points: box('#points-search'), sheet: box('.sheet:not([hidden])') }; })()`;
+  const planned = await p.eval(seen);
+  for (const label of ["Layers", "Reports", "Save & load", "Settings"]) {
+    await openSheet(p, label);
+    const on = await p.eval(seen);
+    check(`tabs: ${label} keeps the route card where it was, beside its own sheet and without the planner's fields`, on.card && on.start && on.card.left === planned.card.left && on.card.top === planned.card.top && !on.points && on.sheet && on.sheet.right <= on.card.left, JSON.stringify(on));
+    await p.shot(`${SHOTS}/route_card_${label.toLowerCase().replace(/[^a-z]+/g, "_")}.png`);
+  }
+  await p.s("Emulation.setDeviceMetricsOverride", { width: 1100, height: 900, deviceScaleFactor: 1, mobile: false });
+  await sleep(300);
+  const narrower = await p.eval(seen);
+  check("tabs: at 1100 px, with no card on the right, a tab shows its sheet alone", !narrower.card && !narrower.points && narrower.sheet, JSON.stringify(narrower));
   await p.close();
 }
 if (mine(6)) for (const [width, height] of [[320, 700], [375, 812]]) {
@@ -4834,8 +4855,8 @@ if (mine(11)) {
   check("kids: it plans nothing until Route, which plans once, at the top of the traffic slider with hills toward avoid, and the link carries it",
     pickPlans === 0 && p.routeRequests - before === 1 && sent.preset === "novice" && sent.stress === 100 && sent.hills === -60 && /preset=novice/.test(hash) && /stress=100/.test(hash) && /hills=-60/.test(hash),
     `${p.routeRequests - before} plans, ${JSON.stringify({ preset: sent.preset, stress: sent.stress, hills: sent.hills })}, ${hash}`);
-  const traffic = await axNode(p, ".dials input[type=range]");
-  const sliders = await p.eval("[...document.querySelectorAll('.dials input[type=range]')].slice(0, 2).map((e) => ({ value: Number(e.value), words: e.getAttribute('aria-valuetext') }))");
+  const traffic = await axNode(p, "dialog .dials input[type=range]");
+  const sliders = await p.eval("[...document.querySelectorAll('dialog .dials input[type=range]')].slice(0, 2).map((e) => ({ value: Number(e.value), words: e.getAttribute('aria-valuetext') }))");
   check("kids: the sliders moved to its start and say so in words",
     sliders[0]?.value === 100 && sliders[1]?.value === 4 && traffic?.name === "Traffic" && /^Calmest: /.test(traffic?.valuetext ?? "") && sliders[1]?.words === "Easy up to 4%" /* -60, Novice's start, on the slider's grade percent */,
     JSON.stringify({ sliders, traffic }));
@@ -4844,7 +4865,7 @@ if (mine(11)) {
   const typeButton = await axNode(p, ".ride-type-current button");
   check("kids: the ride type's button says Calm, and the Ride settings line where the sliders are",
     /^Calm\b[\s\S]*Change$/.test(typeButton?.name ?? "") && /^Ride settings\s*:\s*calmest, hills up to 4%/.test(line?.name ?? ""), JSON.stringify({ type: typeButton?.name, line: line?.name }));
-  check("kids: the target distance is offered, as at the top of the traffic slider", (await p.eval("document.querySelectorAll('input[placeholder=Default]').length")) === 1);
+  check("kids: the target distance is offered, as at the top of the traffic slider", (await p.eval("document.querySelectorAll('.plan-ride-settings input[placeholder=Default]').length")) === 1);
   await p.eval("document.querySelector('.ride-type-current button').focus(); true");
   await p.enter();
   await sleep(300);

@@ -163,7 +163,7 @@ export function notWrittenOut(on: RouteOnScreen): string | null {
   if (on.samePoints && !on.edited) return null;
   return on.go ? STILL_PLANNING : UPDATE_FIRST;
 }
-/** The map bar's big button while routing (its progress is in the plan panel). */
+/** The map bar's big button while routing (its progress is in the popup, app/PlanSteps.tsx). */
 export const ROUTING_LABEL = t("Routing…");
 /** "Planning a Gravel route…", "Planning an Everyday route…": the article is English's alone, so the catalogs keep one phrase. */
 export const planningSaid = (ride: string): string => t("Planning a {ride} route…", { ride }).replace(/^Planning a (?=[AEIOU])/, "Planning an ");
@@ -178,11 +178,11 @@ export const OLD_FIGURES = t("Figures from before your change.");
 export const CLEAR_LABEL = t("Clear");
 
 /**
- * The plan panel's row (app/PlanPanel.tsx): while routing, on an empty plan, or with the plan changed. A route up to
+ * The plan panel's row (app/PlanPanel.tsx): on an empty plan, or with the plan changed; none while routing. A route up to
  * date shows none (Plan on a phone, P10: "Route ✓ up to date" said the obvious); the panel says it out of sight.
  */
 export function planRowShown(state: { routing: boolean; locate: boolean; unavailable: string | null }): boolean {
-  return state.routing || state.locate || state.unavailable !== ROUTE_UP_TO_DATE;
+  return !state.routing && (state.locate || state.unavailable !== ROUTE_UP_TO_DATE);
 }
 export const PLANNING_SAID = t("Planning route");
 export const CANCELLED_SAID = t("Routing cancelled. The plan is as you left it.");

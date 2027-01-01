@@ -29,7 +29,7 @@ import { haversineM, knownOutside, type LonLat } from "./geo.ts";
 import { PLAN_TYPE_PREFIX, parseDialsComment, type GpxFile, type GpxPoint, type GpxRoute } from "./gpx.ts";
 import { fitMtbLevel, isMtb } from "./mtbMode.ts";
 import { DEFAULT_PRESET, resolvePreset, type PresetId } from "./presets.ts";
-import { fitSharpTurnWeight, fitWaitWeight, isCarrying, isWhen, fitTrailLevel, offersAtvTrails, offersBike, offersEasyMtb, offersPaved, offersStopsAndTurns, type Dials } from "./dials.ts";
+import { fitSharpTurnWeight, fitTurnSeconds, fitWaitWeight, isCarrying, isWhen, fitTrailLevel, offersAtvTrails, offersBike, offersEasyMtb, offersPaved, offersStopsAndTurns, type Dials } from "./dials.ts";
 import { filled, type Phrase } from "./gpxParse.ts";
 import { cumulative, dedupe, fidelity, placesAlong, refineVias, significantIndexes, viaPoints, type Fidelity } from "./trackMatch.ts";
 
@@ -334,6 +334,8 @@ function rideOf(route: GpxRoute | undefined, notes: ImportNote[]): Pick<Imported
   if (fields.outback === "1") dials.outAndBack = true;
   // Plan's Fewer turns and wait weight (Ride settings popup), as a link's fewerturns=1 and waits=N.
   if (fields.fewerturns === "1" && offersStopsAndTurns(id)) dials.fewerTurns = true;
+  const turns = fields.turns === undefined ? undefined : fitTurnSeconds(id, Number(fields.turns));
+  if (turns !== undefined) dials.turnSeconds = turns;
   const waits = fitWaitWeight(id, Number(fields.waits));
   if (fields.waits !== undefined && waits !== undefined) dials.waitWeight = waits;
   const sharp = fields.sharpturns === undefined ? undefined : fitSharpTurnWeight(id, Number(fields.sharpturns));

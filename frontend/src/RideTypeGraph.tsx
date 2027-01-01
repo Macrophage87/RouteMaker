@@ -3,31 +3,48 @@
  * stress should show a graph that has the LTS on the X axis. There are 2 Y axes"). One stop for the keyboard, a slider:
  * a tap, the pointer or the arrow keys choose a bar, and the sentence over the graph says it.
  */
-import { useEffect, useId, useState, type KeyboardEvent, type ReactNode } from "react";
-import { hillsGradePosition, type Dials } from "./lib/dials.ts";
+import { Fragment, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { Slider, withTurnSeconds, withWaitWeight } from "./DialsPanel.tsx";
+import { hillsGradePosition, seeksClimbs, turnSecondsOf, waitWeightOf, type Dials } from "./lib/dials.ts";
+import { panelView, type SliderView } from "./lib/dialsPanel.ts";
+import { formatRoughDistance, METRES_PER_MILE } from "./lib/format.ts";
 import { t } from "./lib/i18n.ts";
 import { planScoped } from "./lib/planScope.ts";
 import type { PresetId } from "./lib/presets.ts";
-import { calmUnit, entryOf, FIRST_PICK, graphNames, inUnits, lead, LEVELS, loadFigures, short, sources, tagName, type GraphId, type RideFigures } from "./lib/rideFigures.ts";
-import { rideFactors } from "./lib/ridePriorities.ts";
+import { calmUnit, entryOf, FIRST_PICK, graphNames, inUnits, lead, LEVELS, loadFigures, short, seekSources, sources, tagName, type Source, type GraphId, type RideFigures } from "./lib/rideFigures.ts";
+import { rideFactors, SEEK_PER_PCT } from "./lib/ridePriorities.ts";
 import { ROUTE_AVOID_MAGENTA } from "./lib/avoidColour.ts";
 import { ACCESSIBILITY_PALETTE, currentPalette, currentTiers, halfStep } from "./stressStyle.js";
 
-/** The figures at these settings, asked for again as they change; `failed` once an ask did not get through, until `retry`. */
-export function useRideFigures(preset: PresetId, dials: Dials): { figures: RideFigures | null; failed: boolean; retry: () => void } {
+interface Figures {
+  figures: RideFigures | null;
+  failed: boolean;
+  retry: () => void;
+  /** The last that came, to keep showing while the next are on their way; null after a failure. */
+  last: RideFigures | null;
+  /** All that came so far. */
+  seen: readonly RideFigures[];
+}
+
+/** The figures at these settings, asked for once each as they change; `failed` once an ask did not get through, until `retry`. */
+export function useRideFigures(preset: PresetId, dials: Dials): Figures {
   const [tries, setTries] = useState(0);
-  const key = `${tries} ${preset} ${JSON.stringify(dials)}`;
-  const [got, setGot] = useState<{ key: string; figures: RideFigures | null } | null>(null);
+  const settings = `${preset} ${JSON.stringify(dials)}`;
+  const key = `${tries} ${settings}`;
+  const kept = useRef(new Map<string, RideFigures>());
+  const [got, setGot] = useState<{ key: string; figures: RideFigures | null; seen: RideFigures[] } | null>(null);
   useEffect(() => {
     const leaving = new AbortController();
-    void loadFigures(preset, dials, leaving.signal).then((figures) => {
-      if (!leaving.signal.aborted) setGot({ key, figures });
+    void Promise.resolve(kept.current.get(settings) ?? loadFigures(preset, dials, leaving.signal)).then((figures) => {
+      if (leaving.signal.aborted) return;
+      if (figures) kept.current.set(settings, figures);
+      setGot({ key, figures, seen: [...kept.current.values()] });
     });
     return () => leaving.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` is the ride type and its settings.
   }, [key]);
   const now = got?.key === key ? got : null;
-  return { figures: now?.figures ?? null, failed: now !== null && now.figures === null, retry: () => setTries(tries + 1) };
+  return { figures: now?.figures ?? null, failed: now !== null && now.figures === null, retry: () => setTries(tries + 1), last: got?.figures ?? null, seen: got?.seen ?? [] };
 }
 
 const bold = (said: string): ReactNode => said.split("**").map((part, i) => (i % 2 === 1 ? <b key={i}>{part}</b> : part));
@@ -190,14 +207,23 @@ export const GraphKey = planScoped(function GraphKey({ graph }: { graph: GraphId
   );
 });
 
-const Sources = planScoped(function Sources({ graph, figures, preset, dials, share }: { graph: GraphId; figures: RideFigures; preset: PresetId; dials: Dials; share: number }) {
+const Sources = planScoped(function Sources({ list }: { list: readonly Source[] }) {
   return (
     <ul role="list" className="ride-graph-sources">
-      {sources(graph, figures, preset, dials, share).map(({ tag, name, line }) => (
+      {list.map(({ tag, name, line, cites }) => (
         <li key={name}>
           <span className={`ride-graph-tag ${tag}`}>{tagName(tag)}</span>
           <span>
             <strong>{name}.</strong> {line}
+            {cites?.map((cite) => (
+              <Fragment key={cite.url}>
+                {" "}
+                <a href={cite.url} target="_blank" rel="noopener noreferrer">
+                  {cite.name}
+                  <span className="visually-hidden"> {t("(opens in a new tab)")}</span>
+                </a>
+              </Fragment>
+            ))}
           </span>
         </li>
       ))}
@@ -214,12 +240,12 @@ export interface GraphedRide {
 /** One ride's graph with its sentence and sources; `folded` puts the sources behind a press (Compare). */
 export const RideGraph = planScoped(function RideGraph({ graph, ride, figures, tops, at, onPick, folded }: { graph: GraphId; ride: GraphedRide; figures: RideFigures; tops: { left: number; right: number }; at: number; onPick: (at: number) => void; folded?: boolean }) {
   const factor = rideFactors(ride.preset, ride.dials).find((one) => one.id === graph)!;
-  const list = <Sources graph={graph} figures={figures} preset={ride.preset} dials={ride.dials} share={factor.share} />;
+  const list = <Sources list={sources(graph, figures, ride.preset, ride.dials, factor.share)} />;
   const phone = window.matchMedia("(max-width: 520px)").matches;
   return (
     <div>
       <p className={folded ? "ride-graph-said folded" : "ride-graph-said"}>{bold(lead(graph, figures, at))}</p>
-      <Chart graph={graph} figures={figures} name={`${factor.name}, ${ride.name}`} grade={hillsGradePosition(ride.dials.hills)} at={at} onPick={onPick} tops={tops} width={phone ? 340 : folded ? 410 : 500} />
+      <Chart graph={graph} figures={figures} name={t("Graph: {name}", { name: `${factor.name}, ${ride.name}` })} grade={hillsGradePosition(ride.dials.hills)} at={at} onPick={onPick} tops={tops} width={phone ? 340 : folded ? 410 : 500} />
       {folded ? (
         <details>
           <summary>{t("How we got these")}</summary>
@@ -245,15 +271,112 @@ export const GraphWait = planScoped(function GraphWait({ failed, onRetry }: { fa
   );
 });
 
-/** The (i) on one setting. */
-export const RideSettingGraph = planScoped(function RideSettingGraph({ graph, ride }: { graph: GraphId; ride: GraphedRide }) {
-  const { figures, failed, retry } = useRideFigures(ride.preset, ride.dials);
-  const [at, setAt] = useState(FIRST_PICK[graph]);
-  if (!figures) return <GraphWait failed={failed} onRetry={retry} />;
+/** A setting whose graph has something to move: not Smooth pavement, nor a ride type's fixed turns and waits. */
+export function adjustable(graph: GraphId, preset: PresetId, dials: Dials): boolean {
+  const view = panelView(preset, dials);
+  return graph === "traffic" || graph === "hills" || (graph === "turns" && view.turns !== null) || (graph === "waits" && view.waits !== null);
+}
+
+/** The last step of Mountain Goat's hills setting before it seeks climbs (lib/ridePriorities.ts hills). */
+const TOLERATE_TO = -5;
+
+/** The setting itself, moved here to see its graph change (Stephen, 2027-01-01: "Let people adjust the weight and adjust the chart to match those settings"). */
+const Adjust = planScoped(function Adjust({ graph, preset, dials, onDials }: { graph: GraphId; preset: PresetId; dials: Dials; onDials: (dials: Dials) => void }) {
+  const view = panelView(preset, dials);
+  const { name, value } = rideFactors(preset, dials).find((one) => one.id === graph)!;
+  // The graph and the lines under it say what the slider's own note would.
+  const slider = (label: string, of: SliderView, at: number, set: (value: number) => Dials, words = of.words) => (
+    <Slider label={label} about={label} view={{ ...of, words, note: undefined, noteSaid: undefined, how: undefined }} value={at} onDraft={(to) => onDials(set(to))} onRelease={() => {}} />
+  );
+  const hills: SliderView = seeksClimbs(preset) ? { ...view.hills, max: TOLERATE_TO, ends: [view.hills.ends[0], "", `${hillsGradePosition(TOLERATE_TO)}%`] } : view.hills;
+  return (
+    <div className="dials ride-setting-dials">
+      {graph === "traffic" && slider(name, view.traffic, dials.stress, (stress) => ({ ...dials, stress }), value)}
+      {graph === "traffic" && view.warning && (
+        <p className="notice traffic-tolerant" role="note">
+          {view.warning}
+        </p>
+      )}
+      {graph === "hills" && slider(name, hills, dials.hills, (to) => ({ ...dials, hills: to }), value)}
+      {graph === "waits" && view.waits && slider(name, view.waits, waitWeightOf(preset, dials), (weight) => withWaitWeight(dials, preset, weight), value)}
+      {graph === "turns" && view.turns && slider(name, view.turns, turnSecondsOf(preset, dials), (seconds) => withTurnSeconds(dials, preset, seconds), value)}
+    </div>
+  );
+});
+
+/** How long a slider rests before its figures are asked for, so a drag asks a few times, not at every step. Our default. */
+const REST_MS = 120;
+
+/** The most extra distance climb seeking may add, percent (core/presets.py seek_distance_ratio). */
+const SEEK_MOST_PCT = 50;
+/** The trip its sentence and bars are for, miles: each step of the slider adds a whole one. */
+const TRIP = 20;
+
+/** The (i) on Mountain Goat's Seeking climbs: how much farther it may go (Stephen, 2027-01-01: "yes, add it"). */
+export const SeekClimbs = planScoped(function SeekClimbs({ dials, onDials }: { dials: Dials; onDials: (dials: Dials) => void }) {
+  const pct = Math.round(dials.hills / SEEK_PER_PCT);
+  const most = TRIP * (1 + pct / 100);
+  const far = (miles: number) => formatRoughDistance(miles * METRES_PER_MILE);
+  const view: SliderView = {
+    min: 0,
+    max: SEEK_MOST_PCT,
+    scale: { toSlider: () => pct, fromSlider: (to) => to * SEEK_PER_PCT },
+    words: pct === 0 ? t("None") : t("Up to {n}%", { n: pct }),
+    ends: ["0%", "", `${SEEK_MOST_PCT}%`],
+    disabled: false,
+  };
+  const bar = (name: string, length: number) => (
+    <div>
+      <span>{name}</span>
+      <i style={{ width: `${(length / (TRIP * (1 + SEEK_MOST_PCT / 100))) * 100}%` }} />
+    </div>
+  );
   return (
     <div className="ride-setting">
-      <GraphKey graph={graph} />
-      <RideGraph graph={graph} ride={ride} figures={figures} tops={topsOf(graph, [figures])} at={at} onPick={setAt} />
+      {dials.stress === 100 ? (
+        <p className="notice" role="note">{`${t("Climbs only choose between equally calm routes.")} ${t("Lower Avoiding traffic to go farther for climbs.")}`}</p>
+      ) : (
+        <>
+          <div className="dials ride-setting-dials">
+            <Slider label={t("Extra distance")} about={t("Extra distance")} view={view} value={dials.hills} onDraft={(hills) => onDials({ ...dials, hills })} onRelease={() => {}} />
+          </div>
+          <p className="ride-seek-said">{bold(pct === 0 ? t("Adds no distance to find climbs.") : t("{n} can become **{most}**.", { n: far(TRIP), most: far(most) }))}</p>
+          <div className="ride-seek-bars" aria-hidden="true">
+            {bar(t("Direct"), TRIP)}
+            {bar(t("With climbs"), most)}
+          </div>
+        </>
+      )}
+      <h3>{t("How it chooses")}</h3>
+      <Sources list={seekSources(dials)} />
+    </div>
+  );
+});
+
+/** The (i) on one setting. */
+export const RideSettingGraph = planScoped(function RideSettingGraph({ graph, ride, onDials }: { graph: GraphId; ride: GraphedRide; onDials: (dials: Dials) => void }) {
+  const { preset, dials } = ride;
+  const [rested, setRested] = useState(dials);
+  const settings = JSON.stringify(dials);
+  useEffect(() => {
+    const rest = setTimeout(() => setRested(JSON.parse(settings) as Dials), REST_MS);
+    return () => clearTimeout(rest);
+  }, [settings]);
+  const { figures, failed, retry, last, seen } = useRideFigures(preset, rested);
+  const [at, setAt] = useState(FIRST_PICK[graph]);
+  const shown = figures ?? last;
+  return (
+    <div className="ride-setting">
+      {adjustable(graph, preset, dials) && <Adjust graph={graph} preset={preset} dials={dials} onDials={onDials} />}
+      {shown ? (
+        <div className="ride-graph-now" aria-busy={!figures}>
+          <GraphKey graph={graph} />
+          {/* The axis only grows, so going back and forth is seen in the graph and not in its axis. */}
+          <RideGraph graph={graph} ride={ride} figures={shown} tops={topsOf(graph, seen)} at={at} onPick={setAt} />
+        </div>
+      ) : (
+        <GraphWait failed={failed} onRetry={retry} />
+      )}
     </div>
   );
 });
