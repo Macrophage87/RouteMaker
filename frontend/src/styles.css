@@ -2288,11 +2288,6 @@ dialog.go-spot {
   padding: 4px 10px;
 }
 
-.road-info-body .road-info-place .road-info-button {
-  padding: 4px 10px;
-  font-weight: 400;
-}
-
 .road-info-place-why {
   margin: 4px 0 0;
   font-size: 0.8125rem;

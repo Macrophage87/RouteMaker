@@ -103,6 +103,7 @@ test("the card shows Start, End, Stop and Street View, and keeps the rest behind
   assert.deepEqual(visible().filter((name) => waits.includes(name)), waits);
   const look = screen.all("link", "Street View");
   assert.equal(look.length, 1, "once, not in More too");
+  assert.equal(look[0].nextElementSibling, screen.button("More"), "beside More");
   assert.equal(look[0].getAttribute("href"), "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=38.900000,-77.000000");
   assert.equal(look[0].getAttribute("rel"), "noopener noreferrer");
   assert.equal(look[0].getAttribute("title"), "Opens in a new tab. Google gets this spot only if you open it.");

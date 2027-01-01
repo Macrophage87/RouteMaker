@@ -1,7 +1,7 @@
 /**
  * The map's road panel (OWNER-DECISIONS 441, 441a; lib/roadInfo.ts): what RouteMaker
- * knows of the road or path nearest a spot, with Street View beside Start, End and Stop, and a bottom
- * row behind More: Edit in OSM, and, for an instance admin, Change LTS (OWNER-DECISIONS 441g, 441h,
+ * knows of the road or path nearest a spot, with a bottom row of Street View
+ * and More, which holds Edit in OSM, and, for an instance admin, Change LTS (OWNER-DECISIONS 441g, 441h,
  * 441m), which opens the stress editor (StressEditor.tsx) in this same dialog in place of the row.
  *
  * Compact, so the common case fits a phone without scrolling: the name, its kind, a
@@ -748,18 +748,6 @@ export function RoadInfoDialog({ request, hazards = null, massRide, station, rai
                 </button>
               </li>
             ))}
-            {/* In view, not behind More (the owner, 2027-01-01: "It's used quite a lot"). */}
-            <li>
-              <a
-                className="road-info-button"
-                href={streetViewUrl(streetViewPoint(ready, request.point))}
-                target="_blank"
-                rel="noopener noreferrer"
-                title={STREET_VIEW_NOTE}
-              >
-                {STREET_VIEW_TEXT}
-              </a>
-            </li>
           </ul>
         )}
         {request && trailNote !== null && <p className="hint road-info-place-why">{trailNote}</p>}
@@ -958,9 +946,21 @@ export function RoadInfoDialog({ request, hazards = null, massRide, station, rai
         )}
         {request && !(editing && editableWay !== null) && !suggestingNow && !reportingNow && !closingNow && !suggestingJunctionNow && (
           <div className="road-info-actions">
-            <button type="button" className="road-info-button road-info-more-button" aria-expanded={more} aria-controls={moreId} onClick={() => setMore(!more)}>
-              {t("More")}
-            </button>
+            <div className="road-info-buttons">
+              {/* In view, not behind More (the owner, 2027-01-01: "It's used quite a lot"). */}
+              <a
+                className="road-info-button"
+                href={streetViewUrl(streetViewPoint(ready, request.point))}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={STREET_VIEW_NOTE}
+              >
+                {STREET_VIEW_TEXT}
+              </a>
+              <button type="button" className="road-info-button road-info-more-button" aria-expanded={more} aria-controls={moreId} onClick={() => setMore(!more)}>
+                {t("More")}
+              </button>
+            </div>
             <div id={moreId} className="road-info-more-list" hidden={!more}>
               <ul className="road-info-buttons" aria-label={t("Actions")}>
                 {onAddNote && (
