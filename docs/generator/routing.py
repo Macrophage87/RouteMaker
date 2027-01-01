@@ -149,8 +149,8 @@ speed, set <strong>Riding speed</strong> (under the ride type in Plan, or in Rid
 route as well as its time. The faster you ride, the more a stop or a slow turn costs beside the riding itself, so a fast
 rider's route may stop less, sometimes on busier streets. Climbs still slow you and junction waits still
 count, so the route's time, its arrival time and the ride's times to go all follow it, and Own Bike + transit ranks
-and times its trips at it. Mass Ride and the share bikes keep their own pace. It is kept on this device, and with your
-account when you are signed in. It is never in a plan's link, so someone opening your link gets the route and times at
+and times its trips at it. Mass Ride and the share bikes keep their own pace. Each ride type keeps its own, on this device
+and in your account when signed in. A speed set before version 0.56 applies to each ride type until you change it there. It is never in a plan's link, so someone opening your link gets the route and times at
 their own speed; a saved route or a Featured routes post keeps the times it was planned with.</p>
 
 <p><strong>Grade.</strong> The engine multiplies the flat pace by a fixed factor for each stretch's
@@ -823,7 +823,7 @@ distance to be trusted, and a short kick averages out. On each rise a standard r
 [90 kg] climb at an easy endurance pace, 65% of FTP, never faster than the ride's speed on the flat and never
 slower than 5 mph [8 km/h]. The extra seconds over the flat cost what the same seconds of flat riding do.
 Your weight in Settings moves at that same power, so a loaded bike climbs slower, down to walking pace; the
-penalty below does not change with weight, since loaded bikes usually have low gears. This climbing time is used only to choose between routes. The time a route
+penalty below does not change with weight on a bike without a motor, since loaded bikes usually have low gears. This climbing time is used only to choose between routes. The time a route
 shows on a climb is the engine's (<a href="#route-time">How a route's time is worked out</a>).</p>
 <h3>Past your grade</h3>
 <p>The penalty follows a power curve, though you set only the grade: your grade is where holding 5 mph
@@ -858,6 +858,8 @@ time and 1.7 minutes of penalty.</p>
 pushed, at three quarters of the standard hiking speed {c("tobler1993")}: 1.9 mph [3.1 km/h] at 6%, 1.7 mph
 [2.7 km/h] at 10% and 1.4 mph [2.2 km/h] at 15%. Each second pushed costs its time plus 4 seconds of
 penalty, so a route you would have to push loses to almost any you can ride.</p>
+<p><strong>With a motor.</strong> We add 250 watts to yours (our default). A climb takes less time, its penalty shrinks with it, and
+you push only where you and the motor cannot hold 5 mph [8 km/h].</p>
 <div class="table-wrap" tabindex="0" role="region" aria-label="What a climb of 0.62 mi [1 km], on its own, costs a rider and bike of 198 lb [90 kg] at 11 mph [18 km/h]">
 <table>
 <caption>What a climb of 0.62 mi [1 km], on its own, costs a rider and bike of 198 lb [90 kg] at 11 mph [18 km/h]</caption>
