@@ -1,7 +1,7 @@
 # The Calm routes simulation's image alone (docker/calm-routes.Dockerfile), never the api's or the
 # pipeline's. Every package it installs is pinned, those the first group needs included, so that
 # a result can be made again.
-numpy==2.5.5
+numpy==2.6.0
 pandas==3.1.2
 scipy==1.18.1
 shapely==2.2.0
