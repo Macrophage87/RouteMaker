@@ -42,7 +42,8 @@
 #                table makes stale. A safety dump is taken before the rename. Accounts, sessions
 #                and everything else the beta has made of its own are not touched. The replaced
 #                tables stay as `live_old` until the next update. Needs room on DATA_ROOT for
-#                about two more copies of the live tables while it stages.
+#                about two more copies of the live tables while it stages, and then for the new
+#                ratings beside the old. The ratings' SQL is packed beside the bundle meanwhile.
 #              --stage-only: with --update-data, stage `live_next` and stop before the rename
 #                (no sudo needed). A later `db --update-data` with the same bundle reuses it, so
 #                the slow part can run before `files` moves the tile links and the rename follows
@@ -285,11 +286,12 @@ bytes_to_copy() { # [prefix...]
 	listed "" | SKIP="$skip" awk 'BEGIN { n = split(ENVIRON["SKIP"], p, "\n") } { for (i = 1; i <= n; i++) if (p[i] != "" && index($0, p[i]) == 1) next; print }' |
 		(cd "$bundle" && tr '\n' '\0' | xargs -0 -r stat -L -c %s --) | awk '{ s += $1 } END { printf "%d", s }'
 }
-# Room for that many bytes more under DATA_ROOT, plus 10 %: the bundle stays until the owner removes it.
-room_or_die() {
-	local avail
-	avail=$(df -B1 --output=avail "$data_root" | tail -n 1 | tr -d ' ')
-	[ "$avail" -ge $(($1 + $1 / 10)) ] || die "not enough room on $data_root: need about $(($1 / 1048576)) MiB, have $((avail / 1048576)) MiB"
+# Room for that many bytes more under DATA_ROOT (or the folder given), plus 10 %: the bundle stays
+# until the owner removes it.
+room_or_die() { # bytes [folder]
+	local avail at=${2:-$data_root}
+	avail=$(df -B1 --output=avail "$at" | tail -n 1 | tr -d ' ')
+	[ "$avail" -ge $(($1 + $1 / 10)) ] || die "not enough room on $at: need about $(($1 / 1048576)) MiB, have $((avail / 1048576)) MiB"
 }
 # Whether a graph file of the bundle can be given a second name under DATA_ROOT/tiles: tried, since
 # only the kernel knows (another disk, another mount of the same one, another account's file).
@@ -467,7 +469,7 @@ live_schema=${live_schema:-live}
 case "$pguser$pgdatabase$live_schema" in *[!A-Za-z0-9_]*) die "odd database, user or schema name" ;; esac
 
 # One database change at a time: db and restore-dump share the files they copy into the postgis
-# container (/tmp/beta.use, /tmp/beta-blanked.sql), and two updates would share the scratch
+# container (/tmp/beta.use), and two updates would share the scratch
 # database and the staged schema and undo each other's work. (So whoever runs these must be able to
 # read DATA_ROOT, which prepare_data_root.sh leaves 0755.) The lock is DATA_ROOT itself,
 # opened read-only: root and the login user can both open it, and no other user can make it
@@ -561,25 +563,49 @@ restore_whole() { # dump-file clean(0|1)
 }
 
 # The tables ship-data.sh sends with their person columns blanked (db/blanked/<table>.copy,
-# listed in SHA256SUMS): SQL that loads each named table and moves its id sequence past the
-# loaded rows. Written to the file $1; the tables named in $2 onwards, or every one shipped.
+# listed in SHA256SUMS): SQL that loads each table named and moves its id sequence past the
+# loaded rows, on standard output. Fails when a file cannot be read whole.
 blanked_tables() { sed -n 's|^[0-9a-f]\{64\}  db/blanked/\([a-z_]*\)\.copy$|\1|p' "$bundle/SHA256SUMS"; }
 blanked_sql() {
-	local out=$1 t header
-	shift
-	: >"$out"
+	local t header
 	for t in "$@"; do
-		[ -r "$bundle/db/blanked/$t.copy" ] || continue
-		header=$(head -n 1 "$bundle/db/blanked/$t.copy" | tr -d '\r' | tr '\t' ',')
+		header=$(head -n 1 "$bundle/db/blanked/$t.copy" | tr -d '\r' | tr '\t' ',') || die "cannot read db/blanked/$t.copy"
 		case "$header" in '' | *[!a-z0-9_,]*) die "db/blanked/$t.copy has an odd header" ;; esac
 		case ",$header," in *,id,*) ;; *) die "db/blanked/$t.copy has no id column" ;; esac
-		{
-			printf 'COPY public.%s (%s) FROM stdin WITH (FORMAT text, HEADER true);\n' "$t" "$header"
-			cat "$bundle/db/blanked/$t.copy"
-			printf '\\.\n'
-			printf "SELECT setval(pg_get_serial_sequence('public.%s', 'id'), coalesce(max(id), 1), max(id) IS NOT NULL) FROM public.%s;\n" "$t" "$t"
-		} >>"$out"
+		printf 'COPY public.%s (%s) FROM stdin WITH (FORMAT text, HEADER true);\n' "$t" "$header" &&
+			cat "$bundle/db/blanked/$t.copy" &&
+			printf '\\.\n' &&
+			printf "SELECT setval(pg_get_serial_sequence('public.%s', 'id'), coalesce(max(id), 1), max(id) IS NOT NULL) FROM public.%s;\n" "$t" "$t" ||
+			return 1
 	done
+}
+# That SQL is gigabytes of text (the ratings) and is needed again for each try at the swap. It is
+# kept once, packed, beside the bundle: never plain, and never in /tmp here or in the postgis
+# container, which are on the root disk. Packed because it is read while the served tables are
+# locked. It took 34 times less room (measured on real ratings); asked for here, 10 (our default).
+packed="$bundle/.swap.sql.gz"
+packed_room() { # before anything changes: for the packed SQL, and the rows it loads beside the old ones
+	local raw pack
+	raw=$(find "$bundle/db/blanked" -maxdepth 1 -name '*.copy' -printf '%s\n' 2>/dev/null | awk '{ s += $1 } END { printf "%d", s }')
+	pack=$((raw / 10))
+	if [ "$(stat -c %d "$bundle")" = "$(stat -c %d "$data_root")" ]; then raw=$((raw + pack)); else room_or_die "$pack" "$bundle"; fi
+	room_or_die "$raw"
+}
+pack_sql() { # command that writes the SQL, with its arguments
+	rm -f "$packed"
+	trap 'rm -f "$packed"' EXIT
+	(umask 077 && "$@" | gzip -1 >"$packed") || die "could not pack the ratings' SQL beside the bundle (above); nothing has changed"
+}
+# Runs the SQL in $1 and then the packed SQL as ONE transaction that stops at the first error.
+# COMMIT is sent only once gzip has read the packed SQL to its end and its checksum matched: psql
+# takes input that just stops for the end of a table's rows, so without that a stream cut short
+# would commit part of them. Here it ends with no COMMIT, and the server rolls back. True only
+# when the server answered after the COMMIT.
+run_packed_sql() {
+	local said
+	# shellcheck disable=SC2016 # the inner shell's
+	said=$(bc exec -T postgis sh -c '{ echo "BEGIN;"; printf "%s\n" "$3"; gzip -dc && echo "COMMIT;" && echo "SELECT '\''committed'\'';"; } | psql -U "$1" -d "$2" -qAt -v ON_ERROR_STOP=1' sh "$pguser" "$pgdatabase" "$1" <"$packed") || return 1
+	[ "$(tail -n 1 <<<"$said")" = committed ] || { echo "receive-data: the packed SQL broke off part way; the server rolled it back" >&2; return 1; }
 }
 
 if [ "$command_name" = snapshot-db ]; then
@@ -967,6 +993,7 @@ if [ "$update_data" = 1 ]; then
 			note "junction ratings: $(rated_now public) will give way to $(rated_now junction_next)"
 		fi
 	fi
+	[ "$junctions_only" = 1 ] || packed_room
 	if [ "$stage_only" = 1 ]; then
 		note "stage only: nothing renamed. Next: files, then db --update-data (it reuses $staged and swaps within seconds)"
 		exit 0
@@ -993,43 +1020,39 @@ if [ "$update_data" = 1 ]; then
 	# blanked (ship-data.sh). override is emptied below; the junction ratings and
 	# Avoid junctions are replaced as override's are, the beta's own junction suggestions letting
 	# go of them first (their foreign keys would refuse the commit).
-	extra=$(mktemp)
-	blanked_sql "$extra.part" override
-	for t in junction_override avoid_junction; do
-		if grep -qx "$t" <<<"$(blanked_tables)"; then
-			case $t in
-				junction_override) printf 'UPDATE public.junction_suggestion SET override_id = NULL WHERE override_id IS NOT NULL;\n' ;;
-				avoid_junction) printf 'UPDATE public.junction_suggestion SET avoid_id = NULL WHERE avoid_id IS NOT NULL;\n' ;;
-			esac >>"$extra.part"
-			printf 'DELETE FROM public.%s;\n' "$t" >>"$extra.part"
-			blanked_sql "$extra.more" "$t"
-			cat "$extra.more" >>"$extra.part"
-			rm -f "$extra.more"
+	swap_sql() {
+		local t
+		blanked_sql override || return 1
+		for t in junction_override avoid_junction; do
+			if grep -qx "$t" <<<"$(blanked_tables)"; then
+				case $t in
+					junction_override) printf 'UPDATE public.junction_suggestion SET override_id = NULL WHERE override_id IS NOT NULL;\n' ;;
+					avoid_junction) printf 'UPDATE public.junction_suggestion SET avoid_id = NULL WHERE avoid_id IS NOT NULL;\n' ;;
+				esac
+				printf 'DELETE FROM public.%s;\n' "$t"
+				blanked_sql "$t" || return 1
+			else
+				note "this bundle carries no $t (db/blanked/$t.copy); the beta's are left as they are"
+			fi
+		done
+		if [ "$already_in" = 1 ]; then
+			# Both maps go with the served ratings, so a map rollback leaves them; the kept ones stay
+			# for trade-junction-ratings.
+			echo "DO \$\$ BEGIN IF to_regnamespace('junction_old') IS NOT NULL THEN COMMENT ON SCHEMA junction_old IS 'alone'; END IF; END \$\$;"
+		elif [ "$junctions" = 1 ]; then
+			junction_switch_sql 'with the map' "${carried[@]}"
 		else
-			note "this bundle carries no $t (db/blanked/$t.copy); the beta's are left as they are"
+			# As live_old: what is kept to go back to is only ever the last update's.
+			echo 'DROP SCHEMA IF EXISTS junction_old CASCADE;'
 		fi
-	done
-	if [ "$already_in" = 1 ]; then
-		# Both maps go with the served ratings, so a map rollback leaves them; the kept ones stay
-		# for trade-junction-ratings.
-		echo "DO \$\$ BEGIN IF to_regnamespace('junction_old') IS NOT NULL THEN COMMENT ON SCHEMA junction_old IS 'alone'; END IF; END \$\$;" >>"$extra.part"
-	elif [ "$junctions" = 1 ]; then
-		junction_switch_sql 'with the map' "${carried[@]}" >>"$extra.part"
-	else
-		# As live_old: what is kept to go back to is only ever the last update's.
-		echo 'DROP SCHEMA IF EXISTS junction_old CASCADE;' >>"$extra.part"
-	fi
-	mv "$extra.part" "$extra"
-	# After the blanked tables are read and checked, so a malformed one stops before the dump; a
-	# failed dump leaves no copy of them behind.
-	trap 'rm -f "$extra"' EXIT
+	}
+	# The blanked tables are read and checked before the dump, so a malformed one stops here; on any
+	# way out the packed SQL goes.
+	pack_sql swap_sql
 	snapshot update >/dev/null
-	bc exec -T postgis sh -c 'cat > /tmp/beta-blanked.sql' <"$extra"
-	rm -f "$extra"
-	trap - EXIT
 	before_oid=$(psql_q "select coalesce(to_regclass('public.app_user')::oid::text, 'none')")
 	note "swapping $staged in for $live_schema and updating override, the junction ratings and the Avoid junctions in one transaction, and emptying the stale stress tile cache ($accounts beta account(s) are left alone; the beta keeps serving)"
-	# psql runs it as ONE transaction that stops at the first error, so a failure renames nothing.
+	# ONE transaction that stops at the first error (run_packed_sql), so a failure renames nothing.
 	# lock_timeout bounds each lock it waits for, so a slow reader costs this an attempt (tried
 	# again, as pipeline.swap does) rather than queueing every request behind it. The served
 	# tables are locked FIRST, as pipeline.swap.swap_schemas locks them, and in the order a road
@@ -1055,11 +1078,22 @@ if [ "$update_data" = 1 ]; then
 	# The rated junctions before segment: the map's dots read them in that order in one
 	# statement (core.junction_raters._BOX_SQL), and the other way round the two could deadlock.
 	[ "$junctions" = 0 ] || [ "$already_in" = 1 ] || lock_list="$(junction_locks "${carried[@]}"), $lock_list"
+	swap_head="SET LOCAL lock_timeout = '${lock_timeout_ms}ms';
+LOCK TABLE $lock_list IN ACCESS EXCLUSIVE MODE;
+UPDATE public.stress_suggestion SET edit_id = NULL WHERE edit_id IS NOT NULL;
+UPDATE public.review_ruling SET edit_id = NULL WHERE edit_id IS NOT NULL;
+UPDATE public.review_ruling SET access_override_id = NULL WHERE access_override_id IS NOT NULL;
+DELETE FROM public.stress_edit;
+DELETE FROM public.override;
+TRUNCATE public.stress_tile_cache;
+DROP SCHEMA IF EXISTS \"$retired\" CASCADE;
+ALTER SCHEMA \"$live_schema\" RENAME TO \"$retired\";
+ALTER SCHEMA \"$staged\" RENAME TO \"$live_schema\";
+COMMENT ON SCHEMA \"$live_schema\" IS NULL;"
 	swap_err=$(mktemp)
 	swapped=0
 	for attempt in $(seq 1 "$swap_tries"); do
-		# shellcheck disable=SC2016
-		if bc exec -T postgis sh -c '{ echo "SET LOCAL lock_timeout = '\''$7ms'\'';"; echo "LOCK TABLE $6 IN ACCESS EXCLUSIVE MODE;"; echo "UPDATE public.stress_suggestion SET edit_id = NULL WHERE edit_id IS NOT NULL;"; echo "UPDATE public.review_ruling SET edit_id = NULL WHERE edit_id IS NOT NULL;"; echo "UPDATE public.review_ruling SET access_override_id = NULL WHERE access_override_id IS NOT NULL;"; echo "DELETE FROM public.stress_edit;"; echo "DELETE FROM public.override;"; echo "TRUNCATE public.stress_tile_cache;"; echo "DROP SCHEMA IF EXISTS \"$5\" CASCADE;"; echo "ALTER SCHEMA \"$3\" RENAME TO \"$5\";"; echo "ALTER SCHEMA \"$4\" RENAME TO \"$3\";"; echo "COMMENT ON SCHEMA \"$3\" IS NULL;"; cat /tmp/beta-blanked.sql || echo "SELECT blanked_sql_missing_so_this_rolls_back();"; } | psql -U "$1" -d "$2" -q -1 -v ON_ERROR_STOP=1 >/dev/null' sh "$pguser" "$pgdatabase" "$live_schema" "$staged" "$retired" "$lock_list" "$lock_timeout_ms" </dev/null 2>"$swap_err"; then
+		if run_packed_sql "$swap_head" 2>"$swap_err"; then
 			swapped=1
 			break
 		fi
@@ -1068,8 +1102,8 @@ if [ "$update_data" = 1 ]; then
 		grep -Eq 'lock timeout|deadlock detected' "$swap_err" || break
 		[ "$attempt" = "$swap_tries" ] || { note "the rename waited too long for a reader (attempt $attempt of $swap_tries); trying again"; sleep $((2 * attempt)); }
 	done
-	rm -f "$swap_err"
-	bc exec -T postgis rm -f /tmp/beta-blanked.sql </dev/null
+	rm -f "$swap_err" "$packed"
+	trap - EXIT
 	[ "$swapped" = 1 ] || die "the swap failed and was rolled back (above); the beta still serves the old $live_schema, and $staged is kept for the next try"
 	note "the swap is committed: the beta now serves the new $live_schema"
 	if [ "$already_in" = 1 ]; then
@@ -1086,6 +1120,7 @@ if [ "$update_data" = 1 ]; then
 	note "beta accounts untouched: $after_accounts"
 else
 	# --- the whole database ---
+	packed_room
 	clean=0
 	if [ "$existing" = t ]; then
 		overrides=$(psql_q "select coalesce((select count(*) from public.override), 0)")
@@ -1106,14 +1141,12 @@ else
 	# The tables shipped with their person columns blanked, loaded in one transaction.
 	read -r -a shipped_blank <<<"$(blanked_tables | tr '\n' ' ')"
 	if [ ${#shipped_blank[@]} -gt 0 ]; then
-		extra=$(mktemp)
-		blanked_sql "$extra" "${shipped_blank[@]}"
 		note "loading ${shipped_blank[*]} (shipped with their person columns blanked)"
-		bc exec -T postgis sh -c 'cat > /tmp/beta-blanked.sql' <"$extra"
-		rm -f "$extra"
-		bc exec -T postgis psql -U "$pguser" -d "$pgdatabase" -q -1 -v ON_ERROR_STOP=1 -f /tmp/beta-blanked.sql </dev/null >/dev/null ||
-			{ bc exec -T postgis rm -f /tmp/beta-blanked.sql </dev/null; die "loading the blanked tables (override, the junction ratings and the Avoid junctions) failed and was rolled back (above), so the database has the rest of the bundle without them; restore again with: db --replace-db"; }
-		bc exec -T postgis rm -f /tmp/beta-blanked.sql </dev/null
+		pack_sql blanked_sql "${shipped_blank[@]}"
+		run_packed_sql "" ||
+			die "loading the blanked tables (override, the junction ratings and the Avoid junctions) failed and was rolled back (above), so the database has the rest of the bundle without them; restore again with: db --replace-db"
+		rm -f "$packed"
+		trap - EXIT
 	fi
 fi
 

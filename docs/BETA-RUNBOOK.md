@@ -1135,7 +1135,8 @@ its own mark `.routemaker-incoming`).
    **stage it now, while the beta serves** (the owner, 2026-11-02: no downtime for a map swap). This restores the
    bundle's `live` schema beside the served one as `live_next` (through a scratch database that is dropped
    afterwards), checks its row counts, and renames nothing; it needs no sudo, and room on `$RM_DATA` for about
-   two more copies of the live tables (it says if there is not). It is the slow part, a few minutes per GB:
+   two more copies of the live tables, then for the new ratings beside the old (it says if there is not). It is the
+   slow part, a few minutes per GB:
 
    ```sh
    . "$HOME/routemaker-beta-state/vars.sh"
@@ -1154,7 +1155,9 @@ its own mark `.routemaker-incoming`).
    holds its locks; a reader that holds a table longer costs the rename an attempt (five, each waiting 3 s for a busy
    table, 2 to 8 s apart: requests queue for about 15 s in all, spread over 35 s, and longer only where several
    tables are held at once), and if all five fail nothing has changed and `live_next` is kept for
-   another try. Do not run it while the nightly backup runs (07:00 UTC, 2 AM ET in winter, 3 AM in summer, for a few
+   another try. The ratings' SQL is kept packed beside the bundle (`$RM_INCOMING/.swap.sql.gz`, removed at the end),
+   so each attempt reads it again and nothing large is written to the root disk; if it cannot be read to its end,
+   the whole swap rolls back. Do not run it while the nightly backup runs (07:00 UTC, 2 AM ET in winter, 3 AM in summer, for a few
    minutes): its `pg_dump` holds the tables for minutes and every attempt fails. It leaves
    the beta's own accounts, sessions and audit log alone (`--replace-db` would delete them; it refuses while any
    exist). **It resets `override` to home's**: an override added or edited on the beta is lost (it is in the

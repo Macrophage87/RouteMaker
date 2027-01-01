@@ -2610,18 +2610,16 @@ def test_receive_data_loads_the_blanked_tables_and_updates_the_junction_ratings(
     assert "UPDATE public.junction_suggestion SET override_id = NULL" in text
     assert "UPDATE public.junction_suggestion SET avoid_id = NULL" in text
     assert "for t in junction_override avoid_junction; do" in text
-    # a missing file aborts the transaction instead of committing emptied tables with nothing
-    # loaded
-    assert (
-        'cat /tmp/beta-blanked.sql || echo "SELECT blanked_sql_missing_so_this_rolls_back();"; }'
-        " | psql" in text
-    )
+    # COMMIT only after the packed SQL was read to its end (tests/test_beta_staging_swap.py cuts it)
+    assert 'gzip -dc && echo "COMMIT;"' in text
+    # and no plain copy of it on the root disk, here or in the postgis container
+    assert "beta-blanked" not in text
     assert "restore again with: db --replace-db" in text
     counted = next(x for x in text.splitlines() if 'case "$qualified" in "$live_schema".*' in x)
     assert "public.junction_override" in counted
     assert "public.avoid_junction" in counted
-    # and the whole-database path loads every blanked table in one transaction
-    assert "-q -1 -v ON_ERROR_STOP=1 -f /tmp/beta-blanked.sql" in text
+    # and the whole-database path loads every blanked table the same way
+    assert 'pack_sql blanked_sql "${shipped_blank[@]}"\n\t\trun_packed_sql ""' in text
 
 
 def test_ship_data_clears_the_remote_manifest_before_sending() -> None:
@@ -2636,22 +2634,22 @@ def test_the_update_path_names_only_live_and_override_and_empties_the_stale_tile
     for table in shipped_exclusions():
         assert table not in line, table
     assert "public" not in line  # the public tables come blanked, not from the dump
-    assert 'blanked_sql "$extra.part" override' in text
+    assert "blanked_sql override || return 1" in text
     # the beta's stress suggestions and Review's rulings let go of stress_edit (and a ruling of its
     # access override) first, and stress_edit and override are emptied with DELETE: a TRUNCATE
     # refuses a table another table's foreign key points at, even with no row pointing
     # (tests/test_beta_update_sql.py runs these on the head schema)
     assert (
-        'echo "UPDATE public.stress_suggestion SET edit_id = NULL WHERE edit_id IS NOT NULL;";'
-        ' echo "UPDATE public.review_ruling SET edit_id = NULL WHERE edit_id IS NOT NULL;";'
-        ' echo "UPDATE public.review_ruling SET access_override_id = NULL'
-        ' WHERE access_override_id IS NOT NULL;";'
-        ' echo "DELETE FROM public.stress_edit;"; echo "DELETE FROM public.override;";'
-        ' echo "TRUNCATE public.stress_tile_cache;";' in text
+        "UPDATE public.stress_suggestion SET edit_id = NULL WHERE edit_id IS NOT NULL;\n"
+        "UPDATE public.review_ruling SET edit_id = NULL WHERE edit_id IS NOT NULL;\n"
+        "UPDATE public.review_ruling SET access_override_id = NULL"
+        " WHERE access_override_id IS NOT NULL;\n"
+        "DELETE FROM public.stress_edit;\nDELETE FROM public.override;\n"
+        "TRUNCATE public.stress_tile_cache;\n" in text
     )
     counted = next(x for x in text.splitlines() if 'case "$qualified" in "$live_schema".*' in x)
     assert "stress_tile_cache" not in counted
-    assert "-q -1 -v ON_ERROR_STOP=1" in text  # one transaction
+    assert 'if run_packed_sql "$swap_head" 2>"$swap_err"; then' in text  # one transaction
     assert "--delete-beta-accounts" in text
 
 
