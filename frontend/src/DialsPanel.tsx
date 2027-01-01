@@ -30,7 +30,7 @@ import {
   mtbPreferredOf,
   withMtbPreferred,
 } from "./lib/mtbMode.ts";
-import { ATV_TRAILS_ABOUT, ATV_TRAILS_INFO, ATV_TRAILS_LABEL, ATV_TRAILS_WAIT, RIDE_SIZE_LABEL, SHARP_TURNS_LABEL, WAITS_LABEL, panelView, parseRunTarget, parseTarget, runHillsView, type SliderView } from "./lib/dialsPanel.ts";
+import { HARDEST_TRAIL_ABOUT, HARDEST_TRAIL_LABEL, hardestTrailView, ATV_TRAILS_ABOUT, ATV_TRAILS_INFO, ATV_TRAILS_LABEL, ATV_TRAILS_WAIT, RIDE_SIZE_LABEL, SHARP_TURNS_LABEL, WAITS_LABEL, panelView, parseRunTarget, parseTarget, runHillsView, type SliderView, type SurfaceView, type TargetView } from "./lib/dialsPanel.ts";
 import { useAtvTrailsWait } from "./lib/atvTrails.ts";
 import { Debounce, KEY_SETTLE_MS } from "./lib/settle.ts";
 import { RideSettingsOpen } from "./lib/sidebarParts.ts";
@@ -212,6 +212,8 @@ const NumberDial = planScoped(function NumberDial(props: {
   about: string;
   parse: (text: string) => number | undefined | null;
   onCommit: (value: number | undefined) => void;
+  /** One line (RideTypeSettings): the field beside its name, the hint behind the (i) with the detail. */
+  line?: boolean;
 }) {
   const id = useId();
   const hintId = `${id}-hint`;
@@ -233,39 +235,47 @@ const NumberDial = planScoped(function NumberDial(props: {
     setBad(0);
     if (props.parse(props.value) !== parsed) props.onCommit(parsed);
   };
+  const input = (
+    <input
+      id={id}
+      type="text"
+      inputMode="decimal"
+      value={text}
+      placeholder={t("Default")}
+      aria-describedby={bad ? `${hintId} ${ruleId}` : hintId}
+      aria-invalid={bad > 0 || undefined}
+      onChange={(event) => setText(event.target.value)}
+      onBlur={commit}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          commit();
+        }
+      }}
+    />
+  );
+  const hint = (
+    <p className="hint" id={hintId}>
+      {props.hint}
+    </p>
+  );
   return (
     <div className="dial">
       <div className="dial-head">
         <label htmlFor={id} className="dial-label">
           <span>{props.label}</span>
         </label>
+        {props.line && input}
         {props.how && <InfoButton open={info} onToggle={() => setInfo(!info)} controls={infoId} about={props.about} />}
       </div>
-      <input
-        id={id}
-        type="text"
-        inputMode="decimal"
-        value={text}
-        placeholder={t("Default")}
-        aria-describedby={bad ? `${hintId} ${ruleId}` : hintId}
-        aria-invalid={bad > 0 || undefined}
-        onChange={(event) => setText(event.target.value)}
-        onBlur={commit}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") {
-            event.preventDefault();
-            commit();
-          }
-        }}
-      />
-      <p className="hint" id={hintId}>
-        {props.hint}
-      </p>
+      {!props.line && input}
+      {!props.line && hint}
       <p className={bad ? "notice dial-rule" : "dial-rule"} id={ruleId} aria-live="assertive">
-        {bad ? `${props.rule}${bad % 2 === 0 ? " " : ""}` : ""}
+        {bad ? `${props.rule}${bad % 2 === 0 ? "\u00a0" : ""}` : ""}
       </p>
       {props.how && (
         <DialInfo id={infoId} open={info}>
+          {props.line && hint}
           <Bullets text={props.how} />
         </DialInfo>
       )}
@@ -335,6 +345,136 @@ function withRideSize(dials: Dials, riders: number): Dials {
   return next;
 }
 
+interface MtbClamp {
+  said: string;
+  key: string;
+}
+const mtbKeyOf = (preset: PresetId, dials: Dials): string => `${preset}:${mtbLevelOf(dials)}:${mtbPreferredOf(dials)}`;
+
+/**
+ * What lowering the hardest trail level did to the preferred one, said politely (never a silent clamp),
+ * with the ride type and levels it was said of: a change from outside the panel (a link, a ride type, a
+ * reset) clears it, so it never speaks of levels no longer shown.
+ */
+function useMtbClamp(preset: PresetId, dials: Dials): [string, (clamp: MtbClamp | null) => void] {
+  const key = mtbKeyOf(preset, dials);
+  const [clamp, setClamp] = useState<MtbClamp | null>(null);
+  useEffect(() => {
+    if (clamp && clamp.key !== key) setClamp(null);
+  }, [key, clamp]);
+  return [clamp?.key === key ? clamp.said : "", setClamp];
+}
+
+/**
+ * The Surface picker (lib/surface.ts), or nothing on a ride type without one. `label` and `about` rename it where it
+ * is Mountain Bike's hardest trail alone (lib/dialsPanel.ts hardestTrailView).
+ */
+const SurfaceRow = planScoped(function SurfaceRow({ preset, dials, view, onCommit, onClamp, label = SURFACE_LABEL(), about = SURFACE_ABOUT }: { preset: PresetId; dials: Dials; view: SurfaceView | null; onCommit: (dials: Dials) => void; onClamp: (clamp: MtbClamp | null) => void; label?: string; about?: string }) {
+  const infoId = useId();
+  if (!view) return null;
+  return (
+    <SettingRow
+      infoId={infoId}
+      about={about}
+      className="surface"
+      info={
+        <ul className="setting-info-list">
+          {view.info.map(([name, hint]) => (
+            <li key={name}>{`${name}: ${hint}`}</li>
+          ))}
+        </ul>
+      }
+    >
+      <SettingSelect
+        label={label}
+        value={view.value}
+        options={view.options}
+        onChange={(surface) => {
+          const next = withSurface(preset, dials, surface);
+          // Mountain Bike: a lower hardest level lowers the preferred one, said politely (never a silent clamp).
+          const said = isMtb(preset) && next.mtbLevel !== 0 ? mtbPreferredClamped(dials, next) : null;
+          onClamp(said ? { said, key: mtbKeyOf(preset, next) } : null);
+          onCommit(next);
+        }}
+        describedBy={infoId}
+      />
+    </SettingRow>
+  );
+});
+
+/**
+ * The ride type's own settings, under its button on Plan's main page (the owner, 2027-01-01: "like for trailmaxxing
+ * where there's a distance target, or mountain bike where there's a max riding level, include that in the main page"):
+ * Target distance, Mountain Bike's hardest trail (Surface's trail choices), Mass Ride's size, Cargo's electric assist. The settings
+ * every ride type has stay behind Adjust, whose screen still holds these too. Nothing for a ride type with none.
+ */
+export const RideTypeSettings = planScoped(function RideTypeSettings({ preset, dials, onCommit, hideTarget }: Pick<Props, "preset" | "dials" | "onCommit" | "hideTarget">) {
+  const [riders, setRiders] = useState(rideSizeOf(dials));
+  useEffect(() => setRiders(rideSizeOf(dials)), [dials]);
+  const latest = useRef({ riders, dials, onCommit });
+  latest.current = { riders, dials, onCommit };
+  const keys = useRef(new Debounce(KEY_SETTLE_MS));
+  useEffect(() => () => keys.current.cancel(), []);
+  const commitRiders = () => {
+    const now = latest.current;
+    if (now.riders !== rideSizeOf(now.dials)) now.onCommit(withRideSize(now.dials, now.riders));
+  };
+  const [clampSaid, setClamp] = useMtbClamp(preset, dials);
+  const view = panelView(preset, dials, withRideSize(dials, riders));
+  const target = hideTarget ? null : view.target;
+  const mtb = isMtb(preset);
+  if (!target && !mtb && !view.rideSize && !view.assistToggle) return null;
+  return (
+    <Compact.Provider value>
+      <div className="dials ride-type-settings">
+        {view.assistToggle && <AssistToggle dials={dials} onCommit={onCommit} />}
+        {mtb && <SurfaceRow preset={preset} dials={dials} view={hardestTrailView(view.surface)} label={HARDEST_TRAIL_LABEL()} about={HARDEST_TRAIL_ABOUT} onCommit={onCommit} onClamp={setClamp} />}
+        {mtb && (
+          <p className="hint mtb-preferred-said" role="status">
+            {clampSaid}
+          </p>
+        )}
+        {view.rideSize && (
+          <Slider
+            label={RIDE_SIZE_LABEL()}
+            about="ride size"
+            view={view.rideSize}
+            value={riders}
+            onDraft={setRiders}
+            onRelease={(settle) => (settle ? keys.current.later(commitRiders) : keys.current.now(commitRiders))}
+          />
+        )}
+        {target && <TargetDial preset={preset} dials={dials} view={target} onCommit={onCommit} line />}
+      </div>
+    </Compact.Provider>
+  );
+});
+
+const AssistToggle = planScoped(function AssistToggle({ dials, onCommit }: Pick<Props, "dials" | "onCommit">) {
+  return (
+    <label className="toggle">
+      <input type="checkbox" checked={dials.assist} onChange={(event) => onCommit({ ...dials, assist: event.target.checked })} />
+      {t("Electric assist")}
+    </label>
+  );
+});
+
+const TargetDial = planScoped(function TargetDial({ preset, dials, view, onCommit, line }: Pick<Props, "preset" | "dials" | "onCommit"> & { view: TargetView; line?: boolean }) {
+  return (
+    <NumberDial
+      label={view.label}
+      value={view.value}
+      rule={view.rule}
+      hint={view.hint}
+      how={view.how}
+      about="target distance"
+      parse={runs(preset) ? parseRunTarget : parseTarget}
+      onCommit={(targetDistanceM) => onCommit(withField(dials, "targetDistanceM", targetDistanceM))}
+      line={line}
+    />
+  );
+});
+
 export const DialsPanel = planScoped(function DialsPanel({ preset, dials, onCommit, resolvedWhen, ridingSpeed, hideTarget, startTime, stopsAndTurns, advanced, atvTrails }: Props) {
   const [draft, setDraft] = useState(dials);
   useEffect(() => setDraft(dials), [dials]);
@@ -368,7 +508,6 @@ export const DialsPanel = planScoped(function DialsPanel({ preset, dials, onComm
   const fewerTurnsHintId = useId();
   const fewerTurnsInfoId = useId();
   const [fewerTurnsInfo, setFewerTurnsInfo] = useState(false);
-  const surfaceInfoId = useId();
   const atvInfoId = useId();
   const [atvInfo, setAtvInfo] = useState(false);
   // Mountain Bike's trails are in use: not with no trails (Surface's Gravel or Paved only) or Keep to roads on.
@@ -377,16 +516,8 @@ export const DialsPanel = planScoped(function DialsPanel({ preset, dials, onComm
   const settingsOpen = useContext(RideSettingsOpen);
   const atvWaitId = useId();
   const atvWait = useAtvTrailsWait(atvShown && settingsOpen);
-  // What lowering the hardest trail level did to the preferred one, said politely (never a silent clamp),
-  // with the ride type and levels it was said of: a change from outside the panel (a link, a ride type, a
-  // reset) clears it, so it never speaks of levels no longer shown.
   const mtbPreferredHintId = useId();
-  const mtbKey = `${preset}:${mtbLevelOf(dials)}:${mtbPreferredOf(dials)}`;
-  const [mtbClamp, setMtbClamp] = useState<{ said: string; key: string } | null>(null);
-  useEffect(() => {
-    if (mtbClamp && mtbClamp.key !== mtbKey) setMtbClamp(null);
-  }, [mtbKey, mtbClamp]);
-  const mtbClampSaid = mtbClamp?.key === mtbKey ? mtbClamp.said : "";
+  const [mtbClampSaid, setMtbClamp] = useMtbClamp(preset, dials);
   const advancedSet =
     fitWaitWeight(preset, dials.waitWeight) !== undefined ||
     fitSharpTurnWeight(preset, dials.sharpTurnWeight) !== undefined ||
@@ -407,16 +538,7 @@ export const DialsPanel = planScoped(function DialsPanel({ preset, dials, onComm
       <h3 id="dials-heading" className="visually-hidden">
         {t("Ride settings")}
       </h3>
-      {view.assistToggle && (
-        <label className="toggle">
-          <input
-            type="checkbox"
-            checked={dials.assist}
-            onChange={(event) => onCommit({ ...dials, assist: event.target.checked })}
-          />
-          {t("Electric assist")}
-        </label>
-      )}
+      {view.assistToggle && <AssistToggle dials={dials} onCommit={onCommit} />}
       {view.assistNote && (
         <Bullets className="hint" text={t("E-bike rules, a little faster. Hills still count. With a strong motor, move Hills toward Fastest.")} />
       )}
@@ -485,34 +607,7 @@ export const DialsPanel = planScoped(function DialsPanel({ preset, dials, onComm
           should be able to adjust to anything"): one picker; Keep to roads (under Advanced, which opens
           when it is on) wins over its trail choices. On Mountain Bike it is the hardest trail level too; its preferred
           level follows it. */}
-      {view.surface && (
-        <SettingRow
-          infoId={surfaceInfoId}
-          about={SURFACE_ABOUT}
-          className="surface"
-          info={
-            <ul className="setting-info-list">
-              {view.surface.info.map(([label, hint]) => (
-                <li key={label}>{`${label}: ${hint}`}</li>
-              ))}
-            </ul>
-          }
-        >
-          <SettingSelect
-            label={SURFACE_LABEL()}
-            value={view.surface.value}
-            options={view.surface.options}
-            onChange={(surface) => {
-              const next = withSurface(preset, dials, surface);
-              // Mountain Bike: a lower hardest level lowers the preferred one, said politely (never a silent clamp).
-              const said = isMtb(preset) && next.mtbLevel !== 0 ? mtbPreferredClamped(dials, next) : null;
-              setMtbClamp(said ? { said, key: `${preset}:${mtbLevelOf(next)}:${mtbPreferredOf(next)}` } : null);
-              onCommit(next);
-            }}
-            describedBy={surfaceInfoId}
-          />
-        </SettingRow>
-      )}
+      <SurfaceRow preset={preset} dials={dials} view={view.surface} onCommit={onCommit} onClamp={setMtbClamp} />
       {isMtb(preset) && mtbTrails && (
         // The preferred level (the second pass): the same four levels, those above the hardest level
         // disabled (the preferred level is never above it), and a polite status when a lower hardest
@@ -650,18 +745,7 @@ export const DialsPanel = planScoped(function DialsPanel({ preset, dials, onComm
           <Bullets text={startTime ? `${START_HOW()} ${WHEN_HOW()}` : WHEN_HOW()} />
         </DialInfo>
       </fieldset>
-      {view.target && !hideTarget && (
-        <NumberDial
-          label={view.target.label}
-          value={view.target.value}
-          rule={view.target.rule}
-          hint={view.target.hint}
-          how={view.target.how}
-          about="target distance"
-          parse={runs(preset) ? parseRunTarget : parseTarget}
-          onCommit={(targetDistanceM) => onCommit(withField(dials, "targetDistanceM", targetDistanceM))}
-        />
-      )}
+      {view.target && !hideTarget && <TargetDial preset={preset} dials={dials} view={view.target} onCommit={onCommit} />}
       {/* The rest behind one Advanced fold in the Ride settings screen (intuitiveness review, Stephen 2026-11-21: the
           four a rider changes most, Traffic, Hills, Surface and When, first; speed, waits, turns and Keep to roads a
           tap away), with sharing ride settings at its foot. Under the line (no screen) they stay as they were. */}

@@ -1,0 +1,95 @@
+// A ride type's own settings on Plan's main page (the owner, 2027-01-01: "include that in the main page"), without
+// opening Ride settings. Rendered and used as a rider would (testSupport/render.ts).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { useState } from "react";
+import { choose, click, press, render, type as typeIn } from "./testSupport/render.ts";
+import { RideSection } from "./app/Planner.tsx";
+import { startDials, type Dials } from "./lib/dials.ts";
+import { METRES_PER_MILE } from "./lib/format.ts";
+import type { PresetId } from "./lib/presets.ts";
+
+async function plan(preset: PresetId, start: Dials = startDials(preset), props: { card?: boolean; typeCard?: boolean; hideTarget?: boolean } = {}) {
+  const seen = { dials: start };
+  function Page() {
+    const [dials, setDials] = useState(start);
+    seen.dials = dials;
+    return <RideSection preset={preset} dials={dials} choosePreset={() => {}} commitDials={setDials} route={null} typeCard popout {...props} />;
+  }
+  const screen = await render(<Page />);
+  // Ride settings is closed throughout: only what the page itself shows is looked at.
+  const onPage = <T extends HTMLElement>(selector: string) => [...document.querySelectorAll<T>(selector)].filter((el) => !el.closest("dialog"));
+  return { screen, seen, onPage };
+}
+
+test("Trailmaxxing's target distance is on the page, and sets the plan's target", async () => {
+  const { screen, seen, onPage } = await plan("trailmaxxing");
+  const [field, ...more] = onPage<HTMLInputElement>('input[type="text"]');
+  assert.equal(more.length, 0);
+  assert.equal(field.labels?.[0]?.textContent, "Target distance (miles)");
+  await typeIn(field, "20");
+  await press(field, "Enter");
+  assert.equal(seen.dials.targetDistanceM, Math.round(20 * METRES_PER_MILE));
+  assert.doesNotMatch(screen.button(/^Ride settings/).textContent ?? "", /20/, "not said again on the Ride settings line");
+});
+
+test("a target the planner cannot take is said in words under the field, and nothing is set", async () => {
+  const { seen, onPage } = await plan("trailmaxxing");
+  const [field] = onPage<HTMLInputElement>('input[type="text"]');
+  await typeIn(field, "lots");
+  await press(field, "Enter");
+  assert.equal(field.getAttribute("aria-invalid"), "true");
+  assert.match(onPage(".dial-rule")[0].textContent ?? "", /^Enter .*or leave it empty/);
+  assert.equal(seen.dials.targetDistanceM, undefined);
+});
+
+test("Mountain Bike's hardest trail is on the page; lowering it says what it did to the preferred level", async () => {
+  const { seen, onPage } = await plan("mountain-bike");
+  const select = onPage<HTMLSelectElement>("select")[0];
+  assert.equal(select.labels?.[0]?.querySelector(".setting-name")?.textContent, "Hardest trail level");
+  assert.deepEqual([...select.options].map((option) => option.textContent), ["Level 1 (green)", "Level 2 (blue)", "Level 3 (black)", "Level 4 (red)"]);
+  assert.equal(select.selectedOptions[0].textContent, "Level 2 (blue)");
+  await choose(select, "mtb-4");
+  assert.equal(seen.dials.mtbLevel, 4);
+  await choose(select, "easy-mtb");
+  assert.equal(seen.dials.mtbLevel, 1);
+  assert.match(onPage('[role="status"]')[0].textContent ?? "", /^Preferred trail level lowered to level 1/);
+});
+
+test("Mountain Bike kept off trails in Ride settings says so, not a trail level", async () => {
+  const { onPage } = await plan("mountain-bike", { ...startDials("mountain-bike"), trailsOff: true });
+  const select = onPage<HTMLSelectElement>("select")[0];
+  assert.deepEqual([...select.options].map((option) => option.textContent), ["Paved and gravel"]);
+});
+
+test("Mass Ride shows its size", async () => {
+  const { onPage } = await plan("mass-ride");
+  assert.equal(onPage<HTMLInputElement>('input[type="range"]')[0].getAttribute("aria-valuetext"), "500 riders");
+});
+
+test("Cargo shows its electric assist", async () => {
+  const { seen, onPage } = await plan("cargo");
+  await click(onPage('input[type="checkbox"]')[0]);
+  assert.equal(seen.dials.assist, true);
+});
+
+for (const [why, preset, props] of [
+  ["a ride type with no setting of its own", "default", {}],
+  ["the folded ride card", "trailmaxxing", { card: true }],
+  ["Go", "trailmaxxing", { typeCard: false }],
+  ["Plan's Loop by distance box showing", "trailmaxxing", { hideTarget: true }],
+] as const) {
+  test(`nothing is added with ${why}`, async () => {
+    const { onPage } = await plan(preset, startDials(preset), props);
+    assert.equal(onPage("button").length > 0, true, "the section is there");
+    assert.equal(onPage(".ride-type-settings").length, 0);
+  });
+}
+
+test("Ride settings still holds them: Traffic, Hills, When, then the target distance", async () => {
+  await plan("trailmaxxing");
+  const names = [...document.querySelectorAll("dialog .dials label")].map((label) => label.textContent ?? "");
+  const order = [/^Traffic/, /^Hills/, /^When/, /^Target distance/].map((name) => names.findIndex((text) => name.test(text)));
+  assert.ok(order[0] >= 0);
+  assert.deepEqual(order, [...order].sort((a, b) => a - b));
+});
