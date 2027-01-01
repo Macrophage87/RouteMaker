@@ -2394,12 +2394,11 @@ a vendor's bucket whose stop ids could not be checked against the city's static 
   reproduce and redistribute the Trip Planning Data", no commercial use of SEPTA's trademarks;
   written for the timetable, with the live answers not named.
 
-**Read by the code, used by no system yet** (`src/core/live_readers.py`, `live.kind` and
-`live.urls`): the readers for two agencies outside today's map, each to be put in systems.json
-when its area is added. Checked against the real feeds and timetables on 2026-12-24:
+**PATH and the subway** (`src/core/live_readers.py`, `live.kind` and `live.urls`). Checked against the real
+feeds and timetables on 2026-12-24:
 
 - **PATH** (`kind` `path`): `https://www.panynj.gov/bin/portauthority/ridepath.json`. What PATH's
-  own site reads; undocumented, and no terms found for it or the timetable. Ask before using it.
+  own site reads; undocumented, and no terms found for it or the timetable. Used by no system yet: ask first.
   Credit "Data: PATH".
 - **New York City Subway and Staten Island Railway (MTA)** (GTFS-realtime, no key): the subway's
   `https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fgtfs` as `url`, and the same
@@ -2408,10 +2407,8 @@ when its area is added. Checked against the real feeds and timetables on 2026-12
   train; the others are not shown live, and a line with one before its live times keeps its
   timetable row. Terms, <https://www.mta.info/developers/terms-and-conditions>: serve riders from
   our own server, never imply the times are accurate, complete or timely, no MTA logos, maps or
-  symbols without a license, and tell riders when the data is more than a minute old. **Still owed
-  before the subway is added:** we show a feed as live until it is 3 minutes old, and nothing on the
-  card says so by itself. The `credit` of the MTA's buses above answers the same terms, so give
-  both systems that line, "Data: MTA, may not be real time", not a bare "Data: MTA".
+  symbols without a license, and tell riders when the data is more than a minute old. Both
+  say "Data: MTA, may not be real time".
 
 ### SEPTA (v0.53.0; shown once `pennsylvania-south-jersey` is on the map)
 
@@ -2617,7 +2614,7 @@ what goes in are those of 2026-12-27, above. Each system waits for its `area`. E
 | New York City Subway (MTA New York City Transit) | `https://rrgtfsfeeds.s3.amazonaws.com/gtfs_subway.zip` | Yes: <https://www.mta.info/guides/bikes>. Any time, at either end of a car; avoid rush hour. |
 | PATH (Port Authority Trans-Hudson (Port Authority of New York and New Jersey)) | `https://www.panynj.gov/content/dam/path/gtfs/PATH_GTFS.zip` | Yes: <https://www.panynj.gov/path/en/rider-info.html>. None weekdays 6:30-9:30 am, 3:30-6:30 pm; never the first car. |
 | Staten Island Railway (MTA) | `https://rrgtfsfeeds.s3.amazonaws.com/gtfs_subway.zip` | Yes: <https://www.mta.info/guides/bikes>. None weekdays to St George 6-9 am, to Tottenville 4-7 pm. |
-| Long Island Rail Road (MTA Long Island Rail Road) | `https://rrgtfsfeeds.s3.amazonaws.com/gtfslirr.zip` | Yes: <https://www.mta.info/guides/bikes/bike-regulations-lirr>. None weekdays to NYC 6-10 am, from it 3-8 pm; some holidays. |
+| Long Island Rail Road (MTA Long Island Rail Road) | `https://rrgtfsfeeds.s3.amazonaws.com/gtfslirr.zip` | Yes: <https://www.mta.info/guides/bikes/bike-regulations-lirr>. None weekdays to NYC 6-10 am, 3-8 pm from it; holidays, summer. |
 | Metro-North Railroad (MTA Metro-North Railroad) | `https://rrgtfsfeeds.s3.amazonaws.com/gtfsmnr.zip` | Yes: <https://www.mta.info/guides/bikes/bike-regulations-mnr>. None weekdays to NYC 6-10 am, from it 4-8 pm; some holidays. |
 | Hudson-Bergen Light Rail (NJ TRANSIT) | by hand (below) | Yes: <https://www.njtransit.com/bikes>. None weekdays 6-9:30 am or 4-7 pm, but on holidays. |
 | Newark Light Rail (NJ TRANSIT) | by hand (below) | Yes: <https://www.njtransit.com/bikes>. None weekdays 6-9:30 am or 4-7 pm, but on holidays. |
@@ -2689,7 +2686,7 @@ what goes in are those of 2026-12-27, above. Each system waits for its `area`. E
 | Logan Express (Massport) | `https://feed.actionfigure.ai/massport-ma.zip` | Yes: <https://www.massport.com/logan-airport/getting-to-logan/logan-express/frequently-asked-questions>. Back Bay: if there is room. Others: ask the driver. |
 | Logan Airport shuttle (Massport) | `https://feed.actionfigure.ai/massport-ma.zip` | Unclear: <https://www.massport.com/logan-airport/getting-to-logan/on-airport-shuttle>. |
 | Longwood M2 shuttle (Longwood Collective) | `https://passio3.com/longwoodcollective/passioTransit/gtfs/google_transit.zip` | Unclear: <https://www.longwoodcollective.org/shuttle-policies>. |
-| LRTA (Lowell Regional Transit Authority) | `https://gtfs.lrta.cadavl.com/LRTA/GTFS/GTFS_LRTA.zip` | Unclear: <https://lrta.com/how-to-ride/>. |
+| LRTA (Lowell Regional Transit Authority) | `https://gtfs.lrta.cadavl.com/LRTA/GTFS/GTFS_LRTA.zip` | Unclear: <https://lrta.com/how-to-ride/>. No e-bikes; ask the driver about other bikes. |
 | MART (Montachusett Regional Transit Authority) | `https://data.trilliumtransit.com/gtfs/montachusett-ma-us/montachusett-ma-us.zip` | Unclear: <https://www.mrta.us/>. |
 | VTA (Martha's Vineyard Transit Authority) | `https://data.trilliumtransit.com/gtfs/marthasvineyard-ma-us/marthasvineyard-ma-us.zip` | Unclear: <https://www.vineyardtransit.com/about-us/pages/bike-transport-policy>. |
 | MeVa (Merrimack Valley Regional Transit Authority) | `https://meva.syncromatics.com/gtfs` | Yes: <https://mevatransit.com/how-to-ride/>. Use the front bike rack; none inside. |
@@ -2803,11 +2800,18 @@ what goes in are those of 2026-12-27, above. Each system waits for its `area`. E
   ask for indemnity; PVTA and MassDOT ask for credit. None of their logos is used.
 - **Other terms.** The MTA's are above. CDTA asks to be clearly credited, and it and NFTA bar their trademarks.
   The other feeds' terms were not read one by one.
+- **Put to the owner 2026-12-31, not yet answered:** the Pocono Pony's terms (<https://www.gomcta.com/developerapi.php>) and New York
+  State's open data terms (<https://data.ny.gov/download/77gx-ii52/application/pdf>), which ask for indemnity too. The state's may cover
+  the timetables fetched from its 511NY copies. Settle both before those areas go on.
 - **NICE Bus is saved by hand.** Its page, <https://www.nicebus.com/opendata>, says a download accepts its terms, and the
   file's address changes (docs/OPERATIONS.md, "Files saved by hand").
 - **The two light rails in northern New Jersey** come from NJ TRANSIT's rail file, already saved by hand, with no live times.
-- **Bike hours.** LIRR, Metro-North, PATH, the MBTA's Blue Line and its commuter rail bar bikes by hour and direction: `bike.bans`.
-  Left unwritten: limits of a number of bikes a car, trains barred by name, and days the pages do not date.
+- **Bike hours.** LIRR, Metro-North, PATH, Staten Island Railway, the MBTA's Red, Orange and Blue Lines and NJ TRANSIT's two light
+  rails bar bikes by hour, most by direction: `bike.bans`. The MBTA's commuter rail marks each train in its feed.
+  Left unwritten: limits of a number of bikes a car, and trains barred by name (five of LIRR's in summer). On the
+  holidays NJ TRANSIT's page names under its trains, the light rails' ban stays on three it may not apply to.
+- **Shore Line East** is cut from Amtrak's zip, the one CTtransit's page links, by route: one weekday train filed under another
+  agency's route (9638, 5:02 pm from New Haven) is missing. Amtrak's terms for it were not found.
 - **Colors** are the feeds' or the agency's page's, but for the Hartford Line (ours).
 - **Dates that run out.** About ten files ended by 2027-01-02, most of them New York State's copies. The addresses serve
   whatever is current, and until then those systems are left out of plans. Seastreak's ended 2026-12-30.

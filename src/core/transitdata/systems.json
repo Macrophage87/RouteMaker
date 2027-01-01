@@ -1714,7 +1714,7 @@
         "rule": "Ask the driver about bikes.",
         "source": "https://www.potomacvalleytransit.org/"
       },
-      "credit": "PVTA GTFS (scheduled times)"
+      "credit": "Data from PVTA (scheduled times)"
     },
     {
       "id": "nrta-beckley",
@@ -2634,9 +2634,15 @@
       "idle_notes": true,
       "feed": {"file": "lirr-gtfs.zip", "url": "https://rrgtfsfeeds.s3.amazonaws.com/gtfslirr.zip"},
       "route_name": "long",
-      "bike": {"station": "station", "vehicle": "all", "rule": "None weekdays to NYC 6-10 am, from it 3-8 pm; some holidays.", "source": "https://www.mta.info/guides/bikes/bike-regulations-lirr", "bans": [
-        {"days": ["weekday"], "from": "06:00", "to": "10:00", "arriving": ["Penn Station", "Grand Central", "Atlantic Terminal", "Hunterspoint Avenue", "Long Island City"]},
-        {"days": ["weekday"], "from": "15:00", "to": "20:00", "leaving": ["Penn Station", "Grand Central", "Atlantic Terminal", "Hunterspoint Avenue", "Long Island City"]},
+      "bike": {"station": "station", "vehicle": "all", "rule": "None weekdays to NYC 6-10 am, 3-8 pm from it; holidays, summer.", "source": "https://www.mta.info/guides/bikes/bike-regulations-lirr", "bans": [
+        {"days": ["weekday"], "except": ["presidents-day"], "from": "06:00", "to": "10:00", "arriving": ["Penn Station", "Grand Central", "Atlantic Terminal", "Hunterspoint Avenue", "Long Island City"]},
+        {"days": ["weekday"], "except": ["presidents-day"], "from": "06:00", "to": "10:00", "routes": ["Oyster Bay Branch", "Montauk Branch"], "arriving": ["Jamaica"]},
+        {"days": ["weekday"], "except": ["presidents-day"], "from": "15:00", "to": "20:00", "leaving": ["Penn Station", "Grand Central", "Atlantic Terminal", "Hunterspoint Avenue", "Long Island City"]},
+        {"days": ["weekday"], "except": ["presidents-day"], "from": "15:00", "to": "20:00", "routes": ["Oyster Bay Branch", "Montauk Branch"], "leaving": ["Jamaica"]},
+        {"dates": ["memorial-day+4", "memorial-day+11", "memorial-day+18", "memorial-day+25", "memorial-day+32", "memorial-day+39", "memorial-day+46", "memorial-day+53", "memorial-day+60", "memorial-day+67", "memorial-day+74", "memorial-day+81", "memorial-day+88", "memorial-day+95"], "from": "10:30", "to": "20:00", "routes": ["Montauk Branch"], "leaving": ["Penn Station", "Grand Central", "Atlantic Terminal", "Hunterspoint Avenue", "Long Island City"]},
+        {"dates": ["memorial-day-1", "memorial-day+6", "memorial-day+13", "memorial-day+20", "memorial-day+27", "memorial-day+34", "memorial-day+41", "memorial-day+48", "memorial-day+55", "memorial-day+62", "memorial-day+69", "memorial-day+76", "memorial-day+83", "memorial-day+90", "memorial-day+97", "labor-day-1"], "from": "16:30", "to": "19:30", "routes": ["Montauk Branch"], "arriving": ["Penn Station", "Grand Central", "Atlantic Terminal", "Hunterspoint Avenue", "Long Island City"]},
+        {"dates": ["memorial-day+4", "memorial-day+11", "memorial-day+18", "memorial-day+25", "memorial-day+32", "memorial-day+39", "memorial-day+46", "memorial-day+53", "memorial-day+60", "memorial-day+67", "memorial-day+74", "memorial-day+81", "memorial-day+88", "memorial-day+95"], "from": "10:30", "to": "20:00", "routes": ["Montauk Branch"], "leaving": ["Jamaica"]},
+        {"dates": ["memorial-day-1", "memorial-day+6", "memorial-day+13", "memorial-day+20", "memorial-day+27", "memorial-day+34", "memorial-day+41", "memorial-day+48", "memorial-day+55", "memorial-day+62", "memorial-day+69", "memorial-day+76", "memorial-day+83", "memorial-day+90", "memorial-day+97", "labor-day-1"], "from": "16:30", "to": "19:30", "routes": ["Montauk Branch"], "arriving": ["Jamaica"]},
         {"dates": ["01-01", "03-17", "mothers-day", "friday before memorial-day", "memorial-day", "friday before 07-04", "07-04", "friday before labor-day", "labor-day", "columbus-day", "thanksgiving-1", "thanksgiving", "thanksgiving+1", "12-24", "12-25", "12-31"]},
         {"dates": ["2027-10-01", "2028-09-20"], "why": "The day before Rosh Hashanah", "source": "https://www.hebcal.com/holidays/rosh-hashana"},
         {"dates": ["2027-10-10", "2028-09-29"], "why": "The day before Yom Kippur", "source": "https://www.hebcal.com/holidays/yom-kippur"}
@@ -2656,8 +2662,8 @@
       "route_name": "long",
       "lines_said": {"New Haven": "New Haven Line", "Hudson": "Hudson Line", "Harlem": "Harlem Line", "New Canaan": "New Canaan Branch", "Danbury": "Danbury Branch", "Waterbury": "Waterbury Branch"},
       "bike": {"station": "station", "vehicle": "all", "rule": "None weekdays to NYC 6-10 am, from it 4-8 pm; some holidays.", "source": "https://www.mta.info/guides/bikes/bike-regulations-mnr", "bans": [
-        {"days": ["weekday"], "from": "06:00", "to": "10:00", "arriving": ["Grand Central"]},
-        {"days": ["weekday"], "from": "16:00", "to": "20:00", "leaving": ["Grand Central"]},
+        {"days": ["weekday"], "except": ["mlk-day", "presidents-day", "memorial-day", "labor-day"], "from": "06:00", "to": "10:00", "arriving": ["Grand Central"]},
+        {"days": ["weekday"], "except": ["mlk-day", "presidents-day", "memorial-day", "labor-day"], "from": "16:00", "to": "20:00", "leaving": ["Grand Central"]},
         {"dates": ["01-01", "03-17", "mothers-day", "thanksgiving-1", "thanksgiving", "12-24", "12-25", "12-31"]},
         {"dates": ["friday before memorial-day", "friday before 07-04", "friday before labor-day"], "from": "12:00", "to": "20:30", "leaving": ["Grand Central"]},
         {"dates": ["thanksgiving+1", "12-26", "12-27", "12-28", "12-29", "12-30"], "from": "05:30", "to": "12:00", "arriving": ["Grand Central"]},
@@ -3697,7 +3703,7 @@
       "feed": {"file": "pvta-gtfs.zip", "url": "https://www.pvta.com/g_trans/google_transit.zip"},
       "skip_routes": "UMG|904",
       "bike": {"station": "any", "vehicle": "all", "rule": "Use the front bike rack.", "source": "https://www.pvta.com/rider_resources/bikes_on_buses.php", "ebike": {"rule": "E-bikes up to 50 lb (23 kg) only.", "source": "https://www.pvta.com/rider_resources/bikes_on_buses.php"}},
-      "credit": "PVTA GTFS (scheduled times)"
+      "credit": "Data from PVTA (scheduled times)"
     },
     {
       "id": "ripta",
@@ -4368,7 +4374,7 @@
       "idle_notes": false,
       "feed": {"file": "cdta-gtfs.zip", "url": "https://www.cdta.org/schedules/google_transit.zip"},
       "bike": {"station": "any", "vehicle": "all", "rule": "Use the front bike rack.", "source": "https://www.cdta.org/bikeable-bus", "no_routes": "87[67]"},
-      "credit": "CDTA GTFS (scheduled times)"
+      "credit": "Data provided by CDTA (scheduled times)"
     },
     {
       "id": "yankee-trails",

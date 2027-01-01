@@ -322,7 +322,7 @@ CD agent's and the host's own, is kept outside this repository, with the owner):
   `emta.availtec.com`, `lats.rideralerts.com`, `part.rideralerts.com`,
   `realtime.lebanontransit.org`, `realtime.rabbittransit.org`, `rideata.rideralerts.com`,
   `svss.availtec.com`.
-  From v0.56.0, once the map reaches past Pennsylvania (`gtfsrt.prod.obanyc.com` with `MTA_BUS_API_KEY`):
+  From v0.56.0, once `northern-pennsylvania` or any later area is served (`gtfsrt.prod.obanyc.com` with `MTA_BUS_API_KEY`):
   `api-endpoint.mta.info`, `best.rideralerts.com`, `broomecounty.connexionz.net`,
   `bustime.srtabus.com`, `cdn.mbta.com`, `coltsivl.availtec.com`,
   `cttprdtmgtfs.ctttrpcloud.com`, `data.peaktransit.com`, `gtfsrt.gatra.cadavl.com`,
@@ -392,7 +392,7 @@ CD agent's and the host's own, is kept outside this repository, with the owner):
   `catabus.rideralerts.com`, `emta.availtec.com`, `lats.rideralerts.com`,
   `part.rideralerts.com`, `realtime.lebanontransit.org`, `realtime.rabbittransit.org`,
   `rideata.rideralerts.com`, `svss.availtec.com`, `www.modeshift.app`.
-  From v0.56.0, once the map reaches past Pennsylvania:
+  From v0.56.0, once `northern-pennsylvania` or any later area is served:
   `api.prod.coachusa.com`, `best.rideralerts.com`, `broomecounty.connexionz.net`,
   `cdn.mbta.com`, `cnhrpc.org`, `coltsivl.availtec.com`, `content.amtrak.com`, `ctrides.com`,
   `data.peaktransit.com`, `data.trilliumtransit.com`, `essexcountytransit.etch.app`,
