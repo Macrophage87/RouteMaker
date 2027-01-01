@@ -109,6 +109,7 @@ test("moving climb tolerance asks for the graph again, the card follows, and Use
   const sent = asked.at(-1)!.hills;
   assert.equal(chosen.length, 0);
   assert.match(screen.text(), /Yours is 12%\./);
+  assert.match(screen.text(), /Never slower than 5 mph \(8 km\/h\)\. Steeper costs effort, not time\./);
   await click(screen.button("Back to Gravel"));
   assert.match(screen.text(), /Climb toleranceUp to 12%/);
   await click(screen.button("About Climb tolerance"));

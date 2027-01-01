@@ -3926,6 +3926,8 @@ export const ES: Readonly<Record<string, string>> = {
   "Starts at {own}.": "Empieza en {own}.",
   "Starts at {own}. Yours is {now}.": "Empieza en {own}. El suyo es {now}.",
   "Cycling physics: weight, grade, rolling and air drag (Martin 1998).": "Física del ciclismo: peso, pendiente, rodadura y resistencia del aire (Martin 1998).",
+  "Slowest climb": "Subida más lenta",
+  "Never slower than {speed}. Steeper costs effort, not time.": "Nunca a menos de {speed}. Más pendiente cuesta esfuerzo, no tiempo.",
   "Comfortable grade": "Pendiente cómoda",
   "The steepest you can climb and still talk, about 75% of your one-hour power (Coggan).": "La mayor que puede subir sin dejar de hablar, cerca del 75% de su potencia de una hora (Coggan).",
   "Steeper": "Más empinado",

@@ -163,6 +163,7 @@ def test_the_numbers_the_cards_sentences_state_are_the_planners():
         "suburbanWeight": junction_delay.SUBURBAN_SIGNAL_WEIGHT,
         "mostWeight": junction_delay.MAX_STACKED_WEIGHT,
         "climbFtPerMile": hillseek.CLIMB_PER_EXTRA_M * 5280,
+        "slowestKmh": hill_cost.V_MIN_MS * 3.6,
     }
     assert quoted.keys() == planner.keys()
     for name, own in planner.items():

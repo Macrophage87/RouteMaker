@@ -46,6 +46,7 @@ export const QUOTED = {
   suburbanWeight: 2,
   mostWeight: 5,
   climbFtPerMile: 79,
+  slowestKmh: 8,
 };
 
 /** The figures at these settings, or null where they did not come. */
@@ -179,6 +180,7 @@ export function sources(graph: GraphId, f: RideFigures, preset: PresetId, dials:
     const at = (hills: number) => `${hillsGradePosition(hills)}%`;
     return [
       from("study", t("Time"), t("Cycling physics: weight, grade, rolling and air drag (Martin 1998).")),
+      from("default", t("Slowest climb"), t("Never slower than {speed}. Steeper costs effort, not time.", { speed: formatSpeed(QUOTED.slowestKmh) })),
       from("study", t("Comfortable grade"), t("The steepest you can climb and still talk, about 75% of your one-hour power (Coggan).")),
       from("choice", t("Steeper"), t("Costs extra past your comfortable grade, rising fast.")),
       from("default", t("Too steep to ride"), t("Pushing counts {n} times its time.", { n: QUOTED.pushWeight })),
