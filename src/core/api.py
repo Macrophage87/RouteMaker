@@ -123,6 +123,7 @@ from . import (
     ride_figures,
     ride_places,
     route_cache,
+    router_memo,
     routing,
     run_plan,
     scenic_near,
@@ -8812,11 +8813,21 @@ def _atv_open(body: RouteIn) -> bool:
 
 
 @route_cache.reads_approvals_once
-def _planned(body: RouteIn, dials, started: float | None, *args, **kwargs) -> dict:
+def _planned(
+    body: RouteIn, dials, started: float | None, *args, typed: bool = False, **kwargs
+) -> dict:
     """`_planned_here` with the rider's "ATV trails" switch (`_atv_open`; the owner, 2026-12-24:
     "Have a switch, by default off to add atv trails too")."""
-    with routing.atv_trails(_atv_open(body)):
-        return _planned_here(body, dials, started, *args, **kwargs)
+    # The connector's `think` says "typed" of any place named, the rider's own address too.
+    places = _places_typed(body, typed and not kwargs.get("think"))
+    with routing.atv_trails(_atv_open(body)), router_memo.keeping(places, started):
+        return _planned_here(body, dials, started, *args, typed=typed, **kwargs)
+
+
+def _places_typed(body: RouteIn, typed: bool) -> bool:
+    """Whether the router's answers may be kept longer (`router_memo.keeping`): the request says
+    its points are all picked places (`typed`), and it is no ride's re-plan nor a file's line."""
+    return typed and not body.ride_replan and _follow_line(body) is None
 
 
 def _planned_here(
@@ -8946,7 +8957,9 @@ def _planned_here(
             and not routing.cancel_seen()
             and route_cache.keepable(answered, own_variant, failures)
         ):
-            route_cache.put(key.key, answered, key.valid_s)
+            # A live location's two minutes count from the request, not from its answer.
+            took = 0.0 if started is None or typed else max(0.0, routing.clock() - started)
+            route_cache.put(key.key, answered, min(key.valid_s, route_cache.ttl_s() - took))
     if original is not None and dials.follow is None:
         answered = calmer_later.offer(
             answered,

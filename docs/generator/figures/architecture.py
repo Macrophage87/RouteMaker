@@ -151,7 +151,7 @@ REQUEST = """<figure id="fig-request" class="has-narrow">
 <text class="t" x="420.0" y="348.5" text-anchor="middle">5. score, pick, write cues</text>
 <path class="ard" d="M420,395 L234,395" marker-end="url(#ah-request)"/><text class="ts" x="327.0" y="391.0" text-anchor="middle">route, stress breakdown, cues</text>
 <path class="ard" d="M230,420 L64,420" marker-end="url(#ah-request)"/><text class="ts" x="147.0" y="416.0" text-anchor="middle">shown on the map</text>
-<text class="ts" x="430" y="460" text-anchor="middle">A 40 s budget (up to 90 s on long rides); answers held in memory 2 min.</text>
+<text class="ts" x="430" y="460" text-anchor="middle">A 40 s budget (up to 90 s on long rides); the route is held in memory 2 min.</text>
 </svg>
 </div>
 <div class="fig-narrow">
@@ -198,7 +198,7 @@ REQUEST = """<figure id="fig-request" class="has-narrow">
 <text class="ts" x="65.6" y="624" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px">shown on the map</text>
 <path class="ard" d="M86,636 L30,636" marker-end="url(#ah-request-n)"/>
 <text class="ts" x="160" y="674" text-anchor="middle">A 40 s budget (90 s for long rides);</text>
-<text class="ts" x="160" y="693" text-anchor="middle">answers held in memory 2 minutes.</text>
+<text class="ts" x="160" y="693" text-anchor="middle">the route is held in memory 2 min.</text>
 </svg>
 </div>
 <figcaption>Solid arrows are requests; dashed arrows are answers. A plan is held in memory for 2 minutes (5 for a calmer look between typed places) and never written to disk unless you save or share it.</figcaption>

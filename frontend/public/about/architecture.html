@@ -576,8 +576,8 @@ elevation with GDAL <span class="cite">(<a href="#ref-14" aria-label="Source 14"
 </div></details>
 <h2 id="request">Planning a route</h2>
 <p>When you ask for a route, the server asks the router for a path, looks up how stressful
-each road on it is, and, for a calm ride, tries again around the worst parts. The answer is held in memory for a
-couple of minutes, so Undo is instant, and never written to disk.</p>
+each road on it is, and, for a calm ride, tries again around the worst parts. The server holds the answer in memory for
+a couple of minutes, and the page for up to half an hour, so Undo is instant.</p>
 <figure id="fig-request" class="has-narrow">
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 880 475" role="img" aria-labelledby="fig-request-t fig-request-d" focusable="false" style="min-width:600px">
@@ -608,7 +608,7 @@ couple of minutes, so Undo is instant, and never written to disk.</p>
 <text class="t" x="420.0" y="348.5" text-anchor="middle">5. score, pick, write cues</text>
 <path class="ard" d="M420,395 L234,395" marker-end="url(#ah-request)"/><text class="ts" x="327.0" y="391.0" text-anchor="middle">route, stress breakdown, cues</text>
 <path class="ard" d="M230,420 L64,420" marker-end="url(#ah-request)"/><text class="ts" x="147.0" y="416.0" text-anchor="middle">shown on the map</text>
-<text class="ts" x="430" y="460" text-anchor="middle">A 40 s budget (up to 90 s on long rides); answers held in memory 2 min.</text>
+<text class="ts" x="430" y="460" text-anchor="middle">A 40 s budget (up to 90 s on long rides); the route is held in memory 2 min.</text>
 </svg>
 </div>
 <div class="fig-narrow">
@@ -655,7 +655,7 @@ couple of minutes, so Undo is instant, and never written to disk.</p>
 <text class="ts" x="65.6" y="624" text-anchor="middle" style="paint-order:stroke;stroke:var(--bg);stroke-width:4px">shown on the map</text>
 <path class="ard" d="M86,636 L30,636" marker-end="url(#ah-request-n)"/>
 <text class="ts" x="160" y="674" text-anchor="middle">A 40 s budget (90 s for long rides);</text>
-<text class="ts" x="160" y="693" text-anchor="middle">answers held in memory 2 minutes.</text>
+<text class="ts" x="160" y="693" text-anchor="middle">the route is held in memory 2 min.</text>
 </svg>
 </div>
 <figcaption>Solid arrows are requests; dashed arrows are answers. A plan is held in memory for 2 minutes (5 for a calmer look between typed places) and never written to disk unless you save or share it.</figcaption>
@@ -702,11 +702,13 @@ told to wait ("Busy; long trips wait their turn.") and the app asks again every 
 after 90 seconds it is planned however busy the server is (our defaults, unmeasured). A plan in Go and a re-plan
 during a ride never wait. An idle server plans long trips at once.</li>
 <li><strong>What is kept, and where.</strong> A plan's answer is held in memory for 2 minutes (5 for the
-later look when every point is a searched or picked place, not your location or Home), so asking again (Undo, or
-opening it again) is answered at once. Bikeshare, transit, Walk and Run answers are not kept at all. The workers
-share these answers through a small memory-only cache (48 MB); if it is down, the route is planned again. Each
-worker also keeps the router's own answers, up to 8 MB for 2 minutes, in its memory only. Nothing of a plan is
-written to disk unless you save or share it.</li>
+ later look when every point is a searched or picked place, not your location or Home), so asking again (opening
+ it again) is answered at once. The page itself keeps its last five routes for up to 30 minutes (our defaults,
+ unmeasured) in its own memory, gone when it closes, so Undo and Redo show theirs at once; each one shown again is
+ checked for closures since. Bikeshare, transit, Walk and Run answers are not kept at all. The workers
+ share these answers through a small memory-only cache (48 MB); if it is down, the route is planned again. The
+ router's own answers are kept there too: 30 minutes (our default, unmeasured) where every point was typed or
+ picked and none is near your location or Home, else 2. Nothing of a plan is written to disk unless you save or share it.</li>
 <li><strong>Reading the stress.</strong> The app server matches the router's line to road ids (Valhalla's
 trace_attributes <span class="cite">(<a href="#ref-2" aria-label="Source 2">2</a>)</span>) and reads each road's level from the database. A part it cannot match is said under the
 route ("... not rated: its traffic stress could not be read").</li>
@@ -1008,8 +1010,8 @@ internet address or time of day. Connector calls marked as tests and ride links 
 <caption>What the server keeps</caption>
 <thead><tr><th scope="col">What</th><th scope="col">Where</th><th scope="col">How long</th><th scope="col">Source of the number</th></tr></thead>
 <tbody>
-<tr><th scope="row">A plan's answer</th><td>Memory only</td><td>2 min (5 for the later look between typed places);
-Bikeshare, transit, Walk and Run not at all</td><td>Owner's choice</td></tr>
+<tr><th scope="row">A plan's answer</th><td>Memory only</td><td>2 min (5 for the later look between typed places, and 30 for the router's own answers there);
+Bikeshare, transit, Walk and Run not at all</td><td>Owner's choice; the 30, our default</td></tr>
 <tr><th scope="row">Weather and street-photo answers</th><td>Memory only, by rounded point or road</td><td>2 min</td><td>Owner's choice</td></tr>
 <tr><th scope="row">Live ride dots, alerts and paths, sealed</th><td>Memory only</td><td>2 min</td><td>Owner's choice</td></tr>
 <tr><th scope="row">Tide stations and tides</th><td>Memory, by station</td><td>Station list a day; tides 6 h</td><td>Our default</td></tr>

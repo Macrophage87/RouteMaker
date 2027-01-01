@@ -10,7 +10,8 @@ comes from:
   background-location permission (mobile/README.md, "Privacy"; mobile/test/config.test.mjs); a
   route request carries points in its body, and the logs keep no query (docs/DEVELOPMENT.md,
   "Logs and the rider's position"); answers are held in memory 2 minutes (core.route_cache), 5
-  for a calmer look whose points are all typed places (core.calmer_later.KEEP_TYPED_S); the last
+  for a calmer look whose points are all typed places (core.calmer_later.KEEP_TYPED_S), the
+  router's own answers for such a plan 30 (core.router_memo.TYPED_TTL_S); the last
   location, rounded, stays on the device so the map opens there (frontend/src/lib/openingView.ts).
 - Group and Mass Ride: core.ride_presence (sealed values only, memory only; dots, alerts and a
   leader's path 2 minutes, nothing longer)
@@ -251,6 +252,10 @@ SECTIONS: list[tuple[str, str]] = [
         + _p(
             "The server keeps a route in memory for 2 minutes (up to 5 while it looks for a "
             "calmer route between places you typed or picked), then forgets it."
+        )
+        + _p(
+            "If you typed or picked every point, and none is near your location or Home, the "
+            "routing engine’s answers stay in memory for up to 30 minutes."
         )
         + _p(
             "A route’s link holds its points, so a route planned from your location carries "

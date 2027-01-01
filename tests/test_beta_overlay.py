@@ -129,12 +129,12 @@ def test_the_resident_total_is_about_10_87_gib_and_the_peak_counts_the_one_shot(
     # its map file's pages and left out of the startup peak. Photon's 800M (1300M until v0.56.0)
     # took 500M off.
     services = beta.render(offroad=True)["services"]
-    assert beta.resident_bytes(services) == 11128 * 1024**2  # compose.beta.yaml's header
+    assert beta.resident_bytes(services) == 11160 * 1024**2  # compose.beta.yaml's header
     assert (
-        beta.peak_bytes(services) == (11128 + 256) * 1024**2
+        beta.peak_bytes(services) == (11160 + 256) * 1024**2
     )  # plus migrate, the largest one-shot
     assert beta.map_room_bytes(services) == 1280 * 1024**2
-    assert round(11128 / 1024, 2) == 10.87 and round(11.3 - 10104 / 1024, 2) == 1.43
+    assert round(11160 / 1024, 2) == 10.90 and round(11.3 - 10136 / 1024, 2) == 1.40
     assert beta.resident_bytes(services) / 1024**3 <= beta.MAX_RESIDENT_GB
     assert not any(
         "resident total" in p or "startup peak" in p for p in beta.check({"services": services})
@@ -180,7 +180,7 @@ def test_the_smaller_worker_set_fits_the_per_worker_rule_and_the_ceiling() -> No
     assert services["valhalla-paved"]["command"][-1] == "2"
     assert cap("valhalla-paved") == (600, "2")
     assert services["memcached"]["command"][:3] == ["memcached", "-m", "48"]
-    assert cap("memcached")[0] == 64
+    assert cap("memcached")[0] == 96
     assert not beta.check_valhalla(
         {n: dict(s) for n, s in services.items() if n in ("valhalla-standard", "valhalla-paved")}
     )
@@ -551,7 +551,7 @@ def test_the_memory_constants_are_the_reviewed_figures() -> None:
     assert beta.HOST_AVAILABLE_GB == 11.3
     # The owner's choice 2026-12-23, "Raise ceiling to 10.15 GiB" (9.9 GiB from 2026-12-13), for
     # the worker at 768M; then 11.4 GiB, his choice 2026-12-30, for the standard router at 2560M:
-    # 11628 MiB = 11.355 GiB resident then, 11128 since Photon's cap came down (v0.56.0).
+    # 11628 MiB = 11.355 GiB resident then, 11160 since Photon's cap came down (v0.56.0).
     assert beta.MAX_RESIDENT_GB == 11.4
     assert beta.STANDARD_WITHOUT_MAP_ROOM_MB == 1280
     assert beta.PEAK_MARGIN_GB == 0.39
@@ -3196,7 +3196,7 @@ def test_the_runbook_records_the_servers_facts_and_checks_them_read_only() -> No
     a variable and its address is checked live, never written down."""
     step1 = RUNBOOK[RUNBOOK.index("## 1. Prerequisites") : RUNBOOK.index("## 2. Get the code")]
     assert "export RM_SSH_HOST=<" in RUNBOOK[: RUNBOOK.index("## 1. Prerequisites")]
-    for fact in ('ssh "$RM_SSH_HOST"', "`nofail`", "root disk", "10504 MiB", "x86_64"):
+    for fact in ('ssh "$RM_SSH_HOST"', "`nofail`", "root disk", "10536 MiB", "x86_64"):
         assert fact in step1, fact
     assert "https://api.ipify.org" in step1 and "getent ahostsv4 beta.example.org" in step1
     assert '[ -n "$dns" ] && [ -n "$me" ] && [ "$dns" = "$me" ]' in step1  # re-check ops SF-A
@@ -3565,9 +3565,9 @@ def test_the_certificate_paths_and_the_checkout_come_from_the_vars_file() -> Non
 
 
 def test_the_runbook_states_the_budget_in_both_units() -> None:
-    """Re-check 2 ops NIT-5: 11128 MiB is 10.87 GiB, and the two are written together."""
-    assert round(11128 / 1024, 2) == 10.87 and round(10104 / 1024, 2) == 9.87
-    assert "11128 MiB = 10.87 GiB" in RUNBOOK and "10104 MiB = 9.87 GiB" in RUNBOOK
+    """Re-check 2 ops NIT-5: 11160 MiB is 10.90 GiB, and the two are written together."""
+    assert round(11160 / 1024, 2) == 10.90 and round(10136 / 1024, 2) == 9.90
+    assert "11160 MiB = 10.90 GiB" in RUNBOOK and "10136 MiB = 9.90 GiB" in RUNBOOK
 
 
 @needs_sh

@@ -183,3 +183,22 @@ test("a short plan, and Go, ask nothing first", async () => {
     await page.unmount();
   }
 });
+
+const press = async (page: Page, name: string) => click(await page.until(() => page.all("button", name)[0]));
+for (const before of ["warm", "down"] as const)
+  test(`a route planned while the weather was ${before} is asked about when Undo brings it back on an icy day`, async () => {
+    let icy = false;
+    const page = await open(LONG, () => (icy ? true : before === "warm" ? false : null));
+    await page.until(() => plans(page).length === 1);
+    await page.wait(800);
+    await openPoints(page);
+    await press(page, "Swap");
+    await press(page, "Update route");
+    await page.until(() => plans(page).length === 2);
+    await page.wait(800);
+    icy = true;
+    await press(page, "Undo");
+    await press(page, "Update route");
+    await page.until(popup);
+    assert.equal(plans(page).length, 2);
+  });

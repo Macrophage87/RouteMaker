@@ -177,8 +177,11 @@ export class RouteScheduler<P, A extends AfterResult = AfterResult> {
   /**
    * A new plan to route; it replaces any plan not yet sent. `now`: one deliberate pick (Go's destination; v0.7.0
    * "Faster routing" step 4), sent without the debounce, which is there to fold a burst of edits into one.
+   * `kept`: a plan `send` answers from the page itself (lib/routeMemory.ts): at once, past a Retry-After, and whatever
+   * was asked for before it is stopped as Cancel stops it.
    */
-  request(plan: P, options: { now?: boolean } = {}): void {
+  request(plan: P, options: { now?: boolean; kept?: boolean } = {}): void {
+    if (options.kept) this.clear();
     this.latest = plan;
     this.generation += 1;
     this.waitsForLatest = 0;
@@ -186,7 +189,7 @@ export class RouteScheduler<P, A extends AfterResult = AfterResult> {
     this.queued = false;
     if (this.debounce !== null) this.timers.clear(this.debounce);
     this.debounce = null;
-    if (!options.now) {
+    if (!options.now && !options.kept) {
       this.debounce = this.timers.set(() => {
         this.debounce = null;
         this.pump();
@@ -196,7 +199,7 @@ export class RouteScheduler<P, A extends AfterResult = AfterResult> {
     if (this.inFlight && !this.refining) return;
     if (this.hold === null) this.state({ kind: "pending" });
     else if (!this.holdAnnounced) this.state(this.waiting());
-    if (options.now) this.pump();
+    if (options.now || options.kept) this.pump(options.kept);
   }
 
   /**
@@ -297,9 +300,9 @@ export class RouteScheduler<P, A extends AfterResult = AfterResult> {
     }, 1000);
   }
 
-  private pump(): void {
+  private pump(kept = false): void {
     if (this.inFlight || this.debounce !== null || this.latest === null) return;
-    if (this.hold !== null) {
+    if (this.hold !== null && !kept) {
       if (!this.holdAnnounced) this.state(this.waiting());
       return;
     }

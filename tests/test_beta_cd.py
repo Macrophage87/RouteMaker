@@ -2087,7 +2087,7 @@ def test_road_bike_s_router_starts_where_available_plus_held_memory_reaches_the_
     beta: Beta,
 ) -> None:
     beta.release("v0.2.0", {"src/core/a.py": "x = 2\n"})
-    done = beta.agent("run", **_paved_host(beta, 7439))  # 7439 + 3065 = 10504
+    done = beta.agent("run", **_paved_host(beta, 7471))  # 7471 + 3065 = 10536
     assert done.returncode == 0, done.stdout + done.stderr
     assert "up -d valhalla-paved" in beta.calls().splitlines()
     assert "left stopped" not in done.stdout
@@ -2099,10 +2099,10 @@ def test_a_host_short_of_memory_leaves_road_bike_s_router_stopped_and_still_depl
     """2026-11-03: the agent started valhalla-paved with no memory check; the deploy now leaves
     it stopped with a warning where available plus held memory is under the threshold."""
     beta.release("v0.2.0", {"src/core/a.py": "x = 2\n"})
-    done = beta.agent("run", **_paved_host(beta, 7438))  # 10503
+    done = beta.agent("run", **_paved_host(beta, 7470))  # 10535
     assert done.returncode == 0, done.stdout + done.stderr
     assert "deployed: v0.2.0" in beta.status()
-    assert "valhalla-paved left stopped: 10503 MiB of the 10504" in done.stdout
+    assert "valhalla-paved left stopped: 10535 MiB of the 10536" in done.stdout
     assert not _paved_started(beta.calls())
 
 
@@ -2121,10 +2121,10 @@ def _paved_weekend_started(calls: str) -> bool:
 def test_road_bike_s_weekend_router_starts_with_its_tiles_and_the_memory(beta: Beta) -> None:
     """The owner, 2026-11-08, "New weekend graph": valhalla-paved-weekend is a trail router,
     started once its tiles are on the host, and measured against the same threshold (the
-    startup peak with it, 10104 MiB since v0.56.0, plus the 0.39 GiB margin: 10504 MiB)."""
+    startup peak with it, 10136 MiB since v0.57.0, plus the 0.39 GiB margin: 10536 MiB)."""
     beta.release("v0.2.0", {"src/core/a.py": "x = 2\n"})
     _paved_weekend_tiles(beta)
-    done = beta.agent("run", **_paved_host(beta, 7439))
+    done = beta.agent("run", **_paved_host(beta, 7471))
     assert done.returncode == 0, done.stdout + done.stderr
     assert "up -d valhalla-paved valhalla-paved-weekend" in beta.calls().splitlines()
     assert "left stopped" not in done.stdout
@@ -2133,10 +2133,10 @@ def test_road_bike_s_weekend_router_starts_with_its_tiles_and_the_memory(beta: B
 def test_a_host_short_of_memory_leaves_road_bike_s_weekend_router_stopped(beta: Beta) -> None:
     beta.release("v0.2.0", {"src/core/a.py": "x = 2\n"})
     _paved_weekend_tiles(beta)
-    done = beta.agent("run", **_paved_host(beta, 7438))
+    done = beta.agent("run", **_paved_host(beta, 7470))
     assert done.returncode == 0, done.stdout + done.stderr
     assert "deployed: v0.2.0" in beta.status()
-    assert "valhalla-paved-weekend left stopped: 10503 MiB of the 10504" in done.stdout
+    assert "valhalla-paved-weekend left stopped: 10535 MiB of the 10536" in done.stdout
     assert "a weekend Road Bike ride is planned on the paved graph" in done.stdout
     assert not _paved_weekend_started(beta.calls())
 

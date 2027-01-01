@@ -580,7 +580,7 @@ test("one deliberate press goes at once: Plan's Route, Try again, a transit pick
   // over to a later edit.
   const effect = app.slice(app.indexOf("// Route when the plan changes (Go) or the Route button is pressed (Plan)."));
   assert.match(effect, /^[^\n]*\n\s*useEffect\(\(\) => \{\s*const now = sendNow\.current;\s*sendNow\.current = false;(?:\s*\/\/[^\n]*\n)+\s*if \(points\.length < 2 && !plansFromStart\(preset, points, planDials\)\) \{/);
-  assert.match(effect, /\}, \{ now: now \|\| \(goPickedNow\.current && mode === "go"\) \}\);/);
+  assert.match(effect, /request\(\{ \.\.\.planOf\(dials, asMode\), kept \}, \{ now: now \|\| \(goPickedNow\.current && mode === "go"\)/);
   const press = app.slice(app.indexOf("const pressRoute = () => {"), app.indexOf("const cancelRouting"));
   assert.match(press, /sendNow\.current = true;\s*setRouteAsk\(\(n\) => n \+ 1\);/);
   const pick = app.slice(app.indexOf("onPick: (key: string) => {"), app.indexOf("onMissed: retry"));
@@ -735,4 +735,20 @@ test("a long trip waiting its turn says how long it has waited, and a full pool'
   ctx.scheduler.request(2, { now: true });
   await flush();
   assert.equal(ctx.api.calls.at(-1)!.queuedS, undefined);
+});
+
+test("a plan answered from the page itself goes at once, past a Retry-After; the wait still holds for the next", async () => {
+  const { timers, api, shown, scheduler } = setup();
+  scheduler.request(1, { now: true });
+  api.calls[0].answer({ ok: false, error: { kind: "rate-limited", status: 429, title: "", message: "", retryAfterS: 20 } });
+  await flush();
+  scheduler.request(2, { kept: true });
+  api.calls[1].answer(ok);
+  await flush();
+  assert.deepEqual(shown, [{ plan: 2, result: ok }]);
+  scheduler.request(3, { now: true });
+  await timers.advance(19_000);
+  assert.equal(api.calls.length, 2);
+  await timers.advance(1_000);
+  assert.equal(api.calls[2].plan, 3);
 });

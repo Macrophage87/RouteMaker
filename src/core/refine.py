@@ -2348,7 +2348,7 @@ def locator(variant: str, deadline: routing.Deadline, located: dict | None = Non
             router_memo.key(variant, url, "locate", {**rest, "locations": [location]})
             for location in payload["locations"]
         ]
-        kept = [router_memo.get(name) for name in names]
+        kept = router_memo.get_many(names)
         if all(answer is not None for answer in kept):
             # The call's own checks, as if it were asked: no time left, or a cancelled plan.
             if deadline.at - routing.clock() <= 0:
@@ -2366,8 +2366,8 @@ def locator(variant: str, deadline: routing.Deadline, located: dict | None = Non
             return answers
         slim = [junctions.slim_locate(answer) for answer in answers]
         for i, answer in zip(missing, slim, strict=False):
-            router_memo.put(names[i], answer)
             kept[i] = answer
+        router_memo.put_many({names[i]: kept[i] for i in missing[: len(slim)]})
         if len(slim) < len(missing):
             # A short answer ends the list where the router's ended.
             return kept[: missing[len(slim)]]

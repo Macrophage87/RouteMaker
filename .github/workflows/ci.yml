@@ -112,7 +112,8 @@ jobs:
           # age: the nightly dump is encrypted through it, and the backup tests run the real one.
           # The script tests lint every shell script with ShellCheck when it is installed.
           # osmium-tool: pipeline.extract.highest_node_id reads it as the pipeline image does.
-          sudo apt-get install -y binutils libproj-dev gdal-bin libgeos-dev luajit lua5.4 age shellcheck osmium-tool "postgresql-client-$PG_MAJOR"
+          # memcached: the api workers' shared answers are tested against a real one.
+          sudo apt-get install -y binutils libproj-dev gdal-bin libgeos-dev luajit lua5.4 age shellcheck osmium-tool memcached "postgresql-client-$PG_MAJOR"
           # Ahead of /usr/bin, whose pg_wrapper picks the newest client installed,
           # and the runner image may carry a newer one.
           echo "/usr/lib/postgresql/$PG_MAJOR/bin" >> "$GITHUB_PATH"

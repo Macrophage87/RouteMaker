@@ -46,7 +46,7 @@ again when asked), and a cache that is down, full or slow is passed over in sile
 plan is made as if nothing were kept. Its keys also carry the running code's fingerprint,
 so an answer made by the release before a deploy is never given by the one after it.
 memcached runs with no disk and logs nothing, so nothing in it is a location in a log or
-on disk.
+on disk. The router's own answers share it (`core.router_memo`).
 
 Without one (the tests, a stack with no memcached), one cache per process as before
 (gunicorn's workers do not share it), at most `MAX_ENTRIES` answers, least recently

@@ -35,9 +35,9 @@ already exists (`/data` included: it holds other people's data).
 It does not touch the other sites, `nginx.conf`, the firewall, the system packages' configuration,
 or Docker's daemon settings. If a step seems to need any of those, **stop and ask the owner**.
 
-The memory budget is hard: every container has a cap (`compose.beta.yaml`): 11128 MiB = 10.87 GiB
+The memory budget is hard: every container has a cap (`compose.beta.yaml`): 11160 MiB = 10.90 GiB
 resident, of which 1280 MiB is room for the standard router's map file, which the kernel takes back when
-the host is short; without it 10104 MiB = 9.87 GiB at the startup peak, of about 11.3 GiB available to
+the host is short; without it 10136 MiB = 9.90 GiB at the startup peak, of about 11.3 GiB available to
 this stack (measured 2026-11-14; about 9234 MiB on 2026-12-30, so not every cap can fill at once). The ceiling is 11.4 GiB (the owner, 2026-12-30,
 for the standard router at 2560M); the history is in
 `compose.beta.yaml`. A spike restarts a
@@ -110,7 +110,7 @@ What to expect on this server (the owner's check, 2026-10-04); a check below tha
 - Docker's root may be on the root disk rather than on `/data` (that is why binds never create
   their source: "Reboot and a late `/data`"), so its free space is checked on its own;
 - available memory, plus what this project's own running containers already hold, is at least
-  the 10504 MiB threshold below (the 10104 MiB startup peak plus the checker's 0.39 GiB margin); the
+  the 10536 MiB threshold below (the 10136 MiB startup peak plus the checker's 0.39 GiB margin); the
   containers' share counts because a redeploy replaces them rather than adding to them;
 - an x86_64 machine (the api image is built at home, on x86_64);
 - `beta.example.org` resolves to this server's own public address (checked live below; the
@@ -118,7 +118,7 @@ What to expect on this server (the owner's check, 2026-10-04); a check below tha
 
 ```sh
 . "$HOME/routemaker-beta-state/vars.sh"
-free -m; ids=$("$RM_SRC/scripts/beta/beta-compose.sh" ps -q); [ -z "$ids" ] || docker stats --no-stream --format '{{.Name}} {{.MemUsage}}' $ids   # "available" plus the usage of this project's containers listed must be at least 10504 MiB: the 10104 MiB startup peak plus the checker's 0.39 GiB margin (the caps total 11128 MiB, 1280 of it room for the standard router's map file). On 2026-12-30 it was 9234 MiB, less than that: running routers stay up, but a deploy leaves a stopped Road Bike router stopped
+free -m; ids=$("$RM_SRC/scripts/beta/beta-compose.sh" ps -q); [ -z "$ids" ] || docker stats --no-stream --format '{{.Name}} {{.MemUsage}}' $ids   # "available" plus the usage of this project's containers listed must be at least 10536 MiB: the 10136 MiB startup peak plus the checker's 0.39 GiB margin (the caps total 11160 MiB, 1280 of it room for the standard router's map file). On 2026-12-30 it was 9234 MiB, less than that: running routers stay up, but a deploy leaves a stopped Road Bike router stopped
 uname -m; docker info -f '{{.Architecture}}'   # both x86_64: the api image is built at home on x86_64; anything else is a stop
 df -h /data /                            # /data: at least 25 GB free (bundle 4 GB, installed copy 4 GB, backups)
 findmnt -no SOURCE,FSTYPE,OPTIONS /data  # a filesystem of its own; nofail in the options is expected (see "Reboot and a late /data")
@@ -600,7 +600,7 @@ owner names.
 ## 8. Start the stack (adds containers)
 
 Named services, in this order. `up -d api` also runs `migrate` first (compose waits for it to finish),
-and starts `memcached`, the api workers' shared answer cache (audit S14, `-m 48` in 64M; the api starts without
+and starts `memcached`, the api workers' shared answer cache (audit S14, `-m 48` in 96M; the api starts without
 it if it cannot, and plans every request in full until it is back).
 
 ```sh
@@ -1756,7 +1756,7 @@ and `$RM_DATA/tiles/mtb/current` exist):
 . "$HOME/routemaker-beta-state/vars.sh"
 cd "$RM_SRC"
 scripts/beta/auto-release.sh install                                  # the agent that knows the trail routers
-"${RM_PY:-python3}" scripts/check_beta_compose.py --env-file .env      # "beta compose: ok", 10.87 GiB resident
+"${RM_PY:-python3}" scripts/check_beta_compose.py --env-file .env      # "beta compose: ok", 10.90 GiB resident
 scripts/beta/beta-compose.sh up -d valhalla-offroad valhalla-mtb valhalla-paved valhalla-paved-weekend
 ```
 
@@ -1790,7 +1790,8 @@ rollback A, a beta map swap) it serves the old graph until it is restarted. `scr
 (the owner, 2026-10-29) does that restart by itself: a user timer runs `restart-routers.sh check` every 2 minutes,
 and it restarts, one at a time, each **running** router (the four, and each trail router whose `current` is on
 this host) that started before its variant's `current` link last changed, once the link has been still for 5
-minutes (`RM_ROUTER_SETTLE_S`, in seconds, in vars.sh). It starts no router that is stopped, and does nothing while
+minutes (`RM_ROUTER_SETTLE_S`, in seconds, in vars.sh). Since v0.57.0 it then restarts `memcached`, which holds
+router answers up to 30 minutes. It starts no router that is stopped, and does nothing while
 a deploy pass holds the agent's lock. The restart steps above still work as written; a router restarted by hand
 is simply already current. `check_operations` stays the backstop: a router still on an older build an hour after
 the swap is reported, and the alerts post it.
@@ -1826,7 +1827,7 @@ scripts/beta/router-limit.sh install     # asks for the sudo password once; ends
 
 It holds the eight routers together to 5 GiB and no swap, and only then gives each a larger cap inside that: 1 GiB with
 one worker, 2 GiB with two, 3 GiB for the standard router (`compose.beta.routers.yaml`; the coordinator's picks,
-2027-01-01). The budget goes down, not up: 9824 MiB = 9.59 GiB resident, the routers counted as 5120.
+2027-01-01). The budget goes down, not up: 9856 MiB = 9.63 GiB resident, the routers counted as 5120.
 
 - **What it does:** 12 numbered tests. The first eight change nothing: the host and Docker can do this, the budget
   and the smoke tests pass now, there is room for the routers to fill 5 GiB with 400 MiB left, no deploy is running,

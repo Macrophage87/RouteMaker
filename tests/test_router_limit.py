@@ -293,9 +293,9 @@ def test_the_routers_count_as_5_gib_under_the_same_ceiling(shared: dict) -> None
     assert (
         beta.check({"services": shared}, beta.DUMMY_ENV["DATA_ROOT"], beta.bind_semantics()) == []
     )
-    assert beta.resident_bytes(shared) == 9824 * 1024**2  # compose.beta.yaml's header
+    assert beta.resident_bytes(shared) == 9856 * 1024**2  # compose.beta.yaml's header
     assert beta.map_room_bytes(shared) == 0
-    assert beta.peak_bytes(shared) == 10080 * 1024**2
+    assert beta.peak_bytes(shared) == 10112 * 1024**2
     assert beta.MAX_RESIDENT_GB == 11.4
     for name, service in shared.items():
         assert service["cpu_shares"] == 512 and service["oom_score_adj"] == 500, name

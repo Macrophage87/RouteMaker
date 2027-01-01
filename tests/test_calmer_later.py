@@ -22,7 +22,17 @@ from test_route_api import (  # noqa: F401 - fixtures
     standard_router,
 )
 
-from core import api, calmer_later, parallel, presets, ratelimit, refine, route_cache, routing
+from core import (
+    api,
+    calmer_later,
+    parallel,
+    presets,
+    ratelimit,
+    refine,
+    route_cache,
+    router_memo,
+    routing,
+)
 
 db = pytest.mark.django_db
 TIMED_OUT = {"rate": 1.0, "rounds": 1, "excluded": 0, "limited": "time"}
@@ -1039,6 +1049,84 @@ class TestTypedOrLocation:
         answered = plan_asking(client, HTTP_X_CALMER_LATER="yes").json()
         assert answered["calm_search"]["later"] is None
         assert held_threads == []
+
+
+@db
+@pytest.mark.parametrize(
+    ("headers", "extra", "longer"),
+    [
+        ({"HTTP_X_CALMER_LATER": "typed"}, {}, True),
+        ({"HTTP_X_CALMER_LATER": "1"}, {}, False),
+        ({}, {}, False),
+        ({"HTTP_X_CALMER_LATER": "typed"}, {"ride_replan": True}, False),
+        ({"HTTP_X_CALMER_LATER": "typed", "HTTP_X_CALMER_THINK": "1"}, {}, False),
+    ],
+)
+def test_the_router_s_answers_are_kept_longer_for_picked_places_alone(
+    client,
+    segments,  # noqa: F811
+    router,  # noqa: F811
+    monkeypatch,
+    headers,
+    extra,
+    longer,
+) -> None:
+    """`core.router_memo.keeping`, as the plan itself runs: no location's answers among them."""
+    router(standard_router())
+    seen = []
+    real, here = routing.plan_onward, api._planned_here
+
+    def plan(*args, **kwargs):
+        seen.append(router_memo._typed.get())
+        return real(*args, **kwargs)
+
+    def planned(body, dials, started, *args, **kwargs):
+        # Counted from when the request came, not from now.
+        assert started is not None and router_memo._arrived.get() == started
+        return here(body, dials, started, *args, **kwargs)
+
+    monkeypatch.setattr(routing, "plan_onward", plan)
+    monkeypatch.setattr(api, "_planned_here", planned)
+    assert plan_asking(client, {**good_body(), **extra}, **headers).status_code == 200
+    assert seen and set(seen) == {longer}
+    assert not router_memo._typed.get() and router_memo._arrived.get() is None
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(("said", "left"), [("1", 85), ("typed", 120)])
+def test_a_live_plan_s_answer_goes_two_minutes_after_its_request(
+    client,
+    segments,  # noqa: F811
+    router,  # noqa: F811
+    monkeypatch,
+    settings,
+    said,
+    left,
+) -> None:
+    """A plan that took 35 s is kept 85 s more; one of picked places, its whole two minutes."""
+    settings.ROUTE_CACHE_TTL_S = 120
+    router(standard_router())
+    kept, late = [], [0.0]
+    clock, real = routing.clock, routing.plan_onward
+
+    def plan(*args, **kwargs):
+        answer = real(*args, **kwargs)
+        late[0] = 35.0
+        return answer
+
+    monkeypatch.setattr(routing, "clock", lambda: clock() + late[0])
+    monkeypatch.setattr(routing, "plan_onward", plan)
+    monkeypatch.setattr(routing, "plan_budget_s", lambda *args: 1000.0)
+    monkeypatch.setattr(api.route_cache, "keepable", lambda *args: True)
+    monkeypatch.setattr(api.route_cache, "put", lambda key, body, valid_s: kept.append(valid_s))
+    assert plan_asking(client, good_body(), HTTP_X_CALMER_LATER=said).status_code == 200
+    assert len(kept) == 1 and left - 5 < kept[0] <= left
+
+
+def test_a_file_s_line_is_not_picked_places(monkeypatch) -> None:
+    monkeypatch.setattr(api, "_follow_line", lambda body: body.line)
+    asks = [SimpleNamespace(ride_replan=False, line=line) for line in (None, ((-77.0, 38.9),))]
+    assert [api._places_typed(ask, True) for ask in asks] == [True, False]
 
 
 def test_an_ask_that_does_not_say_typed_is_the_rider_s_location() -> None:

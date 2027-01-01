@@ -17,6 +17,9 @@ const hours = () => {
   const values = { temp_f: 30, dew_f: 28, wind_mph: 5, gust_mph: 10, wind_from: 0, rain_in: 0, rain_pct: 0, snow_in: 0, code: 1, vis_mi: 10, wbgt_f: 30, thunder_pct: 0 };
   return { time, ...Object.fromEntries(Object.entries(values).map(([key, v]) => [key, time.map(() => v)])) };
 };
+/** A plan for ice is the longer route, 10 miles, so the one on the page is known. */
+const ICED_M = 16093.44;
+const showsIced = (page: Page) => /\b10(\.0)? mi/.test(page.text());
 const tap = async (page: Page, name: string | RegExp) => click(await page.until(() => page.all("button", name)[0]));
 const plans = (page: Page) => page.asked.filter((r) => r.path === "/api/route" && !r.body.route_only && !r.body.follow);
 const swap = async (page: Page) => {
@@ -35,7 +38,7 @@ const icy = (path: string, body: any) => {
   if (path === "/api/me/routes/7") return { ...SAVED, line: VIA, inputs: { hash: HASH, points: LINE, preset: "default", dials: {} }, answer: plannedRoute(VIA, { winter_reports: "likely" }), gpx: "" };
   if (path === "/api/weather/check") return { alerts: [], rain: null, storm: null, gale: null, unchecked: [] };
   if (path === "/api/weather/hours") return { cells: [hours()], at: body.points.map(() => 0), checked: Date.now() / 1000, unchecked: [] };
-  return path === "/api/route" ? plannedRoute(body.points, { winter_reports: "likely", ...(body.ice ? { ice: { level: body.ice, spots: [] } } : {}) }) : null;
+  return path === "/api/route" ? plannedRoute(body.points, { winter_reports: "likely", ...(body.ice ? { ice: { level: body.ice, spots: [] }, distance_m: ICED_M } : {}) }) : null;
 };
 const open = async () => {
   const page = await openApp({
@@ -74,7 +77,7 @@ test("Full, then a change undone: still the plan for ice, not the saved line", a
   assert.deepEqual(await ridden(page), LINE);
 });
 
-test("a route adjusted for ice, X and Undo, the signal lost, then Off: not the adjusted line, and planned again when the signal is back", async () => {
+test("a route adjusted for ice, X and Undo, the signal lost, then Off: the route planned without ice, not the adjusted line", async () => {
   let signal = true;
   const page = await openApp({
     mode: "go",
@@ -95,14 +98,10 @@ test("a route adjusted for ice, X and Undo, the signal lost, then Off: not the a
     signal = false;
     Object.defineProperty(navigator, "onLine", { configurable: true, value: false });
     await act(async () => void window.dispatchEvent(new Event("offline")));
+    assert.ok(showsIced(page));
     await tap(page, "Off");
-    await page.wait(1000);
-    const before = plans(page).length;
-    signal = true;
-    Reflect.deleteProperty(navigator, "onLine");
-    await act(async () => void window.dispatchEvent(new Event("online")));
-    await page.until(() => plans(page).length > before);
-    assert.equal(plans(page).at(-1)!.body.ice, undefined);
+    await page.until(() => !showsIced(page));
+    assert.ok(page.all("button", "Start ride")[0], "the route planned before the weather was read, kept by the page");
   } finally {
     Reflect.deleteProperty(navigator, "onLine");
   }
@@ -135,14 +134,15 @@ const xThenUndo = async (page: Page) => {
   await page.wait(1000);
 };
 
-test("a route adjusted for ice, X and Undo: asked for at its own level at once, and shown with no signal", async () => {
+test("a route adjusted for ice, X and Undo: shown again at its own level at once, with no signal too", async () => {
   const { page, lose, back } = await iced();
   try {
     await page.until(() => plans(page).at(-1)?.body.ice);
     await page.wait(500);
     const before = plans(page).length;
     await xThenUndo(page);
-    assert.deepEqual(plans(page).slice(before).map((r) => r.body.ice), ["likely"], "planned once, as it was");
+    assert.equal(plans(page).length, before, "nothing planned again");
+    assert.ok(showsIced(page));
     await lose();
     for (let i = 0; i < 2; i += 1) {
       await xThenUndo(page);
@@ -185,11 +185,7 @@ test("the ice setting changed with no signal, then X and Undo: the route of the 
     await tap(page, "Off");
     await page.wait(500);
     await xThenUndo(page);
-    assert.equal(page.all("button", "Start ride").length, 0);
-    const before = plans(page).length;
-    await back();
-    await page.until(() => plans(page).length > before);
-    assert.equal(plans(page).at(-1)!.body.ice, undefined);
+    assert.ok(page.all("button", "Start ride")[0] && !showsIced(page), "the one planned without ice");
   } finally {
     await back();
   }

@@ -26,7 +26,8 @@ echo "$*" >> "$STUB_DIR/compose.log"
 [ "$1" = --profile ] && shift 2
 case "$1" in
   ps) cat "$STUB_DIR/running/$3" 2>/dev/null; exit 0 ;;
-  restart) [ -f "$STUB_DIR/restart-fails" ] && exit 1; echo "$2" >> "$STUB_DIR/restarted"; exit 0 ;;
+  restart) [ -f "$STUB_DIR/restart-fails$2" ] && exit 1
+    [ -f "$STUB_DIR/restart-fails" ] && exit 1; echo "$2" >> "$STUB_DIR/restarted"; exit 0 ;;
   exec) [ -f "$STUB_DIR/router-mute" ] && exit 1; exit 0 ;;
 esac
 exit 3
@@ -228,6 +229,23 @@ def test_with_the_api_stopped_nothing_is_waited_for(host: Host) -> None:
     assert done.returncode == 0, done.stderr
     assert host.restarted() == ["valhalla-standard"]
     assert " exec " not in (host.tmp / "compose.log").read_text()
+
+
+def test_the_answers_kept_from_the_old_map_go_with_it(host: Host) -> None:
+    """memcached holds router answers up to 30 minutes (core.router_memo): it restarts after the
+    last router, and only then."""
+    (host.tmp / "running" / "memcached").write_text("id-memcached\n")
+    host.tiles("standard", moved_ago=600)
+    host.router("valhalla-standard", started_ago=60)
+    assert host.run("check").returncode == 0 and host.restarted() == []
+    host.router("valhalla-standard", started_ago=7200)
+    host.tiles("ebike", moved_ago=600)
+    host.router("valhalla-ebike", started_ago=7200)
+    assert host.run("check").returncode == 0
+    assert host.restarted() == ["valhalla-standard", "valhalla-ebike", "memcached"]
+    (host.tmp / "restart-failsmemcached").write_text("")
+    done = host.run("check")
+    assert done.returncode == 0 and "memcached's restart failed" in done.stderr
 
 
 def test_a_failed_restart_fails_the_pass(host: Host) -> None:
