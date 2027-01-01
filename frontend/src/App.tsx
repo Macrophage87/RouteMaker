@@ -7365,6 +7365,8 @@ export function App() {
     if (!cross || onBike || twoPointsOnly(preset) || isMassRide(preset) || !insideCoverage(cross[0]) || !insideCoverage(cross[2])) return null;
     const mark = ([a, on, b]: Crossing): LonLat[] => [VIA_MARKS.picked(VIA_MARKS.named([...a], t("Ferry dock"))), VIA_MARKS.via([...on]), VIA_MARKS.picked(VIA_MARKS.named([...b], t("Ferry dock")))];
     const add = async () => {
+      // The ride type may have changed under the open card.
+      if (!ferryActionNow.current(ferry)) return;
       const { addCrossing, ferryName } = await import("./lib/ferries.ts");
       const name = ferryName(ferry);
       const current = pointsRef.current;
@@ -7405,7 +7407,7 @@ export function App() {
     });
   }, [route, routedPoints]);
   // A card's action is for the state it opened in: a ride starting or Go and Plan swapping closes it.
-  useEffect(() => closeStopCard(), [onBike, mode, preset]);
+  useEffect(() => closeStopCard(), [onBike, mode]);
   /** The lettered place at `index`, as its card shows it. */
   const letteredStop = (index: number): { point: LonLat; words: StopCardWords } | null => {
     const at = new Date();
