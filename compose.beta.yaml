@@ -298,14 +298,19 @@ services:
   # limit is not sent (core.route_cache). memcached has no sign-in, so it is on a network of
   # its own that only the api joins (`routecache`, internal: no way out of the host either), not
   # the compose network every other container shares.
+  # The router's own answers are kept in it too since v0.57.0 (core.router_memo), about 1 to 2 MiB
+  # a city plan and 6 MiB for DC to Baltimore, and the workers no longer keep up to 8 MB each.
+  # Measured 2027-01-01 off the host: both routing slots busy for 3 minutes used 30 of the 48 MiB,
+  # and no finished route was pushed out.
   # Down, full or restarted, it costs only the repeats it would have answered.
   memcached:
     <<: *beta-yield
     image: docker.io/library/memcached:1.6.44-alpine@sha256:dfacdbd93e7a6f1ad63801753a1fc959dc678a5a1d2141ff438d57e6d8793fc3
     restart: ${RESTART_POLICY:-unless-stopped}
     # 48 MiB of answers, 2 threads (six workers' gets and sets of a few hundred KB), at most
-    # 64 connections (one a worker thread), no UDP. The 64M cap: 48 MiB of items and memcached's
-    # own (connections, hash table, 2 threads: about 4 MiB at -m 16), with room.
+    # 64 connections (a worker's clients hold 8 at most: settings.caches_for), no UDP. The 64M
+    # cap: 48 MiB of items and memcached's own, 57.4 MiB resident in all when filled (2027-01-01,
+    # memcached 1.6.24 on Ubuntu, not this image).
     command: ["memcached", "-m", "48", "-t", "2", "-c", "64", "-U", "0"]
     networks: [routecache]
     logging:

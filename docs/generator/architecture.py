@@ -417,9 +417,9 @@ during a ride never wait. An idle server plans long trips at once.</li>
 <li><strong>What is kept, and where.</strong> A plan's answer is held in memory for 2 minutes (5 for the
 later look when every point is a searched or picked place, not your location or Home), so asking again (Undo, or
 opening it again) is answered at once. Bikeshare, transit, Walk and Run answers are not kept at all. The workers
-share these answers through a small memory-only cache (48 MB); if it is down, the route is planned again. Each
-worker also keeps the router's own answers, up to 8 MB for 2 minutes, in its memory only. Nothing of a plan is
-written to disk unless you save or share it.</li>
+share these answers through a small memory-only cache (48 MB); if it is down, the route is planned again. The
+router's own answers to a plan are kept there too, for 2 minutes, so a changed plan does not ask the router the
+same questions again. Nothing of a plan is written to disk unless you save or share it.</li>
 <li><strong>Reading the stress.</strong> The app server matches the router's line to road ids (Valhalla's
 trace_attributes {c("valhalla")}) and reads each road's level from the database. A part it cannot match is said under the
 route ("... not rated: its traffic stress could not be read").</li>

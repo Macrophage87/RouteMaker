@@ -641,7 +641,7 @@ where the other plans averaged 9 s. Warm a fresh stack with one short plan befor
   variable itself; compose.yaml leaves it empty. memcached has no sign-in, so it is on a network
   of its own, `routecache` (internal), that only the api joins (v0.15.0): no other container on
   the stack can read the answers. There an answer is stored
-  pickled and compressed (zlib level 1), one past
+  as compressed JSON, never pickle (zlib level 1), one past
   memcached's 1 MB item limit is not sent, and a memcached that is down, full
   or slow is a miss, never an error: the plan is made (the client gives up
   within 0.25 s, and after a failure leaves the server alone for a minute).
@@ -657,6 +657,13 @@ where the other plans averaged 9 s. Warm a fresh stack with one short plan befor
   An answer that was cut short (a failed trace, a timed-out search, or a
   check or pass skipped or stopped for want of time) is not kept. Bikeshare
   and transit plans are never kept.
+- The router's own `/route` and `/locate` answers are kept the same 2 minutes, in the same
+  memcached (`core.router_memo`, v0.57.0), so a changed plan asks the router only what is new,
+  whichever worker takes it; a worker then keeps no copy of its own. Without a memcached each
+  worker keeps its own, up to 8 MB (`settings.ROUTER_MEMO_BYTES`). A graph keeps nothing for 25
+  minutes after its `valhalla_upstream` row changes (`SETTLE_S`): until the router restarts it
+  still answers from the map before. After a router restart later than that, run
+  `beta-compose.sh restart memcached`.
 - `"quick": true` in a request (Go sends it when a ride is not under way) asks
   for the first good route alone: the router's own route, its trace,
   closures, and work zones. It skips the alternates, the calm search, hill

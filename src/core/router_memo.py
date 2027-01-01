@@ -9,25 +9,32 @@ each used to be asked of the router anew. They are kept here, for the answer cac
 
 **The key** is the graph's build as the settings table names it (`ValhallaUpstream`: the
 build id and the time the row was written, read once when the plan starts, `begin_plan`),
-the router's URL, the endpoint and the whole request as sent (canonical JSON: the points,
-the costing and its dials, the closures it routes round, the ride time). A swap writes the
-row, so nothing from before it is read after it. A graph with no promoted build in the table
-(a development stack) keeps nothing, since nothing would tell its builds apart. A promotion
-writes the row before the deploy host restarts the router, so answers asked in between are
-the old graph's under the new key; the answer cache (`route_cache`) keeps whole answers made
-then for the same 2 minutes, so this keeps them no longer than it does.
+the running code's fingerprint (a memcached outlives a deploy), the router's URL, the
+endpoint and the whole request as sent (canonical JSON: the points, the costing and its
+dials, the closures it routes round, the ride time), as one SHA-256. A swap writes the row,
+so nothing from before it is read after it. A graph with no promoted build in the table (a
+development stack) keeps nothing, since nothing would tell its builds apart. A promotion
+writes the row before the host restarts the router, whose `/status` names the new file all
+the while, so answers asked in between are the old graph's under the new key: a graph whose
+row is younger than `SETTLE_S` keeps nothing.
 
 **What is kept**: answers only, never a refusal, a timeout or a failure. A kept answer is
 given as a fresh copy (each reader may change its own), so a repeat reads exactly what the
-router said. The calls keep their own clock: a call with no time left, or of a cancelled
-plan, fails as before, whether or not its answer is kept. A kept `/route` answer keeps the
-time the router took for it, and a plan that reads it counts that time as spent
-(`replayed_s`): the first route's time sizes later rounds (`routing._sidewalks_router`), and
-a repeat answered in no time would leave them only the smallest round.
+router said: it came as JSON and is kept as JSON. The calls keep their own clock: a call with
+no time left, or of a cancelled plan, fails as before, whether or not its answer is kept. A
+kept `/route` answer keeps the time the router took for it, and a plan that reads it counts
+that time as spent (`replayed_s`): the first route's time sizes later rounds
+(`routing._sidewalks_router`), and a repeat answered in no time would leave them only the
+smallest round.
 
-**Where**: in the worker's own memory, at most `settings.ROUTER_MEMO_BYTES` (8 MB unless
-set) of compressed answers, least recently used first out. Nothing is written to disk or a
-log, and nothing leaves the process.
+**Where**: in the memcached the api's workers share (`route_cache.SHARED`), where there is
+one, so a revised plan finds them whichever worker takes it; the worker then keeps no copy of
+its own. Without one, in the worker's own memory, at most `settings.ROUTER_MEMO_BYTES` (8 MB
+unless set), least recently used first out. Either way as compressed JSON, never pickle
+(anything on the compose network can write to memcached), and for the cache's life from when
+the router answered: a read never makes it longer, and a worker's own are swept when it ends.
+A memcached that is down, full or slow is a miss and the router is asked. Nothing is written
+to disk or a log.
 """
 
 from __future__ import annotations
@@ -36,22 +43,39 @@ import contextvars
 import hashlib
 import json
 import logging
-import pickle
 import threading
 import time
 import zlib
 from collections import OrderedDict
+from collections.abc import Callable
+from datetime import timedelta
 
 logger = logging.getLogger(__name__)
 
 DEFAULT_BYTES = 8 * 1024 * 1024
 # What is kept: the endpoints whose answers are the request's and the graph's alone.
 ENDPOINTS = frozenset({"route", "locate"})
+# How long after its row is written a graph keeps nothing: the router may still serve the map
+# before. Beta's restart comes up to about 7 minutes after the swap, in a pass of at most 15
+# (scripts/beta/restart-routers.sh).
+SETTLE_S = 25 * 60
+# A plan asks the shared cache up to a few hundred times, so one that answers, but slowly, is
+# left alone for SHARED_REST_S after SHARED_SLOW_RUN calls in a row over SHARED_SLOW_S. (One
+# that fails is left alone by its client.) Our defaults.
+SHARED_SLOW_S = 0.05
+SHARED_SLOW_RUN = 3
+SHARED_REST_S = 30.0
 
 _lock = threading.Lock()
-# key -> (expires at (monotonic), compressed pickle, the router's time for it in seconds)
-_entries: OrderedDict[str, tuple[float, bytes, float]] = OrderedDict()
+# This process's own answers, where no cache is shared: key -> (expires at (monotonic), what
+# `_pack` made).
+_entries: OrderedDict[str, tuple[float, bytes]] = OrderedDict()
 _bytes = 0
+_sweep_due = False
+# This process's client of the shared cache, with the `settings.CACHES` it was made from.
+_client: tuple[object, object] | None = None
+_slow_run = 0
+_rest_until = 0.0
 
 # The builds served when the plan running in this context began: variant -> stamp; None
 # outside a plan or where nothing is kept.
@@ -87,13 +111,17 @@ def max_bytes() -> int:
 
 
 def _read_stamps() -> dict[str, str]:
+    from django.utils import timezone
+
     from core.models import ValhallaUpstream
 
+    settled = timezone.now() - timedelta(seconds=SETTLE_S)
     return {
-        variant: f"{build_id}@{updated_at.isoformat() if updated_at else ''}"
+        variant: f"{build_id}@{updated_at.isoformat()}"
         for variant, build_id, updated_at in ValhallaUpstream.objects.exclude(
             build_id=""
         ).values_list("variant", "build_id", "updated_at")
+        if updated_at <= settled
     }
 
 
@@ -140,8 +168,10 @@ def key(variant: str, url: str, endpoint: str, payload: dict) -> str | None:
         body = json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False)
     except (TypeError, ValueError):
         return None
-    digest = hashlib.sha256("\x1f".join((variant, stamp, url, endpoint, body)).encode()).hexdigest()
-    return digest
+    from . import route_cache
+
+    parts = (route_cache._code(), variant, stamp, url, endpoint, body)
+    return hashlib.sha256("\x1f".join(parts).encode()).hexdigest()
 
 
 def begin_window() -> None:
@@ -158,65 +188,203 @@ def replayed_s() -> float:
     return replayed[0] if replayed else 0.0
 
 
-def get(name: str | None):
-    """The answer kept under `name` (a fresh copy), or None. A hit counts the time the router
-    took for it in this plan's `replayed_s`."""
-    if name is None:
-        return None
-    with _lock:
-        entry = _entries.get(name)
-        if entry is None:
-            return None
-        expires, blob, took_s = entry
-        if expires <= _clock():
-            _drop(name)
-            return None
-        _entries.move_to_end(name)
-        replayed = _replayed.get()
-        if replayed is not None:
+def _replay(took_s: float) -> None:
+    replayed = _replayed.get()
+    if replayed is not None:
+        with _lock:
             replayed[0] += took_s
-    return pickle.loads(zlib.decompress(blob))  # noqa: S301 - our own process's bytes
+
+
+def _pack(answer, took_s: float) -> bytes:
+    body = json.dumps([max(0.0, took_s), answer], separators=(",", ":"))
+    return zlib.compress(body.encode(), 1)
+
+
+def get(name: str | None):
+    """The answer kept under `name`, or None (`get_many`)."""
+    return get_many([name])[0]
 
 
 def put(name: str | None, answer, took_s: float = 0.0) -> None:
-    """Keep `answer` under `name` for the cache's life, within its size, with `took_s`, the
-    router's time for it, counted again by each plan that reads it (`replayed_s`)."""
-    global _bytes
-    if name is None:
-        return
+    """Keep `answer` under `name` (`put_many`)."""
+    put_many({name: answer}, took_s)
+
+
+def get_many(names: list[str | None]) -> list:
+    """For each of `names`, the answer kept under it (a fresh copy), or None. A hit counts the
+    time the router took for it in this plan's `replayed_s`."""
+    asked = list({name for name in names if name is not None})
+    if not asked:
+        return [None] * len(names)
+    client = _shared()
+    if client is not None:
+        found = _ask(lambda: client.get_many([_shared_name(name) for name in asked])) or {}
+        blobs = {name: found.get(_shared_name(name)) for name in asked}
+    else:
+        blobs = _own_get(asked)
+    out = []
+    for name in names:
+        answer = None
+        if name is not None and isinstance(blobs[name], bytes):
+            try:
+                took_s, answer = json.loads(zlib.decompress(blobs[name]))
+                _replay(float(took_s))
+            except (TypeError, ValueError, zlib.error):  # not what `_pack` made: a miss
+                answer = None
+        out.append(answer)
+    return out
+
+
+def put_many(answers: dict[str | None, object], took_s: float = 0.0) -> None:
+    """Keep each of `answers` under its name for the cache's life, within its size, with
+    `took_s`, the router's time for it, counted again by each plan that reads it
+    (`replayed_s`)."""
     ttl = ttl_s()
-    limit = max_bytes()
-    if ttl <= 0 or limit <= 0:
+    if ttl <= 0 or max_bytes() <= 0:
         return
     try:
-        blob = zlib.compress(pickle.dumps(answer, protocol=pickle.HIGHEST_PROTOCOL), 1)
-    except Exception:  # noqa: BLE001 - an answer that cannot be kept is not kept
+        blobs = {name: _pack(answer, took_s) for name, answer in answers.items() if name}
+    except (TypeError, ValueError):  # an answer that cannot be kept is not kept
         return
-    if len(blob) > limit // 4:
+    client = _shared()
+    if client is None:
+        _own_put(blobs, ttl)
         return
+    from . import route_cache
+
+    # memcached keeps whole seconds, never past the answer's life.
+    timeout = int(ttl)
+    stored = {
+        _shared_name(name): blob
+        for name, blob in blobs.items()
+        if len(blob) <= route_cache.MAX_SHARED_BYTES
+    }
+    if stored and timeout >= 1:
+        _ask(lambda: client.set_many(stored, timeout))
+
+
+# --- The cache the api's workers share ------------------------------------------------------
+
+
+def _shared_name(name: str) -> str:
+    return f"router:{name}"
+
+
+def _shared():
+    """This process's client of the cache the api's workers share, or None where there is none.
+    One client for the plan's thread and the pool's (its connections are pooled, and kept from
+    one request to the next): `caches` makes one, and a connection, for each context."""
+    global _client
+    from django.conf import settings
+    from django.core.cache import caches
+
+    from . import route_cache
+
+    made_from = settings.CACHES
+    if _client is not None and _client[0] is made_from:
+        return _client[1]
+    if route_cache._shared() is None:
+        return None
     with _lock:
-        if name in _entries:
-            _drop(name)
-        _entries[name] = (_clock() + ttl, blob, max(0.0, took_s))
-        _bytes += len(blob)
-        while _bytes > limit and _entries:
-            _drop(next(iter(_entries)))
+        if _client is None or _client[0] is not made_from:
+            _client = (made_from, caches.create_connection(route_cache.SHARED))
+        return _client[1]
+
+
+def _ask(call: Callable[[], object]):
+    """`call()` on the shared cache, or None: it failed, or the cache rests for being slow."""
+    global _slow_run, _rest_until
+    began = _clock()
+    if began < _rest_until:
+        return None
+    try:
+        return call()
+    except Exception:  # noqa: BLE001 - a cache that fails is passed over: the router is asked
+        return None
+    finally:
+        ended = _clock()
+        with _lock:
+            _slow_run = _slow_run + 1 if ended - began > SHARED_SLOW_S else 0
+            if _slow_run >= SHARED_SLOW_RUN:
+                _slow_run = 0
+                _rest_until = ended + SHARED_REST_S
+                logger.warning("the shared cache is slow; router answers are not kept for now")
+
+
+# --- This process's own memory, where no cache is shared ------------------------------------
+
+
+def _own_get(names: list[str]) -> dict[str, bytes | None]:
+    found: dict[str, bytes | None] = {}
+    with _lock:
+        _drop_expired()
+        for name in names:
+            entry = _entries.get(name)
+            found[name] = entry[1] if entry else None
+            if entry:
+                _entries.move_to_end(name)
+    return found
+
+
+def _own_put(blobs: dict[str, bytes], ttl: float) -> None:
+    global _bytes
+    limit = max_bytes()
+    with _lock:
+        for name, blob in blobs.items():
+            if len(blob) > limit // 4:
+                continue
+            if name in _entries:
+                _drop(name)
+            _entries[name] = (_clock() + ttl, blob)
+            _bytes += len(blob)
+            while _bytes > limit:
+                _drop(next(iter(_entries)))
+        _schedule()
 
 
 def _drop(name: str) -> None:
     """Forget one entry (called with `_lock` held)."""
     global _bytes
-    _expires, blob, _took_s = _entries.pop(name)
-    _bytes -= len(blob)
+    _bytes -= len(_entries.pop(name)[1])
+
+
+def _drop_expired() -> None:
+    """Forget every answer past its life (called with `_lock` held)."""
+    now = _clock()
+    for name in [name for name, entry in _entries.items() if entry[0] <= now]:
+        _drop(name)
+
+
+def _schedule() -> None:
+    """A sweep when the next answer expires, unless one is due (called with `_lock` held), so a
+    quiet worker keeps none past its life (as `route_cache` sweeps)."""
+    global _sweep_due
+    from . import route_cache
+
+    if _entries and not _sweep_due:
+        _sweep_due = True
+        first = min(entry[0] for entry in _entries.values())
+        route_cache._later(max(0.0, first - _clock()), _sweep)
+
+
+def _sweep() -> None:
+    global _sweep_due
+    with _lock:
+        _sweep_due = False
+        _drop_expired()
+        _schedule()
 
 
 def clear() -> None:
-    global _bytes
+    """Forget this process's own answers, and that the shared cache was slow."""
+    global _bytes, _slow_run, _rest_until
     with _lock:
         _entries.clear()
         _bytes = 0
+        _slow_run, _rest_until = 0, 0.0
 
 
 def size() -> int:
+    """The answers this process keeps itself (none where the cache is shared)."""
     with _lock:
         return len(_entries)

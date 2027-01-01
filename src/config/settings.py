@@ -507,6 +507,11 @@ def caches_for(route_cache_location: str) -> dict:
                 "connect_timeout": 0.1,
                 "timeout": 0.25,
                 "serde": BytesOnlySerde(),
+                # `core.router_memo` shares one client between a worker's threads: the
+                # request's, the router pool's and a later look's. Six connections at most,
+                # so six workers stay within memcached's 64.
+                "use_pooling": True,
+                "max_pool_size": 6,
             },
         }
     return caches
