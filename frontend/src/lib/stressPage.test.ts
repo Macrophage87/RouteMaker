@@ -128,7 +128,7 @@ test("the cost table: one short-named region, a short caption, and LTS 1 and 2 s
   assert.match(text, /On Trailmaxxing, Cargo with passengers and Tandem, a mile of LTS 2 also costs a quarter of what a mile of LTS 3 adds, so those routes lean toward LTS 1 streets\. Like LTS 3's extra cost, it fades to nothing at the slider's busiest end\./);
   // FOLLOWUP-KIDS-PRESET (240 (B)): every place ride types are listed names it.
   // Riding with kids became Calm (v0.7.0), which reads every road one level busier.
-  assert.match(page, /<tr><th scope="row">Trailmaxxing, Calm<\/th><td>6<\/td>/);
+  assert.match(page, /<tr><th scope="row">Calm<\/th><td>11<\/td><td>16, as Avoid<\/td>/);
   assert.match(text, /Calm reads every road and junction one level busier than it is/);
   assert.match(text, /Trailmaxxing, Cargo with passengers, Tandem and Calm never pick a route/);
   assert.doesNotMatch(text, /Riding with kids/);

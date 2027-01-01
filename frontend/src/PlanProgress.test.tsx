@@ -113,3 +113,31 @@ test("the popup waits for another question or typing to end, and gives a folded 
   document.querySelector = find;
   for (const el of [other, box, heading]) el.remove();
 });
+
+test("the popup does not take the focus from an empty box the rider went to, or cleared, while it planned", async () => {
+  const steps = <PlanSteps routing={{ step: null, elapsed: "1 s" }} onCancel={() => {}} />;
+  const popup = () => document.querySelector("dialog.plan-steps-dialog");
+  const wait = () => act(() => new Promise((done) => setTimeout(done, STEPS_AFTER_MS + 50)));
+  await StepsDialog.load();
+  const box = document.body.appendChild(document.createElement("input"));
+
+  const went = await render(steps);
+  box.focus(); // Add a stop, nothing typed yet.
+  await wait();
+  assert.ok(!popup() && document.activeElement === box, "gone to");
+  await went.unmount();
+
+  box.focus();
+  const cleared = await render(steps);
+  box.dispatchEvent(new Event("input", { bubbles: true }));
+  await wait();
+  assert.ok(!popup() && document.activeElement === box, "cleared");
+  await cleared.unmount();
+
+  box.focus();
+  const left = await render(steps);
+  await wait();
+  assert.ok(popup(), "a box left empty before planning began does not hide the steps");
+  await left.unmount();
+  box.remove();
+});

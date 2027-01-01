@@ -147,7 +147,6 @@ import { shownNear } from "./lib/junctionSuggest.ts";
 import { CHECKING_CLOSURES, CLOSURE_SLOW_MS, START_NOTE_MS, RIDE_ENDED_FROM_HERE_NOTE, RIDE_ENDED_NO_FIX_NOTE, RIDE_ENDED_SAID, RIDE_NEEDS_SIGNAL, primeRideVoice, startRideGesture, voiceTurnedOn, type EndedPlan, type EndedRiding, type RideView } from "./rideStart.ts";
 import { rideCodeWaiter } from "./lib/rideCodeWait.ts";
 import { Icon } from "./Icon.tsx";
-import { RideSummaryCard } from "./RideSummaryCard.tsx";
 import type { RebalanceDocked } from "./lib/rebalanceDock.ts";
 import { REBALANCE_ENDS_AT_DOCK, REBALANCE_NEXT_SAID, readDay, recordTrip, restoreDay, tripOf, type RebalanceDay } from "./lib/rebalanceDay.ts";
 import type { RideStats } from "./lib/rideStats.ts";
@@ -332,9 +331,10 @@ import { routeLightMarks, sameLightMarks, type LightMark } from "./lib/lightTime
 import { fitStart, offersStartTime, startMs } from "./lib/startTime.ts";
 import { LoopWays, PlanTips, PointsSection, RideSection } from "./app/Planner.tsx";
 import { characterKey, dialogShown, keyFreeAt, planKeyFor, planKeySaid, pointRowAt, readPlanKeys, stepPoint, writePlanKeys, type PlanKey } from "./lib/planKeys.ts";
-import { RouteSection, SheetTime, startWords, type Status } from "./app/RoutePanel.tsx";
+import { ElevationChart, RouteSection, SheetTime, startWords, type Status } from "./app/RoutePanel.tsx";
 import { REPORTS_WHERE, openCount, outstandingSaid, report311Log } from "./lib/report311Log.ts";
-import { EditRouteSheet, FoodChips, FoodSheet, GpxSheet, RoutesSheet, LayersSheet, NearestSheet, RideSheet, RideTypeButton, SettingsSheet, SuggestSheet, type SheetNav } from "./app/Sheets.tsx";
+import { EditRouteSheet, FoodChips, FoodSheet, GpxSheet, RoutesSheet, LayersSheet, NearestSheet, RideSheet, RideTypeButton, SettingsSheet, SuggestSheet } from "./app/PopupSheets.tsx";
+import type { SheetNav } from "./app/Sheets.tsx";
 import { FallbackNote, GoAddStop, GoRouteCard, GoSheet, GoTopBar, LocateButton, ModeSwitch, PlanMapChips, SheetHandle, type GoSheetSize } from "./app/Go.tsx";
 import { useSharedLaunch } from "./app/sharedLaunch.ts";
 import { NearestFinder } from "./lib/nearestFinder.ts";
@@ -362,6 +362,8 @@ const loadMemory = () => import("./lib/routeMemory.ts").then((m) => (memory ??= 
 // voice's unlock inside the press, the start and end sentences) is in rideStart.ts. A Start or Resume before the code
 // is in waits for it (beginRide, resumeLeft), so a ride never shows without its screen.
 const RideMode = later(() => import("./RideMode.tsx").then((m) => m.RideMode));
+// From Ride mode's own code, so a ride that ends with no signal has its summary already.
+const RideSummaryCard = later(() => import("./RideMode.tsx").then((m) => m.RideSummaryCard));
 /** A simulated ride as the ride screen starts it (lib/simWindow.ts): kept nowhere. */
 const simStart = ({ ride }: SimRide) => {
   const leg = rideLegOf(ride.route, ride.points, ride.loop);
@@ -648,8 +650,10 @@ export function App() {
   usePreloadLater();
   // The road's panel is asked for at once, not when idle, and stays mounted from then on (closed), as it was before it
   // was split out: a tap or long press then opens it straight away (the first-load budget keeps it out of App, v0.39.0).
+  // The route's chart too, so it is in before a route is.
   useEffect(() => {
     void RoadInfoDialog.load().catch(() => undefined);
+    void ElevationChart.load().catch(() => undefined);
   }, []);
   const [points, setPoints] = useState<LonLat[]>(initialPlan.points);
   const [preset, setPreset] = useState<PresetId>(GO_START?.preset ?? initialPlan.preset);

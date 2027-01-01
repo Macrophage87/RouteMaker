@@ -115,6 +115,8 @@ def notice(message: dict, answered: str = "") -> str:
     if len(bodies) == 1 and not any(message.get(k) for k in kinds):
         raise ValueError("a message without its words: is the bot's Message Content intent on?")
     words = "\n".join(filter(None, map(_words, bodies)))
+    # A date written in a notice is not when it was posted: only `head` is a mark of ours.
+    words = re.sub(r"(?m)^\[(posted|linked page) ", r"(\1 ", words)
     if words and answered:
         words += f"\n[in answer to: {answered}]"
     return f"{head}\n{words}" if words else ""

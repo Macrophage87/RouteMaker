@@ -5139,6 +5139,8 @@ def _off_lts45(trip, best, began, first_exposure, stop_at, ctx: Context, info: d
         ):
             waiting[:0] = sets_of(read, points)[:1]
             continue
+        if ctx.options is not None:
+            ctx.options.append((candidate, read))
         best, trip = read, candidate
         ctx.kept_excludes = points
         found["taken"] = True
