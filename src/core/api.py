@@ -498,9 +498,10 @@ class RouteIn(Schema):
         ge=presets.RIDER_SPEED_MIN_KMH,
         le=presets.RIDER_SPEED_MAX_KMH,
         description=(
-            "The rider's own riding speed on the flat, in km/h (Settings' Riding speed): the"
-            " pace the route is timed at instead of the ride type's, hills and junction waits"
-            " still counted. Ignored on Mass Ride (its speed band) and on a share bike."
+            "The rider's own riding speed on the flat, in km/h (Plan's Riding speed): the pace"
+            " the route is chosen and timed at instead of the ride type's (a faster rider loses"
+            " more at each stop), hills and junction waits still counted. Ignored on Mass"
+            " Ride (its speed band) and on a share bike."
             " Absent: the ride type's own."
         ),
     )
@@ -7310,7 +7311,7 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
         if stress is None:
             stress = presets.stress_start(leg_preset, body.carrying)
         candidate_costing = presets.costing(leg_preset, stress, leg_hills, assist=motor)
-    # The rider's own pace (Settings' Riding speed), so the trips are ranked as they are timed.
+    # The rider's own pace (Plan's Riding speed), so the trips are ranked as they are timed.
     own_speed = presets.rider_speed(body.preset, body.cycling_speed_kmh)
     if own_speed is None and body.novice_legs and motor and not share:
         # Novice has no motor of its own: its legs ride at the e-bike's pace all the same.

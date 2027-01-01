@@ -103,7 +103,7 @@ export interface Dials {
    */
   systemWeightKg?: number;
   /**
-   * The rider's own riding speed (lib/ridingSpeed.ts), in km/h: the pace the route is timed at instead of the
+   * The rider's own riding speed (lib/ridingSpeed.ts), in km/h: the pace the route is chosen and timed at instead of the
    * ride type's. Added to the request only (App's planDials), never the link; absent is the ride type's own.
    */
   ridingSpeedKmh?: number;
