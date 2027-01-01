@@ -2732,6 +2732,7 @@ export const ES: Readonly<Record<string, string>> = {
   "The tags were not changed; try again shortly.": "No se cambiaron las etiquetas; inténtelo de nuevo en un momento.",
   "Commas between tags.": "Comas entre etiquetas.",
   "Tags (optional)": "Etiquetas (opcional)",
+  "Save and:": "Guardar y:",
   "Your tags": "Sus etiquetas",
   "Commas between tags. Change them later in Save & load.": "Comas entre etiquetas. Cámbielas luego en Rutas.",
   "Your account is full": "Su cuenta está llena",
