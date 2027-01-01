@@ -105,7 +105,9 @@ def test_every_licensed_operator_has_its_licence_recorded_in_sources():
         title = o.credit if o.id in [*BTS, *BTS_NORTH] else o.name
         section = re.search(rf"^## {re.escape(title)}\n(.*?)(?=^## )", sources, re.S | re.M)
         assert section and o.name in f"{title}{section.group(1)}", f"no section for {o.name}"
-        assert "- Licence:" in section.group(1) and f"- Credit: `{o.credit}`" in section.group(1)
+        # Or, where its area is not on the map yet, the credit it gets then.
+        credit = rf"^- Credit(?:, from its area's first map on [^`\n]*)?: `{re.escape(o.credit)}`"
+        assert "- Licence:" in section.group(1) and re.search(credit, section.group(1), re.M)
 
 
 def test_the_front_end_knows_the_same_operators():
