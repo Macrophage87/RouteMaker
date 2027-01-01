@@ -979,15 +979,16 @@ if (mine(4)) {
 if (mine(12)) {
   const p = await open({ route: S_TRAIL, hash: hashFor("trailmaxxing", 100) });
   await openRide(p);
-  const target = await axNode(p, "input[placeholder=Default]");
+  // Ride settings' own field: Trailmaxxing's is on the page too, in one line (src/RideTypeSettings.test.tsx).
+  const target = await axNode(p, ".plan-ride-settings input[placeholder=Default]");
   check("target distance: the field's name is its label, in miles", target?.role === "textbox" && target?.name === "Target distance (miles)", JSON.stringify(target?.name));
   check("target distance: its description says what it does, miles first, in under 150 characters", /^Optional: aims for the calmest route within this\./.test(target?.description ?? "") && /up to 1\.6 times/.test(target?.description ?? "") && (target?.description ?? "").length < 150, (target?.description ?? "").slice(0, 80));
   // P10: the detail is behind the row's one (i), in Settings' style, in place of its "How this works" disclosure.
-  const how = await p.eval(DIAL_INFO("document.querySelector('input[placeholder=Default]').closest('.dial')"));
+  const how = await p.eval(DIAL_INFO("document.querySelector('.plan-ride-settings input[placeholder=Default]').closest('.dial')"));
   check("target distance: the detail is behind its closed (i), \"About target distance\", not in the description", how?.name === "About target distance" && how.expanded === "false" && how.hidden === true && how.text.length > 0 && !(target?.description ?? "").includes(how.text.slice(0, 40)), JSON.stringify(how));
   const line = await p.eval("document.querySelector('.weight-line')?.textContent ?? null");
-  check("rider and bike weight: the panel shows only whether one is set, no number field (313, 314)", line === "Rider and bike weight: not set, defaults used" && (await p.eval("document.querySelectorAll('input[placeholder=Default]').length")) === 1, JSON.stringify(line));
-  const field = "document.querySelector('input[placeholder=Default]')";
+  check("rider and bike weight: the panel shows only whether one is set, no number field (313, 314)", line === "Rider and bike weight: not set, defaults used" && (await p.eval("document.querySelectorAll('.plan-ride-settings input[placeholder=Default]').length")) === 1, JSON.stringify(line));
+  const field = "document.querySelector('.plan-ride-settings input[placeholder=Default]')";
   // Typing plans nothing; Enter plans once.
   const before = p.routeRequests;
   await p.eval(`${field}.focus(); true`);
@@ -1002,7 +1003,7 @@ if (mine(12)) {
   await sleep(1500);
   check("target distance: Enter plans nothing, then Route plans once", entered === 0 && p.routeRequests - before === 1, `${entered} plans on Enter, ${p.routeRequests - before} in all`);
   check("target distance: the plan is in the address in miles", /targetmi=60\.0/.test(await p.eval("location.hash")), await p.eval("location.hash"));
-  const set = await axNode(p, "input[placeholder=Default]");
+  const set = await axNode(p, ".plan-ride-settings input[placeholder=Default]");
   // Trailmaxxing's ceiling is 1.6 times the target (#1660, lib/dials.ts targetCeilingRatio): 96.0 mi for 60.
   check("target distance: once set, its description gives the ceiling in miles first", /Never past 96\.0 mi \(154\.5 km\)\./.test(set?.description ?? ""), (set?.description ?? "").slice(0, 200));
   // A bad entry is said in words and marked invalid, and plans nothing.
@@ -1031,7 +1032,7 @@ if (mine(12)) {
 }
 if (mine(3)) {
   const p = await open({ route: S_DEFAULT, hash: hashFor("default", 70) });
-  const none = await p.eval("document.querySelectorAll('input[placeholder=Default]').length");
+  const none = await p.eval("document.querySelectorAll('.plan-ride-settings input[placeholder=Default]').length");
   check("target distance: not offered below the top of the traffic slider", none === 0, String(none));
   // How the ride ends: One way, Loop or Out and back (Stephen 2026-11-13, #1238; it was the "Make it a loop" box).
   const ways = await p.eval("(() => { const f = document.querySelector('fieldset.loop-ways'); return { legend: f?.querySelector('legend')?.textContent, radios: [...(f?.querySelectorAll('input[type=radio]') ?? [])].map((r) => [r.closest('label').textContent.trim(), r.checked]) }; })()");
@@ -4844,7 +4845,7 @@ if (mine(11)) {
   const typeButton = await axNode(p, ".ride-type-current button");
   check("kids: the ride type's button says Calm, and the Ride settings line where the sliders are",
     /^Calm\b[\s\S]*Change$/.test(typeButton?.name ?? "") && /^Ride settings\s*:\s*calmest, hills up to 4%/.test(line?.name ?? ""), JSON.stringify({ type: typeButton?.name, line: line?.name }));
-  check("kids: the target distance is offered, as at the top of the traffic slider", (await p.eval("document.querySelectorAll('input[placeholder=Default]').length")) === 1);
+  check("kids: the target distance is offered, as at the top of the traffic slider", (await p.eval("document.querySelectorAll('.plan-ride-settings input[placeholder=Default]').length")) === 1);
   await p.eval("document.querySelector('.ride-type-current button').focus(); true");
   await p.enter();
   await sleep(300);
