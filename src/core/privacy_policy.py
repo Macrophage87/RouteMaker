@@ -53,7 +53,8 @@ comes from:
 - Logs, limits and backups: docker/api-entrypoint.sh and config.access_log (the access log's
   format; tile paths logged as `/tiles/<kind>/:zxy`), core.ratelimit,
   config.procrastinate (BACKUP_KEEP, BACKUP_MAX_AGE, BACKUP_EXCLUDED_TABLES, perform_backup's
-  encryption), scripts/beta/backup-s3.sh (the copies at Amazon S3, MAX_AGE_S); sessions:
+  encryption), scripts/beta/backup-s3.sh (the copies at Amazon S3, MAX_AGE_S; fewer on the
+  server, RM_BACKUP_LOCAL_KEEP); sessions:
   core.revocation and core.auth_views (Sign out, Sign out everywhere).
 - Discord roles: core.membership (PURGE_NEVER_SIGNED_IN_AFTER, 30 days).
 - Garmin: core.garmin (the encrypted token, offered only with core.garmin.COURSES_WIRED),
@@ -83,7 +84,7 @@ from . import account_deletion
 PATH = account_deletion.PRIVACY_PATH
 TITLE = "RouteMaker privacy policy"
 # Change with the text: the date a rider reads as when this page last said something new.
-LAST_UPDATED = ("2026-12-28", "December 28, 2026")
+LAST_UPDATED = ("2027-01-01", "January 1, 2027")
 # Unless the deployment sets PRIVACY_CONTACT (an e-mail address or a web address).
 CONTACT = "Questions, or a request about your data: ask the site's owner on Discord."
 CONTACT_LEAD = "Questions, or a request about your data: "
@@ -194,7 +195,7 @@ RIDE_CRYPTO = [
     "Nightly database backups are encrypted with age to the owner's X25519 public key; the "
     "matching private key is kept on the owner's computer, not on the server, so the server can "
     "write a nightly backup but never read one. Encrypted copies are also kept at Amazon S3 (the "
-    "newest six days) and on the owner's computer (the newest seven). The copies taken just "
+    "newest six days) and on the owner's computer (at most seven). The copies taken just "
     "before RouteMaker is updated are not encrypted; they stay on the server for less than a "
     "week.",
     "RouteMaker is open source (MIT license), so anyone can check this: the ride encryption is "
@@ -625,9 +626,9 @@ SECTIONS: list[tuple[str, str]] = [
                 "Snow and ice reports: two years.",
                 "Daily totals of how often each tool is used: kept. They hold no route, place, "
                 "account or time of day.",
-                "Database backups: one a night, encrypted, the last seven kept, with copies at "
-                "Amazon S3 and on the owner's computer. Deleted data leaves them within a week "
-                "or, if backups fail for longer, with the next one that succeeds.",
+                "Database backups: one a night, encrypted, at most the last seven kept, with "
+                "copies at Amazon S3 and on the owner's computer. Deleted data leaves them within "
+                "a week or, if backups fail for longer, with the next one that succeeds.",
                 "Copies taken just before RouteMaker is updated are not encrypted, and are kept "
                 "on the server for less than a week. Sign-ins, request limits, the Discord role "
                 "list and Garmin and Wahoo connections are left out of backups.",

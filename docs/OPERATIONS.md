@@ -303,7 +303,7 @@ declining every week with "grow the volume" as the only remedy.
 | What | Kept | Where |
 | --- | --- | --- |
 | Dated tile build directories | Whatever `current` and `previous` point at, the build a spot fixed `current` was copied from (about 9 GB more), plus the build of the run that is in progress | `pipeline.retention.prune_builds`, run by the rebuild task before the disk gate and again on its way out |
-| Database dumps | 7 (`BACKUP_KEEP`), and none older than 6½ days (`BACKUP_MAX_AGE`) except the newest, so deleted accounts leave them within the week the privacy page promises; plain `.dump` files from before encryption go once a newer `.dump.age` exists | `pipeline.retention.prune_backups`, run by the backup task every night, whether or not that night's dump succeeded |
+| Database dumps | 7 (`BACKUP_KEEP`; on the beta 3 to 7 once [that is switched on](#fewer-backups-on-the-server), off by default), and none older than 6½ days (`BACKUP_MAX_AGE`) except the newest, so deleted accounts leave them within the week the privacy page promises; plain `.dump` files from before encryption go once a newer `.dump.age` exists | `pipeline.retention.prune_backups`, run by the backup task every night, whether or not that night's dump succeeded |
 | The S3 copies of beta's dumps | 6 days, except the newest; the bucket's own rule deletes anything at 14 days | `scripts/beta/backup-s3.sh`, hourly ([The S3 copy](#the-s3-copy-of-beta-backups)) |
 | Pre-update dumps (`pre-<label>-<UTC instant>.dump`, plain) | 3 of each label (`RECEIVE_DATA_KEEP`, `RM_CD_KEEP`), and none older than 6½ days, newest included; the nightly sweep drops them at 6 days (`SNAPSHOT_MAX_AGE`), since it runs once a day and they are taken at any hour, so none passes a week | `scripts/beta/receive-data.sh` when it takes one; `pipeline.retention.prune_snapshots` nightly in `<DATA_ROOT>/backups`; `scripts/beta/auto-release.sh` on every pass in its own folder |
 | `scheduled_run` rows | 30 days, plus the newest row and the newest successful row per task | `core.runs.prune_run_rows`, run nightly |
@@ -3214,7 +3214,8 @@ an operator restoring last night's picks up, and in the second case possibly
 carrying the very rows the exclusion exists to keep off the disk. A stray
 `.part` file is safe to delete; nothing reads one and the pruning ignores them.
 
-**How long they are kept.** The newest seven (`BACKUP_KEEP`), and none older than six and a
+**How long they are kept.** At most the newest seven (`BACKUP_KEEP`; the beta can be set to
+keep [fewer](#fewer-backups-on-the-server)), and none older than six and a
 half days (`BACKUP_MAX_AGE`), whatever the count, **except the newest**. The privacy page and
 the delete-account page promise that deleted data leaves the backups within a week, or, if
 backups fail for longer, with the next one that succeeds; the count alone kept that only while
@@ -3583,7 +3584,37 @@ empty the bucket's `beta/` by hand; else the last copies stay until the 14-day r
 **When S3 has worked and one copy from it has been test-restored**, `export RM_ALERT_PC_PULL=0`
 in `vars.sh` stops the alert for nights the PC missed its own copy. The PC still copies when it can.
 
-**Getting one back.** In the AWS console, S3, the bucket, `beta/`, choose a file and Download. Then
+### Fewer backups on the server
+
+**Off by default: the server keeps seven.** `RM_BACKUP_LOCAL_KEEP` in `vars.sh` (3 to 7, our range; unset is 7)
+makes `backup-s3.sh` delete the older ones on the server once S3 has them. Three instead of seven
+saves about 8 GB at today's 1.9 GB a backup (2026-12-29) and about 16 GB with the full map (an estimate).
+
+**Do not set it until both are true:**
+
+1. A copy downloaded from S3 has passed the [test-restore](#test-restore-once-on-the-pc-beta-untouched),
+   and its date and counts are written down.
+2. The owner has agreed to delete backups on the server.
+
+The script cannot check either one. Then, in `$RM_STATE/vars.sh`:
+
+```sh
+export RM_BACKUP_LOCAL_KEEP=3
+```
+
+The next hourly pass deletes the older ones and names each. What it checks by itself, every time: S3 is
+on, the whole pass went well, S3's newest copy is under 36 hours old, and S3 lists that very file, name and
+size, at that moment. Otherwise it deletes nothing, or keeps the file that is not in S3. The newest three
+always stay. S3 keeps six days, so together the two still hold about six nights, and deleted data
+still leaves within the week the privacy page promises.
+
+**What it costs:** a backup from four to six nights ago must come down from S3 first, and if the PC is
+off for more than three nights it misses the ones in between (S3 had them). To go back to seven, take the
+line out; deleted ones do not return, and the count fills up again night by night.
+
+### Getting one back
+
+In the AWS console, S3, the bucket, `beta/`, choose a file and Download. Then
 [test-restore it](#test-restore-once-on-the-pc-beta-untouched) or [restore the
 beta](#restoring-betas-database-from-a-backup) with that file in place of the PC's copy.
 
