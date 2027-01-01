@@ -4884,7 +4884,7 @@ export const ES: Readonly<Record<string, string>> = {
   // end map
   // ---- Plan: asked before a long plan on an icy day (IceFirstDialog.tsx, 2027-01-01) ----
   "Possible ice or snow": "Posible hielo o nieve",
-  "Adjust to avoid steep descents and bridges.": "Ajuste para evitar bajadas empinadas y puentes.",
+  "Avoids steep descents and bridges.": "Evita bajadas empinadas y puentes.",
   "Adjust the route": "Ajustar la ruta",
   "Adjust less": "Ajustar menos",
   "Don't adjust": "No ajustar",

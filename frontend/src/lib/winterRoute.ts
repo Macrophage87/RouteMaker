@@ -78,6 +78,14 @@ export function fileNeedsIce(route: { follows_file?: boolean } | null | undefine
  */
 export const ICE_FIRST_M = 16_000;
 
+/** A long plan waits this long for the weather, then goes ahead (our default, unmeasured). */
+export const ICE_FIRST_WAIT_MS = 4_000;
+
+/** What `ask` answers within `ms`; null where it fails or is late. */
+export function soonOrNull<T>(ask: Promise<T>, ms: number): Promise<T | null> {
+  return Promise.race([ask.catch(() => null), new Promise<null>((done) => setTimeout(done, ms, null))]);
+}
+
 /** The line to read the weather along before a plan starts, back to the start on a loop; null where the plan is short. */
 export function iceFirstLine(points: readonly LonLat[], loop: boolean): LonLat[] | null {
   const line = loop && points.length > 1 ? [...points, points[0]] : [...points];

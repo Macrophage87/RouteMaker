@@ -7,16 +7,14 @@
  */
 import { useId, useLayoutEffect, useRef } from "react";
 import { Icon } from "./Icon.tsx";
-import { planLanguageAttributes, tEs } from "./lib/i18n.ts";
+import { planLanguageAttributes, serverTextAttributes, tEs } from "./lib/i18n.ts";
 import type { LonLat } from "./lib/geo.ts";
 import { linePoints, rideWeather, winterLevel, type WinterLevel } from "./lib/rideWeather.ts";
 import { checkWeather, weatherPoints } from "./lib/weather.ts";
-import type { IceMode } from "./lib/winterRoute.ts";
+import { ICE_FIRST_WAIT_MS, type IceMode } from "./lib/winterRoute.ts";
 import { fetchHours } from "./useRideHours.ts";
 import "./iceCard.css";
 
-/** The plan waits this long for the weather, then goes ahead (our default, unmeasured). */
-export const ICE_FIRST_WAIT_MS = 4_000;
 /** About 11 mph on a way a third longer than the straight line, in metres a second of that line (our default, unmeasured). */
 const PACE_MPS = 3.7;
 
@@ -79,13 +77,13 @@ export function IceFirstDialog({ why, onChoose, onCancel }: { why: readonly stri
       </h2>
       <div id={leadId}>
         {why.length > 0 && (
-          <ul className="ice-card-why">
+          <ul className="ice-card-why" {...serverTextAttributes()}>
             {why.map((line) => (
               <li key={line}>{line}</li>
             ))}
           </ul>
         )}
-        <p>{tEs("Adjust to avoid steep descents and bridges.")}</p>
+        <p>{tEs("Avoids steep descents and bridges.")}</p>
       </div>
       <div className="ice-first-choices">
         {CHOICES.map(({ mode, label }, i) => (

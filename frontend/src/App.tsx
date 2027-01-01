@@ -398,7 +398,7 @@ import { WeatherLines } from "./WeatherLines.tsx";
 import { useRideHours } from "./useRideHours.ts";
 import { keepRideMaps, useRideMaps } from "./useRideMaps.ts";
 import { WeatherLead } from "./WeatherLead.tsx";
-import { areaOf, fileNeedsIce, iceFirstLine, iceLevelFor, savedNeedsIce, type IceMode, type WinterHeld } from "./lib/winterRoute.ts";
+import { areaOf, fileNeedsIce, ICE_FIRST_WAIT_MS, iceFirstLine, soonOrNull, iceLevelFor, savedNeedsIce, type IceMode, type WinterHeld } from "./lib/winterRoute.ts";
 import { iceOffDials, iceOffRestores, iceUndoHolds, type IceUndo } from "./lib/iceUndo.ts";
 import { downloadText, trackGpx, verbatimDownload, verbatimFileName } from "./lib/gpxVerbatim.ts";
 import { readGpx } from "./lib/gpxImport.ts";
@@ -737,8 +737,12 @@ export function App() {
   // Plan asks before a long plan starts (IceFirstDialog.tsx): "checking" the weather, then the question.
   const [iceFirst, setIceFirst] = useState<"checking" | { why: string[]; choose: (mode: IceMode) => void } | null>(null);
   const iceCheck = useRef<object | null>(null);
-  // The plan (its points) whose ice was settled before it started: never planned again for its route's own weather.
+  // The plan (its points) whose ice was settled before it started: never planned again for its route's own weather, only
+  // for a choice on the ice card (iceChosen).
   const iceSettled = useRef<LonLat[] | null>(null);
+  const iceChosen = useRef(false);
+  // The check is for a plan whose settings changed meanwhile (the account's, arriving): it starts over with them.
+  const iceRedo = useRef(false);
   // The area and start time the rider has answered for this visit: not asked again while the level is held.
   const iceAnswered = useRef("");
   const planDials = useMemo(() => {
@@ -2205,7 +2209,11 @@ export function App() {
     asked.current = null;
     setIceFirst(null);
   };
-  useEffect(dropIceFirst, [points, preset, planKey, mode]);
+  useEffect(() => {
+    const on = asked.current;
+    if (iceCheck.current && planFirst && on?.points === points && on.preset === preset) iceRedo.current = true;
+    else dropIceFirst();
+  }, [points, preset, planKey, mode]);
   // Route when the plan changes (Go) or the Route button is pressed (Plan).
   useEffect(() => {
     const now = sendNow.current;
@@ -2221,7 +2229,8 @@ export function App() {
       asked.current = null;
       return;
     }
-    const pressed = routeAsk !== routedAsk.current;
+    const pressed = routeAsk !== routedAsk.current || iceRedo.current;
+    iceRedo.current = false;
     routedAsk.current = routeAsk;
     const last = asked.current;
     const samePlan = last !== null && last.points === points && last.preset === preset && last.routeKey === routeKey;
@@ -2233,8 +2242,10 @@ export function App() {
     // the card never says "adjusted" over a route that is not.
     const forIce = sameAsk;
     if (planFirst && !pressed && !backToDrawn && !forIce) return;
-    // Settled before the plan started: the ice card offers the change instead (savedIceAsk).
-    if (!pressed && forIce && iceSettled.current === points) return;
+    const chosen = iceChosen.current;
+    iceChosen.current = false;
+    // Being checked or asked about; or settled before the plan started, where the ice card offers the change (savedIceAsk).
+    if (!pressed && (iceCheck.current || (forIce && !chosen && iceSettled.current === points))) return;
     asked.current = { points, preset, routeKey, planKey, confirmedKm, ice: planDials.ice };
     const send = (dials: Dials, asMode: IceMode) => scheduler.current?.request({
       points,
@@ -2252,13 +2263,17 @@ export function App() {
       quick: mode === "go" && !riding,
     }, { now: now || (goPickedNow.current && mode === "go") });
     const line = planFirst && (pressed || !forIce) ? iceFirstLine(points, loopStops(preset, planDials.loop)) : null;
-    if (line && asksIceFirst()) {
+    const first = line !== null && icePriced();
+    if (pressed || !forIce) iceSettled.current = first ? points : null;
+    if (first && !iceKnown()) {
       const check = (iceCheck.current = {});
       setIceFirst("checking");
       const ride = String(startsMs ?? "now");
-      void loadIceFirst().then((m) => m.winterAhead(line, startsMs)).catch(() => null).then((found) => {
+      // A shared route's own line first (openSaved), which asks nothing here.
+      void Promise.resolve(SHARED_WAIT)
+        .then(() => (iceCheck.current === check ? soonOrNull(loadIceFirst().then((m) => m.winterAhead(line, startsMs)), ICE_FIRST_WAIT_MS) : null))
+        .then((found) => {
         if (iceCheck.current !== check) return;
-        iceSettled.current = points;
         if (!found) {
           iceCheck.current = null;
           setIceFirst(null);
@@ -4286,8 +4301,12 @@ export function App() {
   // Try again (and a transit departure missed) is one press: sent at once, with no debounce (routing audit S26).
   // `dials`: the ice card's Full or Reduced on a loaded route (adjustForIce) passes its own, the mode's level, before the
   // mode's state has made planDials.
-  const planNow = (dials: Dials, ice = iceMode) =>
+  const planNow = (dials: Dials, ice = iceMode) => {
+    // Sent as it is: no ice check still running may ask over it.
+    iceCheck.current = null;
+    setIceFirst(null);
     scheduler.current?.request({ points, preset, dials, confirmLong: sendsConfirmation(points, confirmedKm), ride: rideRef.current, dialsKey: planKey, pins: stationPins, transitPick, iceMode: ice }, { now: true });
+  };
   const retry = () => planNow(planDials);
   // The Mountain Bike ride type's level (slice 6): the map draws the trails up to it as routable.
   // Every other ride type, and a Mountain Bike ride with trails off, draws them as not for routes.
@@ -5993,8 +6012,8 @@ export function App() {
       live = false;
     };
   }, []);
-  // Whether Plan asks about ice before this plan: one that is priced for it, whose weather is forecast, and not answered yet.
-  const asksIceFirst = () =>
+  // Whether Plan settles the ice before this plan: one that is priced for it, and whose weather is forecast.
+  const icePriced = () =>
     !riding &&
     preset !== "mass-ride" &&
     !seeksClimbs(preset) &&
@@ -6002,8 +6021,9 @@ export function App() {
     !fixedLine.current &&
     followLine(importBase.current, points, planDials.loop) === undefined &&
     !dials.when &&
-    (startsMs === null || (startsMs >= Date.now() && startsMs - Date.now() < 40 * 3600_000)) &&
-    !(heldLevel && winterHeld?.ride === winterRide && iceAnswered.current === `${winterArea} ${winterRide}`);
+    (startsMs === null || (startsMs >= Date.now() && startsMs - Date.now() < 40 * 3600_000));
+  // ...and whether the rider has answered for it already.
+  const iceKnown = () => !!(heldLevel && winterHeld?.ride === winterRide && iceAnswered.current === `${winterArea} ${winterRide}`);
   // Its Full or Reduced (IceCard: onMode, then onAdjust; Off, already shown, does nothing): the mode's level is noted as
   // asked, so the routing effect plans nothing again when planDials catches up.
   const loadedIceMode = (to: IceMode) => {
@@ -6016,7 +6036,9 @@ export function App() {
   // when the planner cannot follow it), until "Follow the file exactly" is pressed again.
   const adjustForIce = (to: IceMode) => {
     const base = importBase.current;
-    iceUndo.current ??= { points, preset, imported, mode: iceMode, ice: planDials.ice, stand: savedShown.current, fixed: fixedLine.current, unfollowed: base?.unfollowed, exact: base?.exact };
+    // A plan settled with no ice comes back with none, whatever the weather has since said.
+    const plain = iceSettled.current === points && !shown?.ice;
+    iceUndo.current ??= { points, preset, imported, mode: plain ? "off" : iceMode, ice: plain ? undefined : planDials.ice, stand: savedShown.current, fixed: fixedLine.current, unfollowed: base?.unfollowed, exact: base?.exact };
     fixedLine.current = null;
     // Planned, not followed by the rules or exactly: "Follow the file exactly" is offered unticked to follow it again.
     if (base) importBase.current = { ...base, unfollowed: true, exact: false };
@@ -6030,7 +6052,7 @@ export function App() {
   const iceOff = (to: IceMode) => {
     const was = iceUndo.current;
     if (!iceOffRestores(to, was)) {
-      iceSettled.current = null;
+      iceChosen.current = to !== iceMode;
       return setIceMode(to);
     }
     iceUndo.current = null;
@@ -8529,7 +8551,7 @@ export function App() {
           ask: mode === "go" ? settingsAsk : undefined,
           // On a phone this screen covers the map bar, so its Done is Update route once a setting changed.
           card: cardFolds,
-          onUpdate: narrow && settingsEdited && !routingNow && routeNow.unavailable === null ? pressRoute : null,
+          onUpdate: narrow && settingsEdited && !waitingNow && routeNow.unavailable === null ? pressRoute : null,
           // Start from here (the owner, 2026-10-16: "You should be able to make changes then start from the edit
           // default"): the route these changes planned, ridden at once; the changes are saved as they are made. The
           // same Start as the route panel's, closing the settings first.
