@@ -254,9 +254,8 @@ SECTIONS: list[tuple[str, str]] = [
             "calmer route between places you typed or picked), then forgets it."
         )
         + _p(
-            "Where you typed or picked every point and none is near your location or Home, it "
-            "keeps the routing engine’s answers, which hold those points, for up to 30 minutes, "
-            "in memory only."
+            "If you typed or picked every point, and none is near your location or Home, the "
+            "routing engine’s answers stay in memory for up to 30 minutes."
         )
         + _p(
             "A route’s link holds its points, so a route planned from your location carries "

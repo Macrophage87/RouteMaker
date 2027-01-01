@@ -133,7 +133,8 @@ cmd_check() {
 }
 
 # The router answers the api's workers share (core.router_memo, up to 30 minutes) are dropped, in
-# case some were asked of a router still on the map before. Best effort: it never fails the pass.
+# case some were asked of a router still on the map before. Kept routes and later looks go too; they
+# are only planned again. Best effort: it never fails the pass.
 forget_answers() {
 	[ -n "$(bc ps -q memcached 2>/dev/null </dev/null)" ] || return 0
 	bc restart memcached </dev/null || echo "restart-routers: memcached's restart failed: run it by hand" >&2

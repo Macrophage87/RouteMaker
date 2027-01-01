@@ -130,7 +130,7 @@ defaults). If it
 finds a route calmer by the search's own ranking and no busier, the route sheet says <strong>Calmer route
 found</strong> with a <strong>Use it</strong> button {c("rm_routing")}. Not on Direct, and not for a plan around roads
 you marked closed. What the look found is not kept past two minutes from the plan, or about five where every point is a
-typed or map-picked place (the router's own answers there, 30).</li>
+typed or map-picked place. The router's own answers for such a trip are kept 30 minutes.</li>
 <li><strong>Corridors first.</strong> On a trip over 19 mi [30 km] the later look first tries a few calm corridors
 through the trip's middle, such as long trails, one router call at a time, and stops asking while other riders'
 plans are waiting. Plan lists up to two other corridors that work and are no busier, each named for its way through

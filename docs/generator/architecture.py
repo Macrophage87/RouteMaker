@@ -73,7 +73,7 @@ search, behind one web server.</li>
 <li><strong>Data:</strong> a map rebuilt from OpenStreetMap and agency data, weekly when scheduled or by hand;
 live feeds read every few minutes.</li>
 <li><strong>Privacy:</strong> a plan made in the app is held in memory for 2 minutes, or 5 while it looks for a
-calmer route between typed places (the router's own answers there, 30), and never written to
+calmer route between typed places, and never written to
 disk unless you save or share it. Sign-in keeps no password or token. Live ride sharing is end-to-end encrypted
 (<a href="#apps">how</a>). More: the <a href="/privacy">privacy page</a>.</li>
 </ul>
@@ -375,7 +375,7 @@ elevation with GDAL {c("gdal")}.</p>
 REQUEST = f"""<h2 id="request">Planning a route</h2>
 <p>When you ask for a route, the server asks the router for a path, looks up how stressful
 each road on it is, and, for a calm ride, tries again around the worst parts. The server holds the answer in memory for
-a couple of minutes, and the page for up to half an hour, so Undo is instant; neither writes it to disk.</p>
+a couple of minutes, and the page for up to half an hour, so Undo is instant.</p>
 {fig.REQUEST}<p>Each request has a time budget, a rate limit and a cap on plans in flight, so one busy rider cannot slow
 everyone else {c("rm_routing")}.</p>
 <div class="table-wrap" tabindex="0" role="region" aria-label="Planning limits">
@@ -420,9 +420,8 @@ during a ride never wait. An idle server plans long trips at once.</li>
  unmeasured) in its own memory, gone when it closes, so Undo and Redo show theirs at once; each one shown again is
  checked for closures since. Bikeshare, transit, Walk and Run answers are not kept at all. The workers
  share these answers through a small memory-only cache (48 MB); if it is down, the route is planned again. The
- router's own answers to a plan are kept there too, so a changed plan does not ask the router the same questions again: for 30 minutes (our default,
- unmeasured) where every point was picked this visit by search or on the map and none is near your location or Home,
- and for 2 minutes otherwise, a re-plan during a ride included. Nothing of a plan is written to disk unless you save or share it.</li>
+ router's own answers are kept there too: 30 minutes (our default, unmeasured) where every point was typed or
+ picked and none is near your location or Home, else 2. Nothing of a plan is written to disk unless you save or share it.</li>
 <li><strong>Reading the stress.</strong> The app server matches the router's line to road ids (Valhalla's
 trace_attributes {c("valhalla")}) and reads each road's level from the database. A part it cannot match is said under the
 route ("... not rated: its traffic stress could not be read").</li>

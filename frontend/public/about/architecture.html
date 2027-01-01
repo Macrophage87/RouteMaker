@@ -233,7 +233,7 @@ search, behind one web server.</li>
 <li><strong>Data:</strong> a map rebuilt from OpenStreetMap and agency data, weekly when scheduled or by hand;
 live feeds read every few minutes.</li>
 <li><strong>Privacy:</strong> a plan made in the app is held in memory for 2 minutes, or 5 while it looks for a
-calmer route between typed places (the router's own answers there, 30), and never written to
+calmer route between typed places, and never written to
 disk unless you save or share it. Sign-in keeps no password or token. Live ride sharing is end-to-end encrypted
 (<a href="#apps">how</a>). More: the <a href="/privacy">privacy page</a>.</li>
 </ul>
@@ -577,12 +577,12 @@ elevation with GDAL <span class="cite">(<a href="#ref-14" aria-label="Source 14"
 <h2 id="request">Planning a route</h2>
 <p>When you ask for a route, the server asks the router for a path, looks up how stressful
 each road on it is, and, for a calm ride, tries again around the worst parts. The server holds the answer in memory for
-a couple of minutes, and the page for up to half an hour, so Undo is instant; neither writes it to disk.</p>
+a couple of minutes, and the page for up to half an hour, so Undo is instant.</p>
 <figure id="fig-request" class="has-narrow">
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 880 475" role="img" aria-labelledby="fig-request-t fig-request-d" focusable="false" style="min-width:600px">
 <title id="fig-request-t">What happens when you plan a route</title>
-<desc id="fig-request-d">A sequence between you, the web server, the app server, Valhalla and the database. You ask for a route; the web server passes it to the app server. 1: the app server asks Valhalla for a route with this ride type&#x27;s costing and gets a line and alternatives. 2: it asks which roads were used and gets map-matched road ids. 3: it asks the database for those roads&#x27; stress, facilities and junctions. 4: the calm search asks Valhalla again, avoiding the worst stretches, up to five rounds. 5: it scores the candidates, picks one and writes cues. The route, its stress breakdown and cues go back to you. An ordinary plan has a 40-second budget (50 to 90 seconds for long rides), and its answer is held in memory for 2 minutes (5 for a calmer look between typed places, and the router&#x27;s own answers 30 there).</desc>
+<desc id="fig-request-d">A sequence between you, the web server, the app server, Valhalla and the database. You ask for a route; the web server passes it to the app server. 1: the app server asks Valhalla for a route with this ride type&#x27;s costing and gets a line and alternatives. 2: it asks which roads were used and gets map-matched road ids. 3: it asks the database for those roads&#x27; stress, facilities and junctions. 4: the calm search asks Valhalla again, avoiding the worst stretches, up to five rounds. 5: it scores the candidates, picks one and writes cues. The route, its stress breakdown and cues go back to you. An ordinary plan has a 40-second budget (50 to 90 seconds for long rides), and its answer is held in memory for 2 minutes (5 for a calmer look between typed places).</desc>
 <defs><marker id="ah-request" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <text class="tb" x="60" y="22" text-anchor="middle">You</text>
 <line class="grid" x1="60" y1="32" x2="60" y2="470"/>
@@ -614,7 +614,7 @@ a couple of minutes, and the page for up to half an hour, so Undo is instant; ne
 <div class="fig-narrow">
 <svg viewBox="0 0 320 704" role="img" aria-labelledby="fig-request-n-t fig-request-n-d" focusable="false">
 <title id="fig-request-n-t">What happens when you plan a route</title>
-<desc id="fig-request-n-d">A sequence between you, the web server, the app server, Valhalla and the database. You ask for a route; the web server passes it to the app server. 1: the app server asks Valhalla for a route with this ride type&#x27;s costing and gets a line and alternatives. 2: it asks which roads were used and gets map-matched road ids. 3: it asks the database for those roads&#x27; stress, facilities and junctions. 4: the calm search asks Valhalla again, avoiding the worst stretches, up to five rounds. 5: it scores the candidates, picks one and writes cues. The route, its stress breakdown and cues go back to you. An ordinary plan has a 40-second budget (50 to 90 seconds for long rides), and its answer is held in memory for 2 minutes (5 for a calmer look between typed places, and the router&#x27;s own answers 30 there).</desc>
+<desc id="fig-request-n-d">A sequence between you, the web server, the app server, Valhalla and the database. You ask for a route; the web server passes it to the app server. 1: the app server asks Valhalla for a route with this ride type&#x27;s costing and gets a line and alternatives. 2: it asks which roads were used and gets map-matched road ids. 3: it asks the database for those roads&#x27; stress, facilities and junctions. 4: the calm search asks Valhalla again, avoiding the worst stretches, up to five rounds. 5: it scores the candidates, picks one and writes cues. The route, its stress breakdown and cues go back to you. An ordinary plan has a 40-second budget (50 to 90 seconds for long rides), and its answer is held in memory for 2 minutes (5 for a calmer look between typed places).</desc>
 <defs><marker id="ah-request-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <text class="tb" x="26" y="18" text-anchor="middle">You</text>
 <text class="tb" x="86" y="38" text-anchor="middle">Web server</text>
@@ -658,7 +658,7 @@ a couple of minutes, and the page for up to half an hour, so Undo is instant; ne
 <text class="ts" x="160" y="693" text-anchor="middle">the route is held in memory 2 min.</text>
 </svg>
 </div>
-<figcaption>Solid arrows are requests; dashed arrows are answers. A plan is held in memory for 2 minutes (5 for a calmer look between typed places, and the router&#x27;s own answers 30 there) and never written to disk unless you save or share it.</figcaption>
+<figcaption>Solid arrows are requests; dashed arrows are answers. A plan is held in memory for 2 minutes (5 for a calmer look between typed places) and never written to disk unless you save or share it.</figcaption>
 </figure>
 <details class="more"><summary>More: Planning a route</summary>
 <div class="more-body">
@@ -707,9 +707,8 @@ during a ride never wait. An idle server plans long trips at once.</li>
  unmeasured) in its own memory, gone when it closes, so Undo and Redo show theirs at once; each one shown again is
  checked for closures since. Bikeshare, transit, Walk and Run answers are not kept at all. The workers
  share these answers through a small memory-only cache (48 MB); if it is down, the route is planned again. The
- router's own answers to a plan are kept there too, so a changed plan does not ask the router the same questions again: for 30 minutes (our default,
- unmeasured) where every point was picked this visit by search or on the map and none is near your location or Home,
- and for 2 minutes otherwise, a re-plan during a ride included. Nothing of a plan is written to disk unless you save or share it.</li>
+ router's own answers are kept there too: 30 minutes (our default, unmeasured) where every point was typed or
+ picked and none is near your location or Home, else 2. Nothing of a plan is written to disk unless you save or share it.</li>
 <li><strong>Reading the stress.</strong> The app server matches the router's line to road ids (Valhalla's
 trace_attributes <span class="cite">(<a href="#ref-2" aria-label="Source 2">2</a>)</span>) and reads each road's level from the database. A part it cannot match is said under the
 route ("... not rated: its traffic stress could not be read").</li>
@@ -928,7 +927,7 @@ internet address or time of day. Connector calls marked as tests and ride links 
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 760 254" role="img" aria-labelledby="fig-who-sees-t fig-who-sees-d" focusable="false" style="min-width:547px">
 <title id="fig-who-sees-t">Who sees what</title>
-<desc id="fig-who-sees-d">Your phone or browser holds your settings, Home, kept routes and ride keys. The RouteMaker server sees the points you send while it plans, and holds its answers in memory for 2 minutes (5 for a calmer look between typed places, and the router&#x27;s own answers 30 there); it keeps saved and shared routes only when you ask, and sealed ride text for 2 minutes. Other services see only what the server sends: weather services get points rounded to about 0.7 mi, NOAA a tide station&#x27;s id, the street photo service a box around a road, Garmin or Wahoo the routes you choose to send, and Discord, Google or Apple your sign-in.</desc>
+<desc id="fig-who-sees-d">Your phone or browser holds your settings, Home, kept routes and ride keys. The RouteMaker server sees the points you send while it plans, and holds its answers in memory for 2 minutes (5 for a calmer look between typed places); it keeps saved and shared routes only when you ask, and sealed ride text for 2 minutes. Other services see only what the server sends: weather services get points rounded to about 0.7 mi, NOAA a tide station&#x27;s id, the street photo service a box around a road, Garmin or Wahoo the routes you choose to send, and Discord, Google or Apple your sign-in.</desc>
 <defs><marker id="ah-who-sees" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <text class="tb" x="115" y="20" text-anchor="middle">Your phone or browser</text>
 <text class="tb" x="380" y="20" text-anchor="middle">RouteMaker server</text>
@@ -971,7 +970,7 @@ internet address or time of day. Connector calls marked as tests and ride links 
 <div class="fig-narrow">
 <svg viewBox="0 0 320 676" role="img" aria-labelledby="fig-who-sees-n-t fig-who-sees-n-d" focusable="false">
 <title id="fig-who-sees-n-t">Who sees what</title>
-<desc id="fig-who-sees-n-d">Your phone or browser holds your settings, Home, kept routes and ride keys. The RouteMaker server sees the points you send while it plans, and holds its answers in memory for 2 minutes (5 for a calmer look between typed places, and the router&#x27;s own answers 30 there); it keeps saved and shared routes only when you ask, and sealed ride text for 2 minutes. Other services see only what the server sends: weather services get points rounded to about 0.7 mi, NOAA a tide station&#x27;s id, the street photo service a box around a road, Garmin or Wahoo the routes you choose to send, and Discord, Google or Apple your sign-in.</desc>
+<desc id="fig-who-sees-n-d">Your phone or browser holds your settings, Home, kept routes and ride keys. The RouteMaker server sees the points you send while it plans, and holds its answers in memory for 2 minutes (5 for a calmer look between typed places); it keeps saved and shared routes only when you ask, and sealed ride text for 2 minutes. Other services see only what the server sends: weather services get points rounded to about 0.7 mi, NOAA a tide station&#x27;s id, the street photo service a box around a road, Garmin or Wahoo the routes you choose to send, and Discord, Google or Apple your sign-in.</desc>
 <defs><marker id="ah-who-sees-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <text class="tb" x="10" y="22" text-anchor="start">Your phone or browser</text>
 <rect class="bx" x="10" y="32" width="300" height="74" rx="6"/>

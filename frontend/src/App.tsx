@@ -2321,7 +2321,7 @@ export function App() {
     const line = planFirst && (pressed || !forIce) ? iceFirstLine(points, loopStops(preset, planDials.loop)) : null;
     const first = line !== null && icePriced();
     if (pressed || !forIce) iceSettled.current = first ? points : null;
-    if (first && !kept && !iceKnown()) {
+    if (first && !iceKnown()) {
       const check = (iceCheck.current = {});
       setIceFirst("checking");
       const ride = String(startsMs ?? "now");
@@ -2333,7 +2333,7 @@ export function App() {
         if (!found) {
           iceCheck.current = null;
           setIceFirst(null);
-          return send(planDials, iceMode);
+          return send(planDials, iceMode, kept);
         }
         const choose = (to: IceMode) => {
           const held: WinterHeld = { level: found.level, at: Date.now(), area: areaOf(points[0]), ride };

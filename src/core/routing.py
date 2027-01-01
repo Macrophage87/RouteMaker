@@ -10243,7 +10243,7 @@ def plan(
     # The builds the routers serve, for the router answers kept between plans
     # (`core.router_memo`): read once, here, on the plan's own thread, and put back when the
     # plan ends, so a later `/route` call on this thread outside a plan keeps nothing.
-    memo_token = router_memo.begin_plan()
+    memo_token = router_memo.begin_plan(started)
     # Read here for the same reason; `_own_context` ends it with the plan.
     if preset_name == mtb.PRESET or ride_variant(preset_name, dials) == ATV_GRAPH:
         _plan_atv_marked.set(_atv_marked())

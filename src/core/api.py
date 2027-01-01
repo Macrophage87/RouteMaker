@@ -8767,7 +8767,9 @@ def _planned(
 ) -> dict:
     """`_planned_here` with the rider's "ATV trails" switch (`_atv_open`; the owner, 2026-12-24:
     "Have a switch, by default off to add atv trails too")."""
-    with routing.atv_trails(_atv_open(body)), router_memo.keeping(_places_typed(body, typed)):
+    # The connector's `think` says "typed" of any place named, the rider's own address too.
+    places = _places_typed(body, typed and not kwargs.get("think"))
+    with routing.atv_trails(_atv_open(body)), router_memo.keeping(places, started):
         return _planned_here(body, dials, started, *args, typed=typed, **kwargs)
 
 
@@ -8904,7 +8906,9 @@ def _planned_here(
             and not routing.cancel_seen()
             and route_cache.keepable(answered, own_variant, failures)
         ):
-            route_cache.put(key.key, answered, key.valid_s)
+            # A live location's two minutes count from the request, not from its answer.
+            took = 0.0 if started is None or typed else max(0.0, routing.clock() - started)
+            route_cache.put(key.key, answered, min(key.valid_s, route_cache.ttl_s() - took))
     if original is not None and dials.follow is None:
         answered = calmer_later.offer(
             answered,

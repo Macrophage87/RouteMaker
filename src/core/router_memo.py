@@ -101,6 +101,11 @@ _replayed: contextvars.ContextVar[list[float] | None] = contextvars.ContextVar(
 # Whether the plan running in this context, its pool calls' too, has only picked places
 # (`keeping`).
 _typed: contextvars.ContextVar[bool] = contextvars.ContextVar("router_memo_typed", default=False)
+# When the request the plan running in this context answers came (`_clock`): a live location's
+# two minutes count from there, through a long plan and its later look, not from each answer.
+_arrived: contextvars.ContextVar[float | None] = contextvars.ContextVar(
+    "router_memo_arrived", default=None
+)
 
 
 def _clock() -> float:
@@ -114,13 +119,16 @@ def ttl_s() -> float:
 
 
 @contextmanager
-def keeping(typed: bool) -> Iterator[None]:
+def keeping(typed: bool, arrived: float | None = None) -> Iterator[None]:
     """Plans made in here, and the later looks they start, keep their answers TYPED_TTL_S where
-    `typed`: every point a picked place, none the rider's location."""
+    `typed`: every point a picked place, none the rider's location. Any other's go `ttl_s` after
+    the request `arrived` (now, where not given)."""
     token = _typed.set(typed)
+    arrived_token = _arrived.set(_clock() if arrived is None else arrived)
     try:
         yield
     finally:
+        _arrived.reset(arrived_token)
         _typed.reset(token)
 
 
@@ -148,32 +156,39 @@ def _read_stamps() -> dict[str, str]:
     }
 
 
-def begin_plan() -> contextvars.Token:
+def begin_plan(started: float | None = None) -> tuple[contextvars.Token, contextvars.Token]:
     """Read the builds served, for the plan running in this context (on its own thread: the
     pool's never read the database). Nothing is kept where the cache is off or the table
-    cannot be read.
+    cannot be read. `started`: when its request came, unless `keeping` has said.
 
-    Returns the token `end_plan` takes: the plan ends its keeping there (in a `finally`), so
+    Returns the tokens `end_plan` takes: the plan ends its keeping there (in a `finally`), so
     a later router call on the same worker thread outside a plan (a gunicorn sync worker
     serves every request on one thread) keeps nothing and never reads an answer kept under
     builds read before a map swap."""
+    arrived = _arrived.get()
+    if arrived is None:
+        arrived = _clock() if started is None else started
+    arrived_token = _arrived.set(arrived)
     if ttl_s() <= 0 or max_bytes() <= 0:
-        return _stamps.set(None)
+        return _stamps.set(None), arrived_token
     try:
         stamps = _read_stamps()
     except Exception:  # noqa: BLE001 - a plan is made all the same, keeping nothing
         logger.warning("the served builds could not be read; router answers are not kept")
         stamps = None
     _replayed.set([0.0])
-    return _stamps.set(stamps)
+    return _stamps.set(stamps), arrived_token
 
 
-def end_plan(token: contextvars.Token) -> None:
+def end_plan(tokens: tuple[contextvars.Token, contextvars.Token]) -> None:
     """Put back what `begin_plan` replaced: outside a plan, nothing is kept."""
+    token, arrived_token = tokens
     try:
         _stamps.reset(token)
+        _arrived.reset(arrived_token)
     except ValueError:  # a token of another context: leave this one keeping nothing
         _stamps.set(None)
+        _arrived.set(None)
 
 
 def key(variant: str, url: str, endpoint: str, payload: dict) -> str | None:
@@ -269,8 +284,13 @@ def put_many(answers: dict[str | None, object], took_s: float = 0.0) -> None:
         blobs = {name: _pack(answer, took_s) for name, answer in answers.items() if name}
     except (TypeError, ValueError):  # an answer that cannot be kept is not kept
         return
+    arrived = _arrived.get()
     if _typed.get():
         ttl = TYPED_TTL_S
+    elif arrived is not None:
+        ttl = min(ttl, arrived + ttl - _clock())
+        if ttl <= 0:
+            return
     client = _shared()
     if client is None:
         _own_put(blobs, ttl)

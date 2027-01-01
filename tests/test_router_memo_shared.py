@@ -204,6 +204,34 @@ def test_a_plan_of_picked_places_keeps_its_answers_longer(shared, monkeypatch) -
     assert [lives[f"router:{_key(n)}"] for n in range(1, 7)] == [[1800]] * 4 + [[120]] * 2
 
 
+def test_a_live_plans_two_minutes_count_from_its_request(shared, monkeypatch) -> None:
+    """A later look's answers too (it runs in a copy of the plan's context), and a plan made
+    outside `keeping` (a transit trip's ride): none is given two minutes of its own."""
+    lives = _lives(shared, monkeypatch)
+    now = [1000.0]
+    monkeypatch.setattr(router_memo, "_clock", lambda: now[0])
+    with router_memo.keeping(False, 1000.0):
+        look = copy_context()
+        now[0] += 35
+        router_memo.put(_key(1), ANSWER)
+    now[0] = 1110.0
+    look.run(router_memo.put, _key(2), ANSWER)
+    now[0] = 1121.0
+    look.run(router_memo.put, _key(3), ANSWER)
+
+    def alone() -> None:
+        router_memo._arrived.set(None)
+        router_memo.begin_plan(1081.0)
+        router_memo.put(_key(4), ANSWER)
+
+    copy_context().run(alone)
+    assert lives == {
+        f"router:{_key(1)}": [85],
+        f"router:{_key(2)}": [10],
+        f"router:{_key(4)}": [80],
+    }
+
+
 def test_a_live_plans_answer_is_gone_when_its_life_ends(shared, settings) -> None:
     """Memcached's own clock: read by a plan of picked places, it still goes."""
     settings.ROUTE_CACHE_TTL_S = 2
@@ -245,7 +273,7 @@ def test_an_answer_past_memcacheds_item_limit_is_left_out(shared) -> None:
 
 def test_many_threads_share_few_connections(shared, memcached) -> None:
     """Every thread reads its own answers, on the pool's six connections at most."""
-    wrong, done = [], []
+    wrong, done, hits = [], [], []
 
     def work(n: int) -> None:
         for i in range(30):
@@ -253,7 +281,10 @@ def test_many_threads_share_few_connections(shared, memcached) -> None:
             router_memo.put(name, {"n": n, "i": i, "pad": "x" * 5000})
             done.append(n)
             # A miss is allowed (more threads than connections), a wrong answer never.
-            if router_memo.get(name) not in (None, {"n": n, "i": i, "pad": "x" * 5000}):
+            found = router_memo.get(name)
+            if found is not None:
+                hits.append(n)
+            if found not in (None, {"n": n, "i": i, "pad": "x" * 5000}):
                 wrong.append(name)
 
     threads = [threading.Thread(target=copy_context().run, args=(work, n)) for n in range(12)]
@@ -261,7 +292,7 @@ def test_many_threads_share_few_connections(shared, memcached) -> None:
         thread.start()
     for thread in threads:
         thread.join()
-    assert wrong == [] and len(done) == 12 * 30
+    assert wrong == [] and len(done) == 12 * 30 and len(hits) > 12 * 15
     host, port = memcached.split(":")
     with socket.create_connection((host, int(port)), 5) as asked:
         asked.sendall(b"stats\r\n")
