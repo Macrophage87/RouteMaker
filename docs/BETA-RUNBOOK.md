@@ -18,7 +18,7 @@ a message naming `RM_BETA_HOST` when it is missing; on a server set up before v0
 | Docker | One compose project, `routemaker-beta`: containers postgis, api, worker, photon and four routers, plus the four trail routers (valhalla-offroad, valhalla-mtb, valhalla-paved, valhalla-paved-weekend) once their tiles are on the host; one network | `scripts/beta/beta-compose.sh down` |
 | `/data/routemaker-src` | The checkout of the exact release sha | `rm -rf` it |
 | `/data/routemaker` | `DATA_ROOT`: tiles, database files, Photon index, base map, front end, backups | `rm -rf` it, only after the owner agrees |
-| `/data/routemaker-incoming` | The bundle as shipped from home (about 4 GB) | `rm -rf` it |
+| `/data/routemaker-incoming` | The bundle as shipped from home (about 4 GB; its graphs and the installed ones are the same files) | `rm -rf` it |
 | `/etc/systemd/system/system-rmrouters.slice` | Only once the owner runs `router-limit.sh install` ("One memory limit for the routers", below): the routers' shared memory limit | `scripts/beta/router-limit.sh undo` |
 | nginx | **One new file** (`routemaker-beta.conf`) and one htpasswd file beside `nginx.conf`. No existing file is edited. Once running, nginx also writes the beta's own two logs, `/var/log/nginx/rmbeta-access.log` and `/var/log/nginx/rmbeta-error.log` (rotated with the host's other nginx logs) | delete both files, `nginx -t`, reload; then `rm -f` the two logs and their rotated copies (`rmbeta-*.log*`) |
 | `/var/www/routemaker-acme` | Only if option A (certbot `--webroot`) is chosen | `rm -rf` it |
@@ -560,13 +560,19 @@ scripts/beta/receive-data.sh --bundle "$RM_INCOMING" --env-file .env verify     
 sudo scripts/beta/receive-data.sh --bundle "$RM_INCOMING" --env-file .env files  # installs, switches `current`, re-verifies
 ```
 
-`files` copies the four routing graphs under `tiles/<graph>/<build>/` and points `current` at the new
+`files` puts the routing graphs under `tiles/<graph>/<build>/` and points `current` at the new
 build (the old one is recorded as `previous` and kept), then elevation, base map, the Photon index, the
 transit schedule (`tiles/transit/transit-schedule.json`, read by the transit ride types; docs/OPERATIONS.md,
 "Transit schedule") and the front end. It installs only the files `SHA256SUMS` lists and only the builds `MANIFEST.txt`
 names, so anything an earlier bundle left in `$RM_INCOMING` is skipped (and reported). If photon is
 running and the bundle carries its index, `files` stops photon first and starts it again after.
-It verifies every installed file's sha256 again. It refuses if `/data` lacks room.
+It verifies every installed file's sha256 again. It refuses if `/data` lacks room for what it copies.
+
+**The graphs are not copied.** With `$RM_INCOMING` and `$RM_DATA` on one disk, each graph file gets a second
+name under `tiles/` (a hard link), so an installed graph and the bundle's are one file and take its room once.
+Deleting the bundle, or downloading another over it, leaves the served graph, and frees only what is not
+installed. Never edit a graph file in place under either name: it changes both, and so does a `chown` or `chmod`.
+Everything else is copied, and on two disks the graphs are too.
 
 Then the database, which needs postgis running first:
 
@@ -1134,7 +1140,8 @@ its own mark `.routemaker-incoming`).
    **stage it now, while the beta serves** (the owner, 2026-11-02: no downtime for a map swap). This restores the
    bundle's `live` schema beside the served one as `live_next` (through a scratch database that is dropped
    afterwards), checks its row counts, and renames nothing; it needs no sudo, and room on `$RM_DATA` for about
-   two more copies of the live tables (it says if there is not). It is the slow part, a few minutes per GB:
+   two more copies of the live tables, then for the new ratings beside the old (it says if there is not). It is the
+   slow part, a few minutes per GB:
 
    ```sh
    . "$HOME/routemaker-beta-state/vars.sh"
@@ -1150,11 +1157,15 @@ its own mark `.routemaker-incoming`).
    worker keep running: it reuses `live_next` (or stages it first, if step 2's staging was skipped), takes a
    `pre-update` safety dump, then in **one short transaction** renames `live` to `live_old` and `live_next` to
    `live` (the rename the home rebuild's swap makes) and replaces the `override` data (and empties the beta's
-   stress-tile cache, which the new `live` table makes stale). Requests queue for the second or two the rename
-   holds its locks; a reader that holds a table longer costs the rename an attempt (five, each waiting 3 s for a busy
+   stress-tile cache, which the new `live` table makes stale). **Requests for the
+   map's tables queue until the new ratings are loaded**, since that is in the same transaction: perhaps 45 s for the
+   full map's 5 GB (scaled from 239 MB in 2.2 s on another machine), and longer if the beta's disk is slower; never
+   timed on the beta. It was so before the ratings were packed too. A reader that holds a table longer costs the rename an attempt (five, each waiting 3 s for a busy
    table, 2 to 8 s apart: requests queue for about 15 s in all, spread over 35 s, and longer only where several
    tables are held at once), and if all five fail nothing has changed and `live_next` is kept for
-   another try. Do not run it while the nightly backup runs (07:00 UTC, 2 AM ET in winter, 3 AM in summer, for a few
+   another try. The ratings' SQL is kept packed beside the bundle (`$RM_INCOMING/.swap.sql.gz`, removed at the end),
+   so each attempt reads it again and nothing large goes to `/tmp`, which is memory on the beta; if it cannot be read to its end,
+   the whole swap rolls back. Do not run it while the nightly backup runs (07:00 UTC, 2 AM ET in winter, 3 AM in summer, for a few
    minutes): its `pg_dump` holds the tables for minutes and every attempt fails. It leaves
    the beta's own accounts, sessions and audit log alone (`--replace-db` would delete them; it refuses while any
    exist). **It resets `override` to home's**: an override added or edited on the beta is lost (it is in the
@@ -2148,7 +2159,7 @@ secret like the webhooks: never in chat, the repo or a command line.
   `cpu_shares` to 256 (weight about 10) in `compose.beta.yaml`.
 - **Accounts:** the beta has its own, none from home (OWNER-DECISIONS 367.3). Data updates (`db --update-data`) never touch
   them; only `db --replace-db --delete-beta-accounts` or rollback B/C to a dump from before they existed removes them.
-- **Backups:** the worker writes a nightly dump to `$RM_DATA/backups` (seven kept, about 200 MB each, without the
+- **Backups:** the worker writes a nightly dump to `$RM_DATA/backups` (seven kept, or as few as three once OPERATIONS.md's "Fewer backups on the server" is switched on; about 200 MB each, without the
   `BACKUP_EXCLUDED_TABLES` in `config/procrastinate.py`: both session tables, client-address rows and caches). Dumps
   written before v0.7.0 still carry Django's session table, so the release flushes the beta's sessions once. The owner's PC pulls a copy of each every night, and restoring one on the beta has its own procedure (docs/OPERATIONS.md, "Off-box copies of beta backups" and "Restoring beta's database from a backup").
 - **Reboot:** containers restart with Docker (`unless-stopped`). `RESTART_POLICY` stays unset in `.env`, because
