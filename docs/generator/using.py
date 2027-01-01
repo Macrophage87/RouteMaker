@@ -9,6 +9,10 @@ lib/rideDock.ts, lib/rideGroup.ts).
 from common import Refs, area_map, next_map, page
 from figures import using as fig
 
+# Out here because Python 3.11, which CI runs, takes no nested quotes in an f-string.
+NEW_YORK_WILDERNESS = area_map("upstate-new-york", "", """ New
+York State bars them in its Adirondack and Catskill wilderness too.""")
+
 REFS = Refs([
     "rm_screens",
     "noaa_solcalc",
@@ -1114,8 +1118,7 @@ communities are shaded warm brown from zoom 14, and a start, stop or end inside 
 moved to its gate. Every named green place is named on
 the map: big parks such as Rock Creek Park from further out, cemeteries, smaller parks and golf courses close in.</li>
 <li><strong>Wilderness areas</strong> are tinted green-gray with a dashed edge and named with "No bikes". Federal law
-bars bikes there, except on the few routes a national park opens, such as Old Ingraham Highway in the Everglades.{area_map("upstate-new-york", "", """ New
-York State bars them in its Adirondack and Catskill wilderness too.""")}{WILDERNESS_ROUTES}</li>
+bars bikes there, except on the few routes a national park opens, such as Old Ingraham Highway in the Everglades.{NEW_YORK_WILDERNESS}{WILDERNESS_ROUTES}</li>
 <li><strong>Ferries</strong> are dashed lines, marked "No bikes" where OpenStreetMap says so. Routes use only some.
 {next_map("0.54.0", "From the next map update, routes", "Routes")} may walk your bike along a dock's footpath. Tap one for its
 landings, its website and, where bikes may board, <strong>Add to route</strong> (<strong>Ride here</strong> with no route

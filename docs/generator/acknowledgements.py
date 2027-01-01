@@ -5,6 +5,11 @@ import sources
 from common import OPEN, VERSION, area_map, next_map, page
 from figures import acknowledgements as fig
 
+# Out here because Python 3.11, which CI runs, takes no nested quotes in an f-string.
+MODELS_RATE = next_map("0.56.0", """They rate no street today. They estimate
+junctions our raters have not reached. From the next map update they also estimate streets and side paths no rater has
+read.""", "They estimate junctions, streets and side paths our raters have not reached.")
+
 INTRO = f"""
 <p class="lead">RouteMaker stands on other people's work: the volunteers who map the region in
 OpenStreetMap, the public agencies that publish their data, the researchers whose methods it follows,
@@ -128,9 +133,7 @@ country around it.</li>
 <a href="https://zenodo.org/">Zenodo</a>, so you can cite the exact version. The release page links to it.</li>
 <li>License: <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a>, as it is built on OpenStreetMap:
 credit the sources and share what you derive from it under the same license.</li>
-<li>Each set also has our trained rating models. {next_map("0.56.0", """They rate no street today. They estimate
-junctions our raters have not reached. From the next map update they also estimate streets and side paths no rater has
-read.""", "They estimate junctions, streets and side paths our raters have not reached.")}</li>
+<li>Each set also has our trained rating models. {MODELS_RATE}</li>
 <li>Every level is RouteMaker's own, reviewed across the whole map. Each road says how its level was set and
 whether each agency that rates it agrees (Maryland's State Highway Administration among them), and its Why note cites
 their figures where they differ.</li>

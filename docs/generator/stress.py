@@ -6,6 +6,13 @@ import agency_compare
 from common import FOLD_CSS, GLANCE_CSS, VERSION, Refs, fold, nav_items, next_link, next_map
 from figures import stress as fig
 
+# Out here because Python 3.11, which CI runs, takes no nested quotes in an f-string.
+PATH_CROSSINGS = next_map("0.56.0", """Until the next map
+    update, it also goes up half a level for every 20 points a mile of crossings along it, each street, driveway or
+    service road it crosses scoring that road's own level and a slip lane 2 more, and half a level more where it crosses
+    a slip lane, never past 4.5. After that, crossings along it are not counted, as junctions are rated on their
+    own.""", "Crossings along it are not counted, as junctions are rated on their own.")
+
 REFS = Refs([
     "cabi_trips",
     "moco_lts",
@@ -618,11 +625,7 @@ FORMULA = f"""  <section>
     side path beside it is LTS 3.5 from 12,000 vehicles a day and LTS 4 from 20,000.</p>
     <p>An unnamed path or protected lane mapped as its own way beside a named street,
     once a flat LTS 1, takes a level from that street (owner's choice: fine for experienced riders, but not LTS 1): LTS
-    1.5 beside a street at LTS 3 or 3.5, and LTS 2 beside one at LTS 4 or above. {next_map("0.56.0", """Until the next map
-    update, it also goes up half a level for every 20 points a mile of crossings along it, each street, driveway or
-    service road it crosses scoring that road's own level and a slip lane 2 more, and half a level more where it crosses
-    a slip lane, never past 4.5. After that, crossings along it are not counted, as junctions are rated on their
-    own.""", "Crossings along it are not counted, as junctions are rated on their own.")} A named trail
+    1.5 beside a street at LTS 3 or 3.5, and LTS 2 beside one at LTS 4 or above. {PATH_CROSSINGS} A named trail
     is left alone. These are our defaults, not measured. They set the stress on the map, in the road panel and in a
     route's figures; the planner does not yet weigh these paths by them.</p>
     <p>In Virginia, a street that no single VDOT count matches, because it bends or runs past several count
