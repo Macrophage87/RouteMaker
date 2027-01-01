@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { act } from "react";
 import { click, render } from "./testSupport/render.ts";
 import { PlanPanel, type PlanPanelProps } from "./app/PlanPanel.tsx";
-import { STEPS_AFTER_MS } from "./app/PlanSteps.tsx";
+import { PlanSteps, STEPS_AFTER_MS } from "./app/PlanSteps.tsx";
 import { planStepSaid, STEP_POLL_MS, stepsDone, usePlanStep } from "./lib/planProgress.ts";
 import { requestPlanStep, type PlanStep } from "./lib/api.ts";
 
@@ -77,4 +77,33 @@ test("Plan's popup lists every step, the one under way marked, with the seconds 
   assert.equal(popup(), null);
   assert.equal(document.activeElement, from, "the focus goes back where it was");
   from.remove();
+});
+
+test("the popup waits for another question to close, and gives a folded box's focus to the route's heading", async () => {
+  const noop = () => {};
+  const steps = (seconds: number | null) => <PlanSteps routing={seconds === null ? null : { step: null, elapsed: `${seconds} s` }} onCancel={noop} />;
+  const popup = () => document.querySelector("dialog.plan-steps-dialog");
+  const other = document.body.appendChild(document.createElement("dialog"));
+  const box = document.body.appendChild(document.createElement("input"));
+  const heading = document.body.appendChild(document.createElement("h2"));
+  heading.id = "route-heading";
+  heading.tabIndex = -1;
+  other.showModal();
+  // happy-dom knows no :modal.
+  const find = document.querySelector.bind(document);
+  document.querySelector = ((selector: string) => (selector === "dialog:modal" ? (other.open ? other : null) : find(selector))) as typeof document.querySelector;
+  box.focus();
+  const screen = await render(steps(0));
+  await act(() => new Promise((done) => setTimeout(done, STEPS_AFTER_MS + 50)));
+  assert.ok(!popup(), "not over another question");
+  assert.ok(document.activeElement === box);
+  other.close();
+  box.focus();
+  await screen.rerender(steps(1));
+  assert.ok(popup());
+  box.focus = noop; // As a browser does with a box that is hidden.
+  await screen.rerender(steps(null));
+  assert.ok(document.activeElement === heading);
+  document.querySelector = find;
+  for (const el of [other, box, heading]) el.remove();
 });

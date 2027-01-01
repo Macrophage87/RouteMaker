@@ -8078,7 +8078,7 @@ export function App() {
       })}
       button={routeNow}
       onRoute={pressRoute}
-      routing={routingNow && planFirst ? { step: planStep, elapsed: elapsedText(routingTick - routingSince), note: status.kind === "waiting" ? announcement : null } : null}
+      routing={routingNow && planFirst ? { step: planStep, elapsed: elapsedText(routingTick - routingSince), note: status.kind === "waiting" ? announcement : slow && planStep === null ? stillPlanningSaid(preset, dials) : null } : null}
       onCancel={cancelRouting}
       change={planEdited || compareKept ? null : changeLine}
       details={changeDetails}

@@ -4,7 +4,7 @@
  * there too"). The platform's modal <dialog>, on the page's body, so a phone's folded sheet does not hide it. Escape is
  * Cancel. The focus starts on the heading, so a second Enter does not cancel, and goes back where it was.
  */
-import { useEffect, useId, useLayoutEffect, useRef } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { planLanguageAttributes, t } from "../lib/i18n.ts";
 import { planSteps, planStepSaid, stepsDone, type PlanStepState } from "../lib/planProgress.ts";
@@ -15,7 +15,7 @@ export interface PlanRouting {
   /** The step the server says it is on; null where it has not said. */
   step: PlanStep | null;
   elapsed: string;
-  /** Why no step is under way ("Busy; long trips wait their turn."); null otherwise. */
+  /** Said where no step is known ("Busy; long trips wait their turn.", "Still planning."); null otherwise. */
   note?: string | null;
 }
 
@@ -25,19 +25,32 @@ export const STEPS_AFTER_MS = 400;
 const MARK: Record<PlanStepState, string> = { done: "✓", now: "●", later: "○" };
 
 export function PlanSteps({ routing, onCancel }: { routing: PlanRouting | null; onCancel: () => void }) {
-  const open = useLongerThan(routing !== null, STEPS_AFTER_MS);
-  const opener = useRef<Element | null>(null);
-  // Closed: the focus goes back, unless the page has put it elsewhere. Plan's Route may have gone for Save in its place.
+  const due = useLongerThan(routing !== null, STEPS_AFTER_MS);
+  const [open, setOpen] = useState(false);
+  // Never over another question (a ride left going, a stop's name): it waits for that to close, looked at on each render,
+  // which the seconds make twice a second.
   useEffect(() => {
-    if (!open) return;
+    if (!due) setOpen(false);
+    else if (!open && !document.querySelector("dialog:modal")) setOpen(true);
+  });
+  const opener = useRef<Element | null>(null);
+  // Closed: the focus goes back, unless the page has put it elsewhere. Folded away by the new route, it goes to the
+  // route's heading; gone (Plan's Route, for Save in its place), to Save.
+  const shown = due && open;
+  useEffect(() => {
+    if (!shown) return;
     return () => {
       if (document.activeElement && document.activeElement !== document.body) return;
       const back = opener.current; // eslint-disable-line react-hooks/exhaustive-deps -- as it is at the close
-      const kept = back instanceof HTMLElement && back !== document.body && back.isConnected ? back : null;
-      (kept ?? document.querySelector<HTMLElement>(".plan-map-bar .save-route-open") ?? document.querySelector<HTMLElement>(".plan-panel"))?.focus({ preventScroll: true });
+      const there = back instanceof HTMLElement && back !== document.body && back.isConnected;
+      const next = there ? [back, document.getElementById("route-heading")] : [document.querySelector<HTMLElement>(".plan-map-bar .save-route-open")];
+      for (const to of [...next, document.querySelector<HTMLElement>(".plan-panel")]) {
+        to?.focus({ preventScroll: true });
+        if (to && document.activeElement === to) return;
+      }
     };
-  }, [open]);
-  return open && routing ? createPortal(<StepsDialog routing={routing} onCancel={onCancel} opener={opener} />, document.body) : null;
+  }, [shown]);
+  return shown && routing ? createPortal(<StepsDialog routing={routing} onCancel={onCancel} opener={opener} />, document.body) : null;
 }
 
 function StepsDialog({ routing, onCancel, opener }: { routing: PlanRouting; onCancel: () => void; opener: { current: Element | null } }) {
