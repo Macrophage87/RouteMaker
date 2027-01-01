@@ -25,7 +25,8 @@ pytestmark = pytest.mark.skipif(shutil.which("bash") is None, reason="bash is no
 
 # ps -q --status running NAME prints an id when $STUB_DIR/running/NAME exists (and never answers
 # when $STUB_DIR/ps-hangs exists); exec logs the router it asks and fails when
-# $STUB_DIR/route-fails exists; restart logs the router.
+# $STUB_DIR/route-fails exists, or, asked which graph it serves, prints $STUB_DIR/graph; restart
+# logs the router.
 STUB_COMPOSE = """#!/bin/sh
 echo "$*" >> "$STUB_DIR/compose.log"
 [ "$1" = --profile ] && shift 2
@@ -33,7 +34,8 @@ case "$1" in
   ps) [ -f "$STUB_DIR/ps-hangs" ] && exec sleep 100
       name=$(eval echo "\\${$#}"); cat "$STUB_DIR/running/$name" 2>/dev/null; exit 0 ;;
   restart) echo "$2" >> "$STUB_DIR/restarted"; exit 0 ;;
-  exec) [ -f "$STUB_DIR/route-fails" ] && exit 1
+  exec) case "$*" in *routemaker-shared-graph*) cat "$STUB_DIR/graph" 2>/dev/null; exit 0 ;; esac
+        [ -f "$STUB_DIR/route-fails" ] && exit 1
         for a in "$@"; do case "$a" in http://*) echo "$a" >> "$STUB_DIR/routes" ;; esac; done
         exit 0 ;;
 esac
@@ -249,3 +251,30 @@ def test_a_docker_that_does_not_answer_is_a_router_skipped_not_a_hung_pass(host:
     assert time.monotonic() - started < 20
     assert "valhalla-standard is not running (or docker did not answer in 2s)" in done.stdout
     assert host.routes() == []
+
+
+def test_the_shared_store_is_read_once_for_all_the_routers_on_it(host: Host) -> None:
+    names = ("valhalla-standard", "valhalla-paved")
+    for variant in ("standard", "paved"):
+        host.tiles(variant)
+    store = host.data / "tiles" / "shared" / "20261213T080000Z" / "store.bin"
+    store.parent.mkdir(parents=True)
+    store.write_text("store")
+    host.running(*names)
+    (host.tmp / "graph").write_text("shared\n")
+    done = host.warm("--data", str(host.data), *names)
+    assert done.returncode == 0
+    assert "valhalla-standard: read its store.bin" in done.stdout
+    assert "valhalla-paved: its graph is in the shared store, read already" in done.stdout
+    assert len(host.routes()) == 2
+    # Switched on, and the router went back to its own file: said, and that file is read.
+    (host.tmp / "graph").write_text("plain\n")
+    done = host.warm("--data", str(host.data), *names)
+    assert done.stdout.count("WARNING") == 2
+    assert "valhalla-paved: serves its tiles.tar, not the shared store" in done.stdout
+    assert done.stdout.count("read its tiles.tar") == 2
+    # Switched off with a store still there: nothing to say.
+    (host.tmp / "graph").unlink()
+    done = host.warm("--data", str(host.data), *names)
+    assert "WARNING" not in done.stdout
+    assert done.stdout.count("read its tiles.tar") == 2

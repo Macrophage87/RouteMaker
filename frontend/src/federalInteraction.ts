@@ -14,6 +14,7 @@ import type * as maplibregl from "maplibre-gl";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { openMapCard } from "./app/mapOverlay.ts";
 import { FEDERAL_TINT_LAYER, federalCard, type FederalKind } from "./lib/federalLand.ts";
+import { tEs } from "./lib/i18n.ts";
 
 export interface FederalInteractionOptions {
   /** Whether the overlay is on the map now. */
@@ -38,7 +39,7 @@ export function federalCardElement(props: { kind: FederalKind; name: string; age
   if (card.agency) {
     const agency = document.createElement("p");
     agency.className = "federal-agency";
-    agency.textContent = `Managed by: ${card.agency}`;
+    agency.textContent = tEs("Managed by: {agency}", { agency: card.agency });
     root.append(agency);
   }
   const note = document.createElement("p");

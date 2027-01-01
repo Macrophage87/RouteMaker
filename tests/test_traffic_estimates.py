@@ -485,3 +485,14 @@ def test_a_count_hides_the_estimate_and_an_older_table_has_none():
     old = panel()
     del old["volume_estimate"]
     assert traffic(old)["value"] == "Not counted"
+
+
+def test_a_road_open_to_cars_by_name_gets_an_estimate() -> None:
+    # US 60 in Huntington WV; the control is the same road with no tag that lets cars in.
+    from types import SimpleNamespace
+
+    from pipeline.traffic_estimates import public
+
+    shut = {"highway": "primary", "access": "no", "bicycle": "yes"}
+    assert public(SimpleNamespace(tags={**shut, "motor_vehicle": "yes"}))
+    assert not public(SimpleNamespace(tags=shut))

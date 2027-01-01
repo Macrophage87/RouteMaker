@@ -73,7 +73,7 @@ import {
   type RideNeed,
 } from "./lib/profileChart.ts";
 import { RIDE_SIZE_DEFAULT } from "./lib/dials.ts";
-import { t } from "./lib/i18n.ts";
+import { t, tEs } from "./lib/i18n.ts";
 import { formatSpeed } from "./lib/format.ts";
 import { rideSizeWords } from "./lib/dialsPanel.ts";
 import { AvoidPattern, CrossingMarker, FlowPatterns, GradePatterns, JunctionKey, LEFT, RIGHT, Tables, WIDTH, feet, metres } from "./chartParts.tsx";
@@ -140,8 +140,9 @@ export function MassRideCharts({
     setHover(null);
     setAt(next);
   };
-  const keys =
-    "Arrow keys move along the route; Page Up and Page Down move further; Home and End go to the ends; C and Shift+C go to the next and previous climb, I and Shift+I to the next and previous intersection. The three charts share one position.";
+  const keys = tEs(
+    "Arrow keys move along the route; Page Up and Page Down move further; Home and End go to the ends; C and Shift+C go to the next and previous climb, I and Shift+I to the next and previous intersection. The three charts share one position.",
+  );
   // A touch screen drags; a keyboard's help is said with each chart (pc-keys) and shown where there is a mouse (P6).
   const prompt = (
     <>
@@ -301,7 +302,7 @@ function ridersChart({
   // The guides' figures, moved left where two lines run close (lib/profileChart.ts guideLabelPlaces).
   const guideAt = new Map(guideLabelPlaces(guides, y, RIGHT).map((p) => [p.at, p]));
   // The requirement's words go where they clear the guides' figures, the narrowest point's words and its caret.
-  const needText = line ? `${line.perMin} needed for ${line.riders.toLocaleString("en-US")} riders` : "";
+  const needText = line ? tEs("{rate} needed for {size} riders", { rate: line.perMin, size: line.riders.toLocaleString("en-US") }) : "";
   const needPlace = line
     ? needLabelPlace(
         needText,
@@ -406,7 +407,7 @@ function ridersChart({
             <rect width="14" height="10" fill={band.color} />
             <rect width="14" height="10" fill={`url(#${uid}-flow-${band.pattern})`} />
           </svg>
-          {band.label}
+          {tEs(band.label)}
         </li>
       ))}
       {avoid.length > 0 && (
@@ -493,7 +494,7 @@ function corkerChart({
         </>
       ) : (
         <text className="pc-unchecked-text pc-corker-none" x={(LEFT + RIGHT) / 2} y={(L.top + L.bottom) / 2 + 4} textAnchor="middle">
-          {profile.crossings ? "Group length not known" : "Intersections not checked"}
+          {profile.crossings ? tEs("Group length not known") : tEs("Intersections not checked")}
         </text>
       )}
       {unchecked.map((r, i) => {
@@ -505,7 +506,7 @@ function corkerChart({
             <rect x={x0} y={L.top} width={w} height={h} fill={`url(#${uid}-unchecked)`} />
             <rect className="pc-unchecked-frame" x={x0} y={L.top} width={w} height={h} fill="none" />
             <text className="pc-unchecked-text" x={x0 + w / 2} y={(L.top + L.bottom) / 2 + 4} textAnchor="middle">
-              {w >= 70 ? "NOT CHECKED" : "?"}
+              {w >= 70 ? tEs("NOT CHECKED") : "?"}
             </text>
           </g>
         );

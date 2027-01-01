@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { act } from "react";
 import { click, render } from "./testSupport/render.ts";
 import { PlanPanel, type PlanPanelProps } from "./app/PlanPanel.tsx";
+import { PlanSteps, STEPS_AFTER_MS, StepsDialog } from "./app/PlanSteps.tsx";
 import { planStepSaid, STEP_POLL_MS, stepsDone, usePlanStep } from "./lib/planProgress.ts";
 import { requestPlanStep, type PlanStep } from "./lib/api.ts";
 
@@ -41,18 +42,123 @@ test("a server that fails or knows nothing is no step", async () => {
   assert.equal(await from(async () => { throw new TypeError("offline"); }), null);
 });
 
-test("Plan's panel shows the step, a bar of the steps done, the seconds and Cancel", async () => {
+test("Plan's popup lists every step, the one under way marked, with the seconds and Cancel", async () => {
   let cancelled = 0;
   const panel = (routing: PlanPanelProps["routing"]) => {
     const noop = () => {};
     return <PlanPanel sentences={[]} button={{ label: "Route", unavailable: null }} onRoute={noop} routing={routing} onCancel={() => (cancelled += 1)} change={null} details={[]} onCloseChange={noop} resetUnavailable={null} onReset={noop} />;
   };
-  const screen = await render(panel({ step: planStepSaid("calm"), done: stepsDone("calm"), elapsed: "14 s" }));
-  assert.match(screen.text(), /Step 3 of 5: Looking for calmer streets… 14 s/);
-  const bar = () => screen.get("progressbar", /^Planning route: /);
-  assert.equal(bar().getAttribute("value"), "0.4");
-  await click(screen.button("Cancel"));
-  assert.equal(cancelled, 1);
-  await screen.rerender(panel({ step: planStepSaid(null), done: stepsDone(null), elapsed: "1 s" }));
-  assert.equal(bar().getAttribute("value"), null, "not known: a bar with no share");
+  const popup = () => document.querySelector<HTMLDialogElement>("dialog.plan-steps-dialog");
+  const steps = () => [...document.querySelectorAll(".plan-steps li")].map((li) => `${li.getAttribute("aria-current") ?? ""}${li.textContent}`);
+  await StepsDialog.load();
+  const from = document.body.appendChild(document.createElement("button"));
+  from.focus();
+
+  const screen = await render(panel({ step: null, elapsed: "0 s" }));
+  assert.equal(popup(), null, "a route that comes at once opens no popup");
+  await act(() => new Promise((done) => setTimeout(done, STEPS_AFTER_MS + 50)));
+  assert.ok(popup()?.open);
+  assert.deepEqual(steps().filter((s) => /^step|Done/.test(s)), [], "not known: no step marked");
+  assert.equal(document.activeElement?.textContent, "Planning the route", "not on Cancel, where a second Enter would cancel");
+
+  await screen.rerender(panel({ step: "calm", elapsed: "14 s" }));
+  assert.deepEqual(steps(), ["✓Finding a route (Done)", "✓Comparing other ways (Done)", "step●Looking for calmer streets", "○Looking for easier crossings", "○Checking traffic stress"]);
+  assert.match(popup()?.textContent ?? "", /14 s/);
+  assert.equal(popup()?.querySelector("progress")?.getAttribute("value"), "0.4");
+  assert.equal(popup()?.querySelector("[role=status]")?.textContent, "Step 3 of 5: Looking for calmer streets");
+
+  await screen.rerender(panel({ step: null, elapsed: "20 s", note: "Busy; long trips wait their turn." }));
+  assert.match(popup()?.textContent ?? "", /Busy; long trips wait their turn\./);
+
+  await click([...popup()!.querySelectorAll("button")].find((b) => b.textContent === "Cancel")!);
+  await act(async () => void popup()?.dispatchEvent(new Event("cancel", { cancelable: true })));
+  assert.equal(cancelled, 2, "Cancel, and Escape");
+
+  await screen.rerender(panel(null));
+  assert.equal(popup(), null);
+  assert.equal(document.activeElement, from, "the focus goes back where it was");
+  from.remove();
+});
+
+test("the popup waits for another question or typing to end, and gives a folded box's focus to the route's heading", async () => {
+  const noop = () => {};
+  const steps = (seconds: number | null) => <PlanSteps routing={seconds === null ? null : { step: null, elapsed: `${seconds} s` }} onCancel={noop} />;
+  const popup = () => document.querySelector("dialog.plan-steps-dialog");
+  await StepsDialog.load();
+  const other = document.body.appendChild(document.createElement("dialog"));
+  const box = document.body.appendChild(document.createElement("input"));
+  const heading = document.body.appendChild(document.createElement("h2"));
+  heading.id = "route-heading";
+  heading.tabIndex = -1;
+  other.showModal();
+  // happy-dom knows no :modal.
+  const find = document.querySelector.bind(document);
+  document.querySelector = ((selector: string) => (selector === "dialog:modal" ? (other.open ? other : null) : find(selector))) as typeof document.querySelector;
+  box.focus();
+  const screen = await render(steps(0));
+  await act(() => new Promise((done) => setTimeout(done, STEPS_AFTER_MS + 50)));
+  assert.ok(!popup(), "not over another question");
+  assert.ok(document.activeElement === box);
+  other.close();
+  box.focus();
+  box.value = "Union St";
+  await screen.rerender(steps(1));
+  assert.ok(!popup(), "not over a box being typed in");
+  box.value = "";
+  await screen.rerender(steps(2));
+  assert.ok(popup());
+  box.focus = noop; // As a browser does with a box that is hidden.
+  await screen.rerender(steps(null));
+  assert.ok(document.activeElement === heading);
+  document.querySelector = find;
+  for (const el of [other, box, heading]) el.remove();
+});
+
+test("the popup does not take the focus from an empty box the rider went to, or cleared, while it planned", async () => {
+  const steps = <PlanSteps routing={{ step: null, elapsed: "1 s" }} onCancel={() => {}} />;
+  const popup = () => document.querySelector("dialog.plan-steps-dialog");
+  const wait = () => act(() => new Promise((done) => setTimeout(done, STEPS_AFTER_MS + 50)));
+  await StepsDialog.load();
+  const box = document.body.appendChild(document.createElement("input"));
+
+  const went = await render(steps);
+  box.focus(); // Add a stop, nothing typed yet.
+  await wait();
+  assert.ok(!popup() && document.activeElement === box, "gone to");
+  await went.unmount();
+
+  box.focus();
+  const cleared = await render(steps);
+  box.dispatchEvent(new Event("input", { bubbles: true }));
+  await wait();
+  assert.ok(!popup() && document.activeElement === box, "cleared");
+  await cleared.unmount();
+
+  box.focus();
+  const left = await render(steps);
+  await wait();
+  assert.ok(popup(), "a box left empty before planning began does not hide the steps");
+  await left.unmount();
+  box.remove();
+});
+
+test("the popup whose code comes late does not take the focus from a box the rider went to meanwhile", async (context) => {
+  const here = context.mock.method(StepsDialog, "loaded", () => false);
+  const load = context.mock.method(StepsDialog, "load");
+  const steps = (s: number) => <PlanSteps routing={{ step: null, elapsed: `${s} s` }} onCancel={() => {}} />;
+  const popup = () => document.querySelector("dialog.plan-steps-dialog");
+  const box = document.body.appendChild(document.createElement("input"));
+  const screen = await render(steps(0));
+  await act(() => new Promise((done) => setTimeout(done, STEPS_AFTER_MS + 50)));
+  assert.equal(load.mock.callCount(), 1, "asked for as planning begins");
+  assert.ok(!popup(), "not opened before its code is here");
+  box.focus();
+  here.mock.restore();
+  await screen.rerender(steps(1));
+  assert.ok(!popup() && document.activeElement === box);
+  box.blur();
+  await screen.rerender(steps(2));
+  assert.ok(popup(), "the box left, it opens");
+  await screen.unmount();
+  box.remove();
 });

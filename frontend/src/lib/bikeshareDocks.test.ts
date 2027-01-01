@@ -71,7 +71,7 @@ const answer = {
 };
 
 /** Every service, in the server's order. */
-const IDS = ["cabi", "pogoh", "rva", "indego", "danville", "chestertown", "susquecycle", "hershey", "lancaster", "wyoways", "meadville"];
+const IDS = ["cabi", "pogoh", "rva", "indego", "danville", "chestertown", "susquecycle", "hershey", "lancaster", "wyoways", "meadville", "citibike", "wolfride", "mover", "bluebikes", "newhaven", "valleybike", "minuteman", "port", "portland", "cdphp", "ithaca", "reddy"];
 
 test("the view asked for is the map's, cut to the server's largest around its middle", () => {
   assert.deepEqual(docksBox({ west: -77.1, south: 38.85, east: -77.0, north: 38.95 }), { west: -77.1, south: 38.85, east: -77.0, north: 38.95 });
@@ -110,6 +110,9 @@ test("words: the counts with 0 said as 0, closed and unknown, the feed's time an
   assert.deepEqual(dockCounts(parsed.docks[1]), ["0 classic", "0 e-bikes", "1 open dock"]);
   assert.deepEqual(dockCounts(parsed.docks[2]), ["Closed"]);
   assert.deepEqual(dockCounts(parsed.docks[3]), ["Bike and dock counts unknown"]);
+  // A feed that counts its bikes and not their kinds (Reddy's).
+  const unsorted = parseDocks({ ...answer, docks: [{ ...answer.docks[0], classic: null, ebikes: null, bikes: 7 }] })!;
+  assert.deepEqual(dockCounts(unsorted.docks[0]), ["7 bikes", "3 open docks"]);
   const card = dockCard(parsed.docks[0], parsed);
   assert.equal(card[0], "Union Station");
   assert.deepEqual(card.slice(1, 4), ["5 classic", "2 e-bikes", "3 open docks"]);
@@ -206,7 +209,19 @@ test("the operators: on by default and licensed; drawn as the server's docks ans
     Object.fromEntries(KNOWN_OPERATORS.map((o) => [o.id, [o.name, o.initial, o.colour, o.licensed, o.on_by_default]])),
     { cabi: ["Capital Bikeshare", "C", "#c8102e", true, true], pogoh: ["POGOH", "P", "#00416b", true, true], rva: ["RVA Bike Share", "R", "#5b21b6", true, true], indego: ["Indego", "I", "#0b6b3a", true, true],
       danville: ["Danville Rides", "D", "#1d4ed8", true, true], chestertown: ["Chestertown Bike Share", "T", "#9d174d", true, true], susquecycle: ["SusqueCycle", "S", "#0f766e", true, true], hershey: ["Hershey Bike Share", "H", "#78350f", true, true],
-      lancaster: ["Bike It Lancaster", "L", "#9a3412", true, true], wyoways: ["WYOways", "W", "#3730a3", true, true], meadville: ["Meadville Bikeshare", "M", "#3f6212", true, true] },
+      lancaster: ["Bike It Lancaster", "L", "#9a3412", true, true], wyoways: ["WYOways", "W", "#3730a3", true, true], meadville: ["Meadville Bikeshare", "M", "#3f6212", true, true],
+      citibike: ["Citi Bike", "C", "#003b70", true, true],
+      wolfride: ["Wolf Ride", "W", "#990000", true, true],
+      mover: ["Project MOVER", "M", "#0e7490", true, true],
+      bluebikes: ["Bluebikes", "B", "#1d5fa8", true, true],
+      newhaven: ["Ride New Haven", "N", "#4338ca", true, true],
+      valleybike: ["ValleyBike", "V", "#166534", true, true],
+      minuteman: ["Minuteman Bike Share", "M", "#7c2d12", true, true],
+      port: ["Port Bikeshare", "P", "#155e75", true, true],
+      portland: ["Portland Bikeshare", "P", "#1e40af", true, true],
+      cdphp: ["CDPHP Cycle!", "C", "#b45309", true, true],
+      ithaca: ["Ithaca Bikeshare", "I", "#6b21a8", true, true],
+      reddy: ["Reddy Bikeshare", "R", "#b91c1c", true, true], },
   );
   // A live map to open, where we may not show the counts it has (Stephen, 2026-12-27).
   assert.deepEqual(KNOWN_OPERATORS.filter((o) => o.live_map).map((o) => [o.id, o.live_map]), [["rva", "https://rvabikes.com/map"]]);
@@ -267,9 +282,8 @@ test("POGOH's docks are drawn in its own navy, a white mark readable on it, and 
 test("free e-bike colours and the label signs keep a white mark readable (WCAG 3:1 for graphics, 4.5:1 here)", () => {
   for (const o of KNOWN_OPERATORS) assert.ok(contrastRatio(o.colour, "#ffffff") >= 4.5, `${o.id} ${o.colour}`);
   for (const [k, v] of Object.entries(SIGN_COLOURS)) assert.ok(contrastRatio(v, "#ffffff") >= 4.5, `${k} ${v}`);
-  // Each operator's colour differs from the others', and its initial is drawn beside it besides.
-  const initials = new Set(KNOWN_OPERATORS.map((o) => o.initial));
-  assert.equal(initials.size, KNOWN_OPERATORS.length);
+  // Each operator's colour differs from the others'. Initials differ where two can share a view (tests/test_micromobility.py).
+  assert.equal(new Set(KNOWN_OPERATORS.map((o) => o.colour)).size, KNOWN_OPERATORS.length);
 });
 
 test("the map: docks grouped below zoom 14, labelled with the three signs from 14, free e-bikes from 14 only", () => {

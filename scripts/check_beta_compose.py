@@ -42,7 +42,11 @@ The rules, each of which exists because breaking it hurts a host that is not our
 * the Valhalla worker count fits each router's cap, using the same function the
   production check uses with the beta's own per-worker figure (below);
 * every bind from DATA_ROOT or the checkout has `create_host_path: false`, so a late /data
-  mount stops the container instead of handing it an empty directory.
+  mount stops the container instead of handing it an empty directory;
+* the routers' two modes: each on its own cap (compose.beta.yaml), or all in the one slice that
+  holds them to 5 GiB together (compose.beta.routers.yaml, which beta-compose.sh adds only where
+  router-limit.sh finds that limit in force). In the second they count as 5 GiB, under the same
+  ceiling. `--render` checks both; `--env-file` the one this host is in.
 """
 
 from __future__ import annotations
@@ -134,11 +138,18 @@ ONE_SHOT = {"migrate"}
 # anything, so the startup peak leaves them out (`map_room_bytes`): still 10604 MiB. Nothing
 # holds that room for the map: if the router's own memory (951 MiB on 2026-12-30) grew into it, the
 # host could run out, and `oom_score_adj` then makes a RouteMaker process the likely one to go.
+# Since v0.56.0 Photon's cap is 800M, not 1300M: 11128 MiB = 10.867 GiB resident and a startup peak
+# of 10104 MiB = 9.867 GiB; the ceiling stays. With the routers' shared limit, which leaves nothing
+# out for map pages: 9824 MiB = 9.594 GiB, and 10080 MiB = 9.844 GiB.
 HOST_AVAILABLE_GB = 11.3
 MAX_RESIDENT_GB = 11.4
 # The standard router's cap without that room.
 STANDARD_WITHOUT_MAP_ROOM_MB = 1280
 MAX_MAP_ROOM_MB = 1280  # the most the check may leave out
+# The eight routers' shared limit (compose.beta.routers.yaml; the coordinator's pick, 2027-01-01):
+# scripts/beta/router-limit.sh's LIMIT and SLICE. Their caps inside it may add up to more.
+SHARED_ROUTERS_MB = 5120
+SHARED_SLICE = "system-rmrouters.slice"
 # The startup peak (resident plus the largest one-shot) must leave the host at least this much.
 PEAK_MARGIN_GB = 0.39
 
@@ -313,12 +324,47 @@ def check_ports(services: dict) -> list[str]:
     return problems
 
 
+def shared_routers(services: dict) -> set[str]:
+    """The routers held together by the slice's one limit."""
+    return {
+        n
+        for n, s in services.items()
+        if n.startswith("valhalla-") and s.get("cgroup_parent") == SHARED_SLICE
+    }
+
+
+def check_shared_limit(services: dict) -> list[str]:
+    """All the routers in the slice or none, nothing else in it, and no other cgroup parent: one
+    router left out would be counted, and could grow, beside the other seven's 5 GiB."""
+    shared = shared_routers(services)
+    problems = [
+        f"{n}: cgroup_parent {s['cgroup_parent']!r}; only the routers have one, and only "
+        f"{SHARED_SLICE} (compose.beta.routers.yaml)"
+        for n, s in sorted(services.items())
+        if s.get("cgroup_parent") and n not in shared
+    ]
+    if shared:
+        problems += [
+            f"{n}: outside {SHARED_SLICE} while other routers share its limit"
+            for n in sorted(services)
+            if n.startswith("valhalla-") and n not in shared
+        ]
+        problems += [
+            f"{n}: its cap is over the {SHARED_ROUTERS_MB} MiB the routers share"
+            for n in sorted(shared)
+            if "memory" in limits(services[n])
+            and parse_bytes(limits(services[n])["memory"]) > SHARED_ROUTERS_MB * 1024**2
+        ]
+    return problems
+
+
 def resident_bytes(services: dict) -> int:
+    shared = shared_routers(services)
     return sum(
         parse_bytes(limits(s)["memory"])
         for n, s in services.items()
-        if n not in ONE_SHOT and "memory" in limits(s)
-    )
+        if n not in ONE_SHOT and n not in shared and "memory" in limits(s)
+    ) + (SHARED_ROUTERS_MB * 1024**2 if shared else 0)
 
 
 def peak_bytes(services: dict) -> int:
@@ -333,7 +379,10 @@ def peak_bytes(services: dict) -> int:
 
 
 def map_room_bytes(services: dict) -> int:
-    """What the standard router's cap holds beyond its old one: pages of its map file."""
+    """What the standard router's cap holds beyond its old one: pages of its map file. Nothing
+    with the shared limit, which counts whole."""
+    if shared_routers(services):
+        return 0
     cap = limits(services.get("valhalla-standard", {})).get("memory")
     if cap is None:
         return 0
@@ -605,6 +654,17 @@ def check_source_binds(repo: Path = REPO) -> list[str]:
     return problems
 
 
+def check_source_limit(repo: Path = REPO) -> list[str]:
+    """The larger caps and the slice come together, and only from compose.beta.routers.yaml, which
+    beta-compose.sh leaves out where the limit is not in force."""
+    overlay = yaml.load((repo / "compose.beta.yaml").read_text(), Loader=_SourceLoader)["services"]  # noqa: S506
+    return [
+        f"compose.beta.yaml {name}: cgroup_parent belongs in compose.beta.routers.yaml only"
+        for name, service in overlay.items()
+        if service.get("cgroup_parent")
+    ]
+
+
 # Host folders a service may bind from outside DATA_ROOT, read-only, each for one service: the
 # closure agent's identity token, kept fresh by the host (compose.beta.yaml, `worker`).
 HOST_READ_ONLY = {"/run/anthropic-wif": "worker"}
@@ -681,6 +741,7 @@ def check(
         *check_yield(services),
         *check_ports(services),
         *check_budget(services),
+        *check_shared_limit(services),
         *check_runtime_settings(services),
         *check_restart_and_debug(services),
         *check_valhalla(services),
@@ -698,6 +759,8 @@ def table(compose: dict) -> str:
         if "memory" not in lim:
             continue
         note = "  (one-shot, not resident)" if name in ONE_SHOT else ""
+        if name in shared_routers(services):
+            note = f"  (inside the routers' shared {SHARED_ROUTERS_MB})"
         rows.append(
             f"{name:<{w}}{mib(parse_bytes(lim['memory'])):>12.0f}"
             f"{str(lim.get('cpus', '?')):>7}{note}"
@@ -729,9 +792,10 @@ DUMMY_ENV = {
 }
 
 
-def render(offroad: bool = False) -> dict:
+def render(offroad: bool = False, shared: bool = False) -> dict:
     """`docker compose config` over the base and the overlay, with dummy values and
-    an empty env file, so neither a local .env nor the caller's environment leaks in."""
+    an empty env file, so neither a local .env nor the caller's environment leaks in.
+    `shared` adds the routers' shared limit, as beta-compose.sh does where it is in force."""
     with tempfile.NamedTemporaryFile("w", suffix=".env") as empty:
         command = [
             "docker",
@@ -740,6 +804,7 @@ def render(offroad: bool = False) -> dict:
             "compose.yaml",
             "-f",
             "compose.beta.yaml",
+            *(["-f", "compose.beta.routers.yaml"] if shared else []),
             "--env-file",
             empty.name,
         ]
@@ -880,7 +945,7 @@ def main(argv: list[str]) -> int:
         except RenderFailed as failed:
             print(f"beta compose: {failed}", file=sys.stderr)
             return 1
-        problems += check_source_binds()
+        problems += check_source_binds() + check_source_limit()
     if env_file is not None:
         if not env_file.is_file():
             print(f"beta compose: cannot read {env_file}", file=sys.stderr)
@@ -914,6 +979,10 @@ def main(argv: list[str]) -> int:
         return 2
     problems += check(compose, data_root, semantics)
     print(table(compose))
+    if env_file is None and "--render" in argv:
+        compose = render(offroad=offroad, shared=True)
+        print("\nwith the routers' shared limit (scripts/beta/router-limit.sh):\n" + table(compose))
+        problems += [f"shared limit: {p}" for p in check(compose, data_root, semantics)]
     for problem in problems:
         print(f"beta compose: {problem}", file=sys.stderr)
     if not problems:

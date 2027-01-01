@@ -16,6 +16,16 @@ const BUTTONS: Record<string, string[]> = {
   indego: shops("Indego", "com.bicycletransit.indego", 1071466134),
   danville: MOVATIC, chestertown: MOVATIC, susquecycle: MOVATIC, hershey: MOVATIC, lancaster: MOVATIC, wyoways: MOVATIC,
   meadville: shops("Koloni", "com.kolonishare", 1265110043),
+  citibike: ["Citi Bike App", "https://bkn.lft.to/lastmile_qr_scan", "https://bkn.lft.to/lastmile_qr_scan"],
+  bluebikes: ["Bluebikes App", "https://bos.lft.to/lastmile_qr_scan", "https://bos.lft.to/lastmile_qr_scan"],
+  wolfride: shops("PBSC", "pbsc.bikes", 557237724),
+  mover: shops("Project MOVER", "com.dropmobility.projectmover", 6556875503),
+  newhaven: shops("Ride New Haven", "com.dropmobility.newhaven", 6504540818),
+  valleybike: shops("ValleyBike", "com.dropmobility.pioneervalley", 6499554314),
+  cdphp: shops("CDPHP Cycle!", "com.dropmobility.cdphp", 1659089659),
+  ithaca: shops("Ithaca Bikeshare", "com.dropmobility.ithaca", 1621136867),
+  minuteman: MOVATIC, port: MOVATIC, portland: MOVATIC,
+  reddy: shops("Social Bicycles", "com.socialbicycles.app", 641497286),
 };
 
 test("at each system's dock the button opens its own app on the rider's phone", async () => {

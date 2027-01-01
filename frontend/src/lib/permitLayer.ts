@@ -15,11 +15,12 @@
  * question mark). The stored key keeps its old name so a rider's choice carries over.
  */
 import { createElement as h, type ReactElement } from "react";
+import { tEs } from "./i18n.ts";
 import { LayerSection } from "./layerSection.ts";
 
-export const PERMITS_LABEL = "Potential closures";
+export const PERMITS_LABEL = tEs("Potential closures");
 export const PERMITS_HINT =
-  "Roads and bike lanes that permits or planned work may close for a day or two in their window. Routes are not changed for them.";
+  tEs("Roads and bike lanes that permits or planned work may close for a day or two in their window. Routes are not changed for them.");
 export const PERMITS_PREF_KEY = "routemaker.permitsLayer";
 
 type Store = Pick<Storage, "getItem" | "setItem">;

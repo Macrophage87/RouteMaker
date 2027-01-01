@@ -16,6 +16,8 @@
 #      are in the page cache when the router asks for them. Read here, they are charged to this
 #      script's own cgroup, not to the router's small memory cap; they are clean file pages,
 #      reclaimable, so under host pressure the other sites still win and nothing is OOM-killed.
+#      A router that serves the store all the graphs share (docs/OPERATIONS.md, "One shared store for
+#      the routing graphs") gets that read instead, once for all of them.
 #   2. it is sent one short route (in Washington, inside every graph), from the api's container on
 #      the compose network, so its first rider does not pay for its first search.
 # A router named twice is warmed once; one not running, or whose tiles.tar cannot be read, is
@@ -38,7 +40,7 @@ warn() { echo "warm-routers: WARNING: $*"; }
 ROUTE_BODY='{"locations":[{"lat":38.8895,"lon":-77.0353},{"lat":38.9072,"lon":-77.0369}],"costing":"bicycle","directions_type":"none"}'
 
 main() {
-	local data="" router variant tar left ask start seen=" " warmed=0
+	local data="" router variant tar left ask start seen=" " warmed=0 build store read_already=" "
 	while [ $# -gt 0 ]; do
 		case "$1" in
 			--data) [ $# -ge 2 ] || { warn "--data needs a directory; nothing warmed"; return 0; }; data=$2; shift 2 ;;
@@ -77,10 +79,27 @@ main() {
 		fi
 		variant=${router#valhalla-}
 		tar="$data/tiles/$variant/current/tiles.tar"
-		if [ ! -r "$tar" ]; then
+		# Only the router knows which one it took: once serve.py has made way for the router, a folder
+		# named for the build in its /tmp says the shared store; /data/all-tiles is there only with
+		# BETA_SHARED_GRAPHS=1.
+		build=$(basename "$(readlink "$data/tiles/$variant/current" 2>/dev/null)")
+		store="$data/tiles/shared/$build/store.bin"
+		if [ -r "$store" ]; then
+			# shellcheck disable=SC2016 # the container's shell's, not this one's
+			case "$(timeout "$ask" "$compose" exec -T "$router" sh -c 'while grep -q serve.py /proc/1/cmdline; do sleep 1; done
+if [ -d "/tmp/routemaker-shared-graph/$1" ]; then echo shared; elif [ -d /data/all-tiles ]; then echo plain; fi' sh "$build" </dev/null 2>/dev/null)" in
+				shared) tar=$store ;;
+				plain) warn "$router: serves its tiles.tar, not the shared store packed for $build; its log says why" ;;
+			esac
+		fi
+		case "$read_already" in *" $tar "*) tar="" ;; esac
+		if [ -z "$tar" ]; then
+			say "$router: its graph is in the shared store, read already"
+		elif [ ! -r "$tar" ]; then
 			warn "$router: cannot read $tar; its tiles are paged in as asked"
 		elif timeout "$left" nice -n 10 cat -- "$tar" >/dev/null 2>&1 </dev/null; then
-			say "$router: read its tiles.tar ($(($(stat -c %s "$tar" 2>/dev/null || echo 0) / 1048576)) MiB)"
+			read_already="$read_already$tar "
+			say "$router: read its $(basename "$tar") ($(($(stat -c %s "$tar" 2>/dev/null || echo 0) / 1048576)) MiB)"
 		else
 			warn "$router: reading $tar did not finish; its tiles are paged in as asked"
 		fi

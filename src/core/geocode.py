@@ -146,6 +146,13 @@ STATE_NAMES = {
     "pa": "Pennsylvania",
     "nj": "New Jersey",
     "fl": "Florida",
+    "ny": "New York",
+    "ct": "Connecticut",
+    "ri": "Rhode Island",
+    "ma": "Massachusetts",
+    "vt": "Vermont",
+    "nh": "New Hampshire",
+    "me": "Maine",
 }
 # How many stations that ask takes.
 STATION_ASK_LIMIT = 3
@@ -547,13 +554,14 @@ def _spot(
     """Where the place named with a kind is, (lon, lat), or None where the words may only describe
     one ("the zoo", "town"). It is a town or a station so named, else any place whose whole name
     was typed (then perhaps where it is: "Union Station Washington"), else one with all of two or
-    more words in its name; of each, the nearest. A state is nowhere to be near; DC is a city."""
+    more words in its name; of each, the nearest. A state is nowhere to be near; DC and New York
+    are cities."""
     if place == "dc":
         place = "washington, dc"
     typed = plain_name(expand_abbreviations(place)).split()
     words = [w for w in typed if w != "the"]
     said = " ".join(words)
-    states = {*STATE_NAMES, *(name.casefold() for name in STATE_NAMES.values())}
+    states = {*STATE_NAMES, *(name.casefold() for name in STATE_NAMES.values())} - {"new york"}
     if not words or said in states | SAVED_WORDS or place_kinds.kind_of(said) is not None:
         return None
     here = Point(lon, lat) if lat is not None and lon is not None else None

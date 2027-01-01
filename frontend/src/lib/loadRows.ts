@@ -14,7 +14,7 @@ import type { KeptRoute } from "./offlineRoutes.ts";
 import type { ImportedPlan } from "./gpxPlan.ts";
 import { DEFAULT_PRESET, PRESETS, PRESET_ALIASES, isTransit, presetSaid, twoPointsOnly, withMotor, type PresetId, type RideId } from "./presets.ts";
 import { fold } from "./routeSearch.ts";
-import { locale, t } from "./i18n.ts";
+import { locale, t, tEs } from "./i18n.ts";
 import { metricFirst } from "./units.ts";
 
 export const LOAD_CLOSE = t("Close");
@@ -92,7 +92,7 @@ export type LoadRow = RowBase &
 
 /** "4.7 mi", "On this device": a kept route's line, shorter than the Save & load sheet's. */
 export function keptFacts(route: Pick<KeptRoute, "distanceM" | "lastRide">): Fact[] {
-  return [{ shown: formatDistanceOneUnit(route.distanceM) }, { shown: route.lastRide ? "Last ride, on this device" : "On this device" }];
+  return [{ shown: formatDistanceOneUnit(route.distanceM) }, { shown: route.lastRide ? tEs("Last ride, on this device") : tEs("On this device") }];
 }
 
 const time = (iso: string | null | undefined): number => {

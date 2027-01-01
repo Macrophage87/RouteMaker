@@ -226,6 +226,22 @@ def test_a_road_buses_may_not_use_as_a_rule_keeps_its_cap(buses) -> None:
     assert motor_restriction(road) == (Stress.LTS1, "motor_vehicle=no")
 
 
+def test_a_truck_only_road_is_rated_as_the_road_it_is() -> None:
+    # US 219 Truck at Ridgway PA (OSM way 11881279).
+    road = {
+        "highway": "trunk",
+        "expressway": "yes",
+        "lanes": "1",
+        "maxspeed": "20 mph",
+        "oneway": "yes",
+    }
+    trucks = {**road, "motor_vehicle": "no", "hgv": "designated"}
+    assert motor_restriction(trucks) is None
+    result = classify(trucks, urban=False, jurisdiction="PA")
+    assert result.tier is classify(road, urban=False, jurisdiction="PA").tier
+    assert result.tier >= Stress.LTS3, result.rule
+
+
 def test_a_private_road_open_to_buses_is_not_capped_either() -> None:
     road = {"highway": "unclassified", "motor_vehicle": "private", "psv": "yes"}
     assert motor_restriction(road) is None

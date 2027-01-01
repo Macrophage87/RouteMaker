@@ -21,6 +21,7 @@ import { haversineM, type LonLat } from "./geo.ts";
 import { withoutSecret } from "./rideSeal.ts";
 import type { PresetId } from "./presets.ts";
 import { VIA_MARKS, namePoints } from "./pointKinds.ts";
+import { serverSaid } from "./serverSaid.ts";
 
 export type ReachDirection = "from" | "to";
 export type ReachCombine = "any" | "all" | "each";
@@ -172,11 +173,14 @@ export async function requestReach(body: Record<string, unknown>, fetchImpl: Fet
     return Number.isFinite(after) && after > 0 ? { ok: false, message, retryAfterS: after } : { ok: false, message };
   }
   // The server's refusals are English sentences: the two Reach has are worded here, in the page's language; any other
-  // is shown as written only on an English page.
+  // is shown as written on an English page, and on a Spanish one where the catalog has it.
   if (response.status === 422) return { ok: false, message: t("None of the points is on a street or path this ride type rides; move them onto one and try again.") };
   if (response.status === 502) return { ok: false, message: t("The router could not draw these rings. Try again.") };
   const error = (payload as { error?: unknown } | null)?.error;
-  if (typeof error === "string" && error && language() === "en") return { ok: false, message: error };
+  if (typeof error === "string" && error) {
+    const said = serverSaid(error);
+    if (language() === "en" || said !== error) return { ok: false, message: said };
+  }
   return { ok: false, message: t("The rings could not be drawn. Try again.") };
 }
 

@@ -7,6 +7,7 @@ import { createElement, useState } from "react";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import type { LonLat } from "../lib/geo.ts";
 import type { SpotRow } from "../lib/spotNearby.ts";
+import type { FerriesProps } from "./FerriesOverlay.ts";
 import { later } from "./later.tsx";
 import { useMap } from "./mapOverlay.ts";
 import type { StopSignsProps } from "./stopSigns.ts";
@@ -25,6 +26,8 @@ export const WILDERNESS_BOXES = [
   [-74.5, 39.4, -74.2, 39.6], // Brigantine
   [-74.5, 40.6, -74.4, 40.8], // Great Swamp
   [-73, 40.6, -72.8, 40.8], // Fire Island
+  [-74.8, 41.8, -73.9, 42.5], // Catskills
+  [-75.3, 43.1, -73.3, 44.5], // Adirondacks
   [-73.2, 42.8, -72.8, 44.2], // Green Mountains
   [-71.7, 43.8, -70.8, 44.4], // White Mountains
   [-70.1, 41.5, -69.9, 41.7], // Monomoy
@@ -62,11 +65,11 @@ export function Wilderness({ getMap }: { getMap: () => MapLibreMap | null }) {
 
 /** The ferry crossings (app/FerriesOverlay.ts), in every mode; apart so the first load does not wait on their code or file. */
 const FerriesOverlay = later(() => import("./FerriesOverlay.ts").then((m) => m.FerriesOverlay));
-export const Ferries = ({ getMap }: { getMap: () => MapLibreMap | null }) => createElement(FerriesOverlay, { getMap });
+export const Ferries = (props: FerriesProps) => createElement(FerriesOverlay, props);
 
 const GhostBikesOverlay = later(() => import("./GhostBikesOverlay.ts").then((m) => m.GhostBikesOverlay));
 /** The zoom they show from (lib/ghostBikes.ts GHOST_BIKES_MIN_ZOOM, not imported for the reason NEAR_ZOOM is not). */
-const nearEnough = (map: MapLibreMap) => map.getZoom() >= 14;
+const nearEnough = (map: MapLibreMap) => map.getZoom() >= 16;
 
 /** The ghost bikes (app/GhostBikesOverlay.ts), in every mode, once the map is close enough to show them. */
 export function GhostBikes({ getMap, riding }: { getMap: () => MapLibreMap | null; riding: boolean }) {
@@ -94,7 +97,7 @@ const planets = stopSigns(() => import("./PlanetWalkOverlay.ts"), 13, PLANET_WAL
 export const PlanetWalk = planets.Signs;
 /** Round DC's first border, from BoundaryStonesOverlay.ts STONES_MIN_ZOOM. */
 export const STONES_BOX: Box = [-77.178, 38.786, -76.904, 39];
-const stones = stopSigns(() => import("./BoundaryStonesOverlay.ts"), 12, STONES_BOX);
+const stones = stopSigns(() => import("./BoundaryStonesOverlay.ts"), 16, STONES_BOX);
 export const BoundaryStones = stones.Signs;
 
 /** The ghost bikes, planets and boundary stones near a tapped spot, for its card's list; none where their code or file cannot be had. */

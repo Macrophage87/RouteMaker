@@ -13,6 +13,9 @@ Stephen 2026-11-13: "Yes, and allow account linking".
 - GET /auth/sign-ins: Settings > Account's "Sign-in methods": what is linked, Link and Unlink.
 - POST /auth/unlink: takes one off; an account always keeps at least one.
 
+The pages are in Spanish or English (core.page_language): the app's links carry `lang`, which these
+pages' own links and the sign-in under way pass on.
+
 Discord's own flow stays in core.auth_views (its `link=1` lands here too). Nothing but the keyed
 subject is kept: no name, email or token.
 """
@@ -21,6 +24,7 @@ from __future__ import annotations
 
 import re
 from html import escape
+from urllib.parse import quote
 
 from django.conf import settings
 from django.contrib.auth import login as django_login
@@ -31,33 +35,47 @@ from django.utils import timezone
 from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_http_methods
 
+from routemaker import lang
+
 from . import oidc_login, ratelimit
 from .auth_views import PENDING_SESSION_S, issue_session, safe_redirect_target, sign_in_available
 from .discord_oauth import LoginRequest, OAuthStateError, verify_state
 from .models import CachedMembership, SignInIdentity, User
+from .page_language import worded
 
 PENDING_KEY = "oidc_login_request"
 SIGN_INS_PATH = "/auth/sign-ins"
 ANDROID_WEBVIEW = re.compile(r"; wv\)")
 
-TITLE = "Sign in to RouteMaker"
-WHY = (
-    "Sign in to save routes and sync settings across devices. RouteMaker keeps only an account"
-    " number from the service you pick: no name, email or password."
-)
-TAKEN = (
-    "That {name} sign-in is already linked to another RouteMaker account. Sign in with it and"
-    " unlink it there first, or delete that account if it is its only sign-in."
-)
-HAS_ONE = "This account already has a {name} sign-in. Unlink it first to link a different one."
-NOT_ALLOWED = "This account is not permitted to sign in."
-LAST_ONE = "An account keeps at least one sign-in, so this one can't be unlinked."
-# The Android app offers Discord alone (`offered`), so an account without Discord cannot be reached
-# from the app: signing in there would make a new, empty account (the v0.27.0 release review).
-APP_NEEDS_DISCORD = (
-    "The Android app signs in with Discord only: keep Discord to use this account there."
-)
-CANCELLED = "Sign-in was cancelled or did not finish. Nothing was changed."
+
+# The words a refusal shows, worded when shown (core.page_language).
+def _taken(name: str) -> str:
+    return lang.es(
+        "That {name} sign-in is already linked to another RouteMaker account. Sign in with it and"
+        " unlink it there first, or delete that account if it is its only sign-in.",
+        name=name,
+    )
+
+
+def _has_one(name: str) -> str:
+    return lang.es(
+        "This account already has a {name} sign-in. Unlink it first to link a different one.",
+        name=name,
+    )
+
+
+def _not_allowed() -> str:
+    return lang.es("This account is not permitted to sign in.")
+
+
+def _cancelled() -> str:
+    return lang.es("Sign-in was cancelled or did not finish. Nothing was changed.")
+
+
+def _not_set_up(provider: str) -> str:
+    return lang.es(
+        "{name} sign-in is not set up on this server.", name=oidc_login.NAMES.get(provider, "This")
+    )
 
 
 def available(provider: str) -> bool:
@@ -114,7 +132,11 @@ def _signed_in(request) -> bool:
     return bool(user is not None and user.is_authenticated and getattr(user, "is_active", False))
 
 
-def start_url(provider: str, next_url: str = "/", link: bool = False) -> str:
+def _sign_ins_path(request) -> str:
+    return f"{SIGN_INS_PATH}?lang={request.page_lang}" if request.page_lang else SIGN_INS_PATH
+
+
+def start_url(provider: str, next_url: str = "/", link: bool = False, page_lang: str = "") -> str:
     from urllib.parse import urlencode
 
     path = "/auth/login" if provider == "discord" else f"/auth/{provider}/start"
@@ -123,12 +145,15 @@ def start_url(provider: str, next_url: str = "/", link: bool = False) -> str:
         query["pick"] = "discord"
     if link:
         query["link"] = "1"
+    if page_lang:
+        query["lang"] = page_lang
     return f"{path}?{urlencode(query)}" if query else path
 
 
-def _page(body: str, status: int = 200, title: str = TITLE) -> HttpResponse:
+def _page(body: str, status: int = 200, title: str | None = None) -> HttpResponse:
+    title = title or lang.es("Sign in to RouteMaker")
     html = (
-        '<!doctype html><html lang="en"><head><meta charset="utf-8">'
+        f'<!doctype html><html lang="{lang.language()}"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
         f"<title>{escape(title)}</title>"
         '<meta name="robots" content="noindex">'
@@ -147,7 +172,7 @@ def _page(body: str, status: int = 200, title: str = TITLE) -> HttpResponse:
         ".note{font-weight:600}"
         "</style></head><body><main>"
         f"<h1>{escape(title)}</h1>{body}"
-        '<p><a href="/">Back to RouteMaker</a></p>'
+        f'<p><a href="/">{escape(lang.es("Back to RouteMaker"))}</a></p>'
         "</main></body></html>"
     )
     response = HttpResponse(html, status=status, content_type="text/html; charset=utf-8")
@@ -163,31 +188,35 @@ def _note(text: str, status: int) -> HttpResponse:
 
 @require_http_methods(["GET"])
 @ratelimit.rate_limited(ratelimit.SIGN_IN)
+@worded()
 def choose(request):
     """The sign-in choice. One sign-in set up: straight to it. None: the same 503 as Discord's."""
     next_url = safe_redirect_target(request, request.GET.get("next"))
     choices = offered(request)
     if not choices:
-        from .auth_views import SIGN_IN_OFF
+        from .auth_views import sign_in_off
 
-        return HttpResponse(SIGN_IN_OFF, status=503, content_type="text/plain; charset=utf-8")
+        return HttpResponse(sign_in_off(), status=503, content_type="text/plain; charset=utf-8")
     if len(choices) == 1:
-        return HttpResponseRedirect(start_url(choices[0], next_url))
+        return HttpResponseRedirect(start_url(choices[0], next_url, page_lang=request.page_lang))
     items = "".join(
-        f'<li><a href="{escape(start_url(p, next_url))}">'
-        f"Sign in with {escape(oidc_login.NAMES[p])}</a></li>"
+        f'<li><a href="{escape(start_url(p, next_url, page_lang=request.page_lang))}">'
+        f"{escape(lang.es('Sign in with {name}', name=oidc_login.NAMES[p]))}</a></li>"
         for p in choices
     )
-    return _page(f'<p>{escape(WHY)}</p><ul class="choices">{items}</ul>')
+    why = lang.es(
+        "Sign in to save routes and sync settings across devices. RouteMaker keeps only an account"
+        " number from the service you pick: no name, email or password."
+    )
+    return _page(f'<p>{escape(why)}</p><ul class="choices">{items}</ul>')
 
 
 @require_http_methods(["GET"])
 @ratelimit.rate_limited(ratelimit.SIGN_IN)
+@worded()
 def provider_start(request, provider: str):
     if provider not in oidc_login.PROVIDERS or not available(provider):
-        return _note(
-            f"{oidc_login.NAMES.get(provider, 'This')} sign-in is not set up on this server.", 503
-        )
+        return _note(_not_set_up(provider), 503)
     link = request.GET.get("link") == "1" and _signed_in(request)
     if _signed_in(request) and not link:
         # Already signed in: a plain sign-in would quietly move the rider to another account.
@@ -197,10 +226,11 @@ def provider_start(request, provider: str):
         "provider": provider,
         "state": state,
         "issued_at": timezone.now().isoformat(),
-        "redirect_after": SIGN_INS_PATH
+        "redirect_after": _sign_ins_path(request)
         if link
         else safe_redirect_target(request, request.GET.get("next")),
         "link_user": request.user.pk if link else None,
+        **({"lang": request.page_lang} if request.page_lang else {}),
     }
     if not _signed_in(request):
         request.session.set_expiry(PENDING_SESSION_S)
@@ -249,14 +279,13 @@ def sign_in_as(request, user) -> None:
 
 @require_http_methods(["GET"])
 @ratelimit.rate_limited(ratelimit.SIGN_IN)
+@worded(PENDING_KEY)
 def provider_callback(request, provider: str):
     if provider not in oidc_login.PROVIDERS or not available(provider):
-        return _note(
-            f"{oidc_login.NAMES.get(provider, 'This')} sign-in is not set up on this server.", 503
-        )
+        return _note(_not_set_up(provider), 503)
     stored = request.session.pop(PENDING_KEY, None)
     if not stored or stored.get("provider") != provider:
-        return _note(CANCELLED, 400)
+        return _note(_cancelled(), 400)
     try:
         verify_state(
             LoginRequest(
@@ -267,14 +296,14 @@ def provider_callback(request, provider: str):
             timezone.now(),
         )
     except (OAuthStateError, KeyError, ValueError):
-        return _note(CANCELLED, 400)
+        return _note(_cancelled(), 400)
     code = request.GET.get("code", "")
     if not code:
-        return _note(CANCELLED, 400)
+        return _note(_cancelled(), 400)
     try:
         subject = exchange_subject(provider, code)
     except oidc_login.ExchangeFailed:
-        return _note(CANCELLED, 400)
+        return _note(_cancelled(), 400)
     key = oidc_login.subject_key(provider, subject, settings.TOMBSTONE_KEY)
     found = (
         SignInIdentity.objects.filter(provider=provider, subject_key=key)
@@ -285,20 +314,20 @@ def provider_callback(request, provider: str):
 
     if stored.get("link_user") is not None:
         if not _signed_in(request) or request.user.pk != stored["link_user"]:
-            return _note(CANCELLED, 400)
+            return _note(_cancelled(), 400)
         if found and found.user_id != request.user.pk:
-            return _note(TAKEN.format(name=name), 409)
+            return _note(_taken(name), 409)
         if not found:
             if SignInIdentity.objects.filter(user=request.user, provider=provider).exists():
-                return _note(HAS_ONE.format(name=name), 409)
+                return _note(_has_one(name), 409)
             try:
                 with transaction.atomic():
                     SignInIdentity.objects.create(
                         user=request.user, provider=provider, subject_key=key
                     )
             except IntegrityError:
-                return _note(TAKEN.format(name=name), 409)
-        return HttpResponseRedirect(SIGN_INS_PATH)
+                return _note(_taken(name), 409)
+        return HttpResponseRedirect(_sign_ins_path(request))
 
     if found:
         user = found.user
@@ -315,7 +344,7 @@ def provider_callback(request, provider: str):
                 .user
             )
     if user.is_banned or user.is_deleted:
-        return _note(NOT_ALLOWED, 403)
+        return _note(_not_allowed(), 403)
     sign_in_as(request, user)
     return HttpResponseRedirect(safe_redirect_target(request, stored.get("redirect_after", "/")))
 
@@ -329,69 +358,86 @@ def link_discord(request, discord_user_id: int) -> HttpResponse:
     if BanTombstone.objects.filter(
         tombstone=tombstone(discord_user_id, settings.TOMBSTONE_KEY)
     ).exists():
-        return _note(NOT_ALLOWED, 403)
+        return _note(_not_allowed(), 403)
     other = User.objects.filter(discord_user_id=discord_user_id).exclude(pk=request.user.pk).first()
     if other is not None:
-        return _note(TAKEN.format(name="Discord"), 409)
+        return _note(_taken("Discord"), 409)
     if request.user.discord_user_id not in (None, discord_user_id):
-        return _note(HAS_ONE.format(name="Discord"), 409)
+        return _note(_has_one("Discord"), 409)
     request.user.discord_user_id = discord_user_id
     try:
         with transaction.atomic():
             request.user.save(update_fields=["discord_user_id"])
     except IntegrityError:
-        return _note(TAKEN.format(name="Discord"), 409)
-    return HttpResponseRedirect(SIGN_INS_PATH)
+        return _note(_taken("Discord"), 409)
+    return HttpResponseRedirect(_sign_ins_path(request))
 
 
 @require_http_methods(["GET"])
 @ratelimit.rate_limited(ratelimit.SIGN_IN)
 @csrf_protect
+@worded()
 def sign_ins(request):
     """Settings > Account's "Sign-in methods": each sign-in, linked or not, with Link or Unlink."""
     if not _signed_in(request):
         return HttpResponseRedirect(
-            start_url("discord", SIGN_INS_PATH)
+            start_url("discord", _sign_ins_path(request), page_lang=request.page_lang)
             if len(offered(request)) <= 1
-            else f"/auth/sign-in?next={SIGN_INS_PATH}"
+            else f"/auth/sign-in?next={quote(_sign_ins_path(request))}"
+            + (f"&lang={request.page_lang}" if request.page_lang else "")
         )
     have = linked(request.user)
+    lang_field = (
+        f'<input type="hidden" name="lang" value="{request.page_lang}">'
+        if request.page_lang
+        else ""
+    )
     rows = []
     for provider in ("discord", "google", "apple"):
-        name = escape(oidc_login.NAMES[provider])
+        name = oidc_login.NAMES[provider]
         if provider in have:
             action = (
                 f'<form method="post" action="/auth/unlink">'
                 '<input type="hidden" name="csrfmiddlewaretoken" '
                 f'value="{escape(get_token(request))}">'
                 f'<input type="hidden" name="provider" value="{provider}">'
-                f'<button type="submit" aria-label="Unlink {name}">Unlink</button></form>'
+                f"{lang_field}"
+                f'<button type="submit" aria-label="{escape(lang.es("Unlink {name}", name=name))}">'
+                f"{escape(lang.es('Unlink'))}</button></form>"
                 if any(p != provider and available(p) for p in have)
                 else ""
             )
-            rows.append(f'<li class="row"><span>{name}: linked</span>{action}</li>')
+            rows.append(
+                f'<li class="row"><span>{escape(lang.es("{name}: linked", name=name))}</span>'
+                f"{action}</li>"
+            )
         elif provider in offered(request):
             rows.append(
-                f'<li class="row"><span>{name}: not linked</span>'
-                f'<a href="{escape(start_url(provider, link=True))}" '
-                f'aria-label="Link {name}">Link</a></li>'
+                f'<li class="row"><span>{escape(lang.es("{name}: not linked", name=name))}</span>'
+                f'<a href="{escape(start_url(provider, link=True, page_lang=request.page_lang))}" '
+                f'aria-label="{escape(lang.es("Link {name}", name=name))}">'
+                f"{escape(lang.es('Link'))}</a></li>"
             )
+    # The Android app offers Discord alone (`offered`), so an account without Discord cannot be
+    # reached from the app: signing in there would make a new, empty account (the v0.27.0 release
+    # review).
+    app_needs_discord = lang.es(
+        "The Android app signs in with Discord only: keep Discord to use this account there."
+    )
     warn = (
-        f"<p>{escape(APP_NEEDS_DISCORD)}</p>"
+        f"<p>{escape(app_needs_discord)}</p>"
         if "discord" in have and any(p != "discord" and available(p) for p in have)
         else ""
     )
-    body = (
-        "<p>Sign in with any of these to reach the same account. It keeps at least one.</p>"
-        + warn
-        + f'<ul class="choices">{"".join(rows)}</ul>'
-    )
-    return _page(body, title="Sign-in methods")
+    intro = lang.es("Sign in with any of these to reach the same account. It keeps at least one.")
+    body = f"<p>{escape(intro)}</p>" + warn + f'<ul class="choices">{"".join(rows)}</ul>'
+    return _page(body, title=lang.es("Sign-in methods"))
 
 
 @require_http_methods(["POST"])
 @ratelimit.rate_limited(ratelimit.SIGN_IN)
 @csrf_protect
+@worded()
 def unlink(request):
     if not _signed_in(request):
         return HttpResponseRedirect("/")
@@ -401,11 +447,14 @@ def unlink(request):
         user = User.objects.select_for_update().get(pk=request.user.pk)
         have = linked(user)
         if provider not in have:
-            return HttpResponseRedirect(SIGN_INS_PATH)
+            return HttpResponseRedirect(_sign_ins_path(request))
         # The last-one rule counts only sign-ins this server still offers: one whose keys were
         # taken away could not get the rider back in.
         if not [p for p in have if p != provider and available(p)]:
-            return _note(LAST_ONE, 409)
+            return _note(
+                lang.es("An account keeps at least one sign-in, so this one can't be unlinked."),
+                409,
+            )
         if provider == "discord":
             # Its cached guild standing goes with it: standing comes from the Discord account.
             CachedMembership.objects.filter(discord_user_id=user.discord_user_id).delete()
@@ -413,4 +462,4 @@ def unlink(request):
             user.save(update_fields=["discord_user_id"])
         else:
             SignInIdentity.objects.filter(user=user, provider=provider).delete()
-    return HttpResponseRedirect(SIGN_INS_PATH)
+    return HttpResponseRedirect(_sign_ins_path(request))
