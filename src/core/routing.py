@@ -13237,7 +13237,11 @@ def _plan(
             from . import hillseek
 
             pool = hillseek.candidates_for_naming(
-                hillseek.load() or (), coordinates[0], coordinates[-1], line_m
+                hillseek.load() or (),
+                coordinates[0],
+                coordinates[-1],
+                line_m,
+                hillseek.route_box(coordinates),
             )
             climbs_ridden = hillseek.ridden(coordinates, pool)
             asked_ids = {c.id for proposal in sought.asked_for for c in proposal}

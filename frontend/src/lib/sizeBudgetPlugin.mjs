@@ -80,7 +80,8 @@ export const BUDGET_KB = {
   // to 984.1 KB.
   // 987 since 2027-01-01: Save and share or send in Plan's Save box (SaveRoute.tsx, 0.6 KB) and a ride type's own
   // settings in Plan (#2239) took release/v0.56.0 to 986.3 KB.
-  // 988 since 2027-01-01: Plan's popup of steps (app/PlanSteps.tsx) on top of those: 987.0 KB.
+  // 988 since 2027-01-01: with them, Plan asking about ice before a long plan starts (the popup and its weather check
+  // load on first use) took it to 987.0 KB.
   firstLoad: 988,
   // App's own chunk. 329 since v0.28.0: 323 KB measured with Ride mode on first use (it was 356 before); 362 in v0.27.1.
   // 332 since v0.30.0: the intuitiveness review's Plan changes (#1398) on top of Ride settings, Surface and own ride

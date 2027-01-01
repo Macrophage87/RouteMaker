@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { act } from "react";
 import { click, render } from "./testSupport/render.ts";
 import { PlanPanel, type PlanPanelProps } from "./app/PlanPanel.tsx";
-import { PlanSteps, STEPS_AFTER_MS } from "./app/PlanSteps.tsx";
+import { PlanSteps, STEPS_AFTER_MS, StepsDialog } from "./app/PlanSteps.tsx";
 import { planStepSaid, STEP_POLL_MS, stepsDone, usePlanStep } from "./lib/planProgress.ts";
 import { requestPlanStep, type PlanStep } from "./lib/api.ts";
 
@@ -50,6 +50,7 @@ test("Plan's popup lists every step, the one under way marked, with the seconds 
   };
   const popup = () => document.querySelector<HTMLDialogElement>("dialog.plan-steps-dialog");
   const steps = () => [...document.querySelectorAll(".plan-steps li")].map((li) => `${li.getAttribute("aria-current") ?? ""}${li.textContent}`);
+  await StepsDialog.load();
   const from = document.body.appendChild(document.createElement("button"));
   from.focus();
 
@@ -83,6 +84,7 @@ test("the popup waits for another question or typing to end, and gives a folded 
   const noop = () => {};
   const steps = (seconds: number | null) => <PlanSteps routing={seconds === null ? null : { step: null, elapsed: `${seconds} s` }} onCancel={noop} />;
   const popup = () => document.querySelector("dialog.plan-steps-dialog");
+  await StepsDialog.load();
   const other = document.body.appendChild(document.createElement("dialog"));
   const box = document.body.appendChild(document.createElement("input"));
   const heading = document.body.appendChild(document.createElement("h2"));

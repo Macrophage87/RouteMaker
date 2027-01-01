@@ -1134,77 +1134,6 @@ button.secondary {
   margin: 0;
 }
 
-/* The popup while a route is planned (app/PlanSteps.tsx). */
-.plan-steps-dialog {
-  box-sizing: border-box;
-  width: min(440px, calc(100vw - 32px));
-  max-height: calc(100dvh - 32px);
-  overflow-y: auto;
-  padding: 20px;
-  font-size: 1.125rem;
-}
-
-.plan-steps-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 12px;
-}
-
-.plan-steps-head h2 {
-  margin: 0;
-  font-size: 1.375rem;
-}
-
-/* Focused by the page, not a control: no ring over the bar under it. */
-.plan-steps-head h2:focus {
-  outline: none;
-}
-
-.plan-steps-dialog progress.planning {
-  margin: 12px 0;
-}
-
-.plan-steps-note {
-  margin: 8px 0 0;
-}
-
-.plan-steps {
-  list-style: none;
-  margin: 12px 0 16px;
-  padding: 0;
-}
-
-.plan-steps li {
-  display: flex;
-  gap: 10px;
-  padding: 8px 10px;
-  border-radius: 8px;
-  color: var(--text-muted);
-}
-
-.plan-steps .plan-step-now {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-  color: var(--text);
-  font-weight: 700;
-}
-
-.plan-step-mark {
-  flex: 0 0 1.25em;
-  text-align: center;
-}
-
-.plan-step-done .plan-step-mark,
-.plan-step-now .plan-step-mark {
-  color: var(--accent);
-}
-
-.plan-steps-cancel {
-  width: 100%;
-  min-height: 48px;
-}
-
 .route-button {
   min-height: 44px;
   padding: 0 20px;
@@ -11955,14 +11884,15 @@ summary.closure-notices-heading {
  * map's right, scrolling on its own, and the planner on the left keeps the points, the ride and Route. Placement
  * only: the route stays where it is in the DOM, so the reading and Tab order are the planner's, then the route's.
  * The map's right-hand controls and Plan's map bar step left of the card (--out-w), and App's framePadding keeps a
- * framed route clear of it.
+ * framed route clear of it. The card stays while a bar tab (Layers, Reports, Save & load, Settings) or a Find sheet
+ * has the left column (Stephen 2027-01-01: "Enable the right route panel for all the different tabs").
  */
 @media (min-width: 1200px) {
-  .app:not(.go-mode):has(.panel.open .planner-view:not([hidden]) > .route-section .summary) {
+  .app:not(.go-mode):has(.panel.open .planner-view > .route-section .summary) {
     --out-w: calc(var(--panel-w) + 12px);
   }
 
-  .app:not(.go-mode) .panel.open .planner-view:not([hidden]) > .route-section:has(.summary) {
+  .app:not(.go-mode) .panel.open .planner-view > .route-section:has(.summary) {
     position: fixed;
     top: 12px;
     right: 12px;
@@ -11976,6 +11906,15 @@ summary.closure-notices-heading {
     border-radius: 10px;
     box-shadow: var(--shadow);
     z-index: 2;
+  }
+
+  /* The planner hidden under a sheet keeps its route card alone, and takes no room in the column. */
+  .app:not(.go-mode) .panel.open .planner-view[hidden]:has(> .route-section .summary) {
+    display: contents;
+  }
+
+  .app:not(.go-mode) .panel.open .planner-view[hidden] > :not(.route-section) {
+    display: none;
   }
 
   .app:not(.go-mode) .maplibregl-ctrl-top-right,
@@ -11997,7 +11936,7 @@ summary.closure-notices-heading {
  * plot's viewBox to the dock's width.
  */
 @media (min-width: 1200px) {
-  .app:not(.go-mode) .panel.open .planner-view:not([hidden]) > .route-section:has(.summary) .elevation-fold[open] .pc-dock {
+  .app:not(.go-mode) .panel.open .planner-view > .route-section:has(.summary) .elevation-fold[open] .pc-dock {
     position: fixed;
     left: calc(var(--panel-w) + 24px);
     right: calc(var(--out-w, 0px) + 12px);

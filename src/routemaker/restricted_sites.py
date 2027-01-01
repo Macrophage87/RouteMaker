@@ -93,7 +93,7 @@ def sites() -> Sequence[Site]:
     """The sites, read once; none where the file is missing or empty (the routing is then as
     before)."""
     try:
-        return parse(compact.read_json(SITES_FILE))
+        return parse(compact.read_json(SITES_FILE)).mapped()
     except (OSError, ValueError):
         return ()
 

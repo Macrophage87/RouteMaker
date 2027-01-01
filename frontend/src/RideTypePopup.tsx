@@ -27,7 +27,7 @@ import { canAddTrails, rideFactors, rideSpecials, rideWays, wayName, type Way } 
 import { sign } from "./lib/stressLegend.ts";
 import type { GraphId } from "./lib/rideFigures.ts";
 import { RideTypeCompare, type CompareOption } from "./RideTypeCompare.tsx";
-import { RideSettingGraph } from "./RideTypeGraph.tsx";
+import { adjustable, RideSettingGraph } from "./RideTypeGraph.tsx";
 import { InfoLines } from "./SettingRow.tsx";
 import { planScoped } from "./lib/planScope.ts";
 import { GoStartsOn, ownSummary, RideTypeCards, type GoDefault } from "./lib/rideTypeCards.ts";
@@ -120,8 +120,10 @@ export interface PlanParts {
   /** A setting's graph or Compare shows, in place of what it weighs. */
   deeper: Deeper | null;
   onDeeper: (deeper: Deeper, title: string) => void;
-  /** The ride type and dials that Use this would give: the one in use as the rider has it set. */
+  /** The ride type and dials that Use this would give: the one in use as the rider has it set, and what was moved over a graph. */
   setupOf: (choice: Choice) => { preset: PresetId; dials: Dials };
+  /** A setting of the ride type asked about, moved over its graph. */
+  onDials: (dials: Dials) => void;
   onUse: (choice: Choice) => void;
   /** Change settings: picks it, and opens Ride settings on it. */
   onAdjust: (choice: Choice) => void;
@@ -254,7 +256,14 @@ export const RideTypePopup = planScoped(function RideTypePopup({ preset, dials, 
     if (deeper) {
       return (
         <div className="ride-popup">
-          <RideSettingGraph key={deeper} graph={deeper} ride={{ name: saidOf(choice), ...setup }} />
+          <RideSettingGraph key={deeper} graph={deeper} ride={{ name: saidOf(choice), ...setup }} onDials={plan.onDials} />
+          {adjustable(deeper, setup.preset, setup.dials) && (
+            <div className="ride-about-foot">
+              <button type="button" className="ride-about-use" onClick={() => plan.onUse(choice)}>
+                {t("Use this")}
+              </button>
+            </div>
+          )}
         </div>
       );
     }
@@ -440,7 +449,7 @@ const RideTypeAbout = planScoped(function RideTypeAbout({ choice, preset, dials,
               </span>
               <span className="hint">{line}</span>
               {graph && (
-                <button type="button" id={`ride-deeper-${id}`} className="info-tip" aria-label={t("About {about}", { about: name })} onClick={() => onGraph(id as GraphId, value ? `${name}: ${value}` : name)}>
+                <button type="button" id={`ride-deeper-${id}`} className="info-tip" aria-label={t("About {about}", { about: name })} onClick={() => onGraph(id as GraphId, value && !adjustable(id as GraphId, preset, dials) ? `${name}: ${value}` : name)}>
                   <Icon name="info" size={18} />
                 </button>
               )}
