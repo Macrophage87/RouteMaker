@@ -374,8 +374,8 @@ elevation with GDAL {c("gdal")}.</p>
 
 REQUEST = f"""<h2 id="request">Planning a route</h2>
 <p>When you ask for a route, the server asks the router for a path, looks up how stressful
-each road on it is, and, for a calm ride, tries again around the worst parts. The answer is held in memory for a
-couple of minutes, so Undo is instant, and never written to disk.</p>
+each road on it is, and, for a calm ride, tries again around the worst parts. The server holds the answer in memory for
+a couple of minutes, and the page for up to half an hour, so Undo is instant; neither writes it to disk.</p>
 {fig.REQUEST}<p>Each request has a time budget, a rate limit and a cap on plans in flight, so one busy rider cannot slow
 everyone else {c("rm_routing")}.</p>
 <div class="table-wrap" tabindex="0" role="region" aria-label="Planning limits">
@@ -415,8 +415,10 @@ told to wait ("Busy; long trips wait their turn.") and the app asks again every 
 after 90 seconds it is planned however busy the server is (our defaults, unmeasured). A plan in Go and a re-plan
 during a ride never wait. An idle server plans long trips at once.</li>
 <li><strong>What is kept, and where.</strong> A plan's answer is held in memory for 2 minutes (5 for the
-later look when every point is a searched or picked place, not your location or Home), so asking again (Undo, or
-opening it again) is answered at once. Bikeshare, transit, Walk and Run answers are not kept at all. The workers
+later look when every point is a searched or picked place, not your location or Home), so asking again (opening
+it again) is answered at once. The page itself keeps its last five routes for up to 30 minutes (our defaults,
+unmeasured) in its own memory, gone when it closes, so Undo and Redo show theirs at once; each one shown again is
+checked for closures since. Bikeshare, transit, Walk and Run answers are not kept at all. The workers
 share these answers through a small memory-only cache (48 MB); if it is down, the route is planned again. Each
 worker also keeps the router's own answers, up to 8 MB for 2 minutes, in its memory only. Nothing of a plan is
 written to disk unless you save or share it.</li>

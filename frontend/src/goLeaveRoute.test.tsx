@@ -198,11 +198,11 @@ test("with no signal, a ride type changed, X and Undo: the last route is not sho
 test("a closure check that answers once its route is left asks nothing over the first screen, and does after Undo", async () => {
   const CLOSED = { closures: [{ id: 1, index: 0, reason: "Water main", source: "DDOT", starts_at: null, ends_at: null, location: { type: "Point", coordinates: [-77.025, 38.915] } }], index: [0], unchecked: null, notices: [] };
   for (const undone of [false, true]) {
-    let release = () => {};
+    const held: (() => void)[] = [];
     const page = await openApp({
       mode: "go",
       hash: LINK,
-      answer: (path, body) => (path.startsWith("/api/closures/check") ? new Promise((resolve) => (release = () => resolve(CLOSED))) : site(path, body)),
+      answer: (path, body) => (path.startsWith("/api/closures/check") ? new Promise((resolve) => held.push(() => resolve(CLOSED))) : site(path, body)),
     });
     await page.until(() => page.all("button", "Start ride")[0]);
     await page.until(() => page.asked.some((r) => r.path.startsWith("/api/closures/check")));
@@ -212,7 +212,7 @@ test("a closure check that answers once its route is left asks nothing over the 
       await tap(page, "Undo");
       await page.until(() => page.all("button", "Start ride")[0]);
     }
-    release();
+    held.forEach((release) => release());
     await page.wait(300);
     assert.equal(page.all("dialog", /closure/i).length + page.all("alertdialog", /closure/i).length, undone ? 1 : 0, undone ? "back on the route" : "left");
     await page.unmount();
