@@ -165,3 +165,67 @@ def test_a_parks_outline_of_that_name_is_not_taken_for_a_trail() -> None:
         }
     ]
     assert osm_place.structure_at(elements, "bridge", "Pimmit View Park", [HIT])
+
+
+def _crossing(street_name: str = "Mill Road") -> list[dict]:
+    """A trail running east past HIT, a node each 50 m, met by a street at HIT."""
+    points = {i: east(50 * (i - 10)) for i in range(20)}
+    points |= {100: (HIT[0], HIT[1] + 0.002), 101: (HIT[0], HIT[1] - 0.002)}
+    nodes = [{"type": "node", "id": i, "lon": p[0], "lat": p[1]} for i, p in points.items()]
+    trail = {"highway": "cycleway", "name": "Test Trail"}
+    street = {"highway": "secondary", "name": street_name}
+    return nodes + [
+        {"type": "way", "id": 1, "nodes": list(range(20)), "tags": trail},
+        {"type": "way", "id": 2, "nodes": [100, 10, 101], "tags": street},
+    ]
+
+
+def _answers(place_shape: dict, elements: list[dict]):
+    def get_json(url):
+        if not url.startswith(osm_place.NOMINATIM):
+            return {"elements": elements}
+        trail = {"type": "LineString", "coordinates": [east(-500), east(450)]}
+        shape = trail if "Test+Trail" in url else place_shape
+        return [{"lon": str(HIT[0]), "lat": str(HIT[1]), "geojson": shape}]
+
+    return get_json
+
+
+STREET = {"type": "LineString", "coordinates": [(HIT[0], HIT[1] + 0.002), HIT]}
+
+
+def test_a_blockage_near_a_street_is_drawn_either_side_of_it() -> None:
+    line = osm_place.near("Test Trail", "Mill Road", "Test County", _answers(STREET, _crossing()))
+    assert osm_place.length_m(line) == pytest.approx(2 * osm_place.NEAR_HALF_M, rel=0.02)
+    assert [round(HIT[0], 7), round(HIT[1], 7)] in line
+
+
+def test_a_blockage_near_a_landmark_is_drawn_at_the_nearest_point_or_not_at_all() -> None:
+    point = {"type": "Point", "coordinates": HIT}
+    line = osm_place.near("Test Trail", "Mill Park", "", _answers(point, _crossing()))
+    assert [round(HIT[0], 7), round(HIT[1], 7)] in line
+    far = [e for e in _crossing() if e["type"] == "way" or e["id"] >= 19]
+    with pytest.raises(osm_place.NotClear):  # the trail is 450 m off
+        osm_place.near("Test Trail", "Mill Park", "", _answers(point, far))
+
+
+def test_a_town_or_a_large_park_is_not_one_place() -> None:
+    def get_json(url):
+        found = _answers({"type": "Point", "coordinates": HIT}, _crossing())(url)
+        if url.startswith(osm_place.NOMINATIM):
+            found[0]["boundingbox"] = ["38.90", "38.92", "-77.21", "-77.19"]
+        return found
+
+    with pytest.raises(osm_place.NotClear, match="large park"):
+        osm_place.near("Test Trail", "Big Park", "", get_json)
+
+
+def test_a_street_the_trail_meets_twice_or_never_is_not_clear() -> None:
+    twice = _crossing()
+    twice[-1]["nodes"] = [100, 10, 101, 15]
+    with pytest.raises(osm_place.NotClear):
+        osm_place.near("Test Trail", "Mill Road", "", _answers(STREET, twice))
+    with pytest.raises(osm_place.NotClear):  # a street of another name there
+        osm_place.near("Test Trail", "Mill Road", "", _answers(STREET, _crossing("Oak Road")))
+    with pytest.raises(osm_place.NotClear):
+        osm_place.near("Test Trail", "Nowhere", "", lambda url: [])

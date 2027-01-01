@@ -83,6 +83,7 @@ from pydantic import (
     StrictInt,
     ValidationInfo,
     field_validator,
+    model_serializer,
     model_validator,
 )
 
@@ -119,6 +120,7 @@ from . import (
     presets,
     ratelimit,
     reach,
+    ride_figures,
     ride_places,
     route_cache,
     routing,
@@ -301,6 +303,10 @@ def _check_trail_level(body: RouteIn | LoopShapesIn) -> None:
         raise ValueError("mtb_level 0 applies to the Mountain Bike ride type only")
 
 
+def _known_language(value: str) -> str:
+    return value if value in lang.LANGUAGES and (value == "en" or lang.catalog(value)) else "en"
+
+
 class RouteIn(Schema):
     model_config = ConfigDict(extra="forbid")
 
@@ -427,6 +433,19 @@ class RouteIn(Schema):
             " types."
         ),
     )
+    turn_cost_s: float | None = Field(
+        default=None,
+        ge=0.0,
+        le=presets.MAX_TURN_COST_S,
+        allow_inf_nan=False,
+        description=(
+            'The Ride settings\' "Turns": how many seconds of riding a plain turn counts as when'
+            " routes are planned and ranked, in place of the ride type's own (15; 30 on Road"
+            " Bike, Tandem and Group Ride) and of `fewer_turns`. What sharp turns, U-turns,"
+            " quick second turns and braking add moves in step. null: the ride type's. Bike ride"
+            " types only; ignored on the transit and Bikeshare ride types."
+        ),
+    )
     options: list[NeighbourKind] | None = Field(
         default=None,
         max_length=5,
@@ -492,9 +511,10 @@ class RouteIn(Schema):
         ge=presets.RIDER_SPEED_MIN_KMH,
         le=presets.RIDER_SPEED_MAX_KMH,
         description=(
-            "The rider's own riding speed on the flat, in km/h (Settings' Riding speed): the"
-            " pace the route is timed at instead of the ride type's, hills and junction waits"
-            " still counted. Ignored on Mass Ride (its speed band) and on a share bike."
+            "The rider's own riding speed on the flat, in km/h (Plan's Riding speed): the pace"
+            " the route is chosen and timed at instead of the ride type's (a faster rider loses"
+            " more at each stop), hills and junction waits still counted. Ignored on Mass"
+            " Ride (its speed band) and on a share bike."
             " Absent: the ride type's own."
         ),
     )
@@ -960,7 +980,7 @@ class RouteIn(Schema):
     @classmethod
     def _known_language(cls, value: str) -> str:
         """A language this server does not word is English, so the cache keeps one answer."""
-        return value if value in lang.LANGUAGES and (value == "en" or lang.catalog(value)) else "en"
+        return _known_language(value)
 
     @model_validator(mode="after")
     def dials_fit_the_preset(self):
@@ -1345,6 +1365,9 @@ class DialsOut(Schema):
             "What a sharp turn's extra and the seconds turns lose braking counted when routes"
             " were ranked: the ride type's own, or the request's `sharp_turn_weight`."
         ),
+    )
+    turn_cost_s: float | None = Field(
+        default=None, description="The request's `turn_cost_s`, or null for the ride type's own."
     )
     trails_off: bool = False
     easy_mtb: bool = Field(
@@ -2030,7 +2053,8 @@ class CalmSearchOut(Schema):
             " `ratio` (metres a route may add per metre of LTS 3 saved: 1 at Everyday's start and"
             " below, 2 at 80), `kept_at` (the traffic position kept; null: the ride type's own),"
             " `routes` (shortest first: `at`, `length_m`, `lts3_m`, `lts4_m`, `top_m`, `second_m`"
-            " (LTS 3 with the orange junctions' cost: what decides between equal top figures),"
+            " (LTS 3 with the orange junctions' cost: what decides between equal top figures;"
+            " in `top_m` a metre of LTS 4.5 or Avoid counts as 1.4 of LTS 4),"
             " `charged_m` (the distance the worth rule charges), `reds`,"
             " `longest_lts3_run_m`, `longest_lts4_run_m`, `longest_lts4_run_on` (that run's"
             " metres by kind of way, and its street), `run_weight_m` (the LTS 3 part of it"
@@ -2058,7 +2082,8 @@ class CalmSearchOut(Schema):
         default=None,
         description=(
             "Rides with the LTS 4 hold only (OWNER-DECISIONS 250): metres of LTS 4 and"
-            " Avoid on the router's own route, which the search never exceeds: the rated"
+            " Avoid on the router's own route, which the search exceeds only to take off a red"
+            " junction or LTS 4.5: the rated"
             " metres, not hill-weighted (OWNER-DECISIONS 409, `refine.rated_lts4_m`)."
         ),
     )
@@ -3484,8 +3509,15 @@ class ClosureOut(Schema):
         )
     )
     winter: bool = Field(default=False, description="Closed only because it is winter.")
+    soon: str | None = Field(
+        default=None,
+        description='Open now, and when it closes, today or tomorrow: "tomorrow 6:30 am".',
+    )
     title: str = Field(
         description='What is closed: "Constitution Avenue NW closed, 14th St to 18th St".'
+    )
+    title_lang: Literal["en"] | None = Field(
+        default=None, description="On a Spanish answer: the title is the agency's own English."
     )
     road: str | None
     when_text: str = Field(
@@ -5613,6 +5645,92 @@ def route_progress(request, plan_id: str):
     return {"step": plan_progress.read(request, plan_id)}
 
 
+class RideFiguresIn(Schema):
+    """A route request's ride type and settings; its other fields are left unread, so the page
+    sends the same settings it plans with."""
+
+    preset: PresetName
+    stress: StrictInt | None = Field(default=None, ge=presets.STRESS_MIN, le=presets.STRESS_MAX)
+    hills: StrictInt | None = Field(default=None, ge=presets.HILLS_MIN, le=presets.HILLS_MAX)
+    when: WhenName | None = None
+    carrying: CarryingName | None = None
+    assist: StrictBool = False
+    bike: BikeName | None = None
+    trails_off: StrictBool = False
+    fewer_turns: StrictBool = False
+    paved: StrictBool = False
+    wait_weight: float | None = Field(default=None, ge=1, le=10)
+    sharp_turn_weight: float | None = Field(default=None, ge=0, le=presets.MAX_SHARP_TURN_WEIGHT)
+    turn_cost_s: float | None = Field(default=None, ge=0, le=presets.MAX_TURN_COST_S)
+    system_weight_kg: StrictInt | None = None
+    target_distance_m: StrictInt | None = Field(default=None, gt=0)
+    cycling_speed_kmh: float | None = Field(
+        default=None, ge=presets.RIDER_SPEED_MIN_KMH, le=presets.RIDER_SPEED_MAX_KMH
+    )
+
+
+class RideFiguresOut(Schema):
+    mph: float = Field(description="The flat pace the ride is planned at.")
+    road: list[float] = Field(
+        description=(
+            "Calm miles a mile of road counts as, at LTS 1 to 4.5 by half steps, then Avoid."
+        )
+    )
+    junction: list[float] = Field(description="Calm miles a junction counts as, the same levels.")
+    avoid_entry: float = Field(description="Calm miles added each time the ride enters Avoid.")
+    entry_from: float = Field(description="The level that charge starts at: 5 (Avoid), or 4.")
+    junction_times: list[float] = Field(
+        description="How many times over a junction's cost counts, at LTS 3 and at LTS 4."
+    )
+    red_minutes: int = Field(description="The detour a very high stress junction is worth.")
+    climb_time: list[float] = Field(
+        description="Flat miles a half-mile climb's time counts as a mile, at 0 to 12%."
+    )
+    climb: list[float] = Field(description="The same with the steepness penalty.")
+    surface: list[float] = Field(
+        description="Paved miles a mile counts as: pavement, gravel, dirt, rough path."
+    )
+    loose_gravel: bool = Field(description="Packed gravel is priced as loose gravel.")
+    turn: list[int] = Field(
+        description="Seconds a turn counts as: a turn, the second of two, a sharp one, a U-turn."
+    )
+    wait_shown: list[int] = Field(
+        description="Seconds of wait: a stop sign, a city light, a suburban big-road light."
+    )
+    wait: list[int] = Field(description="What each of those counts as, seconds.")
+
+
+@api.post(
+    "/ride-figures",
+    response={200: RideFiguresOut, 400: ErrorOut, 429: ErrorOut, 500: ErrorOut},
+    summary="What each setting of a ride type costs, for the graphs that explain it",
+    description=(
+        "The prices a plan with these settings weighs a typical road, junction, climb, surface,"
+        " turn and wait at. No route is planned, and it takes no routing slot."
+    ),
+)
+@decorate_view(ratelimit.rate_limited(ratelimit.RIDE_FIGURES), json_body_only, errors_as_json)
+def ride_figures_for(request, body: RideFiguresIn):
+    share = presets.BIKESHARE_BIKES[body.bike] if body.bike else None
+    dials = routing.Dials(
+        stress=body.stress,
+        hills=body.hills,
+        when=body.when,
+        carrying=body.carrying,
+        assist=body.assist or bool(share and share.assist),
+        trails_off=body.trails_off,
+        fewer_turns=body.fewer_turns,
+        paved=body.paved,
+        wait_weight=body.wait_weight,
+        sharp_turn_weight=body.sharp_turn_weight,
+        turn_cost_s=body.turn_cost_s,
+        system_weight_kg=share.system_weight_kg if share else body.system_weight_kg,
+        target_distance_m=body.target_distance_m,
+        cycling_speed_kmh=presets.rider_speed(body.preset, body.cycling_speed_kmh),
+    )
+    return ride_figures.figures(body.preset, dials)
+
+
 class CalmerLaterOut(Schema):
     state: Literal["looking", "found", "none"] = Field(
         description=(
@@ -5990,7 +6108,7 @@ def route_neighbours(request, body: RouteIn):
         # Nor where the ride type already charges a turn that much (Group Ride, Road Bike).
         "fewer_turns": None
         if body.fewer_turns
-        or presets.costing(body.preset)["bicycle"].get("maneuver_penalty", 0)
+        or (presets.own_turn_s(body.preset) if body.turn_cost_s is None else body.turn_cost_s)
         >= presets.FEWER_TURNS_PENALTY_S
         else same,
         "paved": None if body.paved or body.preset == presets.ROAD_BIKE else same,
@@ -6044,6 +6162,8 @@ def route_neighbours(request, body: RouteIn):
                 "corridors": False,
                 "options": None,
                 **({kind: True} if kind in ("fewer_turns", "paved") else {}),
+                # In place of a lower "Turns" of the rider's.
+                **({"turn_cost_s": None} if kind == "fewer_turns" else {}),
                 **({"wait_weight": presets.MAX_WAIT_WEIGHT} if kind == "less_waiting" else {}),
             }
         )
@@ -6095,6 +6215,9 @@ class LoopShapesIn(Schema):
     mtb_level: StrictInt | None = Field(default=None, ge=0, le=4, description="As a plan's.")
     depart_at: datetime | None = Field(default=None, description="As a plan's.")
     fewer_turns: StrictBool = Field(default=False, description='"Fewer turns", as a plan\'s.')
+    turn_cost_s: float | None = Field(
+        default=None, ge=0, le=presets.MAX_TURN_COST_S, description='"Turns", as a plan\'s.'
+    )
     paved: StrictBool = Field(default=False, description='"All paved", as a plan\'s.')
     cycling_speed_kmh: float | None = Field(
         default=None,
@@ -6216,6 +6339,7 @@ def route_loop_shapes(request, body: LoopShapesIn):
         mtb_done=_no_mtb_trails(body),
         fewer_turns=body.fewer_turns,
         paved=body.paved,
+        turn_cost_s=body.turn_cost_s,
         avoid_gravel=body.preset == presets.ROAD_BIKE,
         closure_bypass=tuple(body.closure_bypass),
         closures_now=body.closures_now,
@@ -6318,7 +6442,7 @@ class NearbyStationOut(Schema):
     percent_full: int = Field(description="Bikes as a percentage of bikes and free docks.")
     distance_m: float = Field(description="Straight line from the point.")
     bikes: int = Field(description="Bikes available, e-bikes included.")
-    ebikes: int
+    ebikes: int | None = Field(description="Null where the feed does not tell them apart.")
     docks: int = Field(description="Free docks.")
     extra_m: float | None = Field(
         default=None,
@@ -6447,6 +6571,9 @@ class DockOut(Schema):
     classic: int | None = Field(description="Classic bikes; null when availability is unknown.")
     ebikes: int | None = Field(description="E-bikes; null when availability is unknown.")
     docks: int | None = Field(description="Empty docks; null when availability is unknown.")
+    bikes: int | None = Field(
+        description="Bikes of both kinds; known where a feed does not tell them apart."
+    )
     closed: bool = Field(description="Out of service, or silent for 30 minutes.")
     app_links: dict[str, str] = Field(
         description="https links into the operator's app, from its feed: android, ios, web."
@@ -6542,8 +6669,8 @@ def bikeshare_docks(request, params: Query[DocksIn], response: HttpResponse):
                 "unknown" if snapshot.status is None else ("stale" if snapshot.stale else "live")
             )
             as_of = snapshot.as_of
-        if (mine or bikes) and operator.credit not in credit:
-            credit.append(operator.credit)
+        if (mine or bikes) and snapshot.system.credit not in credit:
+            credit.append(snapshot.system.credit)
         docks += mine[: micromobility.MAX_DOCKS - len(docks)]
         free += bikes[: micromobility.MAX_FREE_BIKES - len(free)]
     return Status(
@@ -7208,7 +7335,7 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
         if stress is None:
             stress = presets.stress_start(leg_preset, body.carrying)
         candidate_costing = presets.costing(leg_preset, stress, leg_hills, assist=motor)
-    # The rider's own pace (Settings' Riding speed), so the trips are ranked as they are timed.
+    # The rider's own pace (Plan's Riding speed), so the trips are ranked as they are timed.
     own_speed = presets.rider_speed(body.preset, body.cycling_speed_kmh)
     if own_speed is None and body.novice_legs and motor and not share:
         # Novice has no motor of its own: its legs ride at the e-bike's pace all the same.
@@ -8560,6 +8687,7 @@ def _bike_dials(body: RouteIn) -> routing.Dials:
         paved=body.paved,
         wait_weight=body.wait_weight,
         sharp_turn_weight=body.sharp_turn_weight,
+        turn_cost_s=body.turn_cost_s,
         trails_off=body.trails_off,
         easy_mtb=body.easy_mtb,
         target_distance_m=body.target_distance_m,
@@ -8917,6 +9045,7 @@ def stop_order(request, body: RouteIn, response: HttpResponse):
         # "Fewer turns" and "All paved", as the plan prices them (`routing.ride_costing`).
         fewer_turns=body.fewer_turns,
         paved=body.paved,
+        turn_cost_s=body.turn_cost_s,
         trails_off=body.trails_off,
         easy_mtb=body.easy_mtb,
         # Mountain Bike with no trails (level 0): on the graph its plan takes (`_no_mtb_trails`).
@@ -9110,6 +9239,7 @@ def nearest_places(request, body: NearestIn, response: HttpResponse):
         # "Fewer turns" and "All paved", as the plan prices them (`routing.ride_costing`).
         fewer_turns=body.fewer_turns,
         paved=body.paved,
+        turn_cost_s=body.turn_cost_s,
         trails_off=body.trails_off,
         easy_mtb=body.easy_mtb,
         # Mountain Bike with no trails (level 0): on the graph its plan takes (`_no_mtb_trails`).
@@ -9220,6 +9350,9 @@ class ReachIn(Schema):
     avoid_gravel: StrictBool = Field(default=False, description="As a plan's.")
     trails_off: StrictBool = Field(default=False, description="Keep to roads, not trails.")
     fewer_turns: StrictBool = Field(default=False, description='"Fewer turns", as a plan\'s.')
+    turn_cost_s: float | None = Field(
+        default=None, ge=0, le=presets.MAX_TURN_COST_S, description='"Turns", as a plan\'s.'
+    )
     paved: StrictBool = Field(default=False, description='"All paved", as a plan\'s.')
     cycling_speed_kmh: float | None = Field(
         default=None,
@@ -9430,6 +9563,7 @@ def _reach_answer(request, body: ReachIn):
         avoid_gravel=body.avoid_gravel,
         fewer_turns=body.fewer_turns,
         paved=body.paved,
+        turn_cost_s=body.turn_cost_s,
         trails_off=body.trails_off,
     )
     started = getattr(request, "routing_started", None)
@@ -9748,7 +9882,38 @@ def geocode_reverse(request, params: Query[PlaceNameIn], response: HttpResponse)
 SEGMENT_INFO_MAX_AGE_S = 300
 
 
-class SegmentInfoIn(Schema):
+class CardIn(Schema):
+    """What the road and junction cards both take: the reader's language."""
+
+    lang: str = Field(
+        default="en",
+        max_length=16,
+        description="The language of the card's words: 'es', or English for any other.",
+    )
+
+    @field_validator("lang")
+    @classmethod
+    def _language(cls, value: str) -> str:
+        return _known_language(value)
+
+
+# On the card's texts, only in an answer asked for in Spanish.
+_CARD_LANG = Field(default=None, description="'en' on a value left in English in a Spanish card.")
+
+
+class CardOut(Schema):
+    """Leaves the `lang` marks out of an English answer, which stays as it was."""
+
+    @model_serializer(mode="wrap")
+    def _spanish_only(self, handler):
+        said = handler(self)
+        for key in ("lang", "detail_lang", "narrative_lang"):
+            if said.get(key, "") is None:
+                del said[key]
+        return said
+
+
+class SegmentInfoIn(CardIn):
     lat: Coordinate
     lon: Coordinate
     trail: bool = Field(
@@ -9765,9 +9930,10 @@ class SegmentInfoIn(Schema):
         return self
 
 
-class InfoRowOut(Schema):
+class InfoRowOut(CardOut):
     label: str
     value: str
+    lang: str | None = _CARD_LANG
     source: str | None = Field(default=None, description="Where the value came from, in words.")
 
 
@@ -9777,16 +9943,18 @@ class InfoSectionOut(Schema):
     rows: list[InfoRowOut]
 
 
-class InfoSummaryOut(Schema):
+class InfoSummaryOut(CardOut):
     id: str = Field(description="What the line is: stress, why, speed, lanes, traffic, ...")
     label: str
     value: str
+    lang: str | None = _CARD_LANG
 
 
-class RoadFactOut(Schema):
+class RoadFactOut(CardOut):
     id: str = Field(description="What the fact is: speed, traffic, lanes, facility, shoulder, ...")
     label: str
     value: str
+    lang: str | None = _CARD_LANG
     kind: Literal["record", "estimated"] = Field(
         description="A record (posted, counted, mapped, surveyed) or the classifier's estimate."
     )
@@ -9795,6 +9963,7 @@ class RoadFactOut(Schema):
     detail: str | None = Field(
         default=None, description="The full source and how the level uses it, behind (i)."
     )
+    detail_lang: str | None = _CARD_LANG
     input: bool = Field(description="Whether the stress level reads it (pavement does not).")
 
 
@@ -9814,7 +9983,7 @@ class MoreLinkOut(Schema):
     )
 
 
-class SegmentInfoOut(Schema):
+class SegmentInfoOut(CardOut):
     found: bool = Field(description="Whether a road or path is within reach of the spot.")
     title: str = Field(
         description="The way's name, 'Unnamed Trail', 'Unnamed Path' or 'Unnamed Road', or"
@@ -9897,6 +10066,11 @@ class SegmentInfoOut(Schema):
     narrative: str | None = Field(
         default=None, description="Why the road has its level, in one or two plain sentences."
     )
+    lang: str | None = Field(default=None, description="'es' on a card worded in Spanish.")
+    narrative_lang: str | None = Field(
+        default=None,
+        description="On a Spanish card, `narrative`'s own language: 'en' for a rater's note.",
+    )
     attribution: list[str]
 
 
@@ -9923,7 +10097,8 @@ SEGMENT_INFO_ATTRIBUTION = ("© OpenStreetMap contributors (ODbL)",)
     errors_as_json,
 )
 def road_info(request, params: Query[SegmentInfoIn], response: HttpResponse):
-    found = segment_info.segment_info(params.lat, params.lon, params.trail)
+    with lang.speaking(params.lang):
+        found = segment_info.segment_info(params.lat, params.lon, params.trail)
     response["Cache-Control"] = f"private, max-age={SEGMENT_INFO_MAX_AGE_S}"
     return Status(200, {**found, "attribution": list(SEGMENT_INFO_ATTRIBUTION)})
 
@@ -12473,7 +12648,7 @@ def my_shared_route_regenerate(request, route_id: str):
 # The closures a kept line runs along now (v0.7.0 plan, "GPX export as close to identical as
 # possible, closure warning first", with its correction: mainly when a kept route is opened or
 # ridden). Public, like planning; the line is only measured, never kept.
-class AreaClosuresIn(Schema):
+class AreaClosuresIn(CardIn):
     bbox: str = Field(
         max_length=120,
         description="The map's view: west,south,east,north in degrees, at most 0.4 by 0.3.",
@@ -12484,6 +12659,10 @@ class AreaClosuresIn(Schema):
             "Also potential closures: DDOT's permits and planned work (Plan's Potential"
             " closures switch); off by default."
         ),
+    )
+    soon: bool = Field(
+        default=False,
+        description="Also closures that start later today or tomorrow, each marked `soon`.",
     )
 
 
@@ -12508,7 +12687,9 @@ def closures_map(request, params: Query[AreaClosuresIn], response: HttpResponse)
         box = work_zones.parse_area(params.bbox)
     except ValueError as error:
         return Status(400, {"error": str(error)})
-    return Status(200, {"closures": work_zones.area_rows(box, permits=params.permits)})
+    with lang.speaking(params.lang):
+        rows = work_zones.area_rows(box, permits=params.permits, soon=params.soon)
+    return Status(200, {"closures": rows})
 
 
 class RatedJunctionsIn(Schema):
@@ -12572,7 +12753,7 @@ def junctions_rated(request, params: Query[RatedJunctionsIn], response: HttpResp
     return Status(200, junction_raters.in_box(box, every=params.every))
 
 
-class JunctionFactsIn(Schema):
+class JunctionFactsIn(CardIn):
     lon: Coordinate
     lat: Coordinate
 
@@ -12607,7 +12788,7 @@ class JunctionRoadOut(Schema):
     )
 
 
-class JunctionFactsOut(Schema):
+class JunctionFactsOut(CardOut):
     found: bool = Field(description="Whether a rated junction is within reach of the spot.")
     control: RoadFactOut | None = Field(
         default=None, description="The signal or sign mapped there, or 'None mapped' (estimated)."
@@ -12624,6 +12805,7 @@ class JunctionFactsOut(Schema):
     rated: str | None = Field(
         default=None, description="When the ratings were loaded: 'November 2026'."
     )
+    lang: str | None = Field(default=None, description="'es' on a card worded in Spanish.")
 
 
 # GET /api/junctions/facts?lon=&lat= (the owner, 2026-12-09: "The junction dots should have the
@@ -12647,7 +12829,9 @@ def junction_facts(request, params: Query[JunctionFactsIn], response: HttpRespon
     from . import junction_facts as facts
 
     response["Cache-Control"] = f"private, max-age={SEGMENT_INFO_MAX_AGE_S}"
-    return Status(200, facts.junction_facts(params.lon, params.lat))
+    with lang.speaking(params.lang):
+        found = facts.junction_facts(params.lon, params.lat)
+    return Status(200, found)
 
 
 class ClosuresStampOut(Schema):
@@ -12722,9 +12906,11 @@ def closures_check(request):
         problem = "now_only is true or false."
     if problem:
         return _error(400, problem)
-    return JsonResponse(
-        work_zones.closures_on(line, at=at, when=when, bypass=bypass, now_only=now_only)
-    )
+    # The dialog's own words in the rider's language (lib/closureCheck.ts sends it).
+    asked = extra.get("lang")
+    with lang.speaking(asked if isinstance(asked, str) else None):
+        found = work_zones.closures_on(line, at=at, when=when, bypass=bypass, now_only=now_only)
+    return JsonResponse(found)
 
 
 WEATHER_BODY_MAX_BYTES = 4096

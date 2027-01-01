@@ -1,7 +1,7 @@
 /**
  * Each bikeshare's own app, for its button at the dock (Stephen, 2026-12-27: "patch that in", and "Add in each time we
- * add a bikeshare"). The feeds' own links (GBFS `rental_uris`) are not used: Capital Bikeshare's is the one below at every
- * dock, Indego's lead only to a BCycle web page, and the others have none.
+ * add a bikeshare"). The feeds' own links (GBFS `rental_uris`) are not used: Lyft's (Capital Bikeshare,
+ * Citi Bike, Bluebikes) are the ones below at every dock, Indego's lead only to a BCycle web page, the others have none.
  *
  * Two companies each list an app for Richmond: this is the one its own site gives (Stephen looked, 2026-12-27).
  *
@@ -18,7 +18,7 @@ import { nativeBridge, type CapacitorBridge } from "./nativeShell.ts";
 export interface BikeshareApp {
   name: string;
   web: string;
-  /** Its Android package, also named in our Android app's manifest (<queries>). Not Capital Bikeshare's: its link opens the scanner. */
+  /** Its Android package, also named in our Android app's manifest (<queries>). Not Lyft's: their links open the scanner. */
   android?: string;
   ios?: string;
   /** `web` is the app's own link, better than its shop page in a browser on Android. */
@@ -48,6 +48,20 @@ export const BIKESHARE_APPS: Readonly<Record<string, BikeshareApp>> = {
   lancaster: MOVATIC,
   wyoways: MOVATIC,
   meadville: shops("Koloni", "com.kolonishare", 1265110043, "https://www.catabus.org/bike-share"),
+  // Run by Lyft, as Capital Bikeshare is: each feed's own link at every dock, the same scanner's.
+  citibike: { name: "Citi Bike", web: "https://bkn.lft.to/lastmile_qr_scan" },
+  bluebikes: { name: "Bluebikes", web: "https://bos.lft.to/lastmile_qr_scan" },
+  wolfride: shops("PBSC", "pbsc.bikes", 557237724, "https://www.stonybrook.edu/mobility-and-parking/transportation/sustainability/bike-share.html"),
+  mover: shops("Project MOVER", "com.dropmobility.projectmover", 6556875503, "https://www.projectmover.com/"),
+  newhaven: shops("Ride New Haven", "com.dropmobility.newhaven", 6504540818, "https://ridenewhaven.com/"),
+  // Its own site's address led nowhere on 2027-01-01.
+  valleybike: shops("ValleyBike", "com.dropmobility.pioneervalley", 6499554314, "https://play.google.com/store/apps/details?id=com.dropmobility.pioneervalley"),
+  cdphp: shops("CDPHP Cycle!", "com.dropmobility.cdphp", 1659089659, "https://www.cdphpcycle.org/"),
+  ithaca: shops("Ithaca Bikeshare", "com.dropmobility.ithaca", 1621136867, "https://ithacabikeshare.org/"),
+  minuteman: MOVATIC,
+  port: MOVATIC,
+  portland: MOVATIC,
+  reddy: shops("Social Bicycles", "com.socialbicycles.app", 641497286, "https://reddybikeshare.socialbicycles.com/"),
 };
 
 type Device = Pick<Navigator, "userAgent"> & Partial<Pick<Navigator, "platform" | "maxTouchPoints">>;

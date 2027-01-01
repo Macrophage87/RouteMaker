@@ -235,7 +235,7 @@ def stage_context(tmp_path, monkeypatch) -> RebuildContext:
     context.ways = found
     context.ways_by_id = {w.osm_id: w for w in found}
     context.reference = SimpleNamespace(
-        urban_way_ids={w.osm_id for w in found}, road_blocks=[], setting_by_way={}
+        urban_way_ids={w.osm_id for w in found}, road_blocks=[], setting_by_way={}, first_pass={}
     )
     monkeypatch.setattr(run_module.states, "state_polygons", lambda pbf: {})
     monkeypatch.setattr(

@@ -209,6 +209,8 @@ class TestRings:
         bicycle = calls(fake)[0]["costing_options"]["bicycle"]
         assert bicycle["avoid_bad_surfaces"] == presets.PAVED_SURFACE_AVOIDANCE
         assert bicycle["maneuver_penalty"] == presets.FEWER_TURNS_PENALTY_S
+        assert post(client, {**body, "turn_cost_s": 45}).status_code == 200
+        assert calls(fake)[-1]["costing_options"]["bicycle"]["maneuver_penalty"] == 45
 
     def test_bikeshare_with_assist_rides_the_share_e_bike(self, client, router) -> None:
         fake = router(FakeRouter({"isochrone": isochrone_answer}))

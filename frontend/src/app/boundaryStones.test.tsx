@@ -76,7 +76,7 @@ test("a tapped spot's list has the stone near it, for a screen reader and the ke
 });
 
 test("not asked for further out, or away from DC", async () => {
-  for (const stand of [signsMap(STONES_LAYER, STONES_MIN_ZOOM - 0.1, stone("SW9").at), signsMap(STONES_LAYER, 16, [-76.6, 39.3])]) {
+  for (const stand of [signsMap(STONES_LAYER, 15.9, stone("SW9").at), signsMap(STONES_LAYER, 16, [-76.6, 39.3])]) {
     await render(<BoundaryStones getMap={() => stand.map} riding={false} actionFor={actionFor} />);
     await act(async () => void (await new Promise((done) => setTimeout(done, 60))));
     assert.ok(!stand.order().includes(STONES_LAYER));

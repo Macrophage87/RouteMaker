@@ -18,7 +18,8 @@ a message naming `RM_BETA_HOST` when it is missing; on a server set up before v0
 | Docker | One compose project, `routemaker-beta`: containers postgis, api, worker, photon and four routers, plus the four trail routers (valhalla-offroad, valhalla-mtb, valhalla-paved, valhalla-paved-weekend) once their tiles are on the host; one network | `scripts/beta/beta-compose.sh down` |
 | `/data/routemaker-src` | The checkout of the exact release sha | `rm -rf` it |
 | `/data/routemaker` | `DATA_ROOT`: tiles, database files, Photon index, base map, front end, backups | `rm -rf` it, only after the owner agrees |
-| `/data/routemaker-incoming` | The bundle as shipped from home (about 4 GB) | `rm -rf` it |
+| `/data/routemaker-incoming` | The bundle as shipped from home (about 4 GB; its graphs and the installed ones are the same files) | `rm -rf` it |
+| `/etc/systemd/system/system-rmrouters.slice` | Only once the owner runs `router-limit.sh install` ("One memory limit for the routers", below): the routers' shared memory limit | `scripts/beta/router-limit.sh undo` |
 | nginx | **One new file** (`routemaker-beta.conf`) and one htpasswd file beside `nginx.conf`. No existing file is edited. Once running, nginx also writes the beta's own two logs, `/var/log/nginx/rmbeta-access.log` and `/var/log/nginx/rmbeta-error.log` (rotated with the host's other nginx logs) | delete both files, `nginx -t`, reload; then `rm -f` the two logs and their rotated copies (`rmbeta-*.log*`) |
 | `/var/www/routemaker-acme` | Only if option A (certbot `--webroot`) is chosen | `rm -rf` it |
 | `~/routemaker-beta-state` | Mode 700: the before/after copies of `nginx -T` and the other sites' status codes | `rm -rf` it |
@@ -34,15 +35,16 @@ already exists (`/data` included: it holds other people's data).
 It does not touch the other sites, `nginx.conf`, the firewall, the system packages' configuration,
 or Docker's daemon settings. If a step seems to need any of those, **stop and ask the owner**.
 
-The memory budget is hard: every container has a cap (`compose.beta.yaml`): 11628 MiB = 11.36 GiB
+The memory budget is hard: every container has a cap (`compose.beta.yaml`): 11128 MiB = 10.87 GiB
 resident, of which 1280 MiB is room for the standard router's map file, which the kernel takes back when
-the host is short; without it 10604 MiB = 10.36 GiB at the startup peak, of about 11.3 GiB available to
+the host is short; without it 10104 MiB = 9.87 GiB at the startup peak, of about 11.3 GiB available to
 this stack (measured 2026-11-14; about 9234 MiB on 2026-12-30, so not every cap can fill at once). The ceiling is 11.4 GiB (the owner, 2026-12-30,
 for the standard router at 2560M); the history is in
 `compose.beta.yaml`. A spike restarts a
 RouteMaker container rather than starving another site. Every RouteMaker container also has
 `cpu_shares: 512` and `oom_score_adj: 500`: under CPU contention the other sites win, and a
-host-wide out-of-memory kill picks a RouteMaker process first.
+host-wide out-of-memory kill picks a RouteMaker process first. The routers can instead share one limit,
+with larger caps inside it, once the owner has set it up ("One memory limit for the routers", below).
 
 ### Rules while running this
 
@@ -108,7 +110,7 @@ What to expect on this server (the owner's check, 2026-10-04); a check below tha
 - Docker's root may be on the root disk rather than on `/data` (that is why binds never create
   their source: "Reboot and a late `/data`"), so its free space is checked on its own;
 - available memory, plus what this project's own running containers already hold, is at least
-  the 11004 MiB threshold below (the 10604 MiB startup peak plus the checker's 0.39 GiB margin); the
+  the 10504 MiB threshold below (the 10104 MiB startup peak plus the checker's 0.39 GiB margin); the
   containers' share counts because a redeploy replaces them rather than adding to them;
 - an x86_64 machine (the api image is built at home, on x86_64);
 - `beta.example.org` resolves to this server's own public address (checked live below; the
@@ -116,7 +118,7 @@ What to expect on this server (the owner's check, 2026-10-04); a check below tha
 
 ```sh
 . "$HOME/routemaker-beta-state/vars.sh"
-free -m; ids=$("$RM_SRC/scripts/beta/beta-compose.sh" ps -q); [ -z "$ids" ] || docker stats --no-stream --format '{{.Name}} {{.MemUsage}}' $ids   # "available" plus the usage of this project's containers listed must be at least 11004 MiB: the 10604 MiB startup peak plus the checker's 0.39 GiB margin (the caps total 11628 MiB, 1280 of it room for the standard router's map file). On 2026-12-30 it was 9234 MiB, less than that: running routers stay up, but a deploy leaves a stopped Road Bike router stopped
+free -m; ids=$("$RM_SRC/scripts/beta/beta-compose.sh" ps -q); [ -z "$ids" ] || docker stats --no-stream --format '{{.Name}} {{.MemUsage}}' $ids   # "available" plus the usage of this project's containers listed must be at least 10504 MiB: the 10104 MiB startup peak plus the checker's 0.39 GiB margin (the caps total 11128 MiB, 1280 of it room for the standard router's map file). On 2026-12-30 it was 9234 MiB, less than that: running routers stay up, but a deploy leaves a stopped Road Bike router stopped
 uname -m; docker info -f '{{.Architecture}}'   # both x86_64: the api image is built at home on x86_64; anything else is a stop
 df -h /data /                            # /data: at least 25 GB free (bundle 4 GB, installed copy 4 GB, backups)
 findmnt -no SOURCE,FSTYPE,OPTIONS /data  # a filesystem of its own; nofail in the options is expected (see "Reboot and a late /data")
@@ -264,9 +266,10 @@ database initialised with the old one. The required values and what is optional:
 | `WMATA_API_KEY`, `MAPILLARY_ACCESS_TOKEN` | no | v0.7.0 live data. The owner pastes them into `.env` himself (nobody else reads or types them); then `beta-compose.sh up -d api worker` (the worker fetches WMATA's timetables with the same key, from v0.48.0). Empty: timetable times only, no street photo. Allow outbound `api.wmata.com`, `graph.mapillary.com` and `*.fbcdn.net` from the api: the server fetches the photo's file from Mapillary's image host and serves the browser its own copy, so the CSP's `img-src` stays `'self'` and the browser never contacts Mapillary. Check: a Metro station's card says "live" and "Data: WMATA"; a road panel shows "Photo from <month year>" or "No street photo here." |
 | `SWIFTLY_API_KEY` | no | v0.46.0, MDOT MTA's and RTA Central Maryland's live arrivals on a stop's card (`core/live_arrivals.py`; Swiftly's terms: docs/SOURCES.md). The owner pastes it into `.env` himself; then `beta-compose.sh up -d api`. Empty: those cards say scheduled times. Allow outbound `api.goswift.ly` from the api. |
 | `MTA_BUS_API_KEY`; `NJTRANSIT_USERNAME`, `NJTRANSIT_PASSWORD` | no | New York's buses' and NJ TRANSIT's live arrivals on a stop's card (`core/live_arrivals.py`, `core/njt_token.py`; the accounts and terms are in docs/SOURCES.md). New York's does nothing until its area joins the map; NJ TRANSIT's is used from v0.54.0. The owner pastes them into `.env` himself, a password with a `$` in single quotes; then `beta-compose.sh up -d api`. Empty (or only one of NJ TRANSIT's two set): those cards say scheduled times. Allow outbound `gtfsrt.prod.obanyc.com`, `raildata.njtransit.com` and `pcsdata.njtransit.com` from the api. |
+| `BIKESHARE_FEEDS` | no | v0.56.0. The live feeds of bikeshares that give us a key, by id (`"cdphp=https://... ithaca=https://..."`), each whole with the key in it (docs/OPERATIONS.md, "Bikeshare feeds"). The owner pastes it into `.env` himself; then `beta-compose.sh up -d api`. Unset: its docks show without counts. Allow outbound each one's host from the api. |
 | `CENSUS_API_KEY` | no | v0.35.0, the connector's `who_lives_along` (Census figures along a line). A free key from <https://api.census.gov/data/key_signup.html>; the owner pastes it into `.env` himself, then `beta-compose.sh up -d api`. Allow outbound `api.census.gov` and `tigerweb.geo.census.gov` from the api. Empty: the tool answers that the server has no Census key. Check: ask the connector who lives along a street. |
 | `FEEDBACK_WEBHOOK_URL` | no | v0.26.0 riders' Send feedback (`core/feedback.py`), read by the api: a webhook of the bug-reports forum on Discord, which the owner pastes himself; then `beta-compose.sh up -d api`. Empty: no Send feedback entry. Allow outbound `discord.com` from the api. Nothing a rider sends is kept on the server. |
-| `CLOSURE_FEED_BOT_TOKEN`, `CLOSURE_FEED_CHANNEL` | no | v0.34.0 the closure agent's posts to Discord #closure-feed (`core/closure_feed.py`), read by the **worker**: the owner's bot's token (the one in `$RM_STATE/discord/bot-token`, a secret the owner copies into `.env` himself) and the channel's name (default `closure-feed`) or id; then `beta-compose.sh up -d worker`. The bot needs View Channel and Send Messages in that channel. Empty token: nothing is posted. Allow outbound `discord.com` from the worker. Each closure the agent enters posts "Closed" and each it ends posts "Reopened", one message a page a run; moving one on a day posts nothing. The worker also reads `DJANGO_CSRF_TRUSTED_ORIGINS` (already in `.env`) for the map link. |
+| `CLOSURE_FEED_BOT_TOKEN`, `CLOSURE_FEED_CHANNEL` | no | v0.34.0 the closure agent's posts to Discord #closure-feed (`core/closure_feed.py`), read by the **worker**: the owner's bot's token (the one in `$RM_STATE/discord/bot-token`, a secret the owner copies into `.env` himself) and the channel's name (default `closure-feed`) or id; then `beta-compose.sh up -d worker`. The bot needs View Channel, Send Messages and, from v0.56.0, Read Message History in that channel, and the Message Content intent: the agent also reads the notices the owner forwards there (`core/closure_discord.py`). Empty token: nothing is posted or read. Allow outbound `discord.com` from the worker. Each closure the agent enters posts "Closed" and each it ends posts "Reopened", one message a page a run; each it cannot place posts "Not on the map" once; moving one on a day posts nothing. The worker also reads `DJANGO_CSRF_TRUSTED_ORIGINS` (already in `.env`) for the map link. |
 | `RATING_CHANGES_CHANNEL` | no | v0.46.0 the re-rate agent's nightly post to Discord (`core/rating_feed.py`), by the **worker** with `CLOSURE_FEED_BOT_TOKEN`: the channel's name (default `rating-changes`) or id; then `beta-compose.sh up -d worker`. The bot needs View Channel, Send Messages, Create Public Threads and Send Messages in Threads there. |
 | `ANTHROPIC_IDENTITY_TOKEN_FILE`, `ANTHROPIC_FEDERATION_RULE_ID`, `ANTHROPIC_ORGANIZATION_ID` | no | Claude for the **worker**'s agents, under Workload Identity Federation (no API key; DEPLOYMENT.md): the hourly closure agent (v0.31.0) and, from v0.34.0, the nightly re-rate agent (`run_rerate_agent`, 07:41 UTC), which spends up to `MONTH_CAP_USD` ($60) a month on the same credentials. Check each night's run row or the run line (an `off: ...` line says why it did not run). Neither agent has a switch of its own: without these, both are off. On the beta the nightly facts check (06:05 UTC) fills its "Facts changed" queue; the junction check is off there (`JUNCTION_FACTS_CHECK_OFF=1`). Since v0.46.0 the re-rate agent applies the drafts its skeptic agrees with to the map, logged as stress edits; export them before each map update (OPERATIONS, "The re-rate agent on the worker"). |
 | `DC311_API_KEY` | no | v0.7.0 Ride mode's 311 sent from the server (`core/dc311.py`), read by the api. The owner pastes it himself, only once DC issues one; then `beta-compose.sh up -d api`. Empty (as on beta): the problem stays in the rider's 311 log. Before setting it, put the DC 311 lines back in the privacy policy (`core/privacy_policy.py`, removed 2026-10-29 while the send is off). Allow outbound `app.311.dc.gov` from the api. Sending is for signed-in riders (signed out, the problem stays in the 311 log): each send needs a 15-minute ticket for that account from `GET /api/report311`, each account sends at most 10 an hour, and at most 60 reports an hour leave the server in all. |
@@ -283,6 +286,7 @@ database initialised with the old one. The required values and what is optional:
 | `ANDROID_APP_ID` | no | The store app's id (the `ROUTEMAKER_APP_ID` secret's value), for Android App Links (`core.app_links`, `/.well-known/assetlinks.json`): with `ANDROID_CERT_SHA256`, a tapped link to the site opens the store app. Empty: no file, links open in the browser. Not in `env.beta.template`: add the line to `.env` by hand, then `beta-compose.sh up -d api`, then install the store app again (Android checks the file at install). |
 | `ANDROID_CERT_SHA256` | no | Play Console, Test and release > App integrity > App signing key certificate, "SHA-256 certificate fingerprint" (`AB:CD:...`, 32 pairs); a second one after a comma for a sideloaded store APK's upload key. A malformed value gives no file rather than one Android refuses. Not secret. |
 | `SUGGEST_SIGNED_OUT_MIN_AGREE` | no | `1` (the default): every signed-out LTS suggestion shows in the review list. Raise it (e.g. `2`) once volume grows, so a road's signed-out sends show only when that many agree; then `beta-compose.sh up -d api`. |
+| `BETA_PHOTON_HEAP`, `BETA_PHOTON_MEMORY` | no | v0.56.0. Photon's heap and its container's cap (`384m` and `800M` when unset, sized for the index served on 2027-01-01). Raise both together for a larger area's index ("Operating notes", "Photon's memory margin"). |
 | VDOT token | no | this release has no such variable; there is nothing to set |
 
 Never `source .env`; compose reads it. Never print it. Do not add `$` to a value (compose expands it).
@@ -291,7 +295,9 @@ Outbound hosts the app reaches at runtime (v0.7.0; all TCP 443; the full server 
 CD agent's and the host's own, is kept outside this repository, with the owner):
 
 - **api:** `gbfs.capitalbikeshare.com`, `gbfs.lyft.com` (bikeshare); `pittsburgh.publicbikesystem.net`
-  (POGOH, v0.45.0); `gbfs.bcycle.com` (Indego, v0.53.0); `api.wmata.com` (with
+  (POGOH, v0.45.0); `gbfs.bcycle.com` (Indego, v0.53.0);
+  with New York and New England on the map (v0.56.0), `gbfs.citibikenyc.com`, `gbfs.bluebikes.com`,
+  `stonybrook.publicbikesystem.net` and `reddybikeshare.socialbicycles.com`; `api.wmata.com` (with
   `WMATA_API_KEY`); `graph.mapillary.com` and `*.fbcdn.net` (with `MAPILLARY_ACCESS_TOKEN`: the
   server fetches the street photo's file and serves the browser its own copy); `app.311.dc.gov`
   (with `DC311_API_KEY`); the short map links a shared place is followed through
@@ -313,8 +319,7 @@ CD agent's and the host's own, is kept outside this repository, with the owner):
   `indigobus.availtec.com`, `live.camtranbus.com`, `realtimemcat.availtec.com`,
   `gtfsrt.cat.cadavl.com`, and `api.goswift.ly` (only with `SWIFTLY_API_KEY`);
   from v0.54.0, `raildata.njtransit.com` and `pcsdata.njtransit.com` (with `NJTRANSIT_USERNAME`
-  and `NJTRANSIT_PASSWORD`); once its area joins the map, `gtfsrt.prod.obanyc.com` (with
-  `MTA_BUS_API_KEY`);
+  and `NJTRANSIT_PASSWORD`);
   `api.wmata.com` (Metrobus, with `WMATA_API_KEY`) is already listed.
   from v0.53.0, `gtfsrt.gltc.cadavl.com`, `gtfsrt.krt.cadavl.com`, `myride.shoretransit.org`,
   `tact.rideralerts.com`, `vmgoapp.com`; and once `pennsylvania-south-jersey` is served,
@@ -323,8 +328,17 @@ CD agent's and the host's own, is kept outside this repository, with the owner):
   `emta.availtec.com`, `lats.rideralerts.com`, `part.rideralerts.com`,
   `realtime.lebanontransit.org`, `realtime.rabbittransit.org`, `rideata.rideralerts.com`,
   `svss.availtec.com`.
-  **Not needed yet** (allow each when its area is added): `www.panynj.gov`,
-  `api-endpoint.mta.info`.
+  From v0.56.0, once `northern-pennsylvania` or any later area is served (`gtfsrt.prod.obanyc.com` with `MTA_BUS_API_KEY`):
+  `api-endpoint.mta.info`, `best.rideralerts.com`, `broomecounty.connexionz.net`,
+  `bustime.srtabus.com`, `cdn.mbta.com`, `coltsivl.availtec.com`,
+  `cttprdtmgtfs.ctttrpcloud.com`, `data.peaktransit.com`, `gtfsrt.gatra.cadavl.com`,
+  `gtfsrt.gptd.cadavl.com`, `gtfsrt.lrta.cadavl.com`, `gtfsrt.prod.obanyc.com`,
+  `gtfsrt.wrta.cadavl.com`, `meva.syncromatics.com`, `my.ridervt.com`,
+  `mystop.norwalktransit.com`, `nycferry.connexionz.net`, `nywaterway.connexionz.net`,
+  `passio3.com`, `ponytracker.availtec.com`, `realtime.catabus.com`,
+  `realtimehpts.availtec.com`, `realtimelanta.availtec.com`, `realtimelctabus.availtec.com`,
+  `realtimetcatbus.availtec.com`, `sts.rideralerts.com`, `tawc.rideralerts.com`,
+  `tracksctbus.org`, `westchester.gmv.com`.
 - **worker** (`refresh_dc_closures`, every 15 minutes): `maps2.dcgis.dc.gov`, `mpdc.dc.gov`,
   `trainingtrack.hsema.dc.gov`, `developer.nps.gov` (with `NPS_API_KEY`), `geo.dcwater.com` and
   `gisportal.wsscwater.com` (v0.17.0, planned work for Plan's Potential closures),
@@ -360,7 +374,14 @@ CD agent's and the host's own, is kept outside this repository, with the owner):
   `www.lowerprovidence.org`, `www.montgomerycountypa.gov`, `www.phila.gov`,
   `www.phoenixville.org`, `www.pottstown.org`, `www.whitemarshtwp.org`, `www.willistown.pa.us`,
   `yorkcountypa.gov`, `www.yorkcity.org`, `www.indianaboro.com`, `www.londonderrypa.org`,
-  `rttcpa.org`.
+  `rttcpa.org`; and from v0.56.0 (`www.pa.gov` and `www.nps.gov` too, above), once
+  `northern-pennsylvania` is served, `www.lowermac.com`, `www.allentownpa.gov`; once `new-york-city`
+  is served, `hudsonriverpark.org`, `parks.westchestercountyny.gov`, `njpalisades.org`,
+  `www.franklintwpnj.org`; once `new-england` is served, `www.lexingtonma.gov`, `www.concordma.gov`,
+  `www.cityofmalden.org`, `northamptonma.gov`, `www.amherstma.gov`, `www.pittsfieldma.gov`,
+  `www.yarmouth.ma.us`, `www.barharbormaine.gov`, `www.simsbury-ct.gov`, `www.dot.ri.gov`; once
+  `upstate-new-york` is served, `www.canals.ny.gov`, `empiretrail.ny.gov`, `apps.essexcountyny.gov`,
+  `www.cattco.gov`, `www.chemungcountyny.gov`.
 - **worker** (`refresh_transit_schedule`, at night every third day; docs/OPERATIONS.md, "Transit
   schedule"): the agencies' timetables, `annapolis.maps.arcgis.com`, `api.wmata.com`,
   `apps.charlottesville.gov`, `atcgtfsdownload.itcurves.us`, `bcta.rideralerts.com`,
@@ -384,7 +405,22 @@ CD agent's and the host's own, is kept outside this repository, with the owner):
   `catabus.rideralerts.com`, `emta.availtec.com`, `lats.rideralerts.com`,
   `part.rideralerts.com`, `realtime.lebanontransit.org`, `realtime.rabbittransit.org`,
   `rideata.rideralerts.com`, `svss.availtec.com`, `www.modeshift.app`.
-  NJ TRANSIT's timetables have no host here: the owner saves them by hand (docs/OPERATIONS.md, "Files
+  From v0.56.0, once `northern-pennsylvania` or any later area is served:
+  `api.prod.coachusa.com`, `best.rideralerts.com`, `broomecounty.connexionz.net`,
+  `cdn.mbta.com`, `cnhrpc.org`, `coltsivl.availtec.com`, `content.amtrak.com`, `ctrides.com`,
+  `data.peaktransit.com`, `data.trilliumtransit.com`, `essexcountytransit.etch.app`,
+  `feed.actionfigure.ai`, `feeds.gtfsfoundry.com`, `gtfs.gatra.cadavl.com`,
+  `gtfs.gptd.cadavl.com`, `gtfs.lrta.cadavl.com`, `gtfs.remix.com`, `gtfs.wrta.cadavl.com`,
+  `hosted-gtfs-feeds.s3.amazonaws.com`, `metro.nfta.com`, `meva.syncromatics.com`,
+  `my.ridervt.com`, `mystop.norwalktransit.com`, `nycferry.connexionz.net`,
+  `nywaterway.connexionz.net`, `passio3.com`, `ponytracker.availtec.com`,
+  `rapid.nationalrtap.org`, `realtime.catabus.com`, `realtimehpts.availtec.com`,
+  `realtimelanta.availtec.com`, `realtimelctabus.availtec.com`, `ripta.com`,
+  `rrgtfsfeeds.s3.amazonaws.com`, `s3.amazonaws.com`, `scheduledata.rgrta.com`, `seastreak.com`,
+  `sts.rideralerts.com`, `tawc.rideralerts.com`, `tracksctbus.org`, `tricountytransit.org`,
+  `vc.mwrta.com`, `westbusservice.com`, `www.cdta.org`, `www.centro.org`, `www.cttransit.com`,
+  `www.nyc.gov`, `www.panynj.gov`, `www.pvta.com`, `www.swrpc.org`.
+  NJ TRANSIT's and NICE Bus's timetables have no host here: the owner saves them by hand (docs/OPERATIONS.md, "Files
   saved by hand"), and nothing on the server may fetch from its file host.
   `site.busride.org` is plain http (TCP 80). A host that is
   blocked or refuses the server costs nothing but freshness: its agency keeps the timetable held,
@@ -409,8 +445,9 @@ prints a problem, stop and report it. It checks: no caddy or rebuild; a memory c
 `memswap_limit` on every container; `cpu_shares` below 1024 and `oom_score_adj` at least 500 on
 every container; only the api publishing a port and only on `127.0.0.1`; the resident total under
 11.4 GiB (the owner's choice 2026-12-30; the four trail routers always counted) and the startup peak (less the standard router's map room, plus the largest one-shot) leaving 0.39 GiB of the 11.3 GiB available to this stack; at most
-six gunicorn workers with one left free beside the routing, geocoding and tile pools; Photon's heap
-plus capped direct buffers inside its cap; the weekly rebuild paused; every long-running service
+six gunicorn workers with one left free beside the routing, geocoding and tile pools; the routers all on
+their own caps, or all in the one slice and counted as its 5 GiB (`--render` checks both sets, `--env-file`
+the one this host uses); Photon's heap plus capped direct buffers inside its cap; the weekly rebuild paused; every long-running service
 restarting `unless-stopped` and Django debug off; and in `.env`, no `COMPOSE_PROFILES` or
 `COMPOSE_FILE`, no `RESTART_POLICY` other than empty or `unless-stopped`, and no `DJANGO_DEBUG`.
 
@@ -523,13 +560,19 @@ scripts/beta/receive-data.sh --bundle "$RM_INCOMING" --env-file .env verify     
 sudo scripts/beta/receive-data.sh --bundle "$RM_INCOMING" --env-file .env files  # installs, switches `current`, re-verifies
 ```
 
-`files` copies the four routing graphs under `tiles/<graph>/<build>/` and points `current` at the new
+`files` puts the routing graphs under `tiles/<graph>/<build>/` and points `current` at the new
 build (the old one is recorded as `previous` and kept), then elevation, base map, the Photon index, the
 transit schedule (`tiles/transit/transit-schedule.json`, read by the transit ride types; docs/OPERATIONS.md,
 "Transit schedule") and the front end. It installs only the files `SHA256SUMS` lists and only the builds `MANIFEST.txt`
 names, so anything an earlier bundle left in `$RM_INCOMING` is skipped (and reported). If photon is
 running and the bundle carries its index, `files` stops photon first and starts it again after.
-It verifies every installed file's sha256 again. It refuses if `/data` lacks room.
+It verifies every installed file's sha256 again. It refuses if `/data` lacks room for what it copies.
+
+**The graphs are not copied.** With `$RM_INCOMING` and `$RM_DATA` on one disk, each graph file gets a second
+name under `tiles/` (a hard link), so an installed graph and the bundle's are one file and take its room once.
+Deleting the bundle, or downloading another over it, leaves the served graph, and frees only what is not
+installed. Never edit a graph file in place under either name: it changes both, and so does a `chown` or `chmod`.
+Everything else is copied, and on two disks the graphs are too.
 
 Then the database, which needs postgis running first:
 
@@ -639,9 +682,9 @@ docker stats --no-stream --format 'table {{.Name}}\t{{.MemUsage}}' | grep routem
 free -m
 ```
 
-Every container should sit well under its cap (api about 0.5 GiB at six workers, photon about
-1 GiB, each router under 0.7 GiB, the standard and weekend routers under 1 GiB). Then measure the two-plans-at-once case once (OWNER-DECISIONS
-367.2), and report the api's and photon's peaks against their 2048M and 1300M caps:
+Every container should sit well under its cap (api about 0.5 GiB at six workers, photon under
+0.8 GiB, each router under 0.7 GiB, the standard and weekend routers under 1 GiB). Then measure the two-plans-at-once case once (OWNER-DECISIONS
+367.2), and report the api's and photon's peaks against their 2048M and 800M caps:
 
 ```sh
 . "$HOME/routemaker-beta-state/vars.sh"
@@ -978,6 +1021,7 @@ same step (the hashed assets it names are never deleted, so `index.html` alone b
 ```sh
 . "$HOME/routemaker-beta-state/vars.sh"
 cd "$RM_SRC"
+scripts/beta/router-limit.sh undo                 # only when going back before v0.56.0, which does not know the routers' shared limit ("nothing to undo" without one; asks for sudo)
 scripts/beta/beta-compose.sh stop api worker
 scripts/beta/beta-compose.sh rm -f -s memcached   # only when going back before v0.13.0, whose compose files first have it
 git checkout --detach <previous sha>
@@ -1096,7 +1140,8 @@ its own mark `.routemaker-incoming`).
    **stage it now, while the beta serves** (the owner, 2026-11-02: no downtime for a map swap). This restores the
    bundle's `live` schema beside the served one as `live_next` (through a scratch database that is dropped
    afterwards), checks its row counts, and renames nothing; it needs no sudo, and room on `$RM_DATA` for about
-   two more copies of the live tables (it says if there is not). It is the slow part, a few minutes per GB:
+   two more copies of the live tables, then for the new ratings beside the old (it says if there is not). It is the
+   slow part, a few minutes per GB:
 
    ```sh
    . "$HOME/routemaker-beta-state/vars.sh"
@@ -1107,15 +1152,20 @@ its own mark `.routemaker-incoming`).
    Then `sudo scripts/beta/receive-data.sh --bundle "$RM_INCOMING" --env-file .env files`.
    `files` adds the new build beside the old and swaps `current` (the old stays as `previous`, which is rollback A).
    If the bundle carries the Photon index, `files` stops photon, replaces the index and starts it again.
+   An index for a larger area may need more memory than photon now has ("Operating notes", "Photon's memory margin").
 3. If the bundle has a db part, use the **update path**, never `--replace-db`, straight after `files`. The api and
    worker keep running: it reuses `live_next` (or stages it first, if step 2's staging was skipped), takes a
    `pre-update` safety dump, then in **one short transaction** renames `live` to `live_old` and `live_next` to
    `live` (the rename the home rebuild's swap makes) and replaces the `override` data (and empties the beta's
-   stress-tile cache, which the new `live` table makes stale). Requests queue for the second or two the rename
-   holds its locks; a reader that holds a table longer costs the rename an attempt (five, each waiting 3 s for a busy
+   stress-tile cache, which the new `live` table makes stale). **Requests for the
+   map's tables queue until the new ratings are loaded**, since that is in the same transaction: perhaps 45 s for the
+   full map's 5 GB (scaled from 239 MB in 2.2 s on another machine), and longer if the beta's disk is slower; never
+   timed on the beta. It was so before the ratings were packed too. A reader that holds a table longer costs the rename an attempt (five, each waiting 3 s for a busy
    table, 2 to 8 s apart: requests queue for about 15 s in all, spread over 35 s, and longer only where several
    tables are held at once), and if all five fail nothing has changed and `live_next` is kept for
-   another try. Do not run it while the nightly backup runs (07:00 UTC, 2 AM ET in winter, 3 AM in summer, for a few
+   another try. The ratings' SQL is kept packed beside the bundle (`$RM_INCOMING/.swap.sql.gz`, removed at the end),
+   so each attempt reads it again and nothing large goes to `/tmp`, which is memory on the beta; if it cannot be read to its end,
+   the whole swap rolls back. Do not run it while the nightly backup runs (07:00 UTC, 2 AM ET in winter, 3 AM in summer, for a few
    minutes): its `pg_dump` holds the tables for minutes and every attempt fails. It leaves
    the beta's own accounts, sessions and audit log alone (`--replace-db` would delete them; it refuses while any
    exist). **It resets `override` to home's**: an override added or edited on the beta is lost (it is in the
@@ -1706,7 +1756,7 @@ and `$RM_DATA/tiles/mtb/current` exist):
 . "$HOME/routemaker-beta-state/vars.sh"
 cd "$RM_SRC"
 scripts/beta/auto-release.sh install                                  # the agent that knows the trail routers
-"${RM_PY:-python3}" scripts/check_beta_compose.py --env-file .env      # "beta compose: ok", 11.36 GiB resident
+"${RM_PY:-python3}" scripts/check_beta_compose.py --env-file .env      # "beta compose: ok", 10.87 GiB resident
 scripts/beta/beta-compose.sh up -d valhalla-offroad valhalla-mtb valhalla-paved valhalla-paved-weekend
 ```
 
@@ -1745,6 +1795,9 @@ a deploy pass holds the agent's lock. The restart steps above still work as writ
 is simply already current. `check_operations` stays the backstop: a router still on an older build an hour after
 the swap is reported, and the alerts post it.
 
+With `BETA_SHARED_GRAPHS=1` in `.env` (off unless the owner sets it), the routers read one shared store in place of
+a file each, when the served build has been packed: docs/OPERATIONS.md, "One shared store for the routing graphs".
+
 Install (once, as the beta's login user; no sudo):
 
 ```sh
@@ -1757,6 +1810,42 @@ cd "$RM_SRC"
 Day to day: `journalctl --user -u routemaker-beta-routers --since today` shows each restart. A failed restart
 fails the unit (`systemctl --user status routemaker-beta-routers`) and is tried again on the next pass.
 `restart-routers.sh uninstall` stops it. A release that changes the script needs `install` run again.
+
+### One memory limit for the routers
+
+**One step, run by the owner, once, with sudo** (v0.56.0). Until it is run nothing is different: each router keeps
+its own cap (320 MiB to 2560 MiB). At those a long ride does not fit: in a test container on today's Road Bike
+graph, an 83-mile plan at 320 MiB and a 97-mile plan at 600 and 640 MiB were killed (measured 2027-01-01). Riders may
+only see it as a plan made on another graph, or a wait.
+
+```sh
+. "$HOME/routemaker-beta-state/vars.sh"
+cd "$RM_SRC"
+scripts/beta/router-limit.sh install     # asks for the sudo password once; ends "router-limit.sh install: PASSED"
+```
+
+It holds the eight routers together to 5 GiB and no swap, and only then gives each a larger cap inside that: 1 GiB with
+one worker, 2 GiB with two, 3 GiB for the standard router (`compose.beta.routers.yaml`; the coordinator's picks,
+2027-01-01). The budget goes down, not up: 9824 MiB = 9.59 GiB resident, the routers counted as 5120.
+
+- **What it does:** 12 numbered tests. The first eight change nothing: the host and Docker can do this, the budget
+  and the smoke tests pass now, there is room for the routers to fill 5 GiB with 400 MiB left, no deploy is running,
+  sudo. A host without cgroup v2 and Docker's systemd driver is refused at test 2. Then it adds `/etc/systemd/system/system-rmrouters.slice`, sees the kernel hold the limit, and makes the
+  routers again inside it: each ride type is away for a few seconds, and the first plans after it may be slow. If a
+  later test fails, or you press Ctrl-C, it puts everything back, starts every router that ran before, and says so. The log is `$RM_STATE/router-limit.log`.
+- **Is it on?** `scripts/beta/router-limit.sh check` (no sudo). `beta-compose.sh` asks the same each time and uses the
+  larger caps only on a yes, so a limit that is removed or changed means the smaller caps at the next `up`.
+- **Undo:** `scripts/beta/router-limit.sh undo`. The routers get their smaller caps first and the limit goes last.
+  Never remove the slice's file by hand: the larger caps would lose their limit. `undo`
+  puts that right too.
+- **Reboot:** nothing to do.
+- **A rollback to a release before v0.56.0:** the agent's own (`auto-release.sh rollback`) makes the running routers
+  again on their own caps, outside the slice, which stays, empty; the next deploy of v0.56.0 or later uses it again. By
+  hand, run `undo` first (rollback C).
+- **When the eight reach 5 GiB** the kernel first takes back map pages, which slows the routers, then stops the
+  largest, which starts again; the host's other sites are not touched. The alerts say so ("Alerts", below).
+- **CPU:** the slice's weight is 40 against 100 for the host's other services (two routers' worth of 20; our
+  default, unmeasured), so all the routers together yield to each of them.
 
 ## Alerts
 
@@ -1795,6 +1884,10 @@ What is posted, each as one short message starting "RouteMaker beta:":
   - **memory kills inside a container** (a gunicorn worker, `pg_dump`), from the cgroup's
     `oom_kill` count: the worker's or postgis's at once; the api's, with gunicorn's `SIGKILL`
     and `WORKER TIMEOUT` lines, at 3 in an hour.
+  - **the routers' shared memory limit** ("One memory limit for the routers"), where it is set up: the eight
+    together ran out of their 5 GiB since the last check (untagged; the router that was stopped is in the
+    restarts post, as one stopped at its own cap is); or routers run with the larger caps while the limit is not in
+    force, seen twice in a row: run `router-limit.sh undo`.
   - **no nightly backup** by 07:45 UTC, at once. A killed backup reruns once by itself before
     09:00 UTC; after that, `manage.py unwedge_job <id>`.
   - **the host short of memory or disk**: under 300 MiB available, or under 2048 MiB free on `/`,
@@ -1901,7 +1994,7 @@ mkdir -p "$RM_STATE/discord"; printf '%s\n' 'CHANNEL_ID' >"$RM_STATE/discord/cha
 `docs/releases/maps/<build>.md`, the agent publishes the map's data release on GitHub
 (`data-<build day>`, by `scripts/beta/data-release.sh` in the 256M migrate container, log
 `$RM_STATE/data-release/log`; Arlington is left out of its comparison,
-and PennDOT's, DelDOT's and WVDOH's speeds, lanes and counts are blank and linked; the rating models go with it as `routemaker-rating-models-<day>.zip`), then the bot posts the
+and the speeds, lanes and counts of agencies with no open license are blank and linked in `sources.csv`; the rating models go with it as `routemaker-rating-models-<day>.zip`), then the bot posts the
 notes to the changelog ending with a link to it. The release links back to the notes file. With
 no token, the post has no link; once a token is stored, the live map's data still goes out, with
 no second post. A missing token, missing notes or a failure is reported once a day; a failed data
@@ -1923,6 +2016,28 @@ agent cannot make it; without it every data release fails, as on 2026-12-27):
 ```sh
 . "$HOME/routemaker-beta-state/vars.sh"
 rm_absent "$RM_DATA/exports" && sudo install -d -m 755 -o "$(id -un)" -g "$(id -gn)" "$RM_DATA/exports"
+```
+
+**A DOI for each data release (the owner, 2026-12-31).** Once a data release is on GitHub, the agent
+copies its files to Zenodo (`scripts/beta/zenodo_release.py`, log `$RM_STATE/zenodo/log`), publishes
+them there under ODbL, and adds the DOI to the GitHub release. Each release is a new version of one
+Zenodo record, so a map older than the newest one there is never sent. The map of 2026-12-27 and older
+ones are left alone. A missing token or a failure is reported once a day while a release waits for its DOI; a failure is tried again a
+day later. A published DOI cannot be taken back; its title, description and authors can be edited on
+Zenodo. Zenodo takes 100 files and 50 GB a release. A release that can never succeed
+holds back the later ones: add its build id as a line to `$RM_STATE/zenodo/skip`. By hand (`--draft` stops
+before publishing and prints the draft's address):
+`RM_STATE="$RM_STATE" "${RM_PY:-python3}" "$RM_SRC/scripts/beta/zenodo_release.py" publish BUILD RELEASE_URL --draft`.
+
+The Zenodo token, once: on <https://zenodo.org/account/settings/applications/tokens/new/>, tick
+`deposit:write` and `deposit:actions` and nothing else. On the server, paste it where the prompt
+waits (it is not echoed); the last line says PASSED or FAILED. It cannot see whether
+`deposit:actions` was ticked; without it the upload works and publishing fails:
+
+```sh
+. "$HOME/routemaker-beta-state/vars.sh"
+cd "$RM_SRC"
+( umask 077; RM_STATE="$RM_STATE" bash -c 'export RM_STATE; mkdir -p "$RM_STATE/zenodo" && read -rs -p "Paste the token, then press Enter: " t && echo && [ -n "$t" ] && cd "$RM_STATE/zenodo" && printf "%s\n" "$t" >token.new && mv token.new token && "$1" "$2" check || echo " FAILED: see above"' _ "${RM_PY:-python3}" "$RM_SRC/scripts/beta/zenodo_release.py" )
 ```
 
 Without `changelog-channel` the agent falls back to the old release webhook
@@ -2023,8 +2138,20 @@ secret like the webhooks: never in chat, the repo or a command line.
   shipping and its lists").
 - **Link previews are inert here** while the basic auth covers `/s/`: a chat app's fetcher is refused, so a shared link
   shows as a bare link. Opening it in a browser (signed in to the beta) works.
-- **Photon's memory margin (review r1, N8):** heap 896M + direct buffers 192M + about 192M of other native memory is
-  1280M of the 1300M cap; the 192M is an estimate. On the first smoke run, report photon's anonymous memory
+- **Photon's memory margin:** heap 384M + direct buffers 192M + about 192M of other native memory is 768M of the 800M cap
+  (v0.56.0; 896M in 1300M before). The 192M is an estimate. Measured 2027-01-01 with the index served then (2.06 GB), not on
+  beta: 371 MB held, against 494 MB before; the same answers, byte for byte, to 368 searches; with 8 at once on one
+  processor, half took 20% longer (259 ms, not 215) and the slowest twentieth 60% (536 ms, not 333). **An index for a larger
+  area has not been tried at this heap.** When a map brings one, check photon after the swap: if its log shows
+  `OutOfMemoryError`, it restarts, or searches are slow, put the old size back in `.env`, both lines, then the gate and
+  `scripts/beta/beta-compose.sh up -d photon` (the gate refuses a heap its cap cannot hold):
+
+  ```text
+  BETA_PHOTON_HEAP=896m
+  BETA_PHOTON_MEMORY=1300M
+  ```
+
+  To look, read photon's anonymous memory
   (`docker exec <photon container> sh -c 'cat /sys/fs/cgroup/memory.current; grep -E "^(anon|file) " /sys/fs/cgroup/memory.stat'`;
   `anon` is what counts, `file` is the reclaimable index cache), and watch `logs photon` for
   `OutOfMemoryError: Direct buffer memory`, which may be thrown inside Java code without the JVM exiting.
@@ -2035,7 +2162,7 @@ secret like the webhooks: never in chat, the repo or a command line.
   `cpu_shares` to 256 (weight about 10) in `compose.beta.yaml`.
 - **Accounts:** the beta has its own, none from home (OWNER-DECISIONS 367.3). Data updates (`db --update-data`) never touch
   them; only `db --replace-db --delete-beta-accounts` or rollback B/C to a dump from before they existed removes them.
-- **Backups:** the worker writes a nightly dump to `$RM_DATA/backups` (seven kept, about 200 MB each, without the
+- **Backups:** the worker writes a nightly dump to `$RM_DATA/backups` (seven kept, or as few as three once OPERATIONS.md's "Fewer backups on the server" is switched on; about 200 MB each, without the
   `BACKUP_EXCLUDED_TABLES` in `config/procrastinate.py`: both session tables, client-address rows and caches). Dumps
   written before v0.7.0 still carry Django's session table, so the release flushes the beta's sessions once. The owner's PC pulls a copy of each every night, and restoring one on the beta has its own procedure (docs/OPERATIONS.md, "Off-box copies of beta backups" and "Restoring beta's database from a backup").
 - **Reboot:** containers restart with Docker (`unless-stopped`). `RESTART_POLICY` stays unset in `.env`, because

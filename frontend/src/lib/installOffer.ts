@@ -12,14 +12,15 @@
  * The event usually comes before React has drawn the page, so `watchInstall` is called from main.tsx
  * and holds it here; the page reads it with `subscribeInstall`.
  */
+import { tEs } from "./i18n.ts";
 
-export const INSTALL_LABEL = "Install RouteMaker";
-export const INSTALL_HEADING = "Install the app";
-export const INSTALL_WHY = ["Opens from your home screen, in its own window.", "Starts with no signal.", "Keeps the routes you keep for offline."];
-export const IOS_INSTALL = "Press Share, then Add to Home Screen.";
-export const INSTALLED_NOTE = "RouteMaker is installed on this device.";
-export const INSTALLED_SAID = "RouteMaker is installed. Open it from your home screen or app list.";
-export const DISMISSED_SAID = "Not installed. You can still install it from Settings.";
+export const INSTALL_LABEL = tEs("Install RouteMaker");
+export const INSTALL_HEADING = tEs("Install the app");
+export const INSTALL_WHY = [tEs("Opens from your home screen, in its own window."), tEs("Starts with no signal."), tEs("Keeps the routes you keep for offline.")];
+export const IOS_INSTALL = tEs("Press Share, then Add to Home Screen.");
+export const INSTALLED_NOTE = tEs("RouteMaker is installed on this device.");
+export const INSTALLED_SAID = tEs("RouteMaker is installed. Open it from your home screen or app list.");
+export const DISMISSED_SAID = tEs("Not installed. You can still install it from Settings.");
 
 export type Offer = "button" | "ios" | "installed" | "none";
 

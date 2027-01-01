@@ -131,9 +131,9 @@ test("Plan's riding speed, Leave at, the map bar's Save route, My routes and Sha
   ];
   assert.deepEqual(plan.filter((w) => ARABIC.test(w)), [], "no Arabic inside Plan");
   for (const english of ["Riding speed", "Save route", "Share"]) assert.ok(plan.some((w) => w.includes(english)), english);
-  // The Waits and Sharp turns (i) texts say the slider starts at the ride type's weight, with no list of ride types (A3).
-  const how = plan.filter((w) => w.includes("the ride type's own weight"));
-  assert.equal(how.length, 2, "Waits and Sharp turns each say where the slider starts");
+  // The Waits and Turns (i) texts say the slider starts at the ride type's own, with no list of ride types (A3).
+  const how = plan.filter((w) => /Starts at the ride type's own/.test(w));
+  assert.equal(how.length, 2, "Waits and Turns each say where the slider starts");
   assert.ok(!how.some((w) => /Road Bike|Tandem 2x/.test(w)), "no per-ride-type list");
   // The riding speed sits under Hills.
   const order = plan.join("\n");

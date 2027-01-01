@@ -599,6 +599,10 @@ def mark_strays(schema: str) -> dict[int, int]:
             (9, stress_tiles.TRAILS),
         ):
             where, _ = stress_tiles.zoomed_out_where(level, optional)
+            # The country roads that zoom draws join its bits up, and their own scraps are strays.
+            rural = stress_tiles.rural_roads(level, optional)
+            if rural and zoom >= level.rural_min_zoom:
+                where = f"{where} OR {rural}"
             cursor.execute(
                 _STRAYS.format(
                     schema=schema,

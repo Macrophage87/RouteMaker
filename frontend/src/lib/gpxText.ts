@@ -2,8 +2,8 @@
 import { climbKnown } from "./climbKnown.ts";
 import type { RouteProfile, RouteResponse } from "./api.ts";
 import { haversineM, type LonLat } from "./geo.ts";
-import { t } from "./i18n.ts";
-import { WHENS, carryingWords, fitSharpTurnWeight, fitTrailLevel, fitWaitWeight, hillsWords, offersAtvTrails, offersEasyMtb, offersPaved, offersStopsAndTurns, seeksClimbs, stressWords, whenInSentence } from "./dials.ts";
+import { t, tEs } from "./i18n.ts";
+import { WHENS, carryingWords, fitSharpTurnWeight, fitTrailLevel, fitTurnSeconds, fitWaitWeight, hillsWords, offersAtvTrails, offersEasyMtb, offersPaved, offersStopsAndTurns, seeksClimbs, stressWords, whenInSentence } from "./dials.ts";
 import type { ExportDials, GpxExport } from "./gpx.ts";
 import { JOIN_GAP_M, type ImportNote, type ImportedPlan } from "./gpxPlan.ts";
 import { isMtb } from "./mtbMode.ts";
@@ -29,7 +29,7 @@ export const milesText = formatDistance;
 export const feetText = formatClimb;
 
 export function exportName(route: Pick<RouteResponse, "preset" | "distance_m" | "dials">): string {
-  return `${presetSaid(rideIdOf(route.preset, route.dials))} route, ${milesText(route.distance_m)}`;
+  return tEs("{type} route, {distance}", { type: presetSaid(rideIdOf(route.preset, route.dials)), distance: milesText(route.distance_m) });
 }
 
 export function exportFileName(route: Pick<RouteResponse, "preset" | "distance_m">): string {
@@ -37,8 +37,10 @@ export function exportFileName(route: Pick<RouteResponse, "preset" | "distance_m
 }
 
 export function exportDescription(route: Pick<RouteResponse, "preset" | "distance_m" | "climb_m" | "descent_m"> & Partial<Pick<RouteResponse, "dials" | "profile" | "offline">>): string {
-  const climb = climbKnown(route) ? `, climb ${feetText(route.climb_m)}, descent ${feetText(route.descent_m)}` : "";
-  return `${presetSaid(rideIdOf(route.preset, route.dials))}. ${milesText(route.distance_m)}${climb}. Planned with RouteMaker.`;
+  const said = { type: presetSaid(rideIdOf(route.preset, route.dials)), distance: milesText(route.distance_m) };
+  return climbKnown(route)
+    ? tEs("{type}. {distance}, climb {climb}, descent {descent}. Planned with RouteMaker.", { ...said, climb: feetText(route.climb_m), descent: feetText(route.descent_m) })
+    : tEs("{type}. {distance}. Planned with RouteMaker.", said);
 }
 
 /** The ride type and the sliders the route was planned with, in words (rte/desc). */
@@ -116,6 +118,7 @@ export function elevationsAlong(
 export function exportOf(route: ExportedRoute, points: readonly LonLat[], loop = false, federal: readonly string[] = [], vias: readonly number[] = [], names: ReadonlyMap<number, string> = new Map(), details: ReadonlyMap<number, string> = new Map()): GpxExport {
   const waits = route.dials ? fitWaitWeight(route.preset as PresetId, route.dials.wait_weight) : undefined;
   const sharp = route.dials ? fitSharpTurnWeight(route.preset as PresetId, route.dials.sharp_turn_weight) : undefined;
+  const turns = route.dials ? fitTurnSeconds(route.preset as PresetId, route.dials.turn_cost_s) : undefined;
   const level = route.dials
     ? fitTrailLevel(route.preset as PresetId, { mtbLevel: route.dials.mtb_level ?? undefined, easyMtb: route.dials.easy_mtb, paved: route.dials.paved })
     : undefined;
@@ -138,6 +141,7 @@ export function exportOf(route: ExportedRoute, points: readonly LonLat[], loop =
         ...(route.dials.out_and_back === true ? { outAndBack: true } : {}),
         // Plan's Fewer turns and wait weight, as the link carries them (fewerturns=1, waits=N).
         ...(route.dials.fewer_turns === true && offersStopsAndTurns(route.preset as PresetId) ? { fewerTurns: true } : {}),
+        ...(turns !== undefined ? { turnSeconds: turns } : {}),
         ...(waits !== undefined ? { waitWeight: waits } : {}),
         ...(sharp !== undefined ? { sharpTurnWeight: sharp } : {}),
       }

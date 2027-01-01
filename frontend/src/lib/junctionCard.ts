@@ -13,8 +13,8 @@
  * - Escape closes the card.
  * - After a group's zoom, the focus goes to the first member's new marker.
  */
-import { movesList, ratedLines, textLines, type JunctionGroup, type JunctionItem } from "./intersectionMarkers.ts";
-import { t } from "./i18n.ts";
+import { movesList, ratedLines, streetViewLink, textLines, type JunctionGroup, type JunctionItem } from "./intersectionMarkers.ts";
+import { t, tEs } from "./i18n.ts";
 
 /** What opened the card: a marker on the map, or a row of the summary's list. */
 export type CardOpener = "marker" | "list";
@@ -49,11 +49,12 @@ export function escapeClosesCard(cardOpen: boolean, focusAt: "card" | "opener" |
 export function cardName(item: Pick<JunctionItem, "label" | "where"> & Partial<Pick<JunctionItem, "rated">>): string {
   const severity = item.label.split(":")[0];
   // A rated junction's title says what it is already: "Rated LTS 4 crossing, at 1.2 mi (2.0 km)".
-  return `${severity}${item.rated ? "" : " junction"}, ${item.where.charAt(0).toLowerCase()}${item.where.slice(1)}`;
+  const where = `${item.where.charAt(0).toLowerCase()}${item.where.slice(1)}`;
+  return item.rated ? `${severity}, ${where}` : tEs("{severity} junction, {where}", { severity, where });
 }
 
 /** The close button's name, for MapLibre's "Close popup". */
-export const CARD_CLOSE_LABEL = "Close junction card";
+export const CARD_CLOSE_LABEL = tEs("Close junction card");
 
 /** Which drawn group holds the junction at `index` (route order), or -1. */
 export function groupHolding(groups: readonly Pick<JunctionGroup, "members">[], index: number): number {
@@ -117,6 +118,6 @@ export function junctionCardBody(item: JunctionItem): HTMLDivElement {
     rest = [fold];
   }
   const moves = rated.length ? [movesList(mine.length ? mine : others)] : [];
-  body.append(title, ...reason, line(item.where, "junction-card-where"), ...moves, ...rest, line("Drag the route away to avoid it.", "hint"));
+  body.append(title, ...reason, line(item.where, "junction-card-where"), streetViewLink([item.lon, item.lat]), ...moves, ...rest, line(tEs("Drag the route away to avoid it."), "hint"));
   return body;
 }

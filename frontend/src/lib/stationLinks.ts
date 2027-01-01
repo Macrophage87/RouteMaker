@@ -18,6 +18,7 @@
  */
 import { haversineM, type LonLat } from "./geo.ts";
 import { visibleLines, type RailVisibility, type Station } from "./railStations.ts";
+import { tEs } from "./i18n.ts";
 
 export const WMATA_STATION_BASE = "https://www.wmata.com/ridertools/station/";
 export const MARC_PENN_TIMETABLE = "https://www.mta.maryland.gov/schedule/timetable/marc-penn";
@@ -52,13 +53,13 @@ export interface StationLink {
 }
 
 /** Said beside the links on a station's card: they leave the map, for another site. */
-export const STATION_LINK_NOTE = "Opens in a new tab.";
-export const WMATA_LINK_TEXT = "Station site";
-export const MARC_LINK_TEXT = "MARC timetable";
+export const STATION_LINK_NOTE = tEs("Opens in a new tab.");
+export const WMATA_LINK_TEXT = tEs("Station site");
+export const MARC_LINK_TEXT = tEs("MARC timetable");
 
 /** "Dupont Circle station", but "Union Station" as it is. */
 function stationWords(name: string): string {
-  return /\bstation$/i.test(name.trim()) ? name.trim() : `${name.trim()} station`;
+  return /\bstation$/i.test(name.trim()) ? name.trim() : tEs("{name} station", { name: name.trim() });
 }
 
 /** The pages a station's card offers: WMATA's for a Metro station, the Penn Line timetable for a MARC Penn one. */
@@ -68,12 +69,12 @@ export function stationLinks(station: Pick<Station, "name" | "metro" | "penn">, 
   if (slug) {
     links.push({
       text: WMATA_LINK_TEXT,
-      label: `${stationWords(station.name)} site, WMATA, opens in a new tab`,
+      label: tEs("{station} site, WMATA, opens in a new tab", { station: stationWords(station.name) }),
       href: `${WMATA_STATION_BASE}${slug}`,
     });
   }
   if (station.penn) {
-    links.push({ text: MARC_LINK_TEXT, label: "MARC timetable, Penn Line, MTA Maryland, opens in a new tab", href: MARC_PENN_TIMETABLE });
+    links.push({ text: MARC_LINK_TEXT, label: tEs("MARC timetable, Penn Line, MTA Maryland, opens in a new tab"), href: MARC_PENN_TIMETABLE });
   }
   return links;
 }

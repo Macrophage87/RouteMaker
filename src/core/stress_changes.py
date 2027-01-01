@@ -30,10 +30,12 @@ from pathlib import Path
 from django.conf import settings
 from django.db import connection
 
+from pipeline.chunks import STATE_FIPS
+
 COUNTIES_FILE = "counties.geojson"
 METRES_PER_MILE = 1609.344
-# Census state FIPS codes to postal codes, for the states the coverage reaches.
-STATE_FIPS = {"10": "DE", "11": "DC", "24": "MD", "42": "PA", "51": "VA", "54": "WV"}
+# Census state FIPS codes, as the county file writes them, to postal codes.
+STATES_BY_FIPS = {f"{fips:02d}": state for state, fips in STATE_FIPS.items()}
 NO_COUNTY = "(no county)"
 PAIR_TOLERANCE_M = 1.0
 # The pairing of a staging segment `s` with a live one `l`.
@@ -71,7 +73,7 @@ class Change:
 def county_name(properties: dict) -> str:
     """'Montgomery County, MD' from a TIGER feature's properties."""
     name = properties.get("NAMELSAD") or properties.get("NAME") or properties.get("name") or "?"
-    state = properties.get("STUSPS") or STATE_FIPS.get(str(properties.get("STATEFP", "")))
+    state = properties.get("STUSPS") or STATES_BY_FIPS.get(str(properties.get("STATEFP", "")))
     return f"{name}, {state}" if state else name
 
 

@@ -63,7 +63,7 @@ from django.utils import timezone
 
 from pipeline import overrides, rematch, tiles, variants
 from pipeline.schema import validate_schema_name
-from routemaker.stress import ADJUSTMENT_CATEGORIES, ADJUSTMENT_DISPLAYS
+from routemaker.stress import ADJUSTMENT_CATEGORIES, ADJUSTMENT_DISPLAYS, ESTIMATED_RULE
 
 from . import audit, road_names, segment_info, stress_tiles, tile_cache
 from .models import AuditLogEntry, LiveEditGeneration, Override, StressEdit
@@ -376,6 +376,9 @@ def new_state(row: dict, spec: Spec, adjustment_id: str, base: float | int | Non
             if column in row:
                 state[column] = None
         return state
+    if ESTIMATED_RULE in str(row.get(RULE_COLUMN) or ""):
+        # The trained model's level, which is not the formula's to be shown as "before".
+        base = base_tier = base_half = None
     state[TIER_COLUMN] = spec.tier
     if HALF_COLUMN in row:
         state[HALF_COLUMN] = spec.half

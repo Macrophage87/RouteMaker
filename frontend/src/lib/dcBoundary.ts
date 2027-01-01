@@ -19,7 +19,7 @@
  * Credit: © OpenStreetMap contributors (ODbL), docs/SOURCES.md.
  */
 import DC_DATA from "../massride-data/dc-boundary.json" with { type: "json" };
-import { t } from "./i18n.ts";
+import { t, tEs } from "./i18n.ts";
 import type { LonLat } from "./geo.ts";
 import type { RouteResponse } from "./api.ts";
 import { withDarkPaint } from "./darkPaint.ts";
@@ -45,7 +45,7 @@ export const MASS_DC_ONLY =
 export const DC_BOUNDARY_CREDIT = t("District of Columbia boundary: © OpenStreetMap contributors (ODbL).");
 
 /** The notice for a Mass Ride route that leaves the District (418a). */
-export const MASS_OUTSIDE_DC_NOTICE = "Part of this route is outside the area Mass Ride planning covers (DC only for now).";
+export const MASS_OUTSIDE_DC_NOTICE = tEs("Part of this route is outside the area Mass Ride planning covers (DC only for now).");
 
 function inRing(lon: number, lat: number, ring: Ring): boolean {
   let inside = false;

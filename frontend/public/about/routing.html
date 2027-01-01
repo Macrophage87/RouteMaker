@@ -327,12 +327,12 @@ each by its calm-mile cost, then excludes the busiest stretches and the worst cr
 (our default) <span class="cite">(<a href="#ref-39" aria-label="Source 39">39</a>)</span>. It runs on a trip in one piece up to 37 mi [60 km]; only Trailmaxxing at the top of
 the slider is searched leg by leg past 19 mi [30 km]. An ordinary plan has about 40 seconds, one over 93 mi [150 km]
 or searched leg by leg 50, and one that is both up to 90. A route already found gets up to 15 more to be rated, never past 90 in all
-(our defaults).</li>
+(our defaults). At any setting, it also looks for a better turn just past a very high stress junction.</li>
 <li><strong>Much faster route.</strong> On Everyday, where junctions cost 5 minutes or more, a route that saves at
 least 5 minutes and 10% is taken instead. Any added steepness, at your Hills price, comes off the time saved. It may add up
 to a quarter mile [400 m] of LTS 3, but no LTS 4, Avoid or red junctions, and no less LTS 1 (our defaults, unmeasured).
-Only with no stops, up to 19 mi [30 km] apart, Traffic at 80 or below, Hills at 6% or 8%, All paved and Fewer turns
- off, and Sharp turns not raised <span class="cite">(<a href="#ref-39" aria-label="Source 39">39</a>)</span>.</li>
+Only with no stops, up to 19 mi [30 km] apart, Traffic at 80 or below, Hills at 6% or 8%, All paved off,
+Waiting at lights and stops and Turns at junctions not raised, and not on a plan for ice <span class="cite">(<a href="#ref-39" aria-label="Source 39">39</a>)</span>.</li>
 <li><strong>Calmer route found.</strong> Where the search ran out of time, did not run on a trip that long, or the
 trip spans over 19 mi [30 km] (not a loop), the route shows at once and a later look carries on at the lowest
 priority, for up to 90 seconds, or 4 minutes on a long trip whose points are all typed or map-picked places (our
@@ -352,15 +352,17 @@ the middle; Go takes the one route found <span class="cite">(<a href="#ref-39" a
 <h2 id="route-time">How a route's time is worked out</h2>
 <p>A route's time is the ride type's speed on flat, smooth road <span class="cite">(<a href="#ref-2" aria-label="Source 2">2</a>)</span> (11.2 mph [18 km/h] on Everyday), slowed for
 climbs and rough surfaces, plus the waits at junctions <span class="cite">(<a href="#ref-1" aria-label="Source 1">1</a>)</span>. A whole ride usually averages slower. To use your own
-speed, set <strong>Riding speed</strong> (Ride settings, under Advanced).</p>
+speed, set <strong>Riding speed</strong> (under the ride type in Plan, or in Ride settings under Advanced).</p>
 <details class="more"><summary>More: How a route&#x27;s time is worked out</summary>
 <div class="more-body">
 
-<p><strong>Riding speed.</strong> From 6 to 30 mph [10 to 48 km/h]. Climbs still slow you and junction waits still
+<p><strong>Riding speed.</strong> From 6 to 30 mph [10 to 48 km/h]; until you move it, the ride type's own. It changes the
+route as well as its time. The faster you ride, the more a stop or a slow turn costs beside the riding itself, so a fast
+rider's route may stop less, sometimes on busier streets. Climbs still slow you and junction waits still
 count, so the route's time, its arrival time and the ride's times to go all follow it, and Own Bike + transit ranks
-and times its trips at it. Mass Ride and the share bikes keep their own pace. It is kept on this device, and with your
-account when you are signed in. It is never in a plan's link, so someone opening your link sees times at their own
-speed; a saved route or a Featured routes post keeps the times it was planned with.</p>
+and times its trips at it. Mass Ride and the share bikes keep their own pace. Each ride type keeps its own, on this device
+and in your account when signed in. A speed set before version 0.56 applies to each ride type until you change it there. It is never in a plan's link, so someone opening your link gets the route and times at
+their own speed; a saved route or a Featured routes post keeps the times it was planned with.</p>
 
 <p><strong>Grade.</strong> The engine multiplies the flat pace by a fixed factor for each stretch's
 grade <span class="cite">(<a href="#ref-2" aria-label="Source 2">2</a>)</span>: slower up, faster down. On Everyday:</p>
@@ -583,7 +585,11 @@ about 13 to 16.</p>
 more, up to the top of the range <span class="cite">(<a href="#ref-3" aria-label="Source 3">3</a>)</span>. A half step (LTS 2.5, 3.5) costs halfway between its two levels.</li>
 <li><strong>LTS 1 and 2</strong> cost 1 calm mile a mile, with a tiny tiebreak toward the calmer one on every ride
 type; Trailmaxxing and Calm lean further toward LTS 1.</li>
-<li><strong>Avoid.</strong> Each entry onto an Avoid road costs about 2.5 calm miles [4 km] on top of its miles.</li>
+<li><strong>Avoid</strong> costs at least as much a mile as LTS 4.5, plus about 2.5 calm miles [4 km] each time you
+enter one.</li>
+<li><strong>LTS 4.5</strong> costs about 5.7 calm miles a mile more than LTS 4 on most rides, with no entry charge
+(owner's choice). Below 100 on the slider, that extra adds at most a quarter to a route, or 1 mi [1.6 km] on a short
+one (our defaults, unmeasured).</li>
 <li><strong>The slider's two halves.</strong> From 0 to 80 the slider sets Valhalla's <code>use_roads</code> <span class="cite">(<a href="#ref-1" aria-label="Source 1">1</a>)</span>,
 from 1 at 0 down to 0.10 at 70 and 0 at 80. Past 80, RouteMaker's calm search accepts real extra distance for each
 mile of LTS 3 it avoids: 0.6 mi at 85, 1.8 at 90, 4.4 at 95 and 10 at 100 (our defaults, unmeasured).</li>
@@ -734,7 +740,7 @@ pavement <span class="cite">(<a href="#ref-4" aria-label="Source 4">4</a>)</span
 <caption>What a turn counts when routes are compared</caption>
 <thead><tr><th scope="col">Turn</th><th scope="col">Counts</th><th scope="col">Corner speed</th></tr></thead>
 <tbody>
-<tr><th scope="row">Plain turn (a change of street)</th><td>15 s; 30 s on Group Ride, Mass Ride, Road Bike, Tandem or with Fewer turns</td><td>11.5 mph [18.5 km/h]</td></tr>
+<tr><th scope="row">Plain turn (a change of street)</th><td>15 s; 30 s on Group Ride, Mass Ride, Road Bike, Tandem or with the Fewer turns option</td><td>11.5 mph [18.5 km/h]</td></tr>
 <tr><th scope="row">Slight bend</th><td>none</td><td>20 mph [32 km/h]</td></tr>
 <tr><th scope="row">Sharp turn</th><td>counts as 2 turns</td><td>8 mph [13 km/h]</td></tr>
 <tr><th scope="row">U-turn</th><td>counts as 3 turns</td><td>5.7 mph [9.2 km/h]</td></tr>
@@ -743,12 +749,12 @@ pavement <span class="cite">(<a href="#ref-4" aria-label="Source 4">4</a>)</span
 </table>
 </div>
 <p>The counts and corner speeds are our defaults, unmeasured; which ride types count 30 seconds, and that sharp turns
-count apart from waits, are the owner's choice. <strong>Fewer turns</strong> is a switch in the Ride settings, hidden
-on the four ride types that already count 30. Arriving faster than a turn's corner speed, you brake and speed up
+count apart from waits, are the owner's choice. Plan's <strong>Turns at junctions</strong> slider sets a
+plain turn from 0 to 60 seconds, and everything else a turn counts moves in step; at 0 turns cost nothing. Arriving faster than a turn's corner speed, you brake and speed up
 again: a sharp turn costs about 3 seconds at 20 mph [32 km/h] and almost nothing at 11 mph [18 km/h]. Those seconds,
 and the extra count for a sharp turn or U-turn, are multiplied by a sharp-turn weight: 3 on Road Bike, 2 on Tandem
-and Cargo, 1 elsewhere (our defaults) <span class="cite">(<a href="#ref-3" aria-label="Source 3">3</a>)</span>. Plan's <strong>Sharp turns</strong> slider sets it from 0 to 5;
-at 0 a sharp turn counts as a plain turn and braking costs nothing. A turn where you already stop or wait loses no
+and Cargo, 1 elsewhere (our defaults) <span class="cite">(<a href="#ref-3" aria-label="Source 3">3</a>)</span>. A bend with no junction, on a road or a trail, is not
+a turn. A turn where you already stop or wait loses no
 extra time, and a switchback on a climb counts as one plain turn. On the 38 test trips of RouteMaker's route
 scorecard <span class="cite">(<a href="#ref-48" aria-label="Source 48">48</a>)</span>, counting 30 seconds cut turns by 4% at the Everyday setting with no more LTS 4, and by
 7% at 25 on the slider for 1.7 mi more LTS 4 in all (measured). The turns shown on the route are a plain count.</p></li>
@@ -1322,8 +1328,8 @@ your pace, and how hills, waits and turns count. Direct prices a mile of LTS 4 a
 <tbody>
 <tr><th scope="row">Everyday</th><td>70</td><td>2.9 to 5.8</td><td>13 to 16</td><td>1×</td><td>15 s</td><td>1</td></tr>
 <tr><th scope="row">Direct</th><td>10</td><td>1.2 to 1.4</td><td>2.1 to 2.3</td><td>1×</td><td>15 s</td><td>1</td></tr>
-<tr><th scope="row">Group Ride</th><td>40</td><td>1.9 to 2.9</td><td>5.4 to 6.3</td><td>2×</td><td>30 s</td><td>1</td></tr>
-<tr><th scope="row">Road Bike</th><td>-</td><td>1.9 to 2.9</td><td>5.4 to 6.3</td><td>3×</td><td>30 s</td><td>3</td></tr>
+<tr><th scope="row">Group Ride</th><td>40</td><td>1.9 to 2.8</td><td>5.4 to 6.3</td><td>2×</td><td>30 s</td><td>1</td></tr>
+<tr><th scope="row">Road Bike</th><td>-</td><td>1.9 to 2.8</td><td>5.4 to 6.3</td><td>3×</td><td>30 s</td><td>3</td></tr>
 <tr><th scope="row">Tandem</th><td>-</td><td>3.2 to 6.8</td><td>15.6 to 19.4</td><td>2×</td><td>30 s</td><td>2</td></tr>
 <tr><th scope="row">Cargo (cargo)</th><td>-</td><td>2.9 to 5.8</td><td>13 to 16</td><td>2×</td><td>15 s</td><td>2</td></tr>
 <tr><th scope="row">Mass Ride</th><td>-</td><td>1</td><td>1</td><td>1×</td><td>30 s</td><td>1</td></tr>
@@ -1611,7 +1617,9 @@ through" that day), and ends it once the alert is gone;</li>
 that page again each hour, so a fix to the map shows within the hour; a closure already drawn stays while the map is
 unclear;</li>
 <li>reads MPD's traffic advisories hourly too: a street open to local traffic, or only posted no parking, is not
-closed; a road closed to motor vehicles is, unless the page lets bikes through.</li>
+closed; a road closed to motor vehicles is, unless the page lets bikes through;</li>
+<li>also reads the notices RouteMaker's owner forwards to our Discord, and the pages they link to. With no last day, a
+downed tree, ice or high water lasts through the next day; anything else, up to two weeks.</li>
 </ul></li>
 <li><strong>Reviewed closures</strong>, entered or confirmed by a RouteMaker reviewer, are routed
 around and credited to the site their source link names, or to the reviewer without one. Routes saved to your account get an alert in My routes when one affects them.</li>
@@ -1630,7 +1638,8 @@ are never routed round, as for a ride.</li>
 <li><strong>On the map</strong>, from zoom 12, the closures in force now show even with no route (a
 route's own closures show at any zoom): red where a way is closed, orange where a bike lane is blocked or a work zone can be ridden past. Signs
 within 32 px of each other on the screen (44 px with High contrast; our defaults) join into one with a count. Each
-leaves the map once past its end. A way closed only for winter has a snowflake sign and
+leaves the map once past its end. One that starts later today or tomorrow has a violet clock sign, with the day and
+any hour the source gives, and a dashed line; routes go round it only if your ride is then. A way closed only for winter has a snowflake sign and
 shows from zoom 14 (our default, unmeasured), or at any zoom if it changes your route. Routes still go round it.</li>
 <li><strong>DDOT TOPS permits</strong> <span class="cite">(<a href="#ref-28" aria-label="Source 28">28</a>)</span> are permission to occupy a street some time in the
 coming month. They never move a route, in Go, Plan or anywhere else, and they raise no warnings. Plan
@@ -2141,7 +2150,8 @@ cold alone.</p>
 
 <h3>Levels</h3>
 <p>A plan is for ice when the ride's weather says ice or snow is possible, likely or expected, or riders reported
-snow or ice on the route today or yesterday <span class="cite">(<a href="#ref-47" aria-label="Source 47">47</a>)</span>. Then steep descents (past 5%) and bridges of 33 ft [10 m]
+snow or ice on the route today or yesterday <span class="cite">(<a href="#ref-47" aria-label="Source 47">47</a>)</span>. In Plan, a route of about 10 mi [16 km] or more asks
+before it starts, and is not planned again for ice found later unless you ask on the card. Then steep descents (past 5%) and bridges of 33 ft [10 m]
 or more cost more, a descent more the steeper it is, up to four times as much at 11% and beyond.</p>
 <div class="table-wrap" tabindex="0" role="region" aria-label="Ice levels">
 <table>
@@ -2210,7 +2220,7 @@ after a quiet spell is priced without it. The 95%, two days and one day are our 
 <ol class="refs">
   <li id="ref-1">Valhalla contributors. <a href="https://github.com/valhalla/valhalla">Valhalla routing engine</a> (3.9.1). Also: <a href="https://valhalla.github.io/valhalla/">documentation</a>. <a href="https://valhalla.github.io/valhalla/api/turn-by-turn/api-reference/#bicycle-costing-options">Bicycle costing options</a>. MIT.</li>
   <li id="ref-2">Valhalla contributors. <a href="https://github.com/valhalla/valhalla/blob/3.9.1/src/sif/bicyclecost.cc">src/sif/bicyclecost.cc</a> (3.9.1). MIT.</li>
-  <li id="ref-3">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.1/src/core/presets.py">Ride type settings</a> (src/core/presets.py), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.1/docs/stress/stress-number.md">cost figures, docs/stress/stress-number.md</a> (v0.55.1).</li>
+  <li id="ref-3">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.56.0/src/core/presets.py">Ride type settings</a> (src/core/presets.py), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.56.0/docs/stress/stress-number.md">cost figures, docs/stress/stress-number.md</a> (v0.56.0).</li>
   <li id="ref-4">District Department of Transportation. <a href="https://rh.dcgis.dc.gov/dcgis/rest/services/DDOT/PavementConditionIndex/FeatureServer/5">Pavement Condition Index</a> (FY 2025, 2025). DC GIS map service.</li>
   <li id="ref-5">Oregon Department of Transportation. <a href="https://www.oregon.gov/odot/Planning/Documents/APMv2_Ch14.pdf">Analysis Procedures Manual, chapter 14</a> (version 2).</li>
   <li id="ref-6">Mekuria, Furth and Nixon. <a href="https://transweb.sjsu.edu/sites/default/files/1005-low-stress-bicycling-network-connectivity.pdf">Low-Stress Bicycling and Network Connectivity</a> (Report 11-19, 2012). Mineta Transportation Institute.</li>
@@ -2225,7 +2235,7 @@ after a quiet spell is priced without it. The 95%, two days and one day are our 
   <li id="ref-15">State of Delaware. <a href="https://delcode.delaware.gov/title21/c041/sc12/index.html">21 Del. C. 4196A, Bicycle approaching or entering intersection</a>. Delaware Code Online.</li>
   <li id="ref-16">Transportation Research Board. <a href="https://www.trb.org/Main/Blurbs/175169.aspx">Highway Capacity Manual, Exhibit 20-2</a> (6th edition, 2016).</li>
   <li id="ref-17">Martin, Milliken, Cobb, McCole and Coggan. <a href="https://doi.org/10.1123/jab.14.3.276">Validation of a mathematical model for road cycling power</a> (Journal of Applied Biomechanics 14, 1998).</li>
-  <li id="ref-18">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.1/src/routemaker/effort.py">Hill costs</a> (src/routemaker/effort.py), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.1/src/routemaker/climbs.py">climbs.py</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.1/src/routemaker/grade_stress.py">grade_stress.py</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.1/src/routemaker/hill_cost.py">hill_cost.py</a> (v0.55.1).</li>
+  <li id="ref-18">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.56.0/src/routemaker/effort.py">Hill costs</a> (src/routemaker/effort.py), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.56.0/src/routemaker/climbs.py">climbs.py</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.56.0/src/routemaker/grade_stress.py">grade_stress.py</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.56.0/src/routemaker/hill_cost.py">hill_cost.py</a> (v0.56.0).</li>
   <li id="ref-19">U.S. Geological Survey. <a href="https://www.usgs.gov/3d-elevation-program">3D Elevation Program (3DEP)</a>. U.S. public domain.</li>
   <li id="ref-20">Allen, Coggan and McGregor. <a href="https://books.google.com/books?vid=ISBN9781948006101">Training and Racing with a Power Meter</a> (3rd edition, ISBN 978-1-948006-10-1, 2019). VeloPress.</li>
   <li id="ref-21">American Council on Exercise. <a href="https://acefitness.org/certifiednewsarticle/888/ace-sponsored-research-validating-the-talk-test-as-a-measure-of-exercise-intensity">Validating the talk test as a measure of exercise intensity</a>.</li>
@@ -2246,21 +2256,21 @@ after a quiet spell is priced without it. The 95%, two days and one day are our 
   <li id="ref-36">National Weather Service. <a href="https://www.weather.gov/documentation/services-web-api">API Web Service</a>. U.S. public domain.</li>
   <li id="ref-37">Open-Meteo. <a href="https://open-meteo.com/en/docs">Forecast API</a>. CC BY 4.0.</li>
   <li id="ref-38">Fairfax County Park Authority. <a href="https://www.fairfaxcounty.gov/parks/park-alerts">Park Alerts</a>.</li>
-  <li id="ref-39">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.1/src/core/routing.py">Route planning and the calm search</a> (src/core/routing.py), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.1/src/core/refine.py">refine.py</a> (v0.55.1).</li>
-  <li id="ref-40">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.1/docs/stress/intersections.md">Junction costs</a> (docs/stress/intersections.md) (v0.55.1).</li>
+  <li id="ref-39">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.56.0/src/core/routing.py">Route planning and the calm search</a> (src/core/routing.py), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.56.0/src/core/refine.py">refine.py</a> (v0.56.0).</li>
+  <li id="ref-40">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.56.0/docs/stress/intersections.md">Junction costs</a> (docs/stress/intersections.md) (v0.56.0).</li>
   <li id="ref-41">U.S. National Park Service. <a href="https://www.law.cornell.edu/cfr/text/36/4.30">36 CFR 4.30, Bicycles</a>. Legal Information Institute, Cornell Law School. U.S. public domain.</li>
   <li id="ref-42">U.S. Congress. <a href="https://www.law.cornell.edu/uscode/text/16/1133">16 U.S.C. 1133, Use of wilderness areas (Wilderness Act)</a>. Legal Information Institute, Cornell Law School. U.S. public domain.</li>
   <li id="ref-43">NOAA Center for Operational Oceanographic Products and Services. <a href="https://api.tidesandcurrents.noaa.gov/api/prod/">CO-OPS Data Retrieval API (tide predictions)</a>. U.S. public domain.</li>
   <li id="ref-44">DC Department of Public Works. <a href="https://maps2.dcgis.dc.gov/dcgis/rest/services/DPW/SnowDashboardProduction/FeatureServer">Snow dashboard: storm events and plow route completion (SnowDashboardProduction)</a>. DC GIS map service. District Department of Transportation. <a href="https://maps2.dcgis.dc.gov/dcgis/rest/services/DDOT/SnowData/FeatureServer">Snow and ice condition assessments (SnowData)</a>. DC GIS map service.</li>
   <li id="ref-45">Florida Department of Transportation, District One. <a href="https://www.swflroads.com/roadwatch/County/Sarasota">RoadWatch: lane and road closures by county</a>. SWFLRoads.</li>
-  <li id="ref-46">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.1/src/core/closure_agent.py">Closure agent and its pages</a> (src/core/closure_agent.py) (v0.55.1).</li>
-  <li id="ref-47">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.1/src/routemaker/ice_spots.py">Ice and snow prices</a> (src/routemaker/ice_spots.py), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.1/src/routemaker/plowed.py">plowed.py</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.1/frontend/src/lib/winterRoute.ts">winterRoute.ts</a> (v0.55.1).</li>
-  <li id="ref-48">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.55.1/docs/SCORECARD.md">Route scorecard: 38 test trips</a> (docs/SCORECARD.md) (v0.55.1).</li>
+  <li id="ref-46">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.56.0/src/core/closure_agent.py">Closure agent and its pages</a> (src/core/closure_agent.py) (v0.56.0).</li>
+  <li id="ref-47">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.56.0/src/routemaker/ice_spots.py">Ice and snow prices</a> (src/routemaker/ice_spots.py), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.56.0/src/routemaker/plowed.py">plowed.py</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.56.0/frontend/src/lib/winterRoute.ts">winterRoute.ts</a> (v0.56.0).</li>
+  <li id="ref-48">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.56.0/docs/SCORECARD.md">Route scorecard: 38 test trips</a> (docs/SCORECARD.md) (v0.56.0).</li>
 </ol>
 <p class="next">Next: <a href="/about/trails.html">Mountain Bike, Mountain Goat and Gravel</a></p>
 </main>
 <footer>
-  <p>Part of RouteMaker's documentation. It describes version 0.55.1. The code is
+  <p>Part of RouteMaker's documentation. It describes version 0.56.0. The code is
   open source under the MIT license:
   <a href="https://github.com/Macrophage87/RouteMaker">github.com/Macrophage87/RouteMaker</a>.</p>
   <p><a href="/">Back to the map</a></p>

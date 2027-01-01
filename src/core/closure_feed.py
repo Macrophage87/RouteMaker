@@ -10,7 +10,8 @@ One entry a closure, a page's entries of one run in one message (Discord limits 
 channel takes posts): "Closed" when the agent enters it, with its days, the agency's notice and
 the spot on the map; "Reopened" when it ends it because the agency no longer lists it. Moving an
 open closure on a day is not posted (it would post every closure every day). A closure a person
-enters or ends is not posted: this is the agent's feed.
+enters or ends is not posted: this is the agent's feed. "Not on the map" is a closure a page lists
+that the agent could not place, posted once (`closure_agent.tell_unplaced`, v0.56.0).
 
 Off unless the worker has the bot's token; the bot needs View Channel and Send Messages in the
 channel. The token is a secret and is never printed. A failed post is logged by its kind only and
@@ -21,12 +22,15 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import timedelta
+from datetime import UTC, date, datetime, time, timedelta
 
 from django.conf import settings
+
+from routemaker.workzones import clock_text
 
 logger = logging.getLogger(__name__)
 
@@ -96,23 +100,68 @@ def _day(moment, zone) -> str:
     return f"{local:%a %b} {local.day}"
 
 
-def entry(closure, opened: bool, zone, site: str = "", undated: bool = False) -> str:
+def _what(reason: str) -> str:
+    """The agent's "L Street NW closed: ceremony (MPD)" without its "closed", which the post's
+    first word says; any other reason as it is."""
+    return re.sub(r" closed(?=: | \()", "", reason, count=1)
+
+
+def _hour(moment, zone) -> str:
+    """ "6:30 am", or "" at midnight: a closure by whole days."""
+    return "" if moment.astimezone(zone).time() == time(0) else clock_text(moment)
+
+
+def _lead(start, zone, now: datetime) -> str:
+    """ "Closed", or for one that starts later today or tomorrow a clock and when, as its map sign
+    has (the owner, 2026-12-31: "a different icon and color")."""
+    if start and start > now:
+        days = (start.astimezone(zone).date() - now.astimezone(zone).date()).days
+        if days < 2:
+            when = " ".join(filter(None, ("tomorrow" if days else "today", _hour(start, zone))))
+            return f"🕒 **Closes {when}**: "
+    return "⛔ **Closed**: "
+
+
+def entry(
+    closure,
+    opened: bool,
+    zone,
+    site: str = "",
+    undated: bool = False,
+    now: datetime | None = None,
+) -> str:
     """One closure's lines: what, when, the agency's notice and the spot on the map. `undated`:
     the agency gave no last day."""
-    lines = [("🚧 **Closed**: " if opened else "✅ **Reopened**: ") + closure.reason]
+    # Not 🚧, which reads (and copies) as "Construction": a closure may be an event, a slide or
+    # winter (the owner, 2026-12-31, of a swearing-in: "This is not construction, it's an event").
+    lead = _lead(closure.start, zone, now or datetime.now(UTC)) if opened else "✅ **Reopened**: "
+    lines = [lead + _what(closure.reason)]
     first = _day(closure.start, zone) if closure.start else ""
-    if opened and undated:
+    # From a notice forwarded to the channel (core.closure_discord), not an agency's page.
+    ours = str(getattr(closure, "agent_key", "") or "").startswith("a:discord:")
+    if opened and undated and ours:
+        lines.append(
+            (f"From {first}, for" if first else "For") + " up to two weeks: no last day given"
+        )
+    elif opened and undated:
         lines.append((f"From {first} until" if first else "Until") + " the agency reopens it")
     elif opened and closure.end:
         # The end is the midnight after the last day, so the last day is a second before it. One
         # kept nearer than the agency's day (`open_ended`) reads "at least through" it.
         last = _day(closure.end - timedelta(seconds=1), zone)
         through = "through at least" if closure.open_ended else "through"
-        lines.append(
-            f"{first} {through} {last}" if first and first != last else f"{through} {last}"
-        )
+        if first == last and not closure.open_ended:
+            # One day, perhaps weeks off: "through" it read as closed from now on.
+            hours = [_hour(m, zone) for m in (closure.start, closure.end)]
+            lines.append(f"{last}, {hours[0]} to {hours[1]}" if all(hours) else last)
+        else:
+            lines.append(
+                f"{first} {through} {last}" if first and first != last else f"{through} {last}"
+            )
     elif not opened:
-        lines.append("No longer listed by the agency")
+        lines.append(
+            "Notice removed, or says it is open" if ours else "No longer listed by the agency"
+        )
     if closure.source_url:
         lines.append(f"Notice: <{closure.source_url}>")
     point = _middle(closure.lines)
@@ -120,6 +169,21 @@ def entry(closure, opened: bool, zone, site: str = "", undated: bool = False) ->
         d = LINK_DECIMALS
         lines.append(f"Map: <{site}/#at={point[0]:.{d}f},{point[1]:.{d}f}>")
     lines[1:2] = [lines[1][:1].upper() + lines[1][1:]] if len(lines) > 1 else []
+    return "\n".join(lines)
+
+
+def unplaced_entry(text: str, first: str, last: str, url: str) -> str:
+    """One closure that could not be placed: what, when (YYYY-MM-DD or "") and its notice."""
+    days = [f"{d:%a %b} {d.day}" for d in map(date.fromisoformat, filter(None, (first, last)))]
+    lines = [f"⚠️ **Not on the map**: {text}"]
+    if first and last and first != last:
+        lines.append(f"{days[0]} through {days[1]}")
+    elif last:
+        lines.append(days[0] if first else f"Through {days[0]}")
+    elif first:
+        lines.append(f"From {days[0]}, no last day given")
+    if url:
+        lines.append(f"Notice: <{url}>")
     return "\n".join(lines)
 
 
@@ -152,16 +216,11 @@ def _post(body: dict) -> int:
         return error.code
 
 
-def post(changes: list[tuple], zone) -> bool:
-    """Posts one page's run of changes, each (closure, opened, undated), in as few messages as fit;
-    False where it is off, there is nothing to post, or Discord did not take one. Stops at the
-    first failure, so an unreachable Discord costs one timeout a page."""
-    if not changes or not enabled():
-        return False
+def _send(entries) -> bool:
+    """Posts the entries `entries()` gives in as few messages as fit; False where Discord did not
+    take one. Stops at the first failure, so an unreachable Discord costs one timeout."""
     try:
-        site = _site()
-        bodies = messages([entry(c, opened, zone, site, undated) for c, opened, undated in changes])
-        for body in bodies:
+        for body in messages(entries()):
             status = _post(body)
             if status >= 300:
                 logger.warning("closure feed: Discord answered %s", status)
@@ -171,3 +230,30 @@ def post(changes: list[tuple], zone) -> bool:
         logger.warning("closure feed: not posted (%s)", type(failed).__name__)
         return False
     return True
+
+
+def post(changes: list[tuple], zone) -> bool:
+    """Posts one page's run of changes, each (closure, opened, undated); False where it is off,
+    there is nothing to post, or Discord did not take one."""
+    if not changes or not enabled():
+        return False
+    return _send(
+        lambda: [entry(c, opened, zone, _site(), undated) for c, opened, undated in changes]
+    )
+
+
+def post_unplaced(rows: list[tuple]) -> int:
+    """Posts a run's closures that could not be placed, each `unplaced_entry`'s arguments, one
+    message at a time; how many, from the first, Discord took."""
+    if not enabled():
+        return 0
+    entries = [unplaced_entry(*row) for row in rows]
+    done = 0
+    while done < len(entries):
+        n = 1
+        while done + n < len(entries) and len(messages(entries[done : done + n + 1])) == 1:
+            n += 1
+        if not _send(lambda batch=entries[done : done + n]: batch):
+            break
+        done += n
+    return done

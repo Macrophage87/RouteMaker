@@ -2,8 +2,13 @@
 """
 
 import sources
-from common import OPEN, VERSION, next_map, page
+from common import OPEN, VERSION, area_map, next_map, page
 from figures import acknowledgements as fig
+
+# Out here because Python 3.11, which CI runs, takes no nested quotes in an f-string.
+MODELS_RATE = next_map("0.56.0", """They rate no street today. They estimate
+junctions our raters have not reached. From the next map update they also estimate streets and side paths no rater has
+read.""", "They estimate junctions, streets and side paths our raters have not reached.")
 
 INTRO = f"""
 <p class="lead">RouteMaker stands on other people's work: the volunteers who map the region in
@@ -53,10 +58,16 @@ railings for reviewed sidewalk ratings)</td><td><a href="https://creativecommons
 <tr><th scope="row"><a href="https://www.arcgis.com/home/item.html?id=d6fda75b60964b36b3363f3a5858d6d5">DDOT Bus Lanes</a> and <a href="https://buspriority.ddot.dc.gov/pages/buslanes">DDOT's bus lane rules</a></th><td>{next_map("0.46.0", "From the next map update, bus lanes", "Bus lanes")} on DC streets, and that bikes may use them, in the road panel; information only, not part of the stress level</td><td>No license stated on the layer; used under the District's open data terms, pending confirmation</td></tr>
 <tr><th scope="row"><a href="https://www.arcgis.com/home/item.html?id=fb903d1ffbc84b219bdb47629bd02b82">Montgomery County Planning Department</a></th><td>Bicycle Level of Traffic Stress; Rustic Roads for the Scenic layer</td><td>Open, with attribution</td></tr>
 <tr><th scope="row"><a href="https://www.arcgis.com/home/item.html?id=fc3c7b650076475ba9a4b0232f6d8655">Maryland DOT State Highway Administration</a></th><td>Bicycle LTS 2022, traffic counts, traffic signals and flashing beacons, Scenic Byways, work zones</td><td>Maryland iMAP terms; work zones CC0</td></tr>
-<tr><th scope="row"><a href="https://www.virginiaroads.org/">Virginia DOT</a></th><td>Speed limits, lane counts and traffic counts on state roads; traffic signals (a 2023 snapshot of its signal inventory, for comparison only); work zones through SmarterRoads</td><td>Open; signals as provided, without guarantee; SmarterRoads use agreement</td></tr>
+<tr><th scope="row"><a href="https://www.virginiaroads.org/">Virginia DOT</a></th><td>Speed limits, lane counts and traffic counts on state roads; traffic signals (a 2023 snapshot of its signal inventory, for comparison only); work zones through SmarterRoads</td><td>Provided for Virginia's official business; signals as provided, without guarantee; SmarterRoads use agreement</td></tr>
 <tr><th scope="row"><a href="https://gis.penndot.gov/arcgis/rest/services/opendata">PennDOT</a></th><td>Speed limits, lanes, shoulders,
 surfaces and traffic counts in Pennsylvania</td><td>PennDOT Open Data (no terms published)</td></tr>
 <tr><th scope="row">New Jersey DOT (NJDOT)</th><td>Traffic counts in New Jersey</td><td>Provided without liability</td></tr>
+<tr><th scope="row"><a href="https://catalog.dvrpc.org/">Delaware Valley Regional Planning Commission (DVRPC)</a></th><td>Speed
+limits and traffic counts around Philadelphia and in South Jersey, read by our raters; linked, not included, in our data</td><td><a href="https://catalog.dvrpc.org/dvrpc_data_license.html">DVRPC's
+data license</a>: credit required, no warranty</td></tr>
+<tr><th scope="row"><a href="https://github.com/Macrophage87/RouteMaker/blob/v{VERSION}/src/routemaker/linked_sources.csv">City,
+county and regional road records</a> in Pennsylvania and South Jersey</th><td>Speed limits, street widths, traffic counts
+and speed humps, read by our raters; linked, not included, in our data</td><td>Each publisher's own; most state none</td></tr>
 <tr><th scope="row"><a href="https://enterprise.firstmap.delaware.gov/arcgis/rest/services/Transportation">Delaware DOT (DelDOT)</a></th><td>Speed limits,
 lanes, surfaces and traffic counts in Delaware; work zones</td><td>No license stated (<a href="https://opendatacouncil.delaware.gov/open-data-portal-terms-of-service/">Delaware's open data terms</a>); work zones CC0</td></tr>
 <tr><th scope="row"><a href="https://gis.transportation.wv.gov/arcgis/rest/services/Roads_And_Highways/Publication_LRS/MapServer">West Virginia Division of Highways (WVDOH)</a></th><td>Speed limits,
@@ -86,6 +97,10 @@ Canal</a>, <a href="https://gaptrail.org/amenities/">Great Allegheny Passage Con
 limits of the trails' hiker-biker campsites</td><td>U.S. public domain (NPS); facts, linked (the others)</td></tr>
 <tr><th scope="row"><a href="https://wilderness.net/">Wilderness Connect, University of Montana</a></th><td>Federal
 Wilderness areas on the map</td><td>Free for any use; credit requested</td></tr>
+<tr><th scope="row"><a href="https://doi.org/10.5066/P96WBCHS">U.S. Geological Survey, PAD-US 4.1</a></th><td>New York
+State's wilderness in the Adirondacks and Catskills{area_map("upstate-new-york", ", once the map reaches upstate New York", "")}</td><td>U.S. public domain</td></tr>
+<tr><th scope="row"><a href="https://www.wikidata.org/">Wikidata</a></th><td>Which places to see show first, and the Wikipedia
+link on a place's card</td><td>CC0</td></tr>
 <tr><th scope="row"><a href="https://www.naturalearthdata.com/">Natural Earth</a></th><td>Shores outside the United States, past the
 map's edge</td><td>Public domain</td></tr>
 <tr><th scope="row"><a href="https://www.usgs.gov/3d-elevation-program">USGS 3D Elevation Program</a></th><td>Elevation, climbs, the Hills slider, contour lines</td><td>U.S. public domain</td></tr>
@@ -114,9 +129,11 @@ DOWNLOAD = f"""<h2 id="download">Download our data</h2>
 are too large for it). The README in each download explains every field.</li>
 <li>{next_map("0.55.0", "From the next map update, there is", "There is")} one set of files for each metro area and the
 country around it.</li>
+<li>{next_map("0.56.0", "From the next map update, each", "Each")} data release has a DOI on
+<a href="https://zenodo.org/">Zenodo</a>, so you can cite the exact version. The release page links to it.</li>
 <li>License: <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a>, as it is built on OpenStreetMap:
 credit the sources and share what you derive from it under the same license.</li>
-<li>Each set also has our trained rating models. They rate no street. They estimate junctions our raters have not reached.</li>
+<li>Each set also has our trained rating models. {MODELS_RATE}</li>
 <li>Every level is RouteMaker's own, reviewed across the whole map. Each road says how its level was set and
 whether each agency that rates it agrees (Maryland's State Highway Administration among them), and its Why note cites
 their figures where they differ.</li>
@@ -125,7 +142,7 @@ their figures where they differ.</li>
 <a href="https://www.arcgis.com/home/item.html?id=fc3c7b650076475ba9a4b0232f6d8655">Maryland's stress ratings</a> and
 <a href="https://www.arcgis.com/home/item.html?id=dc571b56e48a4f4292986c97a119e88a">Maryland's scenic byways</a>, Arlington's
 <a href="https://services1.arcgis.com/JrtUzVcH8S2wnzVH/arcgis/rest/services/Bike_Comfort_Index/FeatureServer/0">Bike
-Comfort Index</a>, Capital Bikeshare's trip data
+Comfort Index</a>{next_map("0.56.0", "", ", state and local road records with no open license (each release's sources.csv lists them)")}, Capital Bikeshare's trip data
 (<a href="https://capitalbikeshare.com/data-license-agreement">its license</a> forbids it), and live closures, which
 change by the hour.</li>
 <li>Nothing from rides, riders or accounts is in it.</li>
@@ -151,6 +168,11 @@ LIVE = f"""<h2 id="live">Live and transit data</h2>
 <tr><th scope="row"><a href="https://www.vre.org/">Virginia Railway Express</a></th><td>VRE timetables and live arrivals</td><td>VRE developer terms</td></tr>
 <tr><th scope="row"><a href="https://www3.septa.org/developer/">SEPTA</a></th><td>Subway, trolley, bus and Regional Rail timetables, with live arrivals except on the L and B{next_map("0.53.0", ", once the Philadelphia area is on the map", "")}</td><td><a href="https://www3.septa.org/developer/">SEPTA's developer terms</a></td></tr>
 <tr><th scope="row"><a href="https://developer.njtransit.com/">NJ TRANSIT</a></th><td>Train, light rail and bus timetables, and live train and bus arrivals, obtained from NJ TRANSIT{next_map("0.53.0", ", once the Philadelphia area is on the map", "")}; may not be real time</td><td><a href="https://developer.njtransit.com/terms/">NJ TRANSIT's developer terms</a></td></tr>
+<tr><th scope="row"><a href="https://www.mta.info/developers">Metropolitan Transportation Authority</a></th><td>New York's subway, bus, LIRR and Metro-North timetables and live arrivals{area_map("new-york-city", ", once the map reaches New York", "")}; may not be real time</td><td><a href="https://www.mta.info/developers/terms-and-conditions">MTA's developer terms</a></td></tr>
+<tr><th scope="row"><a href="https://www.mass.gov/massdot-developers-data-sources">MassDOT</a></th><td>Timetables and live arrivals of the MBTA and most Massachusetts agencies{area_map("new-england", ", once the map reaches New England", "")}</td><td><a href="https://www.mass.gov/doc/developers-license-agreement-11132009/download">MassDOT Developers License Agreement</a></td></tr>
+<tr><th scope="row"><a href="https://www.pvta.com/">PVTA</a></th><td>Springfield's bus timetables{area_map("new-england", ", once the map reaches New England", "")}</td><td><a href="https://www.pvta.com/bus_service/real_time_data.php">PVTA's agreement</a></td></tr>
+<tr><th scope="row"><a href="https://www.cttransit.com/about/developers">CTtransit</a></th><td>Connecticut's state bus and train timetables, and live bus arrivals{area_map("new-england", ", once the map reaches New England", "")}</td><td><a href="https://www.cttransit.com/about/developers/terms-of-use">CTtransit's terms</a></td></tr>
+<tr><th scope="row"><a href="https://www.cdta.org/">CDTA</a></th><td>Albany's bus timetables{area_map("upstate-new-york", ", once the map reaches upstate New York", "")}</td><td>CDTA's developer license</td></tr>
 <tr><th scope="row"><a href="https://github.com/Macrophage87/RouteMaker/blob/v{VERSION}/docs/SOURCES.md#added-2026-12-18-the-bus-agencies-and-pittsburghs-rail">Bus agencies, Pittsburgh Regional Transit, Hampton Roads Transit{next_map("0.53.0", " and, once the Philadelphia area is on the map, PATCO", " and PATCO")}</a></th><td>Bus, light rail,
 subway and incline timetables, live arrivals where the agency publishes them, and bike rules; each plan names its
 agency</td><td>Each agency's own; not yet read one by one</td></tr>
@@ -219,6 +241,7 @@ SOFTWARE = """<h2 id="software">Open source software</h2>
 <tr><th scope="row"><a href="https://github.com/openstreetmap/id-tagging-schema">iD tagging schema</a></th><td>Some of the words the search knows for kinds of place</td><td>ISC</td></tr>
 <tr><th scope="row"><a href="https://memcached.org/">memcached</a></th><td>The shared route-answer cache on the beta server</td><td>BSD-3-Clause</td></tr>
 <tr><th scope="row"><a href="https://caddyserver.com/">Caddy</a></th><td>Web server</td><td>Apache 2.0</td></tr>
+<tr><th scope="row"><a href="https://github.com/microsoft/LightGBM">LightGBM</a></th><td>Training our rating models</td><td>MIT</td></tr>
 <tr><th scope="row"><a href="https://gunicorn.org/">Gunicorn</a></th><td>Runs the app server</td><td>MIT</td></tr>
 <tr><th scope="row"><a href="https://react.dev/">React</a></th><td>The app's interface</td><td>MIT</td></tr>
 <tr><th scope="row"><a href="https://maplibre.org/">MapLibre GL JS</a></th><td>Draws the map</td><td>BSD-3-Clause</td></tr>

@@ -304,10 +304,20 @@ def test_the_real_loads_open_no_connection_and_start_no_thread(monkeypatch) -> N
     from django.db import connections
 
     monkeypatch.setattr(gc, "freeze", lambda: None)
-    before = set(threading.enumerate())
+    # Another test's sweep timer (core.weather, core.route_cache) may end or start its next here:
+    # what those start is theirs.
+    theirs = set(threading.enumerate()) - {threading.current_thread()}
+    started = []
+    start = threading.Thread.start
+
+    def watched(thread: threading.Thread) -> None:
+        (theirs.add if threading.current_thread() in theirs else started.append)(thread)
+        start(thread)
+
+    monkeypatch.setattr(threading.Thread, "start", watched)
     sockets = _socket_fds()
     gunicorn_conf.when_ready(types.SimpleNamespace(log=logging.getLogger("test.arbiter")))
-    assert set(threading.enumerate()) == before
+    assert started == []
     assert all(connection.connection is None for connection in connections.all())
     if sockets is None:
         pytest.skip("no /proc/self/fd")

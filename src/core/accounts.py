@@ -39,7 +39,10 @@ SETTINGS_KEYS = frozenset(
         # the rider's own default layers by ride type: {"gravel": {"topo": true}} (the same file)
         "rideLayers",
         "weight",  # the rider and bike weight (frontend lib/weight.ts); personal, never logged
-        "speed",  # the rider's riding speed, whole mph, or null for the ride type's own
+        # one riding speed for every ride type, whole mph or null, as kept before "speeds"
+        "speed",
+        # the rider's riding speed by ride type, null for the ride type's own: {"road-bike": 18}
+        "speeds",
         "units",  # the units shown and said: "us" or "metric" (frontend lib/units.ts)
     }
 )
@@ -71,6 +74,8 @@ WEIGHT_KEYS = frozenset({"name", "totalKg", "parts", "setAt"})
 # SPEED_MAX_MPH).
 SPEED_MIN_MPH = 6
 SPEED_MAX_MPH = 30
+# A ride type as picked: "cargo", or "bike-transit:ebike" (frontend lib/presets.ts RideId).
+SPEED_RIDE_RE = re.compile(r"^[a-z][a-z0-9-]{0,31}(:[a-z]{1,16})?$")
 # The units setting's values (frontend lib/units.ts UNITS).
 UNITS = ("us", "metric")
 
@@ -197,17 +202,30 @@ def settings_problem(data) -> str | None:
     if weight is not None and not _weight_ok(weight):
         # Never echo the value: the weight is personal.
         return "The saved weight is not in the expected form."
-    speed = data.get("speed")
-    if speed is not None and (
-        not isinstance(speed, int)
-        or isinstance(speed, bool)
-        or not SPEED_MIN_MPH <= speed <= SPEED_MAX_MPH
-    ):
+    speeds = data.get("speeds")
+    if not _speed_ok(data.get("speed")) or not (speeds is None or _speeds_ok(speeds)):
         return "The saved riding speed is not in the expected form."
     units = data.get("units")
     if units is not None and units not in UNITS:
         return "The saved units are not in the expected form."
     return None
+
+
+def _speed_ok(speed) -> bool:
+    """A riding speed in whole mph, or None for the ride type's own."""
+    return speed is None or (
+        isinstance(speed, int)
+        and not isinstance(speed, bool)
+        and SPEED_MIN_MPH <= speed <= SPEED_MAX_MPH
+    )
+
+
+def _speeds_ok(speeds) -> bool:
+    return (
+        isinstance(speeds, dict)
+        and len(speeds) <= RIDE_LAYERS_MAX
+        and all(SPEED_RIDE_RE.fullmatch(k) and _speed_ok(v) for k, v in speeds.items())
+    )
 
 
 def _weight_ok(weight) -> bool:

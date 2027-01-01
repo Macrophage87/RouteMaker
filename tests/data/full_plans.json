@@ -1,5 +1,5 @@
 {
-  "answered": ["stress","hills","when","carrying","assist","avoid_gravel","fewer_turns","paved","atv_trails","wait_weight","sharp_turn_weight","trails_off","easy_mtb","target_distance_m","system_weight_kg","loop","out_and_back","mtb_level","mtb_preferred"],
+  "answered": ["stress","hills","when","carrying","assist","avoid_gravel","fewer_turns","turn_cost_s","paved","atv_trails","wait_weight","sharp_turn_weight","trails_off","easy_mtb","target_distance_m","system_weight_kg","loop","out_and_back","mtb_level","mtb_preferred"],
   "plans": [
     {
       "preset": "mountain-bike",
@@ -26,11 +26,11 @@
       "icons": {"2":"coffee"},
       "details": {"2":"Milk\nEggs"},
       "notes": [{"at":[-77.045,38.925],"kind":"caution","text":"Busy crossing"}],
-      "dials": {"stress":40,"hills":10,"when":"night","carrying":"people","assist":true,"trailsOff":true,"paved":true,"fewerTurns":true,"waitWeight":3,"sharpTurnWeight":3.5,"closureBypass":["dc:1"],"barrierAvoid":[[-77.04,38.92]],"ice":"likely"},
-      "link": "#q=jol2OwkvtHj1B82CniCk1B82CgmC&via=1&line=2&ex=3&sn=2%3AMarket&nt=c,-77.04500,38.92500,Busy+crossing&si=2%3Acoffee&sd=2%3AMilk%0AEggs&preset=cargo&v=2&stress=40&hills=10&when=night&carrying=people&assist=1&trailsoff=1&paved=1&fewerturns=1&waits=3&sharpturns=3.5",
-      "request": {"points":[[-77.0317,38.9076],[-77.0402,38.9215],[-77.0508,38.93],[-77.0369,38.9412]],"preset":"cargo","stress":40,"hills":10,"when":"night","carrying":"people","assist":true,"trails_off":true,"fewer_turns":true,"paved":true,"wait_weight":3,"sharp_turn_weight":3.5,"closure_bypass":["dc:1"],"ice":"likely","barrier_avoid":[[-77.04,38.92]],"via_points":[1],"straight_legs":[2],"exact_points":[3]},
-      "nearest": {"points":[[-77.0317,38.9076],[-77.03,38.92]],"preset":"cargo","stress":40,"hills":10,"when":"night","carrying":"people","assist":true,"trails_off":true,"fewer_turns":true,"paved":true,"wait_weight":3,"sharp_turn_weight":3.5,"closure_bypass":["dc:1"]},
-      "loop": {"start":[-77.0317,38.9076],"target_distance_m":30000,"preset":"cargo","stress":40,"hills":10,"closure_bypass":["dc:1"],"when":"night","carrying":"people","assist":true,"trails_off":true,"fewer_turns":true,"paved":true}
+      "dials": {"stress":40,"hills":10,"when":"night","carrying":"people","assist":true,"trailsOff":true,"paved":true,"turnSeconds":45,"waitWeight":3,"sharpTurnWeight":3.5,"closureBypass":["dc:1"],"barrierAvoid":[[-77.04,38.92]],"ice":"likely"},
+      "link": "#q=jol2OwkvtHj1B82CniCk1B82CgmC&via=1&line=2&ex=3&sn=2%3AMarket&nt=c,-77.04500,38.92500,Busy+crossing&si=2%3Acoffee&sd=2%3AMilk%0AEggs&preset=cargo&v=2&stress=40&hills=10&when=night&carrying=people&assist=1&trailsoff=1&paved=1&turns=45&waits=3&sharpturns=3.5",
+      "request": {"points":[[-77.0317,38.9076],[-77.0402,38.9215],[-77.0508,38.93],[-77.0369,38.9412]],"preset":"cargo","stress":40,"hills":10,"when":"night","carrying":"people","assist":true,"trails_off":true,"turn_cost_s":45,"paved":true,"wait_weight":3,"sharp_turn_weight":3.5,"closure_bypass":["dc:1"],"ice":"likely","barrier_avoid":[[-77.04,38.92]],"via_points":[1],"straight_legs":[2],"exact_points":[3]},
+      "nearest": {"points":[[-77.0317,38.9076],[-77.03,38.92]],"preset":"cargo","stress":40,"hills":10,"when":"night","carrying":"people","assist":true,"trails_off":true,"turn_cost_s":45,"paved":true,"wait_weight":3,"sharp_turn_weight":3.5,"closure_bypass":["dc:1"]},
+      "loop": {"start":[-77.0317,38.9076],"target_distance_m":30000,"preset":"cargo","stress":40,"hills":10,"closure_bypass":["dc:1"],"when":"night","carrying":"people","assist":true,"trails_off":true,"turn_cost_s":45,"paved":true}
     },
     {
       "preset": "trailmaxxing",
