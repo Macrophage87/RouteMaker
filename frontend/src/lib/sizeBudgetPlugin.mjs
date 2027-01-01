@@ -78,8 +78,8 @@ export const BUDGET_KB = {
   // with the Spanish catalog, but marking each in the code took release/v0.56.0 from 976.1 KB to 983.1 KB.
   // 985 since 2027-01-01: the ids of 77 more towns' 311 sites (lib/report311Ids.ts) brought release/v0.56.0
   // to 984.1 KB.
-  // 986 since 2027-01-01: Plan's popup of steps (app/PlanSteps.tsx), 985.0 KB with it.
-  firstLoad: 986,
+  // 987 since 2027-01-01: Plan's popup of steps (app/PlanSteps.tsx) brought release/v0.56.0 from 985.0 to 986.4 KB.
+  firstLoad: 987,
   // App's own chunk. 329 since v0.28.0: 323 KB measured with Ride mode on first use (it was 356 before); 362 in v0.27.1.
   // 332 since v0.30.0: the intuitiveness review's Plan changes (#1398) on top of Ride settings, Surface and own ride
   // types brought it to 329.7 KB. 335 since v0.30.3: Go's route card at a tapped spot (#1420) brought it to 332.7 KB.
