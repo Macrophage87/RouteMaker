@@ -23,6 +23,8 @@ export interface PlanRouting {
 
 /** A route that comes sooner opens no popup (our default, unmeasured). */
 export const STEPS_AFTER_MS = 400;
+/** Its code is asked for again this long after it failed to arrive (our default, unmeasured). */
+const RETRY_MS = 5_000;
 
 /** A box with words in it, or one the rider has gone to (`was`: where the focus was as planning began) or cleared since. */
 const typing = (at: Element | null, was: Element | null, typed: EventTarget | null) =>
@@ -34,7 +36,19 @@ export function PlanSteps({ routing, onCancel }: { routing: PlanRouting | null; 
   // Its code is in before it opens: one that came later would open over a box gone to meanwhile.
   const [ready, setReady] = useState(StepsDialog.loaded);
   useEffect(() => {
-    if (due && !ready) void StepsDialog.load().then(() => setReady(true), () => {});
+    if (!due || ready) return;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    let live = true;
+    const load = () =>
+      void StepsDialog.load().then(
+        () => live && setReady(true),
+        () => live && (retry = setTimeout(load, RETRY_MS)),
+      );
+    load();
+    return () => {
+      live = false;
+      clearTimeout(retry);
+    };
   }, [due, ready]);
   const was = useRef<Element | null>(null);
   const typed = useRef<EventTarget | null>(null);
