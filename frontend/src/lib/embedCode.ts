@@ -8,7 +8,7 @@
  * rather than cut, as Share as image refuses its QR code.
  */
 import { formatDistance } from "./format.ts";
-import { t } from "./i18n.ts";
+import { t, tEs } from "./i18n.ts";
 import type { Home } from "./myGo.ts";
 import type { SaveBody } from "./savedRoutes.ts";
 import { previewImageOk } from "./sharedRoutes.ts";
@@ -33,7 +33,8 @@ export function embedLayers(search: string): EmbedLayer[] {
 /** The code: full width, and loaded only once a reader scrolls near it. Its title is what a screen reader says. */
 export function embedCode(origin: string, id: string, distanceM: number, layers: readonly EmbedLayer[] = []): string {
   const query = layers.length > 0 ? `?layers=${layers.join(",")}` : "";
-  return `<iframe src="${origin}/embed/${id}${query}" title="Route map, ${formatDistance(distanceM)}" width="100%" height="450" style="border:0" loading="lazy"></iframe>`;
+  const title = tEs("Route map, {distance}", { distance: formatDistance(distanceM) });
+  return `<iframe src="${origin}/embed/${id}${query}" title="${title}" width="100%" height="450" style="border:0" loading="lazy"></iframe>`;
 }
 
 export const isEmbedCode = (text: string): boolean => text.startsWith("<iframe ");

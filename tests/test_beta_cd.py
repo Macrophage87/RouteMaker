@@ -2087,7 +2087,7 @@ def test_road_bike_s_router_starts_where_available_plus_held_memory_reaches_the_
     beta: Beta,
 ) -> None:
     beta.release("v0.2.0", {"src/core/a.py": "x = 2\n"})
-    done = beta.agent("run", **_paved_host(beta, 7939))  # 7939 + 3065 = 11004
+    done = beta.agent("run", **_paved_host(beta, 7439))  # 7439 + 3065 = 10504
     assert done.returncode == 0, done.stdout + done.stderr
     assert "up -d valhalla-paved" in beta.calls().splitlines()
     assert "left stopped" not in done.stdout
@@ -2099,10 +2099,10 @@ def test_a_host_short_of_memory_leaves_road_bike_s_router_stopped_and_still_depl
     """2026-11-03: the agent started valhalla-paved with no memory check; the deploy now leaves
     it stopped with a warning where available plus held memory is under the threshold."""
     beta.release("v0.2.0", {"src/core/a.py": "x = 2\n"})
-    done = beta.agent("run", **_paved_host(beta, 7938))  # 11003
+    done = beta.agent("run", **_paved_host(beta, 7438))  # 10503
     assert done.returncode == 0, done.stdout + done.stderr
     assert "deployed: v0.2.0" in beta.status()
-    assert "valhalla-paved left stopped: 11003 MiB of the 11004" in done.stdout
+    assert "valhalla-paved left stopped: 10503 MiB of the 10504" in done.stdout
     assert not _paved_started(beta.calls())
 
 
@@ -2121,10 +2121,10 @@ def _paved_weekend_started(calls: str) -> bool:
 def test_road_bike_s_weekend_router_starts_with_its_tiles_and_the_memory(beta: Beta) -> None:
     """The owner, 2026-11-08, "New weekend graph": valhalla-paved-weekend is a trail router,
     started once its tiles are on the host, and measured against the same threshold (the
-    startup peak with it, 10604 MiB since 2026-12-23, plus the 0.39 GiB margin: 11004 MiB)."""
+    startup peak with it, 10104 MiB since v0.56.0, plus the 0.39 GiB margin: 10504 MiB)."""
     beta.release("v0.2.0", {"src/core/a.py": "x = 2\n"})
     _paved_weekend_tiles(beta)
-    done = beta.agent("run", **_paved_host(beta, 7939))
+    done = beta.agent("run", **_paved_host(beta, 7439))
     assert done.returncode == 0, done.stdout + done.stderr
     assert "up -d valhalla-paved valhalla-paved-weekend" in beta.calls().splitlines()
     assert "left stopped" not in done.stdout
@@ -2133,10 +2133,10 @@ def test_road_bike_s_weekend_router_starts_with_its_tiles_and_the_memory(beta: B
 def test_a_host_short_of_memory_leaves_road_bike_s_weekend_router_stopped(beta: Beta) -> None:
     beta.release("v0.2.0", {"src/core/a.py": "x = 2\n"})
     _paved_weekend_tiles(beta)
-    done = beta.agent("run", **_paved_host(beta, 7938))
+    done = beta.agent("run", **_paved_host(beta, 7438))
     assert done.returncode == 0, done.stdout + done.stderr
     assert "deployed: v0.2.0" in beta.status()
-    assert "valhalla-paved-weekend left stopped: 11003 MiB of the 11004" in done.stdout
+    assert "valhalla-paved-weekend left stopped: 10503 MiB of the 10504" in done.stdout
     assert "a weekend Road Bike ride is planned on the paved graph" in done.stdout
     assert not _paved_weekend_started(beta.calls())
 
@@ -2266,6 +2266,33 @@ def test_a_compose_change_recreates_photon_and_the_four_routers(beta: Beta) -> N
     assert "deployed: v0.2.0" in beta.status(), done.stdout
     assert f"up -d photon {ROUTERS}\n" in beta.calls()
     assert "offroad" not in beta.calls()
+
+
+@pytest.mark.parametrize("limit_set_up", [False, True])
+def test_a_rollback_takes_every_router_out_of_the_shared_limit(
+    beta: Beta, tmp_path: Path, limit_set_up: bool
+) -> None:
+    """The larger caps are only safe together, inside the one limit (router-limit.sh): where it is
+    set up, a rollback makes the running trail routers again beside the four."""
+    units = tmp_path / "units"
+    units.mkdir()
+    if limit_set_up:
+        (units / "system-rmrouters.slice").write_text("")
+    beta.release(
+        "v0.2.0",
+        {
+            "compose.beta.routers.yaml": "services: {}\n",
+            "scripts/beta/smoke-test.sh": STUB_SMOKE_FAILS,
+        },
+    )
+    up = {"STUB_ROUTERS_UP": "1", "STUB_PAVED_UP": "1", "RM_LIMIT_UNITS": str(units)}
+    beta.agent("run", STUB_HAS_IMAGES="1", STUB_RUNNING="postgis", **up)
+    assert "rolled-back" in beta.status()
+    ups = [c for c in beta.calls().splitlines() if c.startswith("up -d photon")]
+    assert len(ups) == 2  # the release's own (the new file is a compose file), then the rollback's
+    every = {*ROUTERS.split(), "valhalla-offroad", "valhalla-mtb", "valhalla-paved"}
+    every.add("valhalla-paved-weekend")
+    assert set(ups[1].split()[3:]) == (every if limit_set_up else set(ROUTERS.split()))
 
 
 def test_a_tag_older_than_the_deployed_release_does_not_descend_and_is_held(beta: Beta) -> None:
@@ -4580,6 +4607,64 @@ def test_a_failed_data_release_is_reported_and_tried_again_a_day_later(beta: Bet
     assert _map_posts(beta) == []
 
 
+STUB_ZENODO = """import os, sys
+with open(os.environ["STUB_ZENODO"], "a") as log:
+    log.write(" ".join(sys.argv[1:]) + "\\n")
+"""
+
+
+def test_each_new_data_release_gets_its_doi_and_older_ones_are_left_alone(beta: Beta) -> None:
+    _alert_stub(beta)
+    dr, z = beta.state / "data-release", beta.state / "zenodo"
+    dr.mkdir()
+    old, new = "20261227T015857Z https://x/old\n", "20270105T010203Z"
+    (dr / "released").write_text(old)
+    beta.release("v0.2.0", {"scripts/beta/zenodo_release.py": STUB_ZENODO})
+    log = beta.tmp / "zenodo.log"
+    env = {"STUB_ALERTS": str(beta.tmp / "alerts.log"), "STUB_ZENODO": str(log)}
+    done = beta.agent("run", **DEPLOY, **env)
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert not any("data-doi" in a for a in _alerts(beta) if a.startswith("send"))
+
+    # A new one, and no token yet: the owner is told.
+    (dr / "released").write_text(f"{old}{new} https://x/new\n")
+    beta.agent("run", **env)
+    assert any(a.startswith(f"send|data-doi|no-token {new}|") for a in _alerts(beta))
+    assert not log.exists()
+
+    z.mkdir()
+    (z / "token").write_text("t\n")
+    beta.agent("run", **env)
+    assert _wait_for(log) == f"publish {new} https://x/new\n"
+
+    # Failed an hour ago: told, and not tried yet. A day ago: tried again.
+    log.unlink()
+    (z / "failed").write_text(f"{new} {int(time.time()) - 3600}\n")
+    beta.agent("run", **env)
+    assert any(a.startswith(f"send|data-doi|{new}|") for a in _alerts(beta))
+    time.sleep(0.3)
+    assert not log.exists()
+    (z / "failed").write_text(f"{new} {int(time.time()) - 90000}\n")
+    beta.agent("run", **env)
+    _wait_for(log)
+
+    # Published: nothing more is started.
+    log.unlink()
+    (z / "published").write_text(f"{new} 100 10.5281/zenodo.100\n")
+    beta.agent("run", **env)
+    time.sleep(0.3)
+    assert not log.exists()
+    assert any(a.startswith("clear|data-doi|") for a in _alerts(beta))
+
+    # An older map released after a rollback, and one the owner skips, are left alone.
+    (z / "skip").write_text("20270110T010203Z\n")
+    with (dr / "released").open("a") as f:
+        f.write("20270101T010203Z https://x/older\n20270110T010203Z https://x/skipped\n")
+    beta.agent("run", **env)
+    time.sleep(0.3)
+    assert not log.exists()
+
+
 def test_the_first_pass_records_older_maps_and_posts_a_live_one_with_notes(beta: Beta) -> None:
     _alert_stub(beta)
     _changelog_channel(beta)
@@ -4610,3 +4695,10 @@ def test_ship_held_switches_the_junction_ratings_only_when_asked(beta: Beta) -> 
     assert done.returncode == 0, done.stdout + done.stderr
     assert f"--junction-ratings --swap {RUN}" in beta.calls()
     assert "and its junction ratings" in beta.status()
+
+
+def test_the_shared_graphs_file_makes_the_routers_again_and_holds_nothing():
+    """It binds only DATA_ROOT/tiles, which is always there; BETA_SHARED_GRAPHS=1 turns it on."""
+    result = _gate({"compose.beta.shared-graphs.yaml": (None, "source: ${DATA_ROOT}/tiles\n")})
+    assert result["compose_changed"] is True
+    assert result["reasons"] == []

@@ -51,6 +51,7 @@ test("a station reads as its name, the percentage full, its classic bikes, e-bik
     "20th & O St NW, 25% full: 2 classic, 1 e-bike, 1 open dock, 0.9 mi (1.5 km)",
   );
   // A count of 0 is said as 0, as the map's label shows it.
+  assert.equal(stationLabel(station({ ebikes: null })), "Columbus Circle / Union Station, 82% full: 9 bikes, 2 open docks, 0.2 mi (320 m)");
   assert.equal(stationLabel(station({ bikes: 0, ebikes: 0, docks: 11 })), "Columbus Circle / Union Station, 82% full: 0 classic, 0 e-bikes, 11 open docks, 0.2 mi (320 m)");
 });
 

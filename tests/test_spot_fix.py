@@ -35,7 +35,7 @@ from core.models import AuditLogEntry, Override, StressEdit
 from pipeline import overrides, writers
 from pipeline.schema import create_segment_schema, drop_segment_schema
 from routemaker import agency_lts, sidewalks
-from routemaker.stress import BESIDE_BUSY_ROAD_RULE, Stress, StressResult
+from routemaker.stress import BESIDE_BUSY_ROAD_RULE, ESTIMATED_RULE, Stress, StressResult
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -281,6 +281,11 @@ def test_a_road_panel_level_is_never_replaced(fix) -> None:
         ({"is_trail_class": True, "map_class": "hidden"}, {}, "sidewalk"),
         ({"stress_adjustment_id": "older"}, {"at_least": True}, "hides the level"),
         ({"stress_rule": f"{BESIDE_BUSY_ROAD_RULE} (x)"}, {"at_least": True}, "later step"),
+        (
+            {"stress_rule": f"trail-class way, {ESTIMATED_RULE}", "is_trail_class": True},
+            {"at_least": True},
+            "later step",
+        ),
     ],
 )
 def test_a_level_the_live_map_cannot_work_out_waits_for_the_build(

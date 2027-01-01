@@ -104,7 +104,7 @@ test("every slider position has words, and Mass Ride's locked slider says what i
     }
   }
   const hills: Array<[number, string]> = [
-    [-100, "hills up to 1%"], [0, "hills up to 8%"], [10, "hills up to 9%"], [11, "some extra climbing"], [79, "some extra climbing"], [80, "seeks hills"],
+    [-100, "hills up to 1%"], [0, "hills up to 8%"], [1, "some extra climbing"], [79, "some extra climbing"], [80, "seeks hills"],
   ];
   for (const [value, words] of hills) assert.equal(hillsShort(value, true), words, `hills ${value}`);
   // Right of the middle on every ride type but Mountain Goat: the grade goes on up (OWNER-DECISIONS 242).
@@ -172,18 +172,7 @@ test("App puts the ride type's button first and every dial behind the Ride setti
   assert.equal(settingsSummary("default", startDials("default")), "quiet streets · hills up to 6% · now");
   assert.equal(settingsSummarySpoken("default", startDials("default")), "quiet streets, hills up to 6%, now");
   const dials = src("../DialsPanel.tsx");
-  const at = (text: string) => {
-    const i = dials.indexOf(text);
-    assert.ok(i > 0, text);
-    return i;
-  };
-  const order = [
-    'label={t("Traffic")}',
-    'label={t("Hills")}',
-    '<label className="when-pick">',
-    "{view.target && !hideTarget && (",
-  ].map(at);
-  assert.deepEqual(order, [...order].sort((a, b) => a - b), "Traffic, Hills, When, target distance");
+  // Their order is rendered in RideTypeSettings.test.tsx.
   // The Avoid gravel box became the Road Bike ride type (Stephen, 2026-11-02).
   assert.equal(dials.includes('t("Avoid gravel")'), false);
   // "Make it a loop" is no longer behind the Edit button (OWNER-DECISIONS 388): it is by the search, in the Points section.

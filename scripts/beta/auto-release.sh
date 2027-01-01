@@ -100,7 +100,8 @@
 #
 # Never touches nginx, sudo, the data bundle, or anything outside the beta's own checkout,
 # $RM_DATA/frontend, $RM_DATA/exports (a map's data release) and $RM_STATE. Holds no token; the
-# data release it starts (scripts/beta/data-release.sh) reads $RM_STATE/github/data-release-token.
+# data release it starts (scripts/beta/data-release.sh) reads $RM_STATE/github/data-release-token,
+# and its DOI (scripts/beta/zenodo_release.py) $RM_STATE/zenodo/token too.
 # Logs (in $RM_STATE/cd) carry no secret and no rider's data: commit ids, file names, step names,
 # and the smoke tests' PASS/FAIL lines.
 #
@@ -119,7 +120,7 @@
 #                                network) before the owner is alerted [30]
 #   RM_CD_PAVED_MIN_MIB          MiB of available memory plus what this project's running containers
 #                                hold, below which a stopped valhalla-paved or valhalla-paved-weekend
-#                                is left stopped [11004]
+#                                is left stopped [10504]
 #   RM_CD_HOST                   Host header for the local health check [RM_BETA_HOST from the
 #                                checkout's .env; one of the two is required]
 # DOCKER and CURL name the docker and curl binaries [docker, curl] (the tests use stubs).
@@ -169,8 +170,10 @@ load_vars() {
 	docker_free_gib=${RM_CD_DOCKER_FREE_GIB:-3}
 	case "$docker_free_gib" in '' | *[!0-9]*) die "RM_CD_DOCKER_FREE_GIB must be a whole number of GiB" ;; esac
 	# Road Bike's routers start only where available memory plus what this project's running
-	# containers already hold reaches the startup peak (10604 MiB, every cap less the standard router's map room) plus the 0.39 GiB
-	# margin of check_beta_compose.py: 11004 MiB. It was 10748 MiB (a 10348 MiB peak) until the
+	# containers already hold reaches the startup peak (10104 MiB, every cap less the standard router's map room) plus the 0.39 GiB
+	# margin of check_beta_compose.py: 10504 MiB. With the routers' shared limit (router-limit.sh) the
+	# peak is 10080 MiB, so the same figure holds. It was 11004 MiB (a 10604 MiB peak) until
+	# Photon's cap went to 800M (v0.56.0), 10748 MiB (a 10348 MiB peak) until the
 	# worker went to 768M (the owner's choice 2026-12-23, "Raise ceiling to 10.15 GiB"),
 	# 10172 MiB (a 9772 MiB peak) until the
 	# ceiling was raised to 9.9 GiB for the smaller worker set (the owner's choice 2026-12-13,
@@ -179,7 +182,7 @@ load_vars() {
 	# caps"), and 8803 MiB before Road Bike's weekend router came in (2026-11-08).
 	# Counting `available` alone, with the stack up, counted postgis, photon and memcached twice
 	# and left it stopped on a host with room (2026-11-03: 5759 available + 3258 held = 9017).
-	paved_min_mib=${RM_CD_PAVED_MIN_MIB:-11004}
+	paved_min_mib=${RM_CD_PAVED_MIN_MIB:-10504}
 	case "$paved_min_mib" in '' | *[!0-9]*) die "RM_CD_PAVED_MIN_MIB must be a whole number of MiB" ;; esac
 	progress="$cd_dir/in-progress"
 	# The agent's own files: the installed copy, so a release cannot change the agent under a pass.
@@ -252,7 +255,11 @@ finish() { # word message
 		# A held, waiting or failed newer tag leaves the deployed one live: its notes are still due.
 		# A release shipped by hand is nearly always followed by such a tag.
 		case "$word" in deployed | up-to-date | held | waiting | failed) release_notes "$cd_dir/bin/alert.sh" ;; esac
-		case "$word" in deployed | up-to-date | held | waiting | failed) map_notes "$cd_dir/bin/alert.sh" ;; esac
+		case "$word" in deployed | up-to-date | held | waiting | failed)
+			data_doi "$cd_dir/bin/alert.sh"
+			map_notes "$cd_dir/bin/alert.sh"
+			;;
+		esac
 		case "$word" in deployed | up-to-date) reports_live ;; esac
 	fi
 }
@@ -354,6 +361,58 @@ release_notes() { # alert
 	} >>"$run_log" 2>&1 </dev/null
 	return 0
 }
+# In a unit of its own: systemd kills what a pass leaves in the pass's own unit when it ends,
+# setsid or not (2026-12-29: the data export was cut off each time, with no failure).
+detached() { # name log command...
+	local name=$1 log=$2
+	shift 2
+	if user_manager; then
+		systemd-run --user --quiet --collect --unit="routemaker-$name-$(utc)" \
+			--setenv="PATH=$PATH" --setenv="RM_VARS=$vars" --setenv="RM_STATE=$RM_STATE" \
+			-p StandardOutput="append:$log" -p StandardError="append:$log" \
+			"$@" </dev/null >>"$run_log" 2>&1
+	else
+		RM_VARS="$vars" RM_STATE="$RM_STATE" setsid -f "$@" </dev/null >>"$log" 2>&1
+	fi
+}
+# Each data release on GitHub gets a DOI from Zenodo (the owner, 2026-12-31: "each upcoming data
+# release"): scripts/beta/zenodo_release.py, detached, oldest first, a failed one again a day later.
+# Left alone: the map of 2026-12-27 and older (out before he asked), a map older than one that has its
+# DOI (after a rollback), and builds listed in $RM_STATE/zenodo/skip. No token, or a failure, is
+# reported once a day. Never fails the pass.
+data_doi() { # alert
+	local released="$RM_STATE/data-release/released" z="$RM_STATE/zenodo" build url next="" since
+	local after
+	after=$({ echo 20261227T015857Z; cut -d' ' -f1 "$z/published" 2>/dev/null; } | sort | tail -n 1)
+	[ -f "$released" ] || return 0
+	while read -r build url; do
+		[[ $build > $after ]] && ! grep -qx "$build" "$z/skip" 2>/dev/null || continue
+		next=$build
+		break
+	done < <(sort "$released")
+	if [ -z "$next" ]; then
+		[ ! -x "$1" ] || "$1" clear data-doi "every data release has its DOI" >>"$run_log" 2>&1 </dev/null
+		return 0
+	fi
+	if [ ! -s "$z/token" ]; then
+		[ ! -x "$1" ] || "$1" send data-doi "no-token $build" \
+			"the data release for map $build has no DOI: no Zenodo token on the server (docs/BETA-RUNBOOK.md, Map releases)" >>"$run_log" 2>&1 </dev/null
+		return 0
+	fi
+	[ "$(gitc rev-parse HEAD 2>/dev/null)" = "$(deployed_sha)" ] || return 0
+	flock -n "$z/lock" true 2>/dev/null || return 0 # running
+	since=$(sed -n "s/^$build //p" "$z/failed" 2>/dev/null)
+	if [ -n "$since" ]; then
+		[ ! -x "$1" ] || "$1" send data-doi "$build" \
+			"the DOI for map $build's data release failed; it is tried again a day after the failure (log: $z/log)" >>"$run_log" 2>&1 </dev/null
+		[ $(($(date +%s) - since)) -ge 86400 ] || return 0
+	fi
+	cp "$RM_SRC/scripts/beta/zenodo_release.py" "$z/run.py" || return 0
+	say "map $build: putting its data release on Zenodo (in the background: $z/log)"
+	detached data-doi "$z/log" "$py" "$z/run.py" publish "$build" "$url" ||
+		say "map $build: its DOI could not be started; tried again at the next pass"
+	return 0
+}
 # A map release (the owner, 2026-12-22: "for map releases post those to changelog too", "map
 # releases also should trigger data releases", "on github", "with a link between the two"): once
 # per build served by tiles/standard/current whose notes, docs/releases/maps/<build>.md, are in the
@@ -401,17 +460,8 @@ map_notes() { # alert
 			fi
 			cp "$RM_SRC/scripts/beta/data-release.sh" "$dr/run.sh" && cp "$notes" "$dr/notes.md" && chmod 700 "$dr/run.sh" || return 0
 			say "map $build: publishing its data release on GitHub (in the background: $dr/log)"
-			# In a unit of its own: systemd kills what a pass leaves in the pass's own unit when it
-			# ends, setsid or not (2026-12-29: the export was cut off each time, with no failure).
-			if user_manager; then
-				systemd-run --user --quiet --collect --unit="routemaker-data-release-$(utc)" \
-					--setenv="PATH=$PATH" --setenv="RM_VARS=$vars" \
-					-p StandardOutput="append:$dr/log" -p StandardError="append:$dr/log" \
-					"$dr/run.sh" "$build" "$dr/notes.md" "$(deployed_tag)" </dev/null >>"$run_log" 2>&1 ||
-					say "map $build: its data release could not be started; tried again at the next pass"
-			else
-				RM_VARS="$vars" setsid -f "$dr/run.sh" "$build" "$dr/notes.md" "$(deployed_tag)" </dev/null >>"$dr/log" 2>&1
-			fi
+			detached data-release "$dr/log" "$dr/run.sh" "$build" "$dr/notes.md" "$(deployed_tag)" ||
+				say "map $build: its data release could not be started; tried again at the next pass"
 			return 0
 		fi
 		# Says so only after a failure was reported (alert.sh clear).
@@ -927,7 +977,7 @@ on_signal() { # signal-name exit-code
 }
 
 rollback() { # old-sha old-short
-	local old=$1 old_short=$2 action ok=1 dump before
+	local old=$1 old_short=$2 action ok=1 dump before again
 	local -a fresh=()
 	say "rolling back (steps done: ${done_steps:-none})"
 	local plan
@@ -956,11 +1006,18 @@ rollback() { # old-sha old-short
 			# Recreated: the four only. The release rolled back to may be one whose compose gives the trail
 			# routers their old 768M caps, over the budget, so a rollback never starts or recreates them;
 			# nothing here stops them either, that is done by hand (docs/BETA-RUNBOOK.md, rollback A).
+			# Where the routers share one limit (router-limit.sh, v0.56.0), every running one is: a release
+			# from before it knows no slice, and a trail router left in it would keep its larger
+			# cap beside the four's own. A rollback goes back one release, so never to the 768M caps.
 			# Warmed: those `up -d` recreated or started (a new container id), not the rest.
 			recreate-services)
+				again=$ROUTERS
+				[ ! -e "${RM_LIMIT_UNITS:-/etc/systemd/system}/system-rmrouters.slice" ] ||
+					again=$(tr ' ' '\n' <<<"$ROUTERS $(running_routers)" | sort -u | xargs)
 				# shellcheck disable=SC2086 # one argument per router
-				before=$(router_ids $ROUTERS)
-				step "recreate photon and the routers" bc up -d photon $ROUTERS </dev/null || ok=0
+				before=$(router_ids $again)
+				# shellcheck disable=SC2086
+				step "recreate photon and the routers" bc up -d photon $again </dev/null || ok=0
 				read -ra fresh <<<"$(recreated "$before")"
 				[ "${#fresh[@]}" = 0 ] || warm_routers "${fresh[@]}" ;;
 			# Restarted: every router running now, as the deploy restarted them, so none keeps the undone

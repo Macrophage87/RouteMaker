@@ -7,7 +7,7 @@ import type { SystemInfo } from "../lib/bikeshareDocks.ts";
 import { t } from "../lib/i18n.ts";
 import type { StopCardWords } from "../lib/stopCard.ts";
 
-/** The app's own store page where the list's link opens something else: Capital Bikeshare's is its unlock scanner. */
+/** The app's own store page where the list's link opens something else: Lyft's open the unlock scanner. */
 const STORE: Readonly<Record<string, BikeshareApp>> = {
   // Both from https://capitalbikeshare.com/how-it-works (read 2026-12-27).
   cabi: {
@@ -16,6 +16,9 @@ const STORE: Readonly<Record<string, BikeshareApp>> = {
     android: "com.motivateco.capitalbikeshare",
     ios: "https://apps.apple.com/us/app/capital-bikeshare/id1233403073",
   },
+  // Read 2027-01-01.
+  citibike: { name: "Citi Bike", web: "https://citibikenyc.com/how-it-works", android: "com.citibikenyc.citibike", ios: "https://apps.apple.com/us/app/citi-bike/id641194843" },
+  bluebikes: { name: "Bluebikes", web: "https://bluebikes.com/how-it-works", android: "com.motivateco.hubway", ios: "https://apps.apple.com/us/app/bluebikes/id1250203009" },
 };
 
 /** Whether its counts are live (Stephen, 2026-12-27: "whether there's a live feed or if only stations are shown"). */

@@ -522,20 +522,22 @@ class TestGroupRidesRoadRoute:
 
     def test_a_street_cycletrack_is_not_a_shared_path(self) -> None:
         from routemaker.classes import TrailKind
-        from routemaker.stress import trail_rule
+        from routemaker.stress import ESTIMATED_RULE, trail_rule
 
         sql, params = winding_round.cycletrack_sql({"facility", "sidepath_name"})
         # Any cycleway rule text: the rebuild writes the rule from the tags alone and the
         # facility with the geometry (r8), so a DC cycletrack is "(cycleway, open)".
-        assert params[:2] == [
+        # The side path model's words after it are not read.
+        assert params[:3] == [
             "protected",
+            f", {ESTIMATED_RULE}",
             [
                 trail_rule("cycleway", TrailKind.SIDEPATH),
                 trail_rule("cycleway", TrailKind.OPEN),
                 trail_rule("cycleway"),
             ],
         ]
-        assert params[2] == ["path beside %", "sidewalk beside %"]
+        assert params[3] == ["path beside %", "sidewalk beside %"]
         assert "sidepath_name" in sql
         # A table without the facility column cannot tell: every trail is a path, as before.
         assert winding_round.cycletrack_sql(set()) == ("FALSE", [])

@@ -187,14 +187,15 @@ def cycletrack_sql(columns: Iterable[str]) -> tuple[str, list]:
     from pipeline.schema import FACILITY_COLUMN, ROADSIDE_TRAIL_FACILITY
     from routemaker.classes import TrailKind
     from routemaker.facility import SHARED_PREFIXES
-    from routemaker.stress import trail_rule
+    from routemaker.stress import ESTIMATED_RULE, trail_rule
 
     columns = set(columns)
     if FACILITY_COLUMN not in columns:
         return "FALSE", []
-    sql = f"(s.{FACILITY_COLUMN} = %s AND s.stress_rule = ANY(%s)"
+    sql = f"(s.{FACILITY_COLUMN} = %s AND replace(s.stress_rule, %s, '') = ANY(%s)"
     params: list = [
         ROADSIDE_TRAIL_FACILITY,
+        f", {ESTIMATED_RULE}",
         [
             trail_rule("cycleway", TrailKind.SIDEPATH),
             trail_rule("cycleway", TrailKind.OPEN),

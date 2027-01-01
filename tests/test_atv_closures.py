@@ -95,13 +95,14 @@ def test_a_way_an_area_rule_judged_is_skipped():
 
 
 def test_the_atv_reason_comes_after_the_track_rule_and_opens_on_the_mountain_bike_graph_alone():
-    assert tc.ORDER[:8] == (
+    assert tc.ORDER[:9] == (
         ra.MILITARY_NO_BICYCLE,
         ra.SECURED_NO_BICYCLE,
         ra.WORKS_NO_BICYCLE,
         ra.GOLF_NO_BICYCLE,
         ra.NPS_NO_BICYCLE,
         ra.WILDERNESS_NO_BICYCLE,
+        ra.STATE_WILDERNESS_NO_BICYCLE,
         ra.TRACK_NO_BICYCLE,
         ra.ATV_NO_BICYCLE,
     )

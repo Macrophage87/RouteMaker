@@ -48,7 +48,7 @@ def test_a_crossed_ring_leaves_polygons_only_and_a_line_is_refused():
 def test_text_is_one_area_a_line_with_its_credit():
     written = bw.text(bw.shaped([raw(1, "Ace"), raw(2, "Bee")], 0.00005), "2026-12-24")
     doc = json.loads(written)
-    assert doc["credit"] == bw.CREDIT and doc["fetched"] == "2026-12-24"
+    assert doc["credit"] == f"{bw.CREDIT}; {bw.NEW_YORK_CREDIT}" and doc["fetched"] == "2026-12-24"
     assert len(doc["features"]) == 2 and len(written.splitlines()) == 4
 
 
@@ -59,6 +59,7 @@ def files(tmp_path, monkeypatch):
     monkeypatch.setattr(bw, "RULE_FILE", rule)
     monkeypatch.setattr(bw, "MAP_FILE", drawn)
     monkeypatch.setattr(bw, "every_box", lambda: [(0, 0, 1, 1)])
+    monkeypatch.setattr(bw, "fetch_new_york", lambda: [])
     rule.write_text(bw.text(bw.shaped([raw(1, "Ace"), raw(2, "Bee")], 0.00005), "2026-01-01"))
     return rule, drawn
 
@@ -83,6 +84,39 @@ def test_check_writes_nothing(files, monkeypatch):
     monkeypatch.setattr(bw, "fetch", lambda box: [raw(1, "Ace"), raw(2, "Bee"), raw(3, "Cee")])
     assert bw.main(["--check"]) == 0
     assert rule.read_text() == before and not drawn.exists()
+
+
+def new_york(name, kind, south, paid="NYPAD-1"):
+    ring = [[-74.3, south], [-74.2, south], [-74.2, south + 0.1], [-74.3, south + 0.1]]
+    return {
+        "type": "Feature",
+        "properties": {"Unit_Nm": name, "Des_Tp": kind, "Source_PAID": paid},
+        "geometry": {"type": "Polygon", "coordinates": [[*ring, ring[0]]]},
+    }
+
+
+def test_new_yorks_areas_say_their_rule_and_the_map_draws_only_wilderness(files, monkeypatch):
+    rule, drawn = files
+    found = bw.new_york_areas(
+        [
+            new_york("High Peaks Wilderness", "SW", 44.1),
+            new_york("Slide Mountain Wilderness", "SW", 42.0, "NYPAD-2"),
+            new_york("Ampersand Primitive Area", "SCA", 44.2, "NYPAD-3"),
+            new_york("Essex Chain Lakes Primitive Area", "SCA", 43.9, "NYPAD-4"),
+        ]
+    )
+    monkeypatch.setattr(bw, "fetch", lambda box: [raw(1, "Ace"), raw(2, "Bee")])
+    monkeypatch.setattr(bw, "fetch_new_york", lambda: found)
+    assert bw.main([]) == 0
+    has = {
+        f["properties"]["name"]: f["properties"] for f in json.loads(rule.read_text())["features"]
+    }
+    assert "6 NYCRR 196.7" in has["High Peaks Wilderness"]["rule"]
+    assert has["Slide Mountain Wilderness"]["rule"] == bw.CATSKILL_RULE
+    assert has["Ampersand Primitive Area"]["trails_only"] is True
+    assert "trails_only" not in has["High Peaks Wilderness"] and "rule" not in has["Ace"]
+    assert not any("Essex" in name for name in has)
+    assert set(bw.names(drawn).values()) == set(has) - {"Ampersand Primitive Area"}
 
 
 def test_the_committed_file_covers_every_area_in_the_configuration():

@@ -1,0 +1,361 @@
+{
+ "version": 1,
+ "decided": "2026-12-31",
+ "decided_by": "the deployment owner",
+ "status": "Approved by the owner 2026-12-31 (\"All three of them\", the first being \"Rate these lanes now\").",
+ "annotations": "DC bike lanes mapped in OpenStreetMap after the last re-rate, which no rater had rated: the build's formula had them at 4 or 4.5, a few short pieces at 1.",
+ "groups": [
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 2,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Concrete curb separates the lane, but it ends by merging into a turn lane.",
+    "adjustment_id": "rate-new-lanes-20261231-1"
+   },
+   "reason": "First rating, 2026-12-31, of a bike lane new in OpenStreetMap; lean rater brief, two raters blind to the level on the map, given what the owner saw there (a concrete curb; it is short and merges into a turn lane). Southbound: the raters gave 1.5 and 2; the higher is used, as the merge is much of a short lane. That the merge is southbound is read from the turn lanes (right-turn-only at Maine Ave).",
+   "evidence": "The owner, who has seen it: \"There's a concrete curb on it. It's a protected bike lane. It's short and merges into a turn lane though.\" 25 mph, 10,114 cars a day (DDOT 2024); DDOT's bicycle lane layer still lists it as buffered.",
+   "ways": [
+    1590491109,
+    1590491110,
+    1590491113
+   ],
+   "fingerprints": {
+    "1590491109": {
+     "name": null,
+     "highway": "cycleway",
+     "length_m": 71.6,
+     "line": "-77.022079,38.879260 -77.022157,38.879182 -77.022668,38.878811"
+    },
+    "1590491110": {
+     "name": null,
+     "highway": "cycleway",
+     "length_m": 32.7,
+     "line": "-77.022668,38.878811 -77.022930,38.878598"
+    },
+    "1590491113": {
+     "name": null,
+     "highway": "cycleway",
+     "length_m": 18.0,
+     "line": "-77.021974,38.879393 -77.022017,38.879370 -77.022079,38.879260"
+    }
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 1,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Concrete curb separates the lane from traffic.",
+    "adjustment_id": "rate-new-lanes-20261231-5"
+   },
+   "reason": "First rating, 2026-12-31, of a bike lane new in OpenStreetMap; lean rater brief, two raters blind to the level on the map, given what the owner saw there (a concrete curb; it is short and merges into a turn lane). Northbound: both raters gave 1; no turn-only lane is mapped at I St. The owner did not say which side the curb is on; both lanes are taken to have it, as they were mapped together.",
+   "evidence": "The owner, who has seen it: \"There's a concrete curb on it. It's a protected bike lane. It's short and merges into a turn lane though.\" 25 mph, 10,114 cars a day (DDOT 2024); DDOT's bicycle lane layer still lists it as buffered.",
+   "ways": [
+    1590491114,
+    1590491115,
+    1590491117,
+    1590491118
+   ],
+   "fingerprints": {
+    "1590491114": {
+     "name": null,
+     "highway": "cycleway",
+     "length_m": 75.9,
+     "line": "-77.022517,38.878683 -77.021966,38.879083 -77.021922,38.879171"
+    },
+    "1590491115": {
+     "name": null,
+     "highway": "cycleway",
+     "length_m": 31.7,
+     "line": "-77.022788,38.878492 -77.022517,38.878683"
+    },
+    "1590491117": {
+     "name": null,
+     "highway": "cycleway",
+     "length_m": 3.1,
+     "line": "-77.021898,38.879202 -77.021875,38.879224"
+    },
+    "1590491118": {
+     "name": null,
+     "highway": "cycleway",
+     "length_m": 4.1,
+     "line": "-77.021922,38.879171 -77.021898,38.879202"
+    }
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 1,
+    "half": true,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Separate one-way lane, barrier unknown; one-lane street, 20 to 25 mph, about 4,000 cars a day.",
+    "adjustment_id": "rate-new-lanes-20261231-2"
+   },
+   "reason": "First rating, 2026-12-31, of a bike lane new in OpenStreetMap; lean rater brief, two raters blind to the level on the map. Both raters gave 1.5.",
+   "evidence": "Facts read 2026-12-31: one through lane, 20 mph (city record; 25 in OpenStreetMap), 3,900 to 4,460 cars a day; the street is tagged cycleway:right=separate.",
+   "ways": [
+    1586703946,
+    1586703947,
+    1586703948,
+    1586703949,
+    1586703950,
+    1586703951,
+    1586703952,
+    1586703953,
+    1586703954,
+    1586703955,
+    1586703956,
+    1586703958,
+    1586703959,
+    1586703960,
+    1586703961,
+    1586703962,
+    1586703963,
+    1586703964,
+    1586703965,
+    1586703967,
+    1586703969,
+    1586703971,
+    1586703973,
+    1586703974,
+    1586706128,
+    1586706129
+   ],
+   "fingerprints": {
+    "1586703946": {
+     "name": null,
+     "highway": "cycleway",
+     "length_m": 90.1,
+     "line": "-77.026645,38.914623 -77.026194,38.915352"
+    },
+    "1586703947": {
+     "name": null,
+     "highway": "cycleway",
+     "length_m": 32.9,
+     "line": "-77.026003,38.915676 -77.025857,38.915949"
+    },
+    "1586703948": {
+     "name": null,
+     "highway": "cycleway",
+     "length_m": 100.2,
+     "line": "-77.025811,38.916027 -77.025328,38.916845"
+    },
+    "1586703949": {
+     "name": null,
+     "highway": "cycleway",
+     "length_m": 44.2,
+     "line": "-77.024947,38.917505 -77.024763,38.917820 -77.024723,38.917862"
+    },
+    "1586703950": {
+     "name": null,
+     "highway": "cycleway",
+     "length_m": 23.5,
+     "line": "-77.024521,38.918281 -77.024646,38.918213 -77.024730,38.918147"
+    },
+    "1586703951": {
+     "name": null,
+     "highway": "cycleway",
+     "length_m": 13.0,
+     "line": "-77.024891,38.917938 -77.024949,38.917830"
+    },
+    "1586703952": {
+     "name": null,
+     "highway": "cycleway",
+     "length_m": 29.4,
+     "line": "-77.025002,38.917703 -77.025144,38.917463"
+    },
+    "1586703953": {
+     "name": null,
+     "highway": "cycleway",
+     "length_m": 42.8,
+     "line": "-77.025757,38.916415 -77.025961,38.916064"
+    },
+    "1586703954": {
+     "name": null,
+     "highway": "cycleway",
+     "length_m": 31.4,
+     "line": "-77.026028,38.915949 -77.026177,38.915692"
+    },
+    "1586703955": {
+     "name": null,
+     "highway": "cycleway",
+     "length_m": 92.8,
+     "line": "-77.026319,38.915450 -77.026642,38.914907 -77.026760,38.914797 -77.026860,38.914747"
+    },
+    "1586703956": {
+     "name": null,
+     "highway": "cycleway",
+     "length_m": 19.7,
+     "line": "-77.026860,38.914747 -77.027086,38.914724"
+    },
+    "1586703958": {
+     "name": null,
+     "highway": "cycleway",
+     "length_m": 39.6,
+     "line": "-77.026194,38.915352 -77.026003,38.915676"
+    },
+    "1586703959": {
+     "name": null,
+     "highway": "cycleway",
+     "length_m": 9.5,
+     "line": "-77.025857,38.915949 -77.025811,38.916027"
+    },
+    "1586703960": {
+     "name": null,
+     "highway": "cycleway",
+     "length_m": 13.1,
+     "line": "-77.024558,38.918062 -77.024443,38.918138"
+    },
+    "1586703961": {
+     "name": null,
+     "highway": "cycleway",
+     "length_m": 26.5,
+     "line": "-77.024723,38.917862 -77.024558,38.918062"
+    },
+    "1586703962": {
+     "name": null,
+     "highway": "cycleway",
+     "length_m": 21.4,
+     "line": "-77.024443,38.918138 -77.024223,38.918225"
+    },
+    "1586703963": {
+     "name": null,
+     "highway": "cycleway",
+     "length_m": 21.0,
+     "line": "-77.024306,38.918368 -77.024521,38.918281"
+    },
+    "1586703964": {
+     "name": null,
+     "highway": "cycleway",
+     "length_m": 27.2,
+     "line": "-77.024730,38.918147 -77.024891,38.917938"
+    },
+    "1586703965": {
+     "name": null,
+     "highway": "cycleway",
+     "length_m": 14.8,
+     "line": "-77.024949,38.917830 -77.025002,38.917703"
+    },
+    "1586703967": {
+     "name": null,
+     "highway": "cycleway",
+     "length_m": 43.5,
+     "line": "-77.025328,38.916845 -77.025155,38.917099 -77.025151,38.917202"
+    },
+    "1586703969": {
+     "name": null,
+     "highway": "cycleway",
+     "length_m": 6.1,
+     "line": "-77.025004,38.917472 -77.024947,38.917505"
+    },
+    "1586703971": {
+     "name": null,
+     "highway": "cycleway",
+     "length_m": 19.6,
+     "line": "-77.025621,38.916547 -77.025678,38.916526 -77.025757,38.916415"
+    },
+    "1586703973": {
+     "name": null,
+     "highway": "cycleway",
+     "length_m": 14.0,
+     "line": "-77.025961,38.916064 -77.026028,38.915949"
+    },
+    "1586703974": {
+     "name": null,
+     "highway": "cycleway",
+     "length_m": 29.5,
+     "line": "-77.026177,38.915692 -77.026319,38.915450"
+    },
+    "1586706128": {
+     "name": null,
+     "highway": "cycleway",
+     "length_m": 11.1,
+     "line": "-77.026742,38.914557 -77.026645,38.914623"
+    },
+    "1586706129": {
+     "name": null,
+     "highway": "cycleway",
+     "length_m": 7.7,
+     "line": "-77.025144,38.917463 -77.025131,38.917394"
+    }
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 1,
+    "half": true,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "Narrow one-way protected lane; street has one lane each way, about 16,400 cars a day.",
+    "adjustment_id": "rate-new-lanes-20261231-3"
+   },
+   "reason": "First rating, 2026-12-31, of a bike lane new in OpenStreetMap; lean rater brief, two raters blind to the level on the map. The two raters gave 1.5 and 2; the lane's other pieces are rated 1.5.",
+   "evidence": "Facts read 2026-12-31: one lane each way, 16,423 cars a day (DDOT 2024); DDOT lists the lane here as protected.",
+   "ways": [
+    1587660916,
+    1590157121
+   ],
+   "fingerprints": {
+    "1587660916": {
+     "name": null,
+     "highway": "cycleway",
+     "length_m": 21.1,
+     "line": "-77.014849,38.905743 -77.014780,38.905561"
+    },
+    "1590157121": {
+     "name": null,
+     "highway": "cycleway",
+     "length_m": 103.6,
+     "line": "-77.015219,38.906880 -77.015547,38.907776"
+    }
+   }
+  },
+  {
+   "kind": "stress",
+   "value": {
+    "tier": 1,
+    "half": true,
+    "display": "map",
+    "category": "other",
+    "visibility": "public",
+    "annotation_status": "approved",
+    "public_note": "One-way protected lane; three lanes, 30 mph, about 24,000 cars a day.",
+    "adjustment_id": "rate-new-lanes-20261231-4"
+   },
+   "reason": "First rating, 2026-12-31, of a bike lane new in OpenStreetMap; lean rater brief, two raters blind to the level on the map. The two raters gave 1.5 and 2.5; the lane's other pieces are rated 1.5.",
+   "evidence": "Facts read 2026-12-31: three lanes this way, 30 mph, about 24,000 cars a day; DDOT lists the lane as protected.",
+   "ways": [
+    1580771336,
+    1580771337
+   ],
+   "fingerprints": {
+    "1580771336": {
+     "name": null,
+     "highway": "cycleway",
+     "length_m": 21.0,
+     "line": "-77.000202,38.886499 -77.000416,38.886588"
+    },
+    "1580771337": {
+     "name": null,
+     "highway": "cycleway",
+     "length_m": 11.2,
+     "line": "-76.998638,38.885507 -76.998523,38.885462"
+    }
+   }
+  }
+ ]
+}

@@ -16,6 +16,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -113,7 +114,7 @@ def test_the_only_published_port_is_the_apis_on_loopback(rendered: dict) -> None
 
 
 @needs_docker
-def test_the_resident_total_is_about_11_36_gib_and_the_peak_counts_the_one_shot() -> None:
+def test_the_resident_total_is_about_10_87_gib_and_the_peak_counts_the_one_shot() -> None:
     # With the two trail routers (the owner, 2026-10-20: "Both, raise limit to 7.1 GB") and the
     # worker at 512M for the pre-draw (2026-10-25, ceiling 7.35 GiB), and the api workers'
     # shared answer cache at 24M (audit S14; the owner, 2026-10-27, "about 16 MB"), and the
@@ -125,14 +126,15 @@ def test_the_resident_total_is_about_11_36_gib_and_the_peak_counts_the_one_shot(
     # to 9.9 GiB"): the standard router 1280M, Road Bike's 600M, memcached 64M; and the worker
     # at 768M under 10.15 GiB (the owner's choice 2026-12-23, "Raise ceiling to 10.15 GiB"), and
     # the standard router at 2560M under 11.4 GiB (his choice 2026-12-30), whose 1280M more is for
-    # its map file's pages and left out of the startup peak.
+    # its map file's pages and left out of the startup peak. Photon's 800M (1300M until v0.56.0)
+    # took 500M off.
     services = beta.render(offroad=True)["services"]
-    assert beta.resident_bytes(services) == 11628 * 1024**2  # compose.beta.yaml's header
+    assert beta.resident_bytes(services) == 11128 * 1024**2  # compose.beta.yaml's header
     assert (
-        beta.peak_bytes(services) == (11628 + 256) * 1024**2
+        beta.peak_bytes(services) == (11128 + 256) * 1024**2
     )  # plus migrate, the largest one-shot
     assert beta.map_room_bytes(services) == 1280 * 1024**2
-    assert round(11628 / 1024, 2) == 11.36 and round(11.3 - 10604 / 1024, 2) == 0.94
+    assert round(11128 / 1024, 2) == 10.87 and round(11.3 - 10104 / 1024, 2) == 1.43
     assert beta.resident_bytes(services) / 1024**3 <= beta.MAX_RESIDENT_GB
     assert not any(
         "resident total" in p or "startup peak" in p for p in beta.check({"services": services})
@@ -263,13 +265,31 @@ def test_photons_command_differs_from_the_base_only_in_the_jvm_flags() -> None:
     heap = re.compile(r"-Xm[sx][0-9]+[mg]")
     extra = " -XX:MaxDirectMemorySize=192m -XX:+ExitOnOutOfMemoryError"
     assert extra in mine[2]
-    assert heap.sub("-XmX", base[2]) == heap.sub("-XmX", mine[2].replace(extra, ""))
-    assert heap.findall(mine[2]) == ["-Xms512m", "-Xmx896m"]
+    mine_as_run = mine[2].replace("${BETA_PHOTON_HEAP:-384m}", "384m")
+    assert heap.sub("-XmX", base[2]) == heap.sub("-XmX", mine_as_run.replace(extra, ""))
+    assert heap.findall(mine_as_run) == ["-Xms128m", "-Xmx384m"]
 
 
 def test_photons_heap_direct_buffers_and_native_rest_fit_its_cap() -> None:
-    cap_mb = beta.parse_bytes(OVERLAY["services"]["photon"]["memswap_limit"]) / 1024**2
-    assert 896 + 192 + beta.PHOTON_OTHER_NATIVE_MB <= cap_mb == 1300
+    assert OVERLAY["services"]["photon"]["memswap_limit"] == "${BETA_PHOTON_MEMORY:-800M}"
+    assert 384 + 192 + beta.PHOTON_OTHER_NATIVE_MB <= 800
+
+
+@needs_docker
+@pytest.mark.parametrize(
+    ("heap", "memory", "ok"), [("896m", "1300M", True), ("896m", "800M", False)]
+)
+def test_photons_heap_is_raised_in_dot_env_and_the_gate_checks_it(
+    monkeypatch: pytest.MonkeyPatch, heap: str, memory: str, ok: bool
+) -> None:
+    """A larger area's index may want more: both lines in .env, no release."""
+    monkeypatch.setitem(beta.DUMMY_ENV, "BETA_PHOTON_HEAP", heap)
+    monkeypatch.setitem(beta.DUMMY_ENV, "BETA_PHOTON_MEMORY", memory)
+    found = beta.check(beta.render(offroad=True))
+    assert beta.parse_bytes(beta.render()["services"]["photon"]["memswap_limit"]) == (
+        beta.parse_bytes(memory)
+    )
+    assert (not any(p.startswith("photon:") for p in found)) is ok, found
 
 
 def test_every_overridden_service_exists_in_the_base() -> None:
@@ -531,7 +551,7 @@ def test_the_memory_constants_are_the_reviewed_figures() -> None:
     assert beta.HOST_AVAILABLE_GB == 11.3
     # The owner's choice 2026-12-23, "Raise ceiling to 10.15 GiB" (9.9 GiB from 2026-12-13), for
     # the worker at 768M; then 11.4 GiB, his choice 2026-12-30, for the standard router at 2560M:
-    # 11628 MiB = 11.355 GiB resident.
+    # 11628 MiB = 11.355 GiB resident then, 11128 since Photon's cap came down (v0.56.0).
     assert beta.MAX_RESIDENT_GB == 11.4
     assert beta.STANDARD_WITHOUT_MAP_ROOM_MB == 1280
     assert beta.PEAK_MARGIN_GB == 0.39
@@ -2609,18 +2629,16 @@ def test_receive_data_loads_the_blanked_tables_and_updates_the_junction_ratings(
     assert "UPDATE public.junction_suggestion SET override_id = NULL" in text
     assert "UPDATE public.junction_suggestion SET avoid_id = NULL" in text
     assert "for t in junction_override avoid_junction; do" in text
-    # a missing file aborts the transaction instead of committing emptied tables with nothing
-    # loaded
-    assert (
-        'cat /tmp/beta-blanked.sql || echo "SELECT blanked_sql_missing_so_this_rolls_back();"; }'
-        " | psql" in text
-    )
+    # COMMIT only after the packed SQL was read to its end (tests/test_beta_staging_swap.py cuts it)
+    assert 'gzip -dc && echo "COMMIT;"' in text
+    # and no plain copy of it in the host's /tmp (memory on the beta) or the postgis container
+    assert "beta-blanked" not in text
     assert "restore again with: db --replace-db" in text
     counted = next(x for x in text.splitlines() if 'case "$qualified" in "$live_schema".*' in x)
     assert "public.junction_override" in counted
     assert "public.avoid_junction" in counted
-    # and the whole-database path loads every blanked table in one transaction
-    assert "-q -1 -v ON_ERROR_STOP=1 -f /tmp/beta-blanked.sql" in text
+    # and the whole-database path loads every blanked table the same way
+    assert 'pack_sql blanked_sql "${shipped_blank[@]}"\n\t\trun_packed_sql ""' in text
 
 
 def test_ship_data_clears_the_remote_manifest_before_sending() -> None:
@@ -2635,22 +2653,22 @@ def test_the_update_path_names_only_live_and_override_and_empties_the_stale_tile
     for table in shipped_exclusions():
         assert table not in line, table
     assert "public" not in line  # the public tables come blanked, not from the dump
-    assert 'blanked_sql "$extra.part" override' in text
+    assert "blanked_sql override || return 1" in text
     # the beta's stress suggestions and Review's rulings let go of stress_edit (and a ruling of its
     # access override) first, and stress_edit and override are emptied with DELETE: a TRUNCATE
     # refuses a table another table's foreign key points at, even with no row pointing
     # (tests/test_beta_update_sql.py runs these on the head schema)
     assert (
-        'echo "UPDATE public.stress_suggestion SET edit_id = NULL WHERE edit_id IS NOT NULL;";'
-        ' echo "UPDATE public.review_ruling SET edit_id = NULL WHERE edit_id IS NOT NULL;";'
-        ' echo "UPDATE public.review_ruling SET access_override_id = NULL'
-        ' WHERE access_override_id IS NOT NULL;";'
-        ' echo "DELETE FROM public.stress_edit;"; echo "DELETE FROM public.override;";'
-        ' echo "TRUNCATE public.stress_tile_cache;";' in text
+        "UPDATE public.stress_suggestion SET edit_id = NULL WHERE edit_id IS NOT NULL;\n"
+        "UPDATE public.review_ruling SET edit_id = NULL WHERE edit_id IS NOT NULL;\n"
+        "UPDATE public.review_ruling SET access_override_id = NULL"
+        " WHERE access_override_id IS NOT NULL;\n"
+        "DELETE FROM public.stress_edit;\nDELETE FROM public.override;\n"
+        "TRUNCATE public.stress_tile_cache;\n" in text
     )
     counted = next(x for x in text.splitlines() if 'case "$qualified" in "$live_schema".*' in x)
     assert "stress_tile_cache" not in counted
-    assert "-q -1 -v ON_ERROR_STOP=1" in text  # one transaction
+    assert 'if run_packed_sql "$swap_head" 2>"$swap_err"; then' in text  # one transaction
     assert "--delete-beta-accounts" in text
 
 
@@ -2690,6 +2708,182 @@ def test_receive_files_installs_only_listed_files_and_manifest_builds(tmp_path: 
     assert "skipping tiles/standard/20261004T0000Z" in done.stderr
     assert not (data / "frontend" / "stale.js").exists()
     assert "not in SHA256SUMS" in done.stderr
+
+
+OTHER_DISK = Path("/dev/shm")
+
+
+def _map_bundle(tmp_path: Path, build: str = "20261004T000000Z", base: str = "region") -> Path:
+    """A bundle with two graphs, a base map and a database dump, in tmp_path/incoming."""
+    bundle = tmp_path / "incoming"
+    shutil.rmtree(bundle, ignore_errors=True)
+    _bundle(tmp_path)
+    for variant in ("standard", "ebike"):
+        folder = bundle / "tiles" / variant / build
+        folder.mkdir(parents=True)
+        (folder / "tiles.tar").write_text(f"{variant} {build}")
+        (folder / "build-config.json").write_text("{}")
+        (folder / "tiles.tar").chmod(0o600)  # as a strict umask leaves a download
+    (bundle / "basemap").mkdir()
+    (bundle / "basemap" / "region.pmtiles").write_text(base)
+    (bundle / "db").mkdir()
+    (bundle / "db" / "routemaker.dump").write_text("dump")
+    names = sorted(
+        str(p.relative_to(bundle))
+        for p in bundle.rglob("*")
+        if p.is_file() and p.name not in ("SHA256SUMS", "MANIFEST.txt")
+    )
+    sums = subprocess.run(
+        ["sha256sum", *names], cwd=bundle, capture_output=True, text=True, check=True
+    ).stdout
+    (bundle / "SHA256SUMS").write_text(sums)
+    manifest = (bundle / "MANIFEST.txt").read_text()
+    manifest = manifest.replace("parts=frontend ", "parts=frontend tiles basemap db ")
+    (bundle / "MANIFEST.txt").write_text(f"{manifest}tiles=standard={build} ebike={build}\n")
+    return bundle
+
+
+def _receive_files(tmp_path: Path, data: Path, **env: str) -> subprocess.CompletedProcess:
+    (tmp_path / ".env").write_text(f"DATA_ROOT={data}\n")
+    return run(
+        "bash", "scripts/beta/receive-data.sh", "--bundle", str(tmp_path / "incoming"),
+        "--env-file", str(tmp_path / ".env"), "files", env=env,
+    )  # fmt: skip
+
+
+def _fake_df(tmp_path: Path, free: int) -> str:
+    """A PATH whose df says `free` bytes are left on every disk."""
+    folder = tmp_path / "df-bin"
+    folder.mkdir(exist_ok=True)
+    (folder / "df").write_text(f"#!/bin/sh\necho Avail\necho {free}\n")
+    (folder / "df").chmod(0o755)
+    return f"{folder}:{os.environ['PATH']}"
+
+
+needs_rsync = pytest.mark.skipif(
+    any(shutil.which(tool) is None for tool in ("bash", "rsync", "sha256sum")),
+    reason="needs bash, rsync and sha256sum",
+)
+
+
+@needs_rsync
+def test_receive_files_links_the_graphs_and_copies_what_reuses_its_name(tmp_path: Path) -> None:
+    data = tmp_path / "dr" / "routemaker"
+    data.mkdir(parents=True)
+    bundle = _map_bundle(tmp_path)
+    graph = Path("tiles/standard/20261004T000000Z/tiles.tar")
+    done = _receive_files(tmp_path, data)
+    assert done.returncode == 0, done.stderr
+    assert (data / graph).samefile(bundle / graph)
+    assert (data / graph).stat().st_mode & 0o777 == 0o644  # the routers' uid reads it
+    for copied in ("basemap/region.pmtiles", "frontend/index.html"):
+        assert not (data / copied).samefile(bundle / copied)
+    assert not list(data.rglob("*link*")) and not (data / "db").exists()
+
+    # Run again: the same files, still one of each.
+    inode = (data / graph).stat().st_ino
+    again = _receive_files(tmp_path, data)
+    assert again.returncode == 0, again.stderr
+    assert (data / graph).stat().st_ino == inode
+
+    # The next bundle takes this one's place, and then goes: each served graph stays whole.
+    bundle = _map_bundle(tmp_path, "20261011T000000Z", "region two")
+    done = _receive_files(tmp_path, data)
+    assert done.returncode == 0, done.stderr
+    shutil.rmtree(bundle)
+    standard = data / "tiles" / "standard"
+    assert (standard / "current" / "tiles.tar").read_text() == "standard 20261011T000000Z"
+    assert (standard / "previous" / "tiles.tar").read_text() == "standard 20261004T000000Z"
+    assert (data / "basemap" / "region.pmtiles").read_text() == "region two"
+
+
+@needs_rsync
+def test_receive_files_carries_on_after_an_install_that_stopped(tmp_path: Path) -> None:
+    """One graph linked, a second part way (a link not yet renamed), a third file a separate copy
+    from before graphs were linked, and a fourth cut short: all end as the bundle's."""
+    data = tmp_path / "dr" / "routemaker"
+    bundle = _map_bundle(tmp_path)
+    build = "20261004T000000Z"
+    for variant in ("standard", "ebike"):
+        (data / "tiles" / variant / build).mkdir(parents=True)
+    standard, ebike = (f"tiles/{v}/{build}" for v in ("standard", "ebike"))
+    (data / standard / "tiles.tar").hardlink_to(bundle / standard / "tiles.tar")
+    shutil.copy2(bundle / standard / "build-config.json", data / standard / "build-config.json")
+    (data / ebike / "tiles.tar.link-new").hardlink_to(bundle / ebike / "tiles.tar")
+    (data / ebike / "stale.link-new").hardlink_to(bundle / ebike / "tiles.tar")
+    (data / ebike / "build-config.json").write_text("{")
+    (data / "tiles" / ".link-probe").write_text("")
+    done = _receive_files(tmp_path, data)
+    assert done.returncode == 0, done.stderr
+    for name in ("tiles.tar", "build-config.json"):
+        for folder in (standard, ebike):
+            assert (data / folder / name).samefile(bundle / folder / name)
+    assert (bundle / ebike / "build-config.json").read_text() == "{}"
+    assert not list(data.rglob("*link*"))
+
+
+@needs_rsync
+@pytest.mark.skipif(
+    not OTHER_DISK.is_dir() or not os.access(OTHER_DISK, os.W_OK), reason="no second filesystem"
+)
+def test_receive_files_copies_the_graphs_from_another_disk(tmp_path: Path) -> None:
+    if OTHER_DISK.stat().st_dev == tmp_path.stat().st_dev:
+        pytest.skip("no second filesystem")
+    with tempfile.TemporaryDirectory(dir=OTHER_DISK) as other:
+        data = Path(other) / "routemaker"
+        data.mkdir()
+        bundle = _map_bundle(tmp_path)
+        graph = Path("tiles/ebike/20261004T000000Z/tiles.tar")
+        size = sum(
+            p.stat().st_size
+            for p in bundle.rglob("*")
+            if p.is_file() and p.parts[-2] != "db" and p.name not in ("SHA256SUMS", "MANIFEST.txt")
+        )
+        # Every graph is counted here, and the database is not.
+        short = _receive_files(tmp_path, data, PATH=_fake_df(tmp_path, size - 1))
+        assert short.returncode == 2 and "not enough room" in short.stderr
+        assert not (data / graph).exists()
+        done = _receive_files(tmp_path, data, PATH=_fake_df(tmp_path, size + size // 10))
+        assert done.returncode == 0, done.stderr
+        assert "the graphs are copied" in done.stderr
+        assert (data / graph).read_text() == (bundle / graph).read_text()
+        assert (data / graph).stat().st_mode & 0o777 == 0o644
+        assert (bundle / graph).stat().st_mode & 0o777 == 0o600
+
+
+@needs_rsync
+def test_receive_files_asks_no_room_for_linked_graphs_or_the_database(tmp_path: Path) -> None:
+    data = tmp_path / "dr" / "routemaker"
+    data.mkdir(parents=True)
+    _map_bundle(tmp_path)
+    copied = len("<html>") + len("region")
+    short = _receive_files(tmp_path, data, PATH=_fake_df(tmp_path, copied - 1))
+    assert short.returncode == 2 and "not enough room" in short.stderr
+    done = _receive_files(tmp_path, data, PATH=_fake_df(tmp_path, copied + copied // 10))
+    assert done.returncode == 0, done.stderr
+
+
+@needs_rsync
+def test_receive_files_checks_the_room_again_for_a_graph_it_cannot_link(tmp_path: Path) -> None:
+    """The first file links, a later one is refused: copied only when there is room for it."""
+    data = tmp_path / "dr" / "routemaker"
+    data.mkdir(parents=True)
+    bundle = _map_bundle(tmp_path)
+    path = _fake_df(tmp_path, 20)
+    ln = tmp_path / "df-bin" / "ln"
+    ln.write_text(
+        f'#!/bin/sh\ncase "$*" in */ebike/*/tiles.tar.link-new) exit 1 ;; esac\n'
+        f'exec {shutil.which("ln")} "$@"\n'
+    )
+    ln.chmod(0o755)
+    short = _receive_files(tmp_path, data, PATH=path)
+    assert short.returncode == 2 and "not enough room" in short.stderr
+    graph = Path("tiles/ebike/20261004T000000Z/tiles.tar")
+    assert not (data / graph).exists()
+    done = _receive_files(tmp_path, data, PATH=_fake_df(tmp_path, 10**9))
+    assert done.returncode == 0, done.stderr
+    assert (data / graph).read_text() == (bundle / graph).read_text()
+    assert not (data / graph).samefile(bundle / graph)
 
 
 @needs_sh
@@ -3002,13 +3196,18 @@ def test_the_runbook_records_the_servers_facts_and_checks_them_read_only() -> No
     a variable and its address is checked live, never written down."""
     step1 = RUNBOOK[RUNBOOK.index("## 1. Prerequisites") : RUNBOOK.index("## 2. Get the code")]
     assert "export RM_SSH_HOST=<" in RUNBOOK[: RUNBOOK.index("## 1. Prerequisites")]
-    for fact in ('ssh "$RM_SSH_HOST"', "`nofail`", "root disk", "11004 MiB", "x86_64"):
+    for fact in ('ssh "$RM_SSH_HOST"', "`nofail`", "root disk", "10504 MiB", "x86_64"):
         assert fact in step1, fact
     assert "https://api.ipify.org" in step1 and "getent ahostsv4 beta.example.org" in step1
     assert '[ -n "$dns" ] && [ -n "$me" ] && [ "$dns" = "$me" ]' in step1  # re-check ops SF-A
     # The agencies' timetables on S3 are the only Amazon hosts it may name.
     amazon = set(re.findall(r"[\w.-]*amazonaws[\w.-]*", RUNBOOK))
-    assert amazon <= {"mdotmta-gtfs.s3.amazonaws.com", "s3.amazonaws.com"}
+    assert amazon <= {
+        "hosted-gtfs-feeds.s3.amazonaws.com",  # three Connecticut bus systems
+        "mdotmta-gtfs.s3.amazonaws.com",
+        "rrgtfsfeeds.s3.amazonaws.com",  # New York's MTA
+        "s3.amazonaws.com",
+    }
     assert "7900" not in RUNBOOK
     assert "uname -m; docker info -f '{{.Architecture}}'" in step1  # ops SF-G
     assert not re.search(
@@ -3366,9 +3565,9 @@ def test_the_certificate_paths_and_the_checkout_come_from_the_vars_file() -> Non
 
 
 def test_the_runbook_states_the_budget_in_both_units() -> None:
-    """Re-check 2 ops NIT-5: 11628 MiB is 11.36 GiB, and the two are written together."""
-    assert round(11628 / 1024, 2) == 11.36 and round(10604 / 1024, 2) == 10.36
-    assert "11628 MiB = 11.36 GiB" in RUNBOOK and "10604 MiB = 10.36 GiB" in RUNBOOK
+    """Re-check 2 ops NIT-5: 11128 MiB is 10.87 GiB, and the two are written together."""
+    assert round(11128 / 1024, 2) == 10.87 and round(10104 / 1024, 2) == 9.87
+    assert "11128 MiB = 10.87 GiB" in RUNBOOK and "10104 MiB = 9.87 GiB" in RUNBOOK
 
 
 @needs_sh

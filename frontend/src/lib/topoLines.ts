@@ -362,7 +362,7 @@ export function TopoLinesSwitch({
         onClick: () => onChange(!on),
       },
       h("span", { id: "topo-lines-label", className: "switch-label" }, TOPO_LINES_LABEL),
-      h("span", { className: "switch-state", "aria-hidden": "true" }, on ? "On" : "Off"),
+      h("span", { className: "switch-state", "aria-hidden": "true" }, on ? t("On") : t("Off")),
     ),
     h(
       "p",

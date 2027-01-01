@@ -10,13 +10,13 @@
  */
 import type { DescriptionCrossing, DescriptionEntry, RouteResponse } from "./api.ts";
 import { formatDistance, milesFigure } from "./format.ts";
-import { t } from "./i18n.ts";
+import { t, tEs } from "./i18n.ts";
 import { presetSaid, rideIdOf } from "./presets.ts";
 import { capacityDescription, capacitySummary } from "./massCapacity.ts";
 import { hazardLines } from "./massHazards.ts";
 import { HIGH_STRESS_LANE_MIN_TIER, highStressLanesOn } from "../stressStyle.js";
 
-export const DESCRIPTION_HEADING = "Route description";
+export const DESCRIPTION_HEADING = tEs("Route description");
 
 /**
  * The two views (OWNER-DECISIONS 226): the overview merges stretches under a
@@ -81,7 +81,7 @@ export function withoutHighStressLane(entry: DescriptionEntry): DescriptionEntry
  * painted lane in it (the a11y review's N9): otherwise the hiding is silent.
  */
 export const LANES_HIDDEN_NOTE =
-  "Painted lanes on heavy-traffic roads are not listed; turn on Show bike lanes on high-stress roads to include them.";
+  tEs("Painted lanes on heavy-traffic roads are not listed; turn on Show bike lanes on high-stress roads to include them.");
 
 /** LANES_HIDDEN_NOTE where some entry of the view was reworded by the switch, else null. */
 export function lanesHiddenNote(
@@ -149,7 +149,7 @@ export function stepCount(entries: readonly DescriptionEntry[]): string {
  */
 export function toggleLabel(entries: readonly DescriptionEntry[], view: DescriptionView = "full", choice = false): string {
   if (!choice) return stepCount(entries);
-  return `${stepCount(entries)}, ${view === "full" ? "full detail" : "overview"}`;
+  return `${stepCount(entries)}, ${view === "full" ? tEs("full detail") : tEs("overview")}`;
 }
 
 /**
@@ -204,8 +204,9 @@ export function descriptionText(
   const shown = viewFor(route, view);
   const entries = descriptionEntries(route, shown) ?? [];
   // Which view it is, said only where there is a choice of two.
-  const which = hasOverview(route) ? (shown === "full" ? " Full detail." : " Overview, short stretches merged.") : "";
-  const head = `RouteMaker ${presetSaid(rideIdOf(route.preset, route.dials))} route, ${formatDistance(route.distance_m)}.${which}`;
+  const which = hasOverview(route) ? ` ${shown === "full" ? tEs("Full detail.") : tEs("Overview, short stretches merged.")}` : "";
+  const type = presetSaid(rideIdOf(route.preset, route.dials));
+  const head = `${tEs("RouteMaker {type} route, {distance}.", { type, distance: formatDistance(route.distance_m) })}${which}`;
   const lead = capacityLead(route);
   // A Mass Ride's rider-marked hazards in riding order (FOLLOWUP-MASSRIDE-MAP part 3, 325).
   return [head, ...(lead ? [lead] : []), ...hazardLines(route), ...federal, ...entryLines(entries)].join("\n") + "\n";
@@ -235,13 +236,13 @@ export function gpxDescriptionText(route: Described & Partial<Pick<RouteResponse
   const federal = [...hazardLines(route), ...given];
   const full = descriptionEntries(route, "full");
   // The federal-land lines (item 239) are said even where the API gave no entries.
-  if (full === null) return federal.length > 0 ? ["Route description:", ...federal].join("\n") : "";
+  if (full === null) return federal.length > 0 ? [tEs("Route description:"), ...federal].join("\n") : "";
   const lines = entryLines;
   // The federal lines go in whichever view is chosen, so they count towards the limit.
   const fullText = [...federal, ...lines(full)].join("\n");
   const useFull = !hasOverview(route) || fullText.length <= GPX_FULL_MAX_CHARS;
   const entries = useFull ? full : (descriptionEntries(route, "overview") ?? full);
-  const label = hasOverview(route) ? (useFull ? "Route description, full detail:" : "Route description, overview:") : "Route description:";
+  const label = hasOverview(route) ? (useFull ? tEs("Route description, full detail:") : tEs("Route description, overview:")) : tEs("Route description:");
   const lead = capacityLead(route);
   return [label, ...(lead ? [lead] : []), ...federal, ...lines(entries)].join("\n");
 }

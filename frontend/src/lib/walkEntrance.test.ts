@@ -101,5 +101,5 @@ test("App moves them in the same edit as the ride type, with the station's name,
   assert.match(choose, /stationMoves\(current, RAIL_STATIONS, onFoot\)/);
   assert.match(choose, /moved\[move\.index\] = VIA_MARKS\.moved\(current\[move\.index\], move\.to\)/);
   assert.match(choose, /namer\.remember\(move\.to, stationPlaceName\(move\.station\), stationPlaceLabel\(move\.station, move\.kind\)\)/);
-  assert.match(choose, /commit\(moved, \{ \.\.\.rideRef\.current, preset: id, dials: next \}\);\s*announce\(said\.join\(" "\)\)/);
+  assert.match(choose, /commit\(moved, \{ \.\.\.rideRef\.current, preset: id, dials: next \}\);\s*sayChosen\(said\.join\(" "\)\)/);
 });

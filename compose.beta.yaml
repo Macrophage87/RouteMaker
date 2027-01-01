@@ -46,10 +46,12 @@
 #                                                          (gunicorn_conf.py)
 #                                                          1450M until 2026-11-14: OOM-killed at
 #                                                          1.42 GB under heavy plans and traces
-#   photon             1300M    1.0   1.04 GB at -Xmx1g    heap 896M + direct buffers capped at 192M
-#                                                          + ~190M metaspace, code cache, threads, GC
-#                                                          = ~1280M; the 0.74 GB index is mmapped page
-#                                                          cache, reclaimable
+#   photon              800M    1.0   371 MB at -Xmx384m   heap 384M + direct buffers capped at 192M
+#                                     (2027-01-01)         + 192M metaspace, code cache, threads, GC
+#                                                          = 768M; the index (2.06 GB) is mmapped page
+#                                                          cache, reclaimable. 896M in 1300M until
+#                                                          v0.56.0, holding 494 MB of its own. Both are
+#                                                          settings for a larger index (below, photon)
 #   valhalla-standard  2560M    3.0   0.95 GB + map pages  the busiest (every place-name lookup too):
 #                                                          3 workers (our default, unmeasured;
 #                                                          2 until 2026-12-13). OOM-killed at 640M
@@ -84,9 +86,10 @@
 #                                                          20 MiB resident full, 2026-10-27)
 #   migrate (one-shot)  256M    0.5   exits before api starts, not counted as resident
 #
-#   resident total: 1024 + 2048 + 1300 + 2560 + 1024 + 2*640 + 3*320 + 600 + 768 + 64
-#   = 11628 MiB = 11.36 GiB, under the 11.4 GiB ceiling (the owner's choice 2026-12-30, card "Ship
-#   a 0.55.1 patch today with more router memory and two fixes?"). The standard router's 1280M more
+#   resident total: 1024 + 2048 + 800 + 2560 + 1024 + 2*640 + 3*320 + 600 + 768 + 64
+#   = 11128 MiB = 10.87 GiB, under the 11.4 GiB ceiling (the owner's choice 2026-12-30, card "Ship
+#   a 0.55.1 patch today with more router memory and two fixes?"). It was 11628 MiB = 11.36 GiB
+#   until Photon's cap went from 1300M to 800M (v0.56.0). The standard router's 1280M more
 #   is room for pages of its map file, which the kernel takes back when the host is short, so the
 #   startup peak's check leaves it out (scripts/check_beta_compose.py, map_room_bytes). Measured
 #   2026-12-30: 5083 MiB available plus the 4150 MiB of working memory this stack held = about 9234
@@ -96,7 +99,7 @@
 #   card "Raise ceiling to 10.15 GiB", for the worker at 768M after the backup was OOM-killed at
 #   512M), against about 11.3 GiB available to this stack (measured 2026-11-14: 7133 MiB available
 #   plus the 4478 MiB the stack held). The startup peak adds the largest one-shot
-#   (migrate, 256M): 10604 MiB = 10.36 GiB, which leaves about 0.94 GiB. It was 10092 MiB =
+#   (migrate, 256M): 10104 MiB = 9.87 GiB, which leaves about 1.43 GiB. It was 10092 MiB =
 #   9.86 GiB under 9.9 GiB from 2026-12-13 (the owner's card "Raise to 9.9 GiB", for the
 #   smaller worker set: the standard router at 3 workers, 3 cpus and 1280M, Road Bike's at 2
 #   workers, 2 cpus and 600M, memcached at -m 48 in 64M; our default, unmeasured), and 9516
@@ -119,6 +122,11 @@
 #   One-shot management commands go through `exec api ...` (inside the api's own cap) or
 #   `run --rm --no-deps migrate ...` (256M), never `run --rm api ...`, which would start a
 #   second container with the api's 2048M cap beside the running one.
+#
+# The routers' other caps. Once the owner has set up one 5 GiB limit for the eight routers together
+# (scripts/beta/router-limit.sh install), beta-compose.sh adds compose.beta.routers.yaml: 1, 2 and 3 GiB
+# caps inside that limit, in place of the router caps above. The eight then count as 5120 MiB:
+# 1024 + 2048 + 800 + 768 + 64 + 5120 = 9824 MiB = 9.59 GiB resident, 10080 MiB at the startup peak.
 #
 # Concurrency (OWNER-DECISIONS 367.2, "Allow 2 at once"): settings.routing_concurrency is
 # workers - 2 - GEOCODE_CONCURRENCY (2), floored at one, and tile_concurrency is
@@ -371,8 +379,8 @@ services:
   photon:
     <<: *beta-yield
     # The base command, verbatim, with only the JVM flags changed: the heap from
-    # -Xms1g -Xmx1g to -Xms512m -Xmx896m, direct buffers capped at 192m (HotSpot's
-    # default is the max heap, so heap plus direct buffers could reach 1.75 GB and the
+    # -Xms1g -Xmx1g to -Xms128m -Xmx384m, direct buffers capped at 192m (HotSpot's
+    # default is the max heap, and together with the rest they could pass the cap: the
     # cgroup would kill the JVM with no Java error), and ExitOnOutOfMemoryError so a
     # Java OOM exits (and restarts) rather than limping on. tests/test_beta_overlay.py
     # fails if the two ever differ anywhere else, so a change to the base command
@@ -380,6 +388,12 @@ services:
     # -max-reverse-results 10, not 1: a kind-of-place search ("grocery", "bike shop";
     # core.geocode _nearest) asks /reverse for the nearest few, and 1 capped it to one
     # store (the owner, 2026-10-28, for the Grocery chip). Naming a point still asks for 1.
+    # The heap is for today's index (2.06 GB). Measured with it, 2027-01-01, in 800M: 371 MB held
+    # against 494 MB at 896m, and 368 searches answered byte for byte the same, up to 16 at once; with
+    # 8 at once on one processor, half took 20% longer and the slowest twentieth 60%. NOT tried with a
+    # larger area's index. Raise it in .env, both lines, with no release:
+    # BETA_PHOTON_HEAP and BETA_PHOTON_MEMORY (docs/BETA-RUNBOOK.md, "Photon's memory margin"); the gate
+    # refuses a heap the cap cannot hold.
     command:
       - sh
       - -c
@@ -388,7 +402,7 @@ services:
           echo "photon: no index at /photon/data/photon_data; import one (docs/DEPLOYMENT.md, Photon)" >&2
           exec sleep infinity
         fi
-        exec java -Xms512m -Xmx896m -XX:MaxDirectMemorySize=192m -XX:+ExitOnOutOfMemoryError -jar /photon/photon.jar serve \
+        exec java -Xms128m -Xmx${BETA_PHOTON_HEAP:-384m} -XX:MaxDirectMemorySize=192m -XX:+ExitOnOutOfMemoryError -jar /photon/photon.jar serve \
           -listen-ip 0.0.0.0 -data-dir /photon/data \
           -max-results 10 -max-reverse-results 10 -query-timeout 3
     volumes:
@@ -396,10 +410,10 @@ services:
         source: ${DATA_ROOT}/photon
         target: /photon/data
         bind: { create_host_path: false }
-    memswap_limit: 1300M
+    memswap_limit: ${BETA_PHOTON_MEMORY:-800M}
     deploy:
       resources:
-        limits: { memory: 1300M, cpus: "1" }
+        limits: { memory: "${BETA_PHOTON_MEMORY:-800M}", cpus: "1" }
 
   # --- the four routers --------------------------------------------------------
   # Two valhalla workers each, as in compose.yaml: a route and a place-name lookup
@@ -408,6 +422,7 @@ services:
   # takes the place-name lookups and most plans, and each api worker's router pool sends up to
   # ROUTER_PARALLEL_CALLS (3) calls at once. 3 cpus and 2560M (the owner's choice
   # 2026-12-30): the 300 MB per worker rule (scripts/check_beta_compose.py) and room for its tiles.tar.
+  # These caps hold until the routers' one shared limit is set up (compose.beta.routers.yaml).
   valhalla-standard:
     <<: *beta-yield
     command: ["valhalla_service", "/conf/valhalla-standard.json", "3"]

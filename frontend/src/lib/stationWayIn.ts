@@ -10,6 +10,7 @@
  *
  * Plain data in, plain data out, so node --test runs all of it; App.tsx asks and moves the point.
  */
+import { tEs } from "./i18n.ts";
 import { haversineM, type LonLat } from "./geo.ts";
 import type { NearestPlace, NearestResult } from "./nearest.ts";
 import { AT_ENTRANCE_M, bikeWaysIn, type BikeEntrance, type Station } from "./railStations.ts";
@@ -85,7 +86,8 @@ export interface WayInMove {
   kind: BikeEntrance["kind"];
 }
 
-const wayWord = (kind: BikeEntrance["kind"]): string => (kind === "elevator" || kind === "osm-elevator" ? "elevator" : "entrance");
+const wayAt = ({ kind, stationName: station }: WayInMove): string =>
+  kind === "elevator" || kind === "osm-elevator" ? tEs("{station}'s elevator", { station }) : tEs("{station}'s entrance", { station });
 
 /**
  * The words for the moves of one change, one message however many moved (the v0.10.1 end review: two moves were
@@ -96,11 +98,11 @@ export function wayInSaid(moves: readonly WayInMove[]): string {
   if (moves.length === 0) return "";
   if (moves.length === 1) {
     const [move] = moves;
-    return `${move.pointName} moved to ${move.stationName}'s ${wayWord(move.kind)} that is quicker to reach by bike. Undo puts it back.`;
+    return tEs("{point} moved to {way} that is quicker to reach by bike. Undo puts it back.", { point: move.pointName, way: wayAt(move) });
   }
   if (moves.length === 2) {
     const [a, b] = moves;
-    return `${a.pointName} moved to ${a.stationName}'s ${wayWord(a.kind)} and ${b.pointName} to ${b.stationName}'s ${wayWord(b.kind)}, each quicker to reach by bike. Undo puts them back.`;
+    return tEs("{pointA} moved to {wayA} and {pointB} to {wayB}, each quicker to reach by bike. Undo puts them back.", { pointA: a.pointName, wayA: wayAt(a), pointB: b.pointName, wayB: wayAt(b) });
   }
-  return `${moves.length} points moved to station ways in that are quicker to reach by bike. Undo puts them back.`;
+  return tEs("{count} points moved to station ways in that are quicker to reach by bike. Undo puts them back.", { count: moves.length });
 }

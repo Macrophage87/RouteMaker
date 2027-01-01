@@ -102,7 +102,7 @@ test("App: the toggle, the ride type and undo or redo say when they rename the p
   assert.match(
     app,
     // Said with a station point's move when one moves (walkEntrance.test.ts), else alone.
-    /const choosePreset = \(id: PresetId, chosen: Dials\) => \{[\s\S]{0,200}const next = mode === "plan" && points\.length === 0 \? planStartDials\(id, chosen\) : chosen;\s+const loopSaid = loopChangeSaid\(\{ preset, dials \}, \{ preset: id, dials: next \}, points\.length\);[\s\S]*?const said: string\[\] = loopSaid \? \[loopSaid\] : \[\];[\s\S]*?if \(loopSaid\) announce\(loopSaid\);/,
+    /const choosePreset = \(id: PresetId, chosen: Dials\) => \{[\s\S]{0,200}const next = mode === "plan" && points\.length === 0 \? planStartDials\(id, chosen\) : chosen;\s+const loopSaid = loopChangeSaid\(\{ preset, dials \}, \{ preset: id, dials: next \}, points\.length\);[\s\S]*?const said: string\[\] = loopSaid \? \[loopSaid\] : \[\];[\s\S]*?if \(loopSaid\) sayChosen\(loopSaid\);/,
   );
   assert.match(
     app,
