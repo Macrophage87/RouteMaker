@@ -37,5 +37,14 @@ export const JURISDICTION_IDS: ReadonlySet<string> = new Set(
     east-hempfield warrington-pa montgomery-township-pa upper-moreland lower-providence exeter-township-pa
     upper-providence-montgomery marple west-goshen dover-township-pa pottstown carlisle muhlenberg-township
     west-whiteland lower-allen buckingham-township-pa whitpain lower-southampton phoenixville whitemarsh
+    union-nj middletown-nj parsippany wayne-nj howell-nj east-orange bloomfield-nj plainfield-nj sayreville kearny
+    linden-nj west-orange livingston-nj fort-lee fair-lawn jackson-nj summit-nj cranford morristown-nj roxbury-nj
+    mount-olive-nj new-rochelle mount-vernon-ny north-hempstead long-beach-ny southampton-town clarkstown
+    jamestown-ny glens-falls rome-ny clifton-park lawrence-ma framingham haverhill-ma chicopee weymouth revere
+    peabody methuen barnstable pittsfield-ma attleboro everett-ma salem-ma westfield-ma leominster fitchburg
+    beverly-ma woburn plymouth-ma amherst-ma natick watertown-ma gloucester-ma greenwich-ct fairfield-ct hamden
+    meriden milford-ct stratford-ct enfield-ct groton-ct east-providence cumberland-ri south-kingstown newport-ri
+    westerly dover-nh salem-nh merrimack-nh keene lebanon-nh essex-vt rutland montpelier auburn-me
+    ferguson-township
   `.trim().split(/\s+/),
 );

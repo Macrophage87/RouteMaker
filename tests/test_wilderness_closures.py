@@ -186,7 +186,10 @@ def test_the_committed_file_holds_the_areas_by_name():
     assert {"Ramseys Draft Wilderness", "Shenandoah Wilderness", "James River Face Wilderness"} <= (
         set(held)
     )
-    assert {area.agency for area in held.values()} == set(ra.WILDERNESS_AGENCY_RULE)
+    assert {area.agency for area in held.values()} == {
+        *ra.WILDERNESS_AGENCY_RULE,
+        "NYSDEC",
+    }
     # Ramseys Draft itself, up the valley; and the picnic area's highway, US 250, south of it.
     draft = [(-79.3405, 38.3150), (-79.3390, 38.3250)]
     way = judged(list(held.values()), {"highway": "path", "bicycle": "yes"}, draft)
@@ -225,3 +228,61 @@ def test_the_road_panel_names_the_law():
     assert "Wilderness" in segment_info.ACCESS_SHORT["wilderness"]
     assert "wilderness" not in climb_layer.open_access_reasons()
     assert bike_bans.reason(PATH, "wilderness", False) is None
+
+
+# --- New York's own: 6 NYCRR 196.7, the Catskill Park State Land Master Plan ------------------
+
+
+def new_york(**more):
+    made = feature(name="High Peaks Wilderness", agency="NYSDEC")
+    made["properties"] |= {"rule": "6 NYCRR 196.7", **more}
+    return made
+
+
+def test_new_yorks_wilderness_closes_under_its_own_reason(areas):
+    held = areas(new_york())
+    way = judged(held, {"highway": "track", "bicycle": "designated"})
+    assert way.closed and "6 NYCRR 196.7" in way.why and "1133" not in way.why
+    federal = ra.wilderness_closures([(2, PATH, WITHIN)], areas(feature()))
+    assert ra.state_wilderness_closed([way, *federal]) == {1}
+    ways = [Way(osm_id=i, tags=PATH, node_ids=[1, 2], coordinates=WITHIN) for i in (1, 2)]
+    reasons = tc.closures(ways, {}, [], wilderness={1, 2}, state_wilderness={1}).reasons
+    assert reasons == {1: ra.STATE_WILDERNESS_NO_BICYCLE, 2: ra.WILDERNESS_NO_BICYCLE}
+    assert ra.STATE_WILDERNESS_NO_BICYCLE not in tc.SHORT_LINK_REOPENS
+
+
+def test_a_primitive_area_closes_its_trails_and_leaves_its_roads(areas):
+    held = areas(new_york(trails_only=True))
+    assert judged(held, PATH).closed
+    assert judged(held, {"highway": "track"}) is None
+    allowed = judged(held, {"highway": "path", "bicycle": "designated"})
+    assert allowed.why == ra.WHY_STATE_DESIGNATED and not allowed.closed
+    assert judged(held, {"highway": "path", "bicycle": "yes"}).closed
+
+
+def test_the_truck_trails_the_st_regis_plan_opens_stay_open(areas):
+    """DEC's 2006 plan, p. 83: the Fish Pond and St. Regis Pond Truck Trails, by way id. Another
+    trail tagged `bicycle=yes` there stays closed, and a tag that closes one of them still does."""
+    held = areas(new_york(trails_only=True))
+    tags = {"highway": "path", "bicycle": "yes"}
+    ids = (1227046412, 1227055145, 1328262677, 1049195472, 1227055199)
+    found = {m.way_id: m for m in ra.wilderness_closures([(i, tags, WITHIN) for i in ids], held)}
+    assert [i for i in ids if found[i].closed] == [1227055199]
+    assert found[1049195472].why == ra.WHY_STATE_OPENED and "p. 83" in ra.WHY_STATE_OPENED
+    shut = {"highway": "path", "bicycle": "no"}
+    assert ra.wilderness_closures([(1049195472, shut, WITHIN)], held) == []
+
+
+CORRIDORS = [(-74.07883, 42.11156), (-74.16767, 42.12573), (-74.25773, 42.16496)]
+
+
+def test_the_catskills_bicycle_corridors_stay_open():
+    """Mid-corridor on the Overlook Turnpike, Mink Hollow and Diamond Notch: gaps in the shapes."""
+    held = ra.wilderness_areas()
+    names = {a.name for a in held}
+    assert {"High Peaks Wilderness", "Slide Mountain Wilderness", "Saint Regis Canoe Area"} <= names
+    for lon, lat in CORRIDORS:
+        assert judged(held, PATH, [(lon, lat), (lon, lat + 5 * M)]) is None
+    assert judged(held, PATH, [(-74.386, 41.999), (-74.386, 42.001)]).installation == (
+        "Slide Mountain Wilderness"
+    )

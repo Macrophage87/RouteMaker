@@ -45,7 +45,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
 
-from . import ridetime
+from . import lang, ridetime
 from .geo import Point, haversine
 from .stress import single_lane_traffic_level
 
@@ -872,6 +872,8 @@ class Junction:
     # A point on the edge the route arrives by, which a re-plan excludes to
     # make the router approach another way (`core.refine`).
     approach: tuple[float, float] | None = None
+    # A point on the edge the route leaves by, excluded to close this movement alone.
+    leave: tuple[float, float] | None = None
     # The turn channels and ramps that join here (other than the route's own).
     links: tuple[Road, ...] = ()
     # Whether the router's answer for the node was found (`core.junctions`);
@@ -928,6 +930,8 @@ class Event:
     # The road the event is about (its names), for counting a divided road's
     # two carriageways once (`merge_nearby`).
     road_names: frozenset[str] = frozenset()
+    # A point on the edge the route leaves by (`Junction.leave`).
+    leave: tuple[float, float] | None = field(default=None, compare=False)
     # The same names as mapped ("MacArthur Boulevard"), in the router's order:
     # for saying, where `road_names` are lower-case keys for matching.
     road_display: tuple[str, ...] = field(default=(), compare=False)
@@ -1396,9 +1400,30 @@ KIND_WORDS = {
 }
 
 
+def _reason_es(kind: str, road: Road | None, controls: list[str]) -> str:
+    """`reason_of` in Spanish: the kind, the road and the control, each a phrase of its own.
+    Its first comma stays the one before the control, where the app breaks the line
+    (lib/intersectionMarkers.ts `textLines`)."""
+    lanes = _lanes_total(road) if road else None
+    speed = round(road.speed_mph) if road and road.speed_mph else None
+    if lanes or speed:
+        parts = [f"{'1' if lanes == 1 else '{n}'}-lane"] if lanes else []
+        parts += ["{speed}"] if speed else []
+        kmh = round((road.speed_mph or 0) * KMH_PER_MPH)
+        noun = lang.es(f"a {' '.join(parts)} road", n=lanes, speed=f"{speed} mph ({kmh} km/h)")
+    else:
+        noun = describe_road(road)
+        noun = lang.es(f"{_article(noun)} {noun}")
+    return ", ".join([lang.es(f"{kind} {{road}}", road=noun), *map(lang.es, controls)])
+
+
 def reason_of(kind: str, road: Road | None, control: Control, beacon: bool = False) -> str:
     """The sentence a click on the marker shows, in US units first (the
     owner's example: "Left turn across 4-lane 35 mph road, no signal")."""
+    if lang.spanish():
+        controls = [CONTROL_WORDS[control]] if control is not Control.NONE or not beacon else []
+        controls += [BEACON_WORDS] if beacon else []
+        return _reason_es(KIND_WORDS.get(kind, "Junction with"), road, controls)
     noun = describe_road(road)
     words = CONTROL_WORDS[control]
     if beacon:
@@ -1576,6 +1601,7 @@ def assess(junction: Junction, group: bool = False, when: str | None = None) -> 
             time_band=band,
             untimed_ft=untimed,
             beacon=junction.beacon,
+            leave=junction.leave,
             crossed_half=_named_half(about),
         )
     cap = MARKED_CROSSING_MAX_SEVERITY if marked else None
@@ -1604,6 +1630,7 @@ def assess(junction: Junction, group: bool = False, when: str | None = None) -> 
         time_band=band,
         untimed_ft=untimed,
         beacon=junction.beacon,
+        leave=junction.leave,
         crossed_half=_named_half(about),
     )
 
@@ -1629,7 +1656,7 @@ def rated(
     group reading's flag, so a rated signalized crossing still joins a group."""
     level = junction.rating if junction.rating in RATING_COST_FT else 2
     severity = RATING_SEVERITY[level]
-    said = f"Riders rate this junction {RATING_WORDS[level]}"
+    said = lang.es(f"Riders rate this junction {RATING_WORDS[level]}")
     quiet = kind == "neighbourhood" or about is None
     cost = RATING_COST_FT[level]
     if level == min(RATING_COST_FT):
@@ -1667,6 +1694,7 @@ def rated(
         road_lanes=about.lanes,
         rating=level,
         beacon=junction.beacon,
+        leave=junction.leave,
         crossed_half=_named_half(about),
     )
 
@@ -1699,7 +1727,7 @@ def rater_event(
     severity = severity_of(cost) if level >= RATER_MARK_FROM else None
     band = when if abs(cost - base) >= 1.0 else None
     by_model = junction.rater is not None and junction.rater.by_model
-    said = "" if by_model else f" (rated LTS {level:g})"
+    said = "" if by_model else lang.es(" (rated LTS {level})", level=f"{level:g}")
     return Event(
         junction.m,
         junction.lon,
@@ -1722,6 +1750,7 @@ def rater_event(
         time_band=band,
         untimed_ft=base,
         beacon=junction.beacon,
+        leave=junction.leave,
         crossed_half=_named_half(about),
         rater_level=level,
         rater_move=move,

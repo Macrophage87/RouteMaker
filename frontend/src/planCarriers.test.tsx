@@ -30,7 +30,7 @@ import { savedOpening } from "./lib/standIn.ts";
 import { requestStopOrder } from "./lib/stopOrder.ts";
 
 const SETTINGS = Object.keys({
-  stress: 1, hills: 1, when: 1, carrying: 1, assist: 1, trailsOff: 1, fewerTurns: 1, paved: 1, waitWeight: 1,
+  stress: 1, hills: 1, when: 1, carrying: 1, assist: 1, trailsOff: 1, fewerTurns: 1, turnSeconds: 1, paved: 1, waitWeight: 1,
   sharpTurnWeight: 1, easyMtb: 1, targetDistanceM: 1, startAt: 1, systemWeightKg: 1, ridingSpeedKmh: 1, loop: 1,
   outAndBack: 1, mtbLevel: 1, mtbPreferred: 1, atvTrails: 1, bike: 1, ending: 1, pickupStation: 1, dropoffStation: 1,
   transitOption: 1, closureBypass: 1, barrierAvoid: 1, closuresNow: 1, ice: 1, noviceLegs: 1, noviceHop: 1, rideSize: 1,
@@ -56,7 +56,7 @@ const DROPPED: Record<string, Record<string, string[]>> = {
     "no page says a file keeps these; a link and a saved route do": ["targetDistanceM", "rideSize", "bike", "ending", "party", "noviceLegs", "icons"],
   },
   "ride type's settings": {
-    "the sliders, which it resets": ["stress", "hills", "fewerTurns", "waitWeight", "sharpTurnWeight", "targetDistanceM", "rideSize"],
+    "the sliders, which it resets": ["stress", "hills", "fewerTurns", "turnSeconds", "waitWeight", "sharpTurnWeight", "targetDistanceM", "rideSize"],
     "the loop goes with them (an owner's decision)": ["loop", "outAndBack"],
   },
   "new ride type": {
@@ -116,7 +116,7 @@ const CARRIERS: Record<string, (p: FullPlan) => Kept | null | Promise<Kept>> = {
     return flat({ points: opened.points, ...importedKinds(opened.pointNames, opened.points.length), details: new Map(opened.pointDetails), ...rideAfterImport(opened, { preset: "default", dials: startDials("default") }) });
   },
   "ride type's settings": (p) => ({ ...wanted(p), ...blank, ...panelView(p.preset, p.dials).reset }),
-  "new ride type": (p) => ({ ...wanted(p), ...blank, ...choose(NEXT[p.preset]!, null, p.dials) }),
+  "new ride type": (p) => ({ ...wanted(p), ...blank, ...choose(NEXT[p.preset]!, null, p.dials, null) }),
 };
 
 const sent = async (ask: (fetchImpl: (url: string, init: RequestInit) => Promise<Response>) => Promise<unknown>): Promise<string> => {

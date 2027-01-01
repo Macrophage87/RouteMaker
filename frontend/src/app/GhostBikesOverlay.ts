@@ -1,13 +1,14 @@
 // The ghost bikes on the map (lib/ghostBikes.ts): part of the map, with no switch, in every mode. Code and data wait
 // until the map is first close enough to show them (app/wildernessNear.ts GhostBikes). Over the route's line, as the
-// water and the campsites are, since most stand at the road's edge.
+// water and the campsites are, since most stand at the road's edge. The file has every area's, served yet or not; those
+// on this map are drawn and listed.
 import { useEffect, useState } from "react";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import ghostBikesUrl from "../amenity-data/ghost-bikes.json?url&no-inline";
 import { GHOST_BIKES_LAYER, GHOST_BIKES_SOURCE_ID, ghostBikeIcon, ghostBikeWords, ghostBikesGeoJson, ghostBikesLayer, ghostImage, ghostSpotRows, offGhostBike, parseGhostBikes, type GhostBike } from "../lib/ghostBikes.ts";
 import { signPixelRatio } from "../lib/mtbSigns.ts";
 import { ROUTE_LINE_LAYERS } from "../lib/routeTrailLayers.ts";
-import type { LonLat } from "../lib/geo.ts";
+import { insideCoverage, untilAreasKnown, type LonLat } from "../lib/geo.ts";
 import type { SpotRow } from "../lib/spotNearby.ts";
 import { MTB_SIGN, accessibilityOn } from "../stressStyle.js";
 import { useStressStyle } from "../useStressStyle.ts";
@@ -17,7 +18,10 @@ import { onSignPress } from "./signPress.ts";
 async function loadGhostBikes(): Promise<GhostBike[] | null> {
   try {
     const response = await fetch(ghostBikesUrl);
-    return response.ok ? parseGhostBikes(await response.json()) : null;
+    const bikes = response.ok ? parseGhostBikes(await response.json()) : null;
+    if (!bikes) return null;
+    await untilAreasKnown();
+    return bikes.filter(({ x, y }) => insideCoverage([x, y]));
   } catch {
     return null;
   }

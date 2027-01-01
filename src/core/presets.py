@@ -224,11 +224,37 @@ FEWER_TURNS_PENALTY_S = HIGH_MANEUVER_PENALTY_S
 PAVED_SURFACE_AVOIDANCE = 0.9
 
 
-def with_rider_choices(costing_block: dict, fewer_turns: bool = False, paved: bool = False) -> dict:
-    """`costing_block` (a `costing` answer, `{"bicycle": {...}}`) with the rider's "Fewer
-    turns" and "All paved" applied, in place; each only ever raises its charge."""
+# The rider's "Turns" (Stephen, 2027-01-01: "the turns slider should be for all turn tolerance";
+# `Dials.turn_cost_s`, the API's `turn_cost_s`): the seconds a plain turn counts as, 0 to this, in
+# place of the ride type's own (`own_turn_s`). What sharp turns, U-turns, quick second turns and
+# braking add moves with it (`turn_scale`). Twice what "Fewer turns" charges. Our default, not
+# measured.
+MAX_TURN_COST_S = 60
+
+
+def own_turn_s(name: str) -> float:
+    """What a plain turn counts as on a ride type, seconds: the router's charge, 30 s on Group
+    Ride, Mass Ride, Road Bike and Tandem, and CALM_MANEUVER_PENALTY_S on the others."""
+    charge = PRESETS[name].costing_options.get("maneuver_penalty", VALHALLA_MANEUVER_PENALTY_S)
+    return float(max(charge, CALM_MANEUVER_PENALTY_S))
+
+
+def turn_scale(name: str, turn_cost_s: float | None) -> float:
+    """How many times its own turn prices a ride counts at the rider's "Turns"; 1 unset."""
+    return 1.0 if turn_cost_s is None else turn_cost_s / own_turn_s(name)
+
+
+def with_rider_choices(
+    costing_block: dict, fewer_turns: bool | float = False, paved: bool = False
+) -> dict:
+    """`costing_block` (a `costing` answer, `{"bicycle": {...}}`) with the rider's turn choice
+    and "All paved" applied, in place. `fewer_turns` (`routing.Dials.turn_choice`) is "Fewer
+    turns", which like "All paved" only ever raises its charge, or the rider's "Turns" in
+    seconds, which is the charge."""
     options = costing_block["bicycle"]
-    if fewer_turns:
+    if not isinstance(fewer_turns, bool):
+        options["maneuver_penalty"] = fewer_turns
+    elif fewer_turns:
         options["maneuver_penalty"] = max(
             options.get("maneuver_penalty", VALHALLA_MANEUVER_PENALTY_S), FEWER_TURNS_PENALTY_S
         )
@@ -269,6 +295,22 @@ AVOID_ENTRY_PENALTY_S = 1800
 # graph, so the list needs no rebuild (`core.avoid_junctions`; restated as
 # `routemaker.avoid_junctions.AVOID_JUNCTION_PENALTY_S`, held equal by its tests).
 AVOID_JUNCTION_PENALTY_S = AVOID_ENTRY_PENALTY_S
+# LTS 4.5's price over LTS 4's, and what Avoid pays with it (the owner, 2026-12-31: "some
+# intermediate, like 20 or so, with the penalty only on avoid. Right now, if there's a 4 and a
+# 4.5 road, it will just pick the shorter one."). No entry charge on 4.5: Avoid alone has one.
+#
+# Below the top of the slider each metre ridden of either costs this many metres of quiet riding
+# more, on every ride type at every position: on Everyday 14.34 + 5.66 = 20 for 4.5. The router
+# prices all three levels alike by the metre, so it is added at plan time on whole routes
+# (`refine.busy_extra_m`), and Avoid pays it too so it is never cheaper than 4.5. Not on Novice
+# and Nervous, which price 4 and up as Avoid already (`Exposure.lts4_as_avoid`).
+LTS45_EXTRA_QUIET_M = 5.66
+# At the top of the slider, where the stress order ranks: a metre of 4.5 or Avoid counts as this
+# many of LTS 4 in the top figure (`refine.Analysis.top_m`; 20 / 14.34, the same step), and the
+# worth rule weighs a metre of 4.5 at this many of LTS 3 (LTS 4 is 2 and Avoid 3), so that it
+# reads 1 + 5 x 2.86 = 15.3 where LTS 4 reads 11 and Avoid 16.
+LTS45_TOP_WEIGHT = 1.4
+LTS45_WORTH_WEIGHT = 2.86
 
 # Valhalla's own default, and well below the 1.0 at which the surface exclusion
 # arms, so surface is a cost multiplier rather than a gate on all three.

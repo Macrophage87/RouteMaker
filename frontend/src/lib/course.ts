@@ -24,6 +24,7 @@
 import { climbKnown } from "./climbKnown.ts";
 import type { RouteResponse } from "./api.ts";
 import type { DeviceProfile } from "./deviceProfiles.ts";
+import { language, tEs } from "./i18n.ts";
 import { formatDistance, formatFeet, formatMilesCapped } from "./format.ts";
 import { haversineM, type LonLat } from "./geo.ts";
 import { COPYRIGHT_AUTHOR, CREATOR } from "./gpx.ts";
@@ -43,7 +44,12 @@ export type CourseFormat = "fit" | "tcx";
 export type CourseCueType = "start" | "finish" | "stop" | "left" | "right" | "slight_left" | "slight_right" | "danger" | "walk" | "note";
 
 const TURN_TYPES = { left: "left", right: "right", bear_left: "slight_left", bear_right: "slight_right" } as const;
-const TURN_NAMES = { left: "Left", right: "Right", slight_left: "Bear left", slight_right: "Bear right" } as const;
+const TURN_NAMES = {
+  left: () => tEs("Left"),
+  right: () => tEs("Right"),
+  slight_left: () => tEs("Bear left"),
+  slight_right: () => tEs("Bear right"),
+} as const;
 
 export interface CourseCue {
   type: CourseCueType;
@@ -133,8 +139,25 @@ const STREET_WORDS: Record<string, string> = {
   service: "Svc", sidewalk: "Sidewalk", alley: "Alley",
 };
 
+/** The API's ways by what they are, short, in Spanish: a street's own name first, as a unit cuts the end off. */
+function shortWayEs(street: string): string | null {
+  const lane = /^(.+?) (?:protected )?bike lane$/.exec(street);
+  if (lane) return tEs("{street} bike lane", { street: abbreviateStreet(lane[1]) });
+  switch (/^(?:path|sidewalk|service road|alley|parking aisle|stairs)\b/.exec(street)?.[0]) {
+    case "path": return tEs("Path");
+    case "sidewalk": return tEs("Sidewalk");
+    case "service road": return tEs("Svc Rd");
+    case "alley": return tEs("Alley");
+    case "parking aisle": return tEs("Parking aisle");
+    case "stairs": return tEs("Stairs");
+    default: return null;
+  }
+}
+
 /** "R Street Northwest" as a unit's screen has room for it: "R St NW". */
 export function abbreviateStreet(street: string): string {
+  const way = language() === "es" ? shortWayEs(street.trim()) : null;
+  if (way !== null) return way;
   // "service road beside East-West Highway" (describe.beside_words) is "Svc Rd": a unit's 10 to 15 characters
   // have no room for the road beside it.
   return street
@@ -162,7 +185,7 @@ function named(street: string | null): string | null {
  */
 export function crossName(cross: string): string {
   const road = crossedRoad(cross);
-  return road ? `Cross ${abbreviateStreet(road)}` : "Cross";
+  return road ? tEs("Cross {road}", { road: abbreviateStreet(road) }) : tEs("Cross");
 }
 
 /** The road a crossing crosses, in full, or "" where it has no name (navigate.ts CROSS_UNNAMED). */
@@ -176,47 +199,47 @@ function fromRide(cue: Cue): { type: CourseCueType; name: string; priority: numb
   switch (cue.kind) {
     case "turn": {
       // A U-turn (a re-route's, or at a dead end): a left, by its name.
-      if (cue.movement === "uturn") return { type: "left", name: "U-turn", priority: 4 };
+      if (cue.movement === "uturn") return { type: "left", name: tEs("U-turn"), priority: 4 };
       // A crossing between two turns (navigate.crossWords): a note that says to cross, by the road's name (the v0.10.1
       // end review: the name alone read as one more street); the turn after it is the device's turn.
       if (cue.cross) return { type: "note", name: crossName(cue.cross), priority: 3 };
       const turn = TURN_TYPES[cue.movement ?? "right"];
       const priority = street && !/^unnamed\b/i.test(street) ? 4 : 3;
-      return { type: turn, name: street ? abbreviateStreet(street) : TURN_NAMES[turn], priority };
+      return { type: turn, name: street ? abbreviateStreet(street) : TURN_NAMES[turn](), priority };
     }
     case "onto":
-      return { type: "note", name: street ? abbreviateStreet(street) : "Continue", priority: 1 };
+      return { type: "note", name: street ? abbreviateStreet(street) : tEs("Continue"), priority: 1 };
     case "crossing":
       // A road a path crosses straight over (2026-11-03): a note to cross it, by the road's name.
       return { type: "note", name: crossName(cue.cross ?? CROSS_UNNAMED), priority: 1 };
     case "walk":
-      return { type: "walk", name: "Walk bike", priority: 4 };
+      return { type: "walk", name: tEs("Walk bike"), priority: 4 };
     case "hazard": {
       // An Avoid-rated junction or a work zone is a danger cue and kept; a flagged crossing can go before a turn,
       // so it is a note: a danger cue is never dropped (PLAN.md).
       const kept = cue.source === "avoid" || cue.source === "workzone";
-      const name = street ? abbreviateStreet(street) : "Caution";
+      const name = street ? abbreviateStreet(street) : tEs("Caution");
       return kept ? { type: "danger", name, priority: PROTECTED } : { type: "note", name, priority: cue.severity === "red" ? 2 : 1 };
     }
     case "busy":
-      return { type: "note", name: "Busy road", priority: 0 };
+      return { type: "note", name: tEs("Busy road"), priority: 0 };
     case "calmer":
-      return { type: "note", name: "Calmer", priority: 0 };
+      return { type: "note", name: tEs("Calmer"), priority: 0 };
     case "unpaved":
-      return { type: "note", name: "Unpaved", priority: 0 };
+      return { type: "note", name: tEs("Unpaved"), priority: 0 };
     case "laneEnds":
-      return { type: "note", name: "Lane ends", priority: 0 };
+      return { type: "note", name: tEs("Lane ends"), priority: 0 };
     case "stop":
       // A named stop (2026-10-24) is named on the unit, as its number is otherwise.
-      return { type: "stop", name: cue.stopName ?? `Stop ${cue.stop ?? ""}`.trim(), priority: PROTECTED };
+      return { type: "stop", name: cue.stopName ?? tEs("Stop {number}", { number: cue.stop ?? "" }).trim(), priority: PROTECTED };
     case "end":
-      return { type: "finish", name: "Finish", priority: PROTECTED };
+      return { type: "finish", name: tEs("Finish"), priority: PROTECTED };
     case "note":
       // A route note (lib/routeNotes.ts), by the rider's own words: a caution is a danger cue, never dropped; a point
       // of interest a note, dropped with the crossings and the turns onto unnamed ways (priority 3).
       return cue.note?.kind === "caution"
         ? { type: "danger", name: cue.note.text, priority: PROTECTED }
-        : { type: "note", name: cue.note?.text ?? "Note", priority: 3 };
+        : { type: "note", name: cue.note?.text ?? tEs("Note"), priority: 3 };
   }
 }
 
@@ -279,7 +302,7 @@ export function thin(line: readonly LonLat[], toleranceM: number, keep: Readonly
 export function courseName(route: Pick<RouteResponse, "preset" | "distance_m" | "dials">, chars: number, format: CourseFormat): string {
   const ride = presetSaid(rideIdOf(route.preset, route.dials));
   const miles = formatMilesCapped(route.distance_m);
-  const options = [exportName(route), `${ride} ${formatDistance(route.distance_m)}`, `${ride} ${miles}`, formatDistance(route.distance_m), `${miles} route`];
+  const options = [exportName(route), `${ride} ${formatDistance(route.distance_m)}`, `${ride} ${miles}`, formatDistance(route.distance_m), tEs("{distance} route", { distance: miles })];
   const fits = (text: string) => Array.from(text).length <= chars;
   const credited = format === "fit" ? options.find((o) => fits(o + FIT_NAME_CREDIT)) : undefined;
   if (credited) return credited + FIT_NAME_CREDIT;
@@ -289,7 +312,7 @@ export function courseName(route: Pick<RouteResponse, "preset" | "distance_m" | 
 /** The route's credits as the GPX export words them (gpx.ts writeGpx). */
 export function creditLine(attribution: readonly string[]): string {
   const credit = attribution.length ? attribution.join("; ") : `© ${COPYRIGHT_AUTHOR}, ODbL`;
-  return `Route data: ${credit}.`;
+  return tEs("Route data: {credit}.", { credit });
 }
 
 /** A cue as every export reads it: Ride's, with its kind, its short name before any device's limit, and where it is. */
@@ -338,7 +361,7 @@ export interface RouteCue {
  */
 export function routeCues(route: CompiledRoute, vias: readonly number[] = [], names: ReadonlyMap<number, string> = new Map(), notes: readonly RouteNote[] = PAGE_NOTES.list): RouteCue[] {
   const model = rideModel(route as RouteResponse, vias, names, new Map(), notes);
-  const all: RouteCue[] = [{ type: "start", name: "Start", text: "Start.", atM: 0, street: named(model.stretches[0]?.street ?? null), priority: PROTECTED, kind: "start" }];
+  const all: RouteCue[] = [{ type: "start", name: tEs("Start"), text: tEs("Start."), atM: 0, street: named(model.stretches[0]?.street ?? null), priority: PROTECTED, kind: "start" }];
   for (const cue of model.cues) {
     // A steep downhill is Ride's alone.
     const made = cue.steep ? null : fromRide(cue);
@@ -412,7 +435,7 @@ export function compileCourse(route: CompiledRoute, profile: DeviceProfile, form
 
   const courseChars = format === "tcx" ? Math.min(TCX_COURSE_NAME_CHARS, profile.courseNameChars) : profile.courseNameChars;
   const name = courseName(route, courseChars, format);
-  const notes = `${exportName(route)}. ${creditLine(route.attribution)} Planned with ${CREATOR}.`;
+  const notes = `${exportName(route)}. ${creditLine(route.attribution)} ${tEs("Planned with {app}.", { app: CREATOR })}`;
   const build = (keep: readonly boolean[], toleranceM: number): Course => {
     const index = new Map<number, number>();
     const records: CourseRecord[] = [];
@@ -482,21 +505,21 @@ const megabytes = (bytes: number) => (bytes >= 1_000_000 ? `${Number((bytes / 1_
  */
 export function courseLine(course: Pick<Course, "format" | "trim">): string {
   const { profile, cuesBefore, cuesKept, protectedCues, protectedOver, pointsBefore, pointsKept, toleranceM } = course.trim;
-  const head = `${course.format.toUpperCase()} course for ${profile.label}`;
+  const head = tEs("{format} course for {device}", { format: course.format.toUpperCase(), device: profile.label });
   if (protectedOver) {
-    return `${head}: needs ${count(protectedCues)} cues, but the device shows ${count(profile.maxCues)}. Download the course instead: it comes in parts.`;
+    return `${head}: ${tEs("needs {needed} cues, but the device shows {max}. Download the course instead: it comes in parts.", { needed: count(protectedCues), max: count(profile.maxCues) })}`;
   }
   const parts: string[] = [];
-  if (cuesKept < cuesBefore) parts.push(`kept ${count(cuesKept)} of ${count(cuesBefore)} cues, least important left out`);
+  if (cuesKept < cuesBefore) parts.push(tEs("kept {kept} of {total} cues, least important left out", { kept: count(cuesKept), total: count(cuesBefore) }));
   if (pointsKept < pointsBefore) {
     parts.push(
       pointsKept > profile.maxPoints
-        ? `thinned to ${count(pointsKept)} points, still more than the ${count(profile.maxPoints)} it takes`
-        : `thinned from ${count(pointsBefore)} to ${count(pointsKept)} points, within ${formatFeet(toleranceM)} of the route`,
+        ? tEs("thinned to {kept} points, still more than the {max} it takes", { kept: count(pointsKept), max: count(profile.maxPoints) })
+        : tEs("thinned from {total} to {kept} points, within {distance} of the route", { total: count(pointsBefore), kept: count(pointsKept), distance: formatFeet(toleranceM) }),
     );
   }
-  if (course.trim.bytes > profile.maxBytes) parts.push(`still larger than the ${megabytes(profile.maxBytes)} it takes`);
-  if (!parts.length) return `${head}: all ${count(cuesKept)} cues and ${count(pointsKept)} points fit.`;
+  if (course.trim.bytes > profile.maxBytes) parts.push(tEs("still larger than the {size} it takes", { size: megabytes(profile.maxBytes) }));
+  if (!parts.length) return `${head}: ${tEs("all {cues} cues and {points} points fit.", { cues: count(cuesKept), points: count(pointsKept) })}`;
   return `${head}: ${parts.join("; ")}.`;
 }
 
@@ -563,11 +586,11 @@ export function courseParts(course: Course): Course[] {
         : [],
     );
     const cues: CourseCue[] = [
-      { type: "start", vertex: 0, name: i === 0 ? "Start" : `Part ${i + 1}`, text: i === 0 ? "Start." : `Part ${i + 1} of ${spans.length}.` },
+      { type: "start", vertex: 0, name: i === 0 ? tEs("Start") : tEs("Part {n}", { n: i + 1 }), text: i === 0 ? tEs("Start.") : tEs("Part {n} of {count}.", { n: i + 1, count: spans.length }) },
       ...span.cues.filter((_, j) => !dropped.has(j)).map(({ cue }) => ({ ...cue, vertex: cue.vertex - span.from })),
       span.stop
         ? { ...span.stop, type: "finish", vertex: records.length - 1 }
-        : { type: "finish", vertex: records.length - 1, name: i === spans.length - 1 ? "Finish" : `End ${i + 1}`, text: i === spans.length - 1 ? "Finish." : `End of part ${i + 1}; part ${i + 2} starts here.` },
+        : { type: "finish", vertex: records.length - 1, name: i === spans.length - 1 ? tEs("Finish") : tEs("End {n}", { n: i + 1 }), text: i === spans.length - 1 ? tEs("Finish.") : tEs("End of part {n}; part {next} starts here.", { n: i + 1, next: i + 2 }) },
     ];
     const [climbM, descentM] = course.climbM === null ? [null, null] : climbAndDescent(records);
     const { priorities: _priorities, ...whole } = course;
@@ -604,7 +627,8 @@ function climbAndDescent(records: readonly CourseRecord[]): [number, number] {
 /** What a course that came in parts says: why, and how many files. */
 export function partsLine(parts: readonly Pick<Course, "format" | "trim">[]): string {
   const { profile, protectedCues } = parts[0].trim;
-  return `${parts[0].format.toUpperCase()} course for ${profile.label}: needs ${count(protectedCues)} cues, but the device shows ${count(profile.maxCues)}. Saved as ${parts.length} parts, a file each.`;
+  const head = tEs("{format} course for {device}", { format: parts[0].format.toUpperCase(), device: profile.label });
+  return `${head}: ${tEs("needs {needed} cues, but the device shows {max}. Saved as {parts} parts, a file each.", { needed: count(protectedCues), max: count(profile.maxCues), parts: parts.length })}`;
 }
 
 /** The file's name: the GPX export's (gpxText.ts exportFileName), with the format's extension. */

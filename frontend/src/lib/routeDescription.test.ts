@@ -173,7 +173,7 @@ test("stops are Stop N in the points list, the announcements, the map and the GP
   assert.equal(pointName(3, 4), "End");
   assert.equal(planPointName(1, 3), "Stop 1");
   assert.equal(planPointName(2, 4), "Stop 2");
-  const files = ["../App.tsx", "../app/Planner.tsx", "../app/RoutePanel.tsx", "../app/Sheets.tsx", "../MapView.tsx", "./summary.ts", "./gpx.ts", "./gpxText.ts", "./pointsList.ts", "./pointText.ts", "../FacilityBreakdown.tsx", "../railInteraction.ts"];
+  const files = ["../App.tsx", "../app/Planner.tsx", "../app/RoutePanel.tsx", "../app/Sheets.tsx", "../app/PopupSheets.tsx", "../MapView.tsx", "./summary.ts", "./gpx.ts", "./gpxText.ts", "./pointsList.ts", "./pointText.ts", "../FacilityBreakdown.tsx", "../railInteraction.ts"];
   for (const file of files) {
     // What a rider can read: not the comments.
     const source = readFileSync(new URL(file, import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");

@@ -11,13 +11,13 @@ import type { RouteResponse } from "../lib/api.ts";
 import type { LonLat } from "../lib/geo.ts";
 import { maxPointsFor } from "../lib/tripStops.ts";
 import { YOUR_LOCATION } from "../lib/appMode.ts";
-import { presetLabel, rideIdOf, type PresetId } from "../lib/presets.ts";
-import { DialsPanel } from "../DialsPanel.tsx";
+import { presetLabel, rideIdOf, runs, type PresetId } from "../lib/presets.ts";
+import { DialsPanel, RideTypeSettings } from "../DialsPanel.tsx";
 import { loopWay, loopWays, withLoopWay, type LoopView } from "../lib/loop.ts";
 import { BEST_ORDER_LABEL } from "../lib/stopOrder.ts";
 import { editingTips, emptyPlanHint, loneStartHint } from "../lib/pointText.ts";
 import { RideTypePicker } from "../RideTypePicker.tsx";
-import type { Dials } from "../lib/dials.ts";
+import { offersTargetDistance, type Dials } from "../lib/dials.ts";
 import { isMassRide } from "../lib/massCapacity.ts";
 import { MASS_DC_ONLY } from "../lib/dcBoundary.ts";
 import { PointsList } from "../lib/pointsList.ts";
@@ -458,14 +458,13 @@ const PointBoxes = planScoped(function PointBoxes(props: PointBoxesProps) {
         afterPick.current = variant;
         pickPlace(place, choice);
       }}
-      // "Use my location" beside the box a plan needs (To, or From when changing the start); Add a stop has "Your
-      // location" in its list.
+      // "Use my location" beside the box a plan needs (From and To); Add a stop has "Your location" in its list. An
+      // empty plan's From too: a phone's sheet shows it, and "Start at current location" (PlanPanel) is below the screen.
       locate={{
         support: locateReady,
         busy: locating,
         note: locateNote,
-        // An empty plan's From: "Start at current location" is in Route's place (PlanPanel), so here it is in the list only.
-        listOnly: variant === "add" || (variant === "from" && points.length === 0),
+        listOnly: variant === "add",
         onLocate: (choice) => {
           setChanging(null);
           afterPick.current = variant;
@@ -572,8 +571,8 @@ export interface RideSectionProps {
   atvTrails?: boolean;
   /**
    * Plan and Go (the owner, 2026-11-20: "Have it pop out to all ride parameters"; 2026-11-21: "just have the same control
-   * popout for both"): Adjust opens every ride setting in a popup, with Waiting at lights and stops, Sharp turns and Fewer
-   * turns among them. Without it, the settings open under the line, without those three.
+   * popout for both"): Adjust opens every ride setting in a popup, with Waiting at lights and stops and Turns at
+   * junctions among them. Without it, the settings open under the line, without those two.
    */
   popout?: boolean;
   /** What Go starts on: the ride type list's "Go starts on" select (lib/rideTypeCards.ts GoStartsOn). */
@@ -590,6 +589,8 @@ export interface RideSectionProps {
   end?: ReactNode;
   /** Plan on a phone, a setting changed since the route was drawn: Done reads Update route (lib/sidebarParts.ts RideSettings). */
   onUpdate?: (() => void) | null;
+  /** Plans the route shown again, after Use this in the ride types (RideTypePicker.tsx); null with none planned. */
+  onReroute?: ((id: PresetId, dials: Dials) => void) | null;
   /** On Plan's ride card (RideCard.tsx): the two buttons are its parts, in a few words. */
   card?: boolean;
 }
@@ -599,14 +600,24 @@ export interface RideSectionProps {
  * (OWNER-DECISIONS 312; edit-route redesign, Stephen 2026-10-18: one press to the ride types, not Edit then Change).
  */
 export const RideSection = planScoped(function RideSection(props: RideSectionProps) {
-  const { preset, dials, choosePreset, commitDials, route, typeCard, ridingSpeed, hideTarget, startTime, atvTrails, popout, shown, go, onDone, onSaid, ask, end, onUpdate, card } = props;
+  const { preset, dials, choosePreset, commitDials, route, typeCard, ridingSpeed, hideTarget, startTime, atvTrails, popout, shown, go, onDone, onSaid, ask, end, onUpdate, onReroute, card } = props;
   const ownList = useOwnRideTypes().list;
   // The rider's own ride type this is, if any (lib/ownRideTypes.ts): the popup is named for it.
   const matching = matchingOwn(ownList, preset, dials);
   const opens = useSettingsRequests();
-  const presetsSection = typeCard ? <RideTypePicker key="presets" preset={preset} dials={dials} onChoose={choosePreset} go={go} card={card} /> : null;
+  const presetsSection = typeCard ? <RideTypePicker key="presets" preset={preset} dials={dials} onChoose={choosePreset} onReroute={onReroute} go={go} card={card} /> : null;
+  // The ride type's own settings, under its button; not on the folded ride card, whose parts are one row.
+  const upFront = typeCard && !card;
+  // Shown there, the target distance is not said again as a chip.
+  const said = upFront && !hideTarget && (runs(preset) || offersTargetDistance(preset, dials.stress)) ? { ...dials, targetDistanceM: undefined } : dials;
+  const typePart = (
+    <>
+      {presetsSection}
+      {upFront && <RideTypeSettings preset={preset} dials={dials} onCommit={commitDials} hideTarget={hideTarget} ridingSpeed={ridingSpeed} />}
+    </>
+  );
   return (
-    <RideSettings key="presets" summary={settingsSummary(preset, dials)} spoken={settingsSummarySpoken(preset, dials)} typeCard={presetsSection} popout={popout ? { title: t("Ride settings: {type}", { type: matching ? matching.name : presetLabel(rideIdOf(preset, dials)) }), shown, openSignal: opens, onDone, ask, end, onUpdate, short: card ? settingsShort(preset, dials) : undefined } : undefined}>
+    <RideSettings key="presets" summary={settingsSummary(preset, said)} spoken={settingsSummarySpoken(preset, said)} typeCard={typePart} popout={popout ? { title: t("Ride settings: {type}", { type: matching ? matching.name : presetLabel(rideIdOf(preset, dials)) }), shown, openSignal: opens, onDone, ask, end, onUpdate, short: card ? settingsShort(preset, dials) : undefined } : undefined}>
       {/* Create custom's name first, then the settings it names (intuitiveness review, Stephen 2026-11-21). */}
       {popout && <SaveOwnRideType preset={preset} dials={dials} matching={matching} create onSaid={onSaid} />}
       <DialsPanel

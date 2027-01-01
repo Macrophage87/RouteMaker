@@ -10,13 +10,13 @@ import { unanswered, type NoviceNote, type RouteResponse, type RouteResult } fro
 import { fitDials, startDials, type Dials } from "./dials.ts";
 import { formatDistance } from "./format.ts";
 import type { LonLat } from "./geo.ts";
-import { t } from "./i18n.ts";
+import { t, tEs } from "./i18n.ts";
 import type { PresetId } from "./presets.ts";
 
 /** The two ways offered, in the order shown. */
 export const NOVICE_TRANSIT_CHOICES: readonly { preset: PresetId; label: string }[] = [
-  { preset: "bike-transit", label: "Own bike + transit" },
-  { preset: "bikeshare-transit", label: "Bikeshare + transit" },
+  { preset: "bike-transit", label: tEs("Own bike + transit") },
+  { preset: "bikeshare-transit", label: tEs("Bikeshare + transit") },
 ];
 
 /**
@@ -46,14 +46,14 @@ function levelWords(level: number): string {
 /** The busy road the route cannot avoid, in words: "16th St (LTS 3) for 0.4 mi (0.6 km)". */
 export function busiestSaid(note: NoviceNote): string {
   const b = note.busiest;
-  if (!b) return `busy roads for ${formatDistance(note.busy_m)}`;
-  const road = b.name ?? "a busy road";
-  return `${road} (${levelWords(b.level)}) for ${formatDistance(b.metres)}`;
+  if (!b) return tEs("busy roads for {distance}", { distance: formatDistance(note.busy_m) });
+  const road = b.name ?? tEs("a busy road");
+  return tEs("{road} ({level}) for {distance}", { road, level: levelWords(b.level), distance: formatDistance(b.metres) });
 }
 
 /** What each option avoids: the busy stretch, or the long way round where that was the reason. */
 function avoidedSaid(note: NoviceNote): string {
-  return noviceBusyFlagged(note) ? busiestSaid(note) : "the long way round a calm route takes here";
+  return noviceBusyFlagged(note) ? busiestSaid(note) : tEs("the long way round a calm route takes here");
 }
 
 /** Whether the offer shows: Novice and Nervous, and the server's word that only busy roads (or a long way) are left. */
@@ -130,19 +130,19 @@ export type NoviceTrip = { kind: "finding" } | { kind: "found"; minutes: number 
 
 /** An option's one line: "about 34 min door to door, avoiding 16th Street Northwest (LTS 3) for 0.4 mi (0.6 km)." */
 export function noviceTripLine(trip: NoviceTrip | undefined, note: NoviceNote): string {
-  const avoiding = `avoiding ${avoidedSaid(note)}`;
-  if (!trip || trip.kind === "finding") return `Finding a trip, ${avoiding}.`;
-  if (trip.kind === "unchecked") return `Not checked just now; it would avoid ${avoidedSaid(note)}.`;
-  if (trip.kind === "none") return `No trip found just now; it would avoid ${avoidedSaid(note)}.`;
-  return `About ${trip.minutes} min door to door, ${avoiding}.`;
+  const what = avoidedSaid(note);
+  if (!trip || trip.kind === "finding") return tEs("Finding a trip, avoiding {what}.", { what });
+  if (trip.kind === "unchecked") return tEs("Not checked just now; it would avoid {what}.", { what });
+  if (trip.kind === "none") return tEs("No trip found just now; it would avoid {what}.", { what });
+  return tEs("About {minutes} min door to door, avoiding {what}.", { minutes: trip.minutes, what });
 }
 
 /** An option's shown words, short (the full line is its description): "About 34 min", "Finding…", "None now", "Not checked". */
 export function noviceTripShort(trip: NoviceTrip | undefined): string {
-  if (!trip || trip.kind === "finding") return "Finding…";
-  if (trip.kind === "none") return "None now";
-  if (trip.kind === "unchecked") return "Not checked";
-  return `About ${trip.minutes} min`;
+  if (!trip || trip.kind === "finding") return tEs("Finding…");
+  if (trip.kind === "none") return tEs("None now");
+  if (trip.kind === "unchecked") return tEs("Not checked");
+  return tEs("About {minutes} min", { minutes: trip.minutes });
 }
 
 /** An answer as the option's trip: its door-to-door minutes, or none; a busy, failed or missing answer is not "none". */
@@ -154,5 +154,5 @@ export function noviceTripOf(answer: RouteResult): NoviceTrip {
 
 /** Said when a choice is taken. */
 export function noviceTransitSaid(label: string): string {
-  return `${label}, with the bike legs planned for a novice rider.`;
+  return tEs("{ride}, with the bike legs planned for a novice rider.", { ride: label });
 }

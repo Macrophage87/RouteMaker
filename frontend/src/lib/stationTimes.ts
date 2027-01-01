@@ -18,15 +18,16 @@
  * transitMarks.ts's, aria-hidden: a screen reader hears the words instead ("Red Line every 8
  * minutes, scheduled"). Where the server has no timetable, or does not answer, the card has no times.
  */
-import { t } from "./i18n.ts";
+import { language, t, tEs } from "./i18n.ts";
 import type { LiveArrival, StationLineTime, StationLive, StationTimes } from "./api.ts";
 import type { LonLat } from "./geo.ts";
 import type { RailVisibility } from "./railStations.ts";
 import { isPlainClick, rememberPlanForPage, tabSession } from "./signIn.ts";
-import { lineMark } from "./transitMarks.ts";
+import { serverSaid } from "./serverSaid.ts";
+import { EN_WORDS, lineMark, type LegWords } from "./transitMarks.ts";
 
 /** The station card's button that opens today's trains (lib/stationTimetable.ts, loaded on its first press). */
-export const TIMETABLE_WORD = "Timetable";
+export const TIMETABLE_WORD = tEs("Timetable");
 
 /** Whether a card offers its Timetable: a commuter line (MARC, VRE: mode "rail") or a ferry shown with a next departure. */
 export function hasTimetable(times: StationTimes | null | undefined, visibility: RailVisibility): boolean {
@@ -34,15 +35,15 @@ export function hasTimetable(times: StationTimes | null | undefined, visibility:
 }
 
 /** A card's one row while its times are asked for: live ones can take a few seconds. */
-const LOADING: TimesRow = { key: "loading", shown: "Loading times…", spoken: "Loading times…" };
+const LOADING: TimesRow = { key: "loading", shown: tEs("Loading times…"), spoken: tEs("Loading times…") };
 
 /** The word every timetable time carries. */
-export const SCHEDULED_WORD = "scheduled";
+export const SCHEDULED_WORD = tEs("scheduled");
 /** The word every live time carries (WMATA's next trains, v0.7.0). */
-export const LIVE_WORD = "live";
+export const LIVE_WORD = tEs("live");
 /** The list's name for a screen reader: a station's, a bus stop's or a ferry dock's. */
 export function timesLabel(station: { bus?: boolean; ferry?: boolean }): string {
-  return station.bus ? "Buses" : station.ferry ? "Ferries" : "Trains";
+  return station.bus ? tEs("Buses") : station.ferry ? tEs("Ferries") : tEs("Trains");
 }
 /** How long an answer is kept: the server's own Cache-Control for live values (30 s). */
 export const TIMES_TTL_MS = 30_000;
@@ -58,6 +59,8 @@ export interface TimesRow {
   spoken: string;
   /** A line's colour (the feed's, as the API gives it): a chip before `shown`, as Metro's line has its 🔴. */
   color?: string;
+  /** The row's language where it is not the page's. */
+  lang?: string;
   /** Our page of terms, which the whole row links to. */
   terms?: string;
 }
@@ -83,9 +86,15 @@ export function place(toward: string, system: string): string {
   return toward.endsWith(suffix) ? toward.slice(0, -suffix.length) : toward;
 }
 
+const toward = (name: string, system: string) => tEs("to {place}", { place: place(name, system) });
+
+/** The words a line's mark is said with, in the page's language where it is Spanish. */
+export const markWords = (): LegWords => ({ ...EN_WORDS, bus: tEs("bus"), train: tEs("train") });
+
 function noneWords(line: StationLineTime): string {
-  const vehicles = line.mode === "bus" ? "buses" : line.mode === "ferry" ? "ferries" : "trains";
-  return line.today ? `no more ${vehicles} today` : `no ${vehicles} today`;
+  if (line.mode === "bus") return line.today ? tEs("no more buses today") : tEs("no buses today");
+  if (line.mode === "ferry") return line.today ? tEs("no more ferries today") : tEs("no ferries today");
+  return line.today ? tEs("no more trains today") : tEs("no trains today");
 }
 
 /** The card's lines, one per transit line and way, in the API's order (its systems, then its routes). */
@@ -100,37 +109,36 @@ export function stationTimeRows(lines: readonly StationLineTime[]): TimesRow[] {
     const { system, line, mode, color } = group[0];
     const every = group.find((item) => item.kind === "every" && item.every_min !== null);
     if (every && every.every_min !== null) {
-      const body = `every ${every.every_min} min, ${SCHEDULED_WORD}`;
-      rows.push(lineRow(key, system, line, mode, color, body, minutesSaid(body)));
+      const body = `${tEs("every {min} min", { min: every.every_min })}, ${SCHEDULED_WORD}`;
+      rows.push(lineRow(key, system, line, mode, color, body, minutesSaid(body), "every"));
       continue;
     }
     for (const [i, item] of group.entries()) {
-      const to = item.toward ? `to ${place(item.toward, system)}` : "";
+      const to = item.toward ? toward(item.toward, system) : "";
       const none = to ? `${to}: ${noneWords(item)}` : noneWords(item);
       const body = item.kind === "next" ? `${to && item.time ? `${to} ${item.time}` : none}, ${SCHEDULED_WORD}` : none;
-      rows.push(lineRow(`${key}|${i}`, system, line, mode, color, body, body));
+      rows.push(lineRow(`${key}|${i}`, system, line, mode, color, body, body, to ? "to" : undefined));
     }
   }
   return rows;
 }
 
-/** One line's row: its mark (or colour chip) and name, then `body` ("to Downtown 5:42 pm, scheduled"). */
-function lineRow(key: string, system: string, line: string, mode: string | undefined, color: string | null | undefined, body: string, said: string): TimesRow {
+/** One line's row: its mark (or colour chip) and name, then `body` ("to Downtown 5:42 pm, scheduled"), which `lead` says starts "to" or "every". */
+function lineRow(key: string, system: string, line: string, mode: string | undefined, color: string | null | undefined, body: string, said: string, lead?: "to" | "every"): TimesRow {
   // A line the agency gives a colour (the T's Red, Blue and Silver) is its colour's chip and its own name, "Red
   // Line", as Metro's is its 🔴: never the light rail's one 🚈 and the system's name before the line's.
   const chip = color && /^#[0-9a-f]{6}$/i.test(color) && mode !== "metro" && mode !== "bus" ? color : undefined;
-  const mark = chip && mode !== "rail" && mode !== "ferry" ? { mark: "", spoken: line } : lineMark(system, line, mode);
+  const mark = chip && mode !== "rail" && mode !== "ferry" ? { mark: "", spoken: line } : lineMark(system, line, mode, markWords());
   // "🚆Penn" and "🚌46" name their line in the mark; "🔴" does not, so the line's name follows it.
   const namedInMark = /[A-Za-z0-9]/.test(mark.mark);
-  const startsWithTo = body.startsWith("to ");
-  const shown = namedInMark ? `${mark.mark}${startsWithTo ? " " : ": "}${body}` : `${mark.mark} ${mark.spoken}: ${body}`.trim();
-  const spoken = `${mark.spoken}${startsWithTo || said.startsWith("every") ? " " : ": "}${said}`;
+  const shown = namedInMark ? `${mark.mark}${lead === "to" ? " " : ": "}${body}` : `${mark.mark} ${mark.spoken}: ${body}`.trim();
+  const spoken = `${mark.spoken}${lead ? " " : ": "}${said}`;
   return chip ? { key, shown, spoken, color: chip } : { key, shown, spoken };
 }
 
 /** "now" for 0, else "3 min". */
 function arrivalWhen(minutes: number): string {
-  return minutes <= 0 ? "now" : `${minutes} min`;
+  return minutes <= 0 ? tEs("now") : `${minutes} min`;
 }
 
 /** A line's live arrival with its minutes counted now: from each arrival's own time where the server gives it. */
@@ -211,8 +219,8 @@ export function arrivalRows(arrivals: readonly LiveArrival[]): TimesRow[] {
     const { system, line, mode, color } = group[0];
     for (const [i, a] of group.entries()) {
       const when = a.minutes.map(arrivalWhen).join(", ");
-      const body = a.toward ? `to ${place(a.toward, system)} ${when}` : when;
-      rows.push(lineRow(`live|${key}|${i}`, system, line, mode, color, `${body} · ${LIVE_WORD}`, `${minutesSaid(body)}, ${LIVE_WORD}`));
+      const body = a.toward ? `${toward(a.toward, system)} ${when}` : when;
+      rows.push(lineRow(`live|${key}|${i}`, system, line, mode, color, `${body} · ${LIVE_WORD}`, `${minutesSaid(body)}, ${LIVE_WORD}`, a.toward ? "to" : undefined));
     }
   }
   return rows;
@@ -220,7 +228,7 @@ export function arrivalRows(arrivals: readonly LiveArrival[]): TimesRow[] {
 
 /** "3 min, 11 min" said as "3 minutes, 11 minutes". */
 function minutesSaid(when: string): string {
-  return when.replace(/(\d+) min\b/g, (_match, n: string) => `${n} ${n === "1" ? "minute" : "minutes"}`);
+  return when.replace(/(\d+) min\b/g, (_match, n: string) => (n === "1" ? tEs("{n} minute", { n }) : tEs("{n} minutes", { n })));
 }
 
 /**
@@ -242,14 +250,19 @@ export function liveRows(live: StationLive | null | undefined): TimesRow[] {
     byLine.set(train.line, kept);
   }
   for (const [line, trains] of byLine) {
-    const mark = lineMark("Metro", line);
+    const mark = lineMark("Metro", line, null, markWords());
     for (const t of trains) {
-      const body = `to ${t.toward} ${t.when}, ${LIVE_WORD}`;
+      const body = `${tEs("to {place}", { place: t.toward })} ${t.when.split(", ").map(serverSaid).join(", ")}, ${LIVE_WORD}`;
       rows.push({ key: `live|${line}|${t.toward}`, shown: `${mark.mark} ${mark.spoken}: ${body}`, spoken: `${mark.spoken} ${minutesSaid(body)}` });
     }
   }
-  for (const elevator of live.elevators) rows.push({ key: `elevator|${elevator.where}`, shown: `⚠️ ${elevator.words}`, spoken: elevator.words });
-  for (const alert of live.alerts) rows.push({ key: `alert|${alert}`, shown: `⚠️ ${alert}`, spoken: alert });
+  for (const elevator of live.elevators) {
+    const words = serverSaid(elevator.words);
+    rows.push({ key: `elevator|${elevator.where}`, shown: `⚠️ ${words}`, spoken: words });
+  }
+  // WMATA's own words, in English.
+  const english = language() === "es" ? { lang: "en" } : {};
+  for (const alert of live.alerts) rows.push({ key: `alert|${alert}`, shown: `⚠️ ${alert}`, spoken: alert, ...english });
   if (rows.length > 0) rows.push({ key: "credit", shown: live.credit, spoken: live.credit });
   return rows;
 }
@@ -413,6 +426,7 @@ export function fillTimes(list: HTMLElement, rows: readonly TimesRow[]): void {
       const item = document.createElement("li");
       // A credit (WMATA's live one, an agency's timetable credit) in small text, last.
       if (row.key.startsWith("credit")) item.className = "station-credit";
+      if (row.lang) item.lang = row.lang;
       if (row.terms) {
         const link = document.createElement("a");
         link.href = row.terms;

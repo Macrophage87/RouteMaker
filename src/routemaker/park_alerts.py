@@ -456,14 +456,9 @@ def _named(tags: dict, name: str) -> bool:
     return False
 
 
-def stretch_between(elements: list[dict], trail: str, first: str, second: str) -> list | None:
-    """The trail's line from where it meets one cross street to where it meets the other, as
-    [[lon, lat], ...] with at most `LINE_POINTS_MAX` points, from OpenStreetMap's own elements
-    (the API's map call: nodes with lat/lon, ways with node lists and tags). The trail is every
-    way whose name contains `trail`; a street meets it at a shared node, else at the trail node
-    nearest the street within `CROSSING_NEAR_M`. None where the trail, either street or a path
-    along the trail between them is not found: then the place is not clear, and a person decides.
-    """
+def _read_ways(elements: list[dict], trail: str) -> tuple[dict, list, list, dict]:
+    """From OpenStreetMap's own elements: each node's place, the ways, those named `trail`, and
+    the trail's nodes each with its neighbors' distances."""
     nodes = {
         e["id"]: (float(e["lon"]), float(e["lat"]))
         for e in elements
@@ -478,6 +473,18 @@ def stretch_between(elements: list[dict], trail: str, first: str, second: str) -
             length = _metres(nodes[a], nodes[b])
             graph.setdefault(a, {})[b] = length
             graph.setdefault(b, {})[a] = length
+    return nodes, ways, trail_ways, graph
+
+
+def stretch_between(elements: list[dict], trail: str, first: str, second: str) -> list | None:
+    """The trail's line from where it meets one cross street to where it meets the other, as
+    [[lon, lat], ...] with at most `LINE_POINTS_MAX` points, from OpenStreetMap's own elements
+    (the API's map call: nodes with lat/lon, ways with node lists and tags). The trail is every
+    way whose name contains `trail`; a street meets it at a shared node, else at the trail node
+    nearest the street within `CROSSING_NEAR_M`. None where the trail, either street or a path
+    along the trail between them is not found: then the place is not clear, and a person decides.
+    """
+    nodes, ways, trail_ways, graph = _read_ways(elements, trail)
     if not graph:
         return None
 
@@ -526,6 +533,52 @@ def stretch_between(elements: list[dict], trail: str, first: str, second: str) -
     return [[round(lon, 7), round(lat, 7)] for lon, lat in points]
 
 
+def stretch_near(
+    elements: list[dict], trail: str, place: str, spots: list, reach_m: float, half_m: float
+) -> list | None:
+    """The trail's line `half_m` either way of where it meets the street `place`, or, where no
+    street on the map has that name, of its point nearest `spots` (the place's search hits)
+    within `reach_m`. None where there is none, or the street meets it at places more than
+    `half_m` apart."""
+    nodes, ways, trail_ways, graph = _read_ways(elements, trail)
+    street = [
+        w
+        for w in ways
+        if (w.get("tags") or {}).get("highway") and _named(w["tags"], place) and w not in trail_ways
+    ]
+    street_nodes = {n for w in street for n in w["nodes"] if n in nodes}
+    met = [n for n in graph if n in street_nodes]
+    if street and not met:
+        near = [(min(_metres(nodes[t], nodes[n]) for n in street_nodes), t) for t in graph]
+        met = [t for away, t in sorted(near) if away <= CROSSING_NEAR_M]
+    elif not street and spots:
+        near = [(min(_metres(nodes[t], s) for s in spots), t) for t in graph]
+        met = [t for away, t in sorted(near)[:1] if away <= reach_m]
+    if not met or any(_metres(nodes[met[0]], nodes[n]) > half_m for n in met):
+        return None
+
+    def run(points: list) -> float:
+        return sum(_metres(a, b) for a, b in zip(points, points[1:], strict=False))
+
+    def out(came: int, node: int, left: float) -> list:
+        """The trail's points from `came` through `node`, `left` on in all."""
+        length = _metres(nodes[came], nodes[node])
+        if length >= left:
+            return [_between(nodes[came], nodes[node], left / length)]
+        ahead = [n for n in graph[node] if n != came and n not in passed]
+        passed.update(ahead)
+        tails = [out(node, n, left - length) for n in ahead]
+        return [nodes[node], *max(tails, key=lambda t: run([nodes[node], *t]), default=[])]
+
+    start = met[0]
+    passed = {start, *graph[start]}
+    arms = [out(start, n, half_m) for n in graph[start]]
+    # The two that go on furthest: at a fork the third is another branch.
+    arms.sort(key=lambda arm: -run([nodes[start], *arm]))
+    line = [*reversed(arms[0]), nodes[start], *(arms[1] if len(arms) > 1 else [])]
+    return [[round(lon, 7), round(lat, 7)] for lon, lat in line]
+
+
 __all__ = [
     "AGENCIES",
     "SOURCE",
@@ -536,6 +589,7 @@ __all__ = [
     "nova_item",
     "nova_links",
     "stretch_between",
+    "stretch_near",
     "trail_lines",
     "MILE_TRAILS",
     "unseen",

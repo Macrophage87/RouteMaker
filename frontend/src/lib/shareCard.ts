@@ -20,7 +20,7 @@
  * - when the QR code can be had: it encodes the route's shared link (lib/sharedRoutes.ts), made as Share makes it.
  */
 import type { RouteProfile } from "./api.ts";
-import { t } from "./i18n.ts";
+import { t, tEs } from "./i18n.ts";
 import { formatClimb, formatDistance } from "./format.ts";
 import { haversineM, type LonLat } from "./geo.ts";
 import type { Home } from "./myGo.ts";
@@ -31,30 +31,30 @@ export { HOME_TRIM_M, SHARE_IMAGE_LABEL, ZONE_RADIUS_M, ZONE_SHIFT_MAX_M, ZONE_S
 
 // ---- Words ----------------------------------------------------------------------------------------
 
-export const SIZE_LABEL = "Size";
-export const QR_LABEL = "QR code";
-export const PROFILE_LABEL = "Elevation profile";
-export const PROFILE_ON_MAP_LABEL = "Draw it on the map";
-export const DOWNLOAD_LABEL = "Download";
-export const SHARE_FILE_LABEL = "Share image";
+export const SIZE_LABEL = tEs("Size");
+export const QR_LABEL = tEs("QR code");
+export const PROFILE_LABEL = tEs("Elevation profile");
+export const PROFILE_ON_MAP_LABEL = tEs("Draw it on the map");
+export const DOWNLOAD_LABEL = tEs("Download");
+export const SHARE_FILE_LABEL = tEs("Share image");
 export const CLOSE_LABEL = t("Close");
 export const BRAND = "RouteMaker";
 
-export const IMAGE_MAKING = "Making the image.";
-export const IMAGE_READY = "Image ready.";
-export const IMAGE_FAILED = "Could not make the image. Try again, or use Share route.";
-export const IMAGE_DOWNLOADED = "Image downloaded.";
-export const IMAGE_SHARE_FAILED = "Could not open the share sheet. Use Download instead.";
+export const IMAGE_MAKING = tEs("Making the image.");
+export const IMAGE_READY = tEs("Image ready.");
+export const IMAGE_FAILED = tEs("Could not make the image. Try again, or use Share route.");
+export const IMAGE_DOWNLOADED = tEs("Image downloaded.");
+export const IMAGE_SHARE_FAILED = tEs("Could not open the share sheet. Use Download instead.");
 
-export const QR_NEEDS_CONNECTION = "Needs a connection, to make the shared link.";
-export const QR_WAITS_FOR_ROUTE = "Available once the route has finished planning.";
-export const QR_HOME_END = "Not available: this route starts, ends or stops at Home, and its link would show where.";
-export const QR_LINK_FAILED = "No QR code: the shared link could not be made. Try again when online.";
-export const PROFILE_ON_MAP_OFF = "Turn on Elevation profile to draw it on the map.";
-export const PROFILE_NONE = "Not available: this route has no elevation data.";
-export const HOME_TOO_SHORT = "This route is too short to draw without showing Home.";
+export const QR_NEEDS_CONNECTION = tEs("Needs a connection, to make the shared link.");
+export const QR_WAITS_FOR_ROUTE = tEs("Available once the route has finished planning.");
+export const QR_HOME_END = tEs("Not available: this route starts, ends or stops at Home, and its link would show where.");
+export const QR_LINK_FAILED = tEs("No QR code: the shared link could not be made. Try again when online.");
+export const PROFILE_ON_MAP_OFF = tEs("Turn on Elevation profile to draw it on the map.");
+export const PROFILE_NONE = tEs("Not available: this route has no elevation data.");
+export const HOME_TOO_SHORT = tEs("This route is too short to draw without showing Home.");
 /** The dialog's one Home choice, shown only when the route starts, ends or stops at Home; checked each time it opens. */
-export const HIDE_HOME_LABEL = "Hide the part near Home";
+export const HIDE_HOME_LABEL = tEs("Hide the part near Home");
 
 // ---- Sizes ----------------------------------------------------------------------------------------
 
@@ -67,10 +67,10 @@ export interface CardSize {
 }
 /** PLAN.md's four: square, portrait, story, and landscape (the OpenGraph size). */
 export const CARD_SIZES: readonly CardSize[] = [
-  { id: "square", label: "Square, 1080 × 1080", width: 1080, height: 1080 },
-  { id: "portrait", label: "Portrait, 1080 × 1350", width: 1080, height: 1350 },
-  { id: "story", label: "Story, 1080 × 1920", width: 1080, height: 1920 },
-  { id: "landscape", label: "Landscape, 1200 × 630", width: 1200, height: 630 },
+  { id: "square", label: tEs("Square, 1080 × 1080"), width: 1080, height: 1080 },
+  { id: "portrait", label: tEs("Portrait, 1080 × 1350"), width: 1080, height: 1350 },
+  { id: "story", label: tEs("Story, 1080 × 1920"), width: 1080, height: 1920 },
+  { id: "landscape", label: tEs("Landscape, 1200 × 630"), width: 1200, height: 630 },
 ];
 export const CARD_SIZE_DEFAULT: CardSizeId = "square";
 
@@ -150,7 +150,7 @@ export function cardLayout(size: Pick<CardSize, "width" | "height">, opts: { nam
 
 /** "12.4 mi (20.0 km)", and "· 1,234 ft (376 m) climb" where the route has a climb. */
 export function statsLine(distanceM: number, climbM: number | null | undefined): string {
-  const climb = climbM != null && Number.isFinite(climbM) && climbM >= 1 ? ` · ${formatClimb(climbM)} climb` : "";
+  const climb = climbM != null && Number.isFinite(climbM) && climbM >= 1 ? ` · ${tEs("{climb} climb", { climb: formatClimb(climbM) })}` : "";
   return `${formatDistance(distanceM)}${climb}`;
 }
 
@@ -176,7 +176,7 @@ export function cardName(name: string | null | undefined, home: Home | null): st
 
 /** Drawn into the image (PLAN: OpenStreetMap and the base map, legible); USGS 3DEP too when the profile is drawn. */
 export function cardAttribution(profile: boolean): string {
-  return ["Map: © OpenStreetMap contributors (ODbL)", "Protomaps", ...(profile ? ["Elevation: USGS 3DEP"] : [])].join(" · ");
+  return [tEs("Map: {credit}", { credit: "© OpenStreetMap contributors (ODbL)" }), "Protomaps", ...(profile ? [tEs("Elevation: {credit}", { credit: "USGS 3DEP" })] : [])].join(" · ");
 }
 
 /** The preview's text alternative: what the image shows, in the order it shows it. */
@@ -190,11 +190,13 @@ export function cardAlt(opts: {
   profile: ProfileStrip | null;
   qr: boolean;
 }): string {
-  const parts = [`Route map${opts.name ? `, "${opts.name}"` : ""}, ${statsLine(opts.distanceM, opts.climbM).replace(" · ", ", ")}.`];
-  const marks = [opts.startShown ? "start" : null, opts.stops > 0 ? `${opts.stops} ${opts.stops === 1 ? "stop" : "stops"}` : null, opts.finishShown ? "finish" : null].filter(Boolean);
-  parts.push(marks.length ? `Marked: ${marks.join(", ")}.` : "No points marked.");
-  if (opts.profile) parts.push(`Elevation profile from ${opts.profile.minLabel} to ${opts.profile.maxLabel}.`);
-  if (opts.qr) parts.push("QR code to the shared link.");
+  const stats = statsLine(opts.distanceM, opts.climbM).replace(" · ", ", ");
+  const parts = [opts.name ? tEs('Route map, "{name}", {stats}.', { name: opts.name, stats }) : tEs("Route map, {stats}.", { stats })];
+  const stops = opts.stops === 1 ? tEs("1 stop") : tEs("{count} stops", { count: opts.stops });
+  const marks = [opts.startShown ? tEs("start") : null, opts.stops > 0 ? stops : null, opts.finishShown ? tEs("finish") : null].filter(Boolean);
+  parts.push(marks.length ? tEs("Marked: {marks}.", { marks: marks.join(", ") }) : tEs("No points marked."));
+  if (opts.profile) parts.push(tEs("Elevation profile from {low} to {high}.", { low: opts.profile.minLabel, high: opts.profile.maxLabel }));
+  if (opts.qr) parts.push(tEs("QR code to the shared link."));
   parts.push(`${BRAND}. ${cardAttribution(opts.profile !== null)}.`);
   return parts.join(" ");
 }

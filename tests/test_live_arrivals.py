@@ -379,20 +379,12 @@ def test_an_arrival_carries_its_feeds_rider_terms_and_others_none(schedule) -> N
     assert live_arrivals.as_out(found[0], NOW)["rider_terms"] == terms
 
 
-def test_the_feeds_written_down_for_systems_not_on_the_map_yet_are_ready_to_paste(
-    tmp_path,
-) -> None:
-    sources = (REPO / "docs" / "SOURCES.md").read_text()
-    blocks = [json.loads(f"{{{b}}}") for b in re.findall(r'^"live": \{.*\}$', sources, re.M)]
-    systems = [{"id": f"s{i}", **block} for i, block in enumerate(blocks)]
-    path = tmp_path / "systems.json"
-    path.write_text(json.dumps({"systems": systems}))
-    (mta,) = live_arrivals.feeds(path).values()
-    live_arrivals.feeds.cache_clear()
-    assert (mta.url, mta.key_env, mta.key_param) == (BUSTIME.url, "MTA_BUS_API_KEY", "key")
-    assert mta.credit == "Data: MTA, may not be real time"
-    # Off until its systems join the map.
-    assert mta.url not in {c.url for c in live_arrivals.feeds().values()}
+def test_new_yorks_buses_share_one_feed_and_its_key_and_say_it_may_not_be_real_time() -> None:
+    buses = [c for c in live_arrivals.feeds().values() if c.url == BUSTIME.url]
+    assert len(buses) == 6
+    for mta in buses:
+        assert (mta.key_env, mta.key_param) == ("MTA_BUS_API_KEY", "key"), mta.system
+        assert mta.credit == "Data: MTA, may not be real time", mta.system
 
 
 def test_nj_transits_feeds_are_off_without_the_account_and_ask_only_its_own_services(

@@ -77,6 +77,7 @@ def test_no_dock_is_in_two_squares_or_left_out_past_the_maps_cap(monkeypatch) ->
 
     monkeypatch.setattr(micromobility, "OPERATORS", (micromobility.BY_ID["cabi"],))
     monkeypatch.setattr(micromobility, "client_for", lambda _o: Client())
+    monkeypatch.setattr(micromobility, "MAX_DOCKS", 500)
     west = offline_places.docks(offline_places.square_box(DC))
     east = offline_places.docks(offline_places.square_box(CAPITOL_HILL))
     assert west == ([], []) and len(east[1]) == 600 > micromobility.MAX_DOCKS

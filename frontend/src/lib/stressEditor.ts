@@ -17,6 +17,7 @@
  */
 
 import { formatDistance } from "./format.ts";
+import { tEs } from "./i18n.ts";
 import { UNNAMED_TITLES } from "./roadInfo.ts";
 
 /** GET /api/me: yes/no flags, no name and no id. */
@@ -356,7 +357,7 @@ export function formProblem(values: FormValues, reasonMax: number, noteMax: numb
 
 /** "123 of 500 characters", the counter under a text box. */
 export function countText(text: string, max: number): string {
-  return `${text.length} of ${max} characters`;
+  return tEs("{n} of {max} characters", { n: text.length, max });
 }
 
 /** The `csrftoken` cookie's value, or null (Django sets it with /api/me and the editor's starting state). */

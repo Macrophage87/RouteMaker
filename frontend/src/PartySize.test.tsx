@@ -60,8 +60,8 @@ test("the party is the share-bike ride types' only, sent and linked from 2 up", 
   assert.equal(dialFields(startDials("bikeshare")).party, undefined);
   // Kept from Bikeshare to Bikeshare + transit, dropped on Default.
   const four = fitDials("bikeshare", { party: 4 });
-  assert.equal(choose("bikeshare-transit", null, four).party, 4);
-  assert.equal(choose("default", null, four).party, undefined);
+  assert.equal(choose("bikeshare-transit", null, four, null).party, 4);
+  assert.equal(choose("default", null, four, null).party, undefined);
   // A ride's own walk is no share bike.
   assert.equal(legDials(four, "walk").party, undefined);
   assert.equal(legDials(four, "bikeshare").party, 4);

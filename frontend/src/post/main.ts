@@ -27,7 +27,12 @@ const liveFigures = document.querySelector("figure.live[data-view]");
 if (network) void import("./networkPage.ts").then((page) => page.start());
 if (liveFigures) void import("./figureView.ts").then((figures) => figures.start());
 // A shared route's map in another site's frame (core/route_embed.py) loads only its map.
-if (embed) void import("./embedMap.ts").then((page) => page.start());
+// The server words its part of the page in Spanish by the browser's languages; the map's words follow it.
+if (embed) {
+  void (document.documentElement.lang === "es" && language() === "es" ? loadLanguage("es") : Promise.resolve())
+    .then(() => import("./embedMap.ts"))
+    .then((page) => page.start());
+}
 if (spots) void import("./spotMaps.ts").then((page) => page.start());
 if (!network && !liveFigures && !embed && !spots) {
   void (language() === "es" ? loadLanguage("es") : Promise.resolve())

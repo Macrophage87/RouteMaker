@@ -64,16 +64,21 @@ More turn rules (2026-11-12 on):
   weight of their own, apart from the wait weight (`presets.sharp_turn_weight_for`): 3x on Road Bike,
   2x on Tandem and Cargo Bike, 1x on every other ride type (our defaults, not measured). A rider sets it from 0 to 5
   in half steps
-  (`sharp_turn_weight` on POST /api/route, the "Sharp turns" slider in the Ride settings popup (Plan and Go),
+  (`sharp_turn_weight` on POST /api/route, a slider until 2027-01-01,
   `sharpturns=N` in a link), below the ride type's own included. At 0 a sharp turn counts as a plain
   turn and braking costs nothing; the plain per-turn charge and the jog extra stay.
+- **"Turns at junctions"** (2027-01-01, Stephen: "the turns slider should be for all turn tolerance";
+  `turn_cost_s` on POST /api/route, `turns=N` in a link, Plan's and Go's Ride settings and the ride type's
+  (i)). The seconds a plain turn counts as, 0 to 60 (`presets.MAX_TURN_COST_S`), at the router, in the
+  ranking and in the dodge pass, in place of the ride type's own 15 or 30 s; the sharp, U-turn and braking
+  costs are scaled by the same ratio (`presets.turn_scale`). It took the sliders' place of "Fewer turns"
+  and "Sharp turns", which older links still carry. The range is our default, not measured.
 - **The rider's "Fewer turns" and "All paved"** (`fewer_turns`, `paved` on POST /api/route, and the named
   options of POST /api/route/neighbours). Fewer turns charges 30 s a turn (`FEWER_TURNS_PENALTY_S`, Group
   Ride's, Mass Ride's, Road Bike's and Tandem's price) and ranks and de-dodges at that price; All paved raises `avoid_bad_surfaces`
   to 0.9 (`PAVED_SURFACE_AVOIDANCE`). Both our defaults, not measured. Plan and Go offer them as routes to
-  choose from only where they do what their name says (frontend `lib/neighbours.ts`); Fewer turns is also a
-  switch in the Ride settings popup, Plan and Go (`fewerturns=1` in a link), not shown on the four ride types that
-  charge 30 s already.
+  choose from only where they do what their name says (frontend `lib/neighbours.ts`); Fewer turns
+  was also a switch in Ride settings until 2027-01-01 (`fewerturns=1` in a link).
 
 ## 1. Valhalla: graph tags (`lua/routemaker_remap.lua`)
 
@@ -372,12 +377,18 @@ not at the top of the slider.
 | Where | What Avoid gets |
 |---|---|
 | Valhalla | LTS 4's per-meter price (graded, except on no-trail) plus 1,800 s on each entry, on every preset including Mass Ride |
+| RouteMaker's ranking, below 100 | 5.66 quiet meters a meter more than LTS 4, as LTS 4.5 (not on Novice and Nervous) |
 | Exposure | 3 (standard) or 16 (stress-averse) |
-| LTS 4 hold, strict order | Counted with LTS 4 in the top figure |
+| LTS 4 hold, strict order | Counted with LTS 4 in the top figure, at 1.4 a meter |
 | Worth rule | 3 |
 | Junctions | As LTS 4 |
 | Mass Ride capacity | "Not used by a mass ride" where no width is known (`src/core/segment_info.py:679`). Drawn as "AVOID" in its own style ([drawing.md](drawing.md)) |
 | Calm search | Excluded in the first round, with LTS 4 |
+
+LTS 4.5 has no entry charge. Below the top of the slider each meter of 4.5, and of Avoid, costs
+5.66 quiet meters more than LTS 4's, and at the top both count 1.4 times LTS 4 in the strict
+order. The router does not know it: RouteMaker's own ranking adds it at plan time
+([stress-number.md](stress-number.md), section 3).
 
 The 1,800 s entry charge is cost, not time. Since Valhalla's edge factor is never
 below 1, it is worth at most 30 minutes of riding. Against a quiet street, which

@@ -1,0 +1,1349 @@
+{
+ "source": "the operator's own site (docs/SOURCES.md), by scripts/build_bikeshare_docks.py",
+ "stations": [
+  {
+   "station_id": "ithaca--76.41285-42.43852",
+   "name": "Ellis Hollow Creek Rd & Genung Rd",
+   "lon": -76.41285,
+   "lat": 42.43852
+  },
+  {
+   "station_id": "ithaca--76.41423-42.43077",
+   "name": "Genung Rd",
+   "lon": -76.41423,
+   "lat": 42.43077
+  },
+  {
+   "station_id": "ithaca--76.44877-42.45205",
+   "name": "Dryden Rd & Game Farm Rd",
+   "lon": -76.44877,
+   "lat": 42.45205
+  },
+  {
+   "station_id": "ithaca--76.45990-42.47469",
+   "name": "Tareyton Dr & Rose Hill Rd",
+   "lon": -76.4599,
+   "lat": 42.47469
+  },
+  {
+   "station_id": "ithaca--76.46125-42.43599",
+   "name": "Summerhill Rd & Ellis Hollow Rd",
+   "lon": -76.46125,
+   "lat": 42.43599
+  },
+  {
+   "station_id": "ithaca--76.46135-42.43021",
+   "name": "Snyder Hill Rd & Sugarbush Ln",
+   "lon": -76.46135,
+   "lat": 42.43021
+  },
+  {
+   "station_id": "ithaca--76.46372-42.43764",
+   "name": "E Hill Plz & Pine Tree Rd (2)",
+   "lon": -76.46372,
+   "lat": 42.43764
+  },
+  {
+   "station_id": "ithaca--76.46415-42.43691",
+   "name": "Pine Tree Rd & Ellis Hollow Rd (2)",
+   "lon": -76.46415,
+   "lat": 42.43691
+  },
+  {
+   "station_id": "ithaca--76.46447-42.43762",
+   "name": "E Hill Plz & Pine Tree Rd (1)",
+   "lon": -76.46447,
+   "lat": 42.43762
+  },
+  {
+   "station_id": "ithaca--76.46475-42.43488",
+   "name": "Pine Tree Rd & Ellis Hollow Rd (1)",
+   "lon": -76.46475,
+   "lat": 42.43488
+  },
+  {
+   "station_id": "ithaca--76.46482-42.43815",
+   "name": "Pine Tree Rd & E Hill Plz (2)",
+   "lon": -76.46482,
+   "lat": 42.43815
+  },
+  {
+   "station_id": "ithaca--76.46542-42.43771",
+   "name": "Pine Tree Rd & E Hill Plz (1)",
+   "lon": -76.46542,
+   "lat": 42.43771
+  },
+  {
+   "station_id": "ithaca--76.46583-42.43718",
+   "name": "Mitchell St & Ellis Hollow Rd",
+   "lon": -76.46583,
+   "lat": 42.43718
+  },
+  {
+   "station_id": "ithaca--76.46658-42.44749",
+   "name": "Tower Rd & Post Cir",
+   "lon": -76.46658,
+   "lat": 42.44749
+  },
+  {
+   "station_id": "ithaca--76.46704-42.44294",
+   "name": "E Ithaca Recreation Way",
+   "lon": -76.46704,
+   "lat": 42.44294
+  },
+  {
+   "station_id": "ithaca--76.46745-42.47600",
+   "name": "Warren Rd & Warrenwood Apartment",
+   "lon": -76.46745,
+   "lat": 42.476
+  },
+  {
+   "station_id": "ithaca--76.47093-42.44743",
+   "name": "Tower Rd & Judd Falls Rd",
+   "lon": -76.47093,
+   "lat": 42.44743
+  },
+  {
+   "station_id": "ithaca--76.47166-42.45630",
+   "name": "Hasbrouck Cir & Hasbrouck Ircle",
+   "lon": -76.47166,
+   "lat": 42.4563
+  },
+  {
+   "station_id": "ithaca--76.47276-42.43742",
+   "name": "Mitchell St & Clover Ln",
+   "lon": -76.47276,
+   "lat": 42.43742
+  },
+  {
+   "station_id": "ithaca--76.47276-42.43855",
+   "name": "Veteran's Pl & Mitchell St",
+   "lon": -76.47276,
+   "lat": 42.43855
+  },
+  {
+   "station_id": "ithaca--76.47312-42.45081",
+   "name": "Forest Home Dr & McIntyre Pl",
+   "lon": -76.47312,
+   "lat": 42.45081
+  },
+  {
+   "station_id": "ithaca--76.47386-42.45379",
+   "name": "Cradit Farm Dr & Hasbrouck Cir",
+   "lon": -76.47386,
+   "lat": 42.45379
+  },
+  {
+   "station_id": "ithaca--76.47396-42.44900",
+   "name": "Plantations Rd & Forest Home Dr",
+   "lon": -76.47396,
+   "lat": 42.449
+  },
+  {
+   "station_id": "ithaca--76.47451-42.44112",
+   "name": "Veteran's Pl & Maple Ave",
+   "lon": -76.47451,
+   "lat": 42.44112
+  },
+  {
+   "station_id": "ithaca--76.47545-42.45815",
+   "name": "Pleasant Grove Rd & Hasbrouck Ircle",
+   "lon": -76.47545,
+   "lat": 42.45815
+  },
+  {
+   "station_id": "ithaca--76.47580-42.44556",
+   "name": "Campus Rd",
+   "lon": -76.4758,
+   "lat": 42.44556
+  },
+  {
+   "station_id": "ithaca--76.47608-42.45381",
+   "name": "Cradit Farm Dr (2)",
+   "lon": -76.47608,
+   "lat": 42.45381
+  },
+  {
+   "station_id": "ithaca--76.47663-42.44866",
+   "name": "Ag School & Tower Rd",
+   "lon": -76.47663,
+   "lat": 42.44866
+  },
+  {
+   "station_id": "ithaca--76.47711-42.44908",
+   "name": "Reservoir Ave",
+   "lon": -76.47711,
+   "lat": 42.44908
+  },
+  {
+   "station_id": "ithaca--76.47749-42.45325",
+   "name": "Cradit Farm Dr (1)",
+   "lon": -76.47749,
+   "lat": 42.45325
+  },
+  {
+   "station_id": "ithaca--76.47755-42.45510",
+   "name": "Donlon Hall Loop & Sisson Pl",
+   "lon": -76.47755,
+   "lat": 42.4551
+  },
+  {
+   "station_id": "ithaca--76.47758-42.45633",
+   "name": "Jessup Rd & Robert Purcell Community Center Driveway",
+   "lon": -76.47758,
+   "lat": 42.45633
+  },
+  {
+   "station_id": "ithaca--76.47767-42.44675",
+   "name": "Tower Rd & Ag School",
+   "lon": -76.47767,
+   "lat": 42.44675
+  },
+  {
+   "station_id": "ithaca--76.47776-42.44933",
+   "name": "Reservoir Ave & Garden Ave (3)",
+   "lon": -76.47776,
+   "lat": 42.44933
+  },
+  {
+   "station_id": "ithaca--76.47779-42.44147",
+   "name": "Oak Ave & Cornell St",
+   "lon": -76.47779,
+   "lat": 42.44147
+  },
+  {
+   "station_id": "ithaca--76.47841-42.46966",
+   "name": "Hanshaw Rd & Pleasant Grove Rd",
+   "lon": -76.47841,
+   "lat": 42.46966
+  },
+  {
+   "station_id": "ithaca--76.47866-42.43849",
+   "name": "Elmwood Ave & Mitchell St",
+   "lon": -76.47866,
+   "lat": 42.43849
+  },
+  {
+   "station_id": "ithaca--76.47922-42.45573",
+   "name": "Sisson Pl & Robert Purcell Community Center Driveway",
+   "lon": -76.47922,
+   "lat": 42.45573
+  },
+  {
+   "station_id": "ithaca--76.47938-42.44962",
+   "name": "Reservoir Ave & Garden Ave (2)",
+   "lon": -76.47938,
+   "lat": 42.44962
+  },
+  {
+   "station_id": "ithaca--76.47960-42.44793",
+   "name": "Garden Ave & Tower Rd (2)",
+   "lon": -76.4796,
+   "lat": 42.44793
+  },
+  {
+   "station_id": "ithaca--76.47962-42.44843",
+   "name": "Garden Ave & Sciences Dr",
+   "lon": -76.47962,
+   "lat": 42.44843
+  },
+  {
+   "station_id": "ithaca--76.47974-42.44996",
+   "name": "Reservoir Ave & Garden Ave (1)",
+   "lon": -76.47974,
+   "lat": 42.44996
+  },
+  {
+   "station_id": "ithaca--76.47992-42.44771",
+   "name": "Garden Ave & Tower Rd (1)",
+   "lon": -76.47992,
+   "lat": 42.44771
+  },
+  {
+   "station_id": "ithaca--76.48028-42.44843",
+   "name": "Sciences Dr & Garden Ave",
+   "lon": -76.48028,
+   "lat": 42.44843
+  },
+  {
+   "station_id": "ithaca--76.48077-42.43882",
+   "name": "Bryant Ave & Irving Pl Lp",
+   "lon": -76.48077,
+   "lat": 42.43882
+  },
+  {
+   "station_id": "ithaca--76.48089-42.45230",
+   "name": "Cradit Farm Dr & Thurston Ave",
+   "lon": -76.48089,
+   "lat": 42.4523
+  },
+  {
+   "station_id": "ithaca--76.48109-42.45341",
+   "name": "Thurston Ave & Risley Dr (2)",
+   "lon": -76.48109,
+   "lat": 42.45341
+  },
+  {
+   "station_id": "ithaca--76.48134-42.44358",
+   "name": "Hoy Rd & Campus Rd (2)",
+   "lon": -76.48134,
+   "lat": 42.44358
+  },
+  {
+   "station_id": "ithaca--76.48141-42.44497",
+   "name": "Hoy Rd & Campus Rd (1)",
+   "lon": -76.48141,
+   "lat": 42.44497
+  },
+  {
+   "station_id": "ithaca--76.48153-42.45339",
+   "name": "Thurston Ave & Risley Dr (1)",
+   "lon": -76.48153,
+   "lat": 42.45339
+  },
+  {
+   "station_id": "ithaca--76.48202-42.44747",
+   "name": "Tower Rd & East Ave (2)",
+   "lon": -76.48202,
+   "lat": 42.44747
+  },
+  {
+   "station_id": "ithaca--76.48207-42.44946",
+   "name": "East Ave (3)",
+   "lon": -76.48207,
+   "lat": 42.44946
+  },
+  {
+   "station_id": "ithaca--76.48209-42.44884",
+   "name": "East Ave & Tower Rd (4)",
+   "lon": -76.48209,
+   "lat": 42.44884
+  },
+  {
+   "station_id": "ithaca--76.48219-42.44983",
+   "name": "East Ave & Forest Home Dr (3)",
+   "lon": -76.48219,
+   "lat": 42.44983
+  },
+  {
+   "station_id": "ithaca--76.48220-42.45032",
+   "name": "East Ave & Forest Home Dr (2)",
+   "lon": -76.4822,
+   "lat": 42.45032
+  },
+  {
+   "station_id": "ithaca--76.48221-42.44696",
+   "name": "East Ave & Tower Rd (3)",
+   "lon": -76.48221,
+   "lat": 42.44696
+  },
+  {
+   "station_id": "ithaca--76.48234-42.44746",
+   "name": "Tower Rd & East Ave (1)",
+   "lon": -76.48234,
+   "lat": 42.44746
+  },
+  {
+   "station_id": "ithaca--76.48244-42.45768",
+   "name": "Triphammer Rd & Country Club Rd",
+   "lon": -76.48244,
+   "lat": 42.45768
+  },
+  {
+   "station_id": "ithaca--76.48246-42.44599",
+   "name": "East Ave & Campus Rd (2)",
+   "lon": -76.48246,
+   "lat": 42.44599
+  },
+  {
+   "station_id": "ithaca--76.48249-42.44509",
+   "name": "Campus Rd & East Ave",
+   "lon": -76.48249,
+   "lat": 42.44509
+  },
+  {
+   "station_id": "ithaca--76.48254-42.43412",
+   "name": "Treva Ave & Water St",
+   "lon": -76.48254,
+   "lat": 42.43412
+  },
+  {
+   "station_id": "ithaca--76.48274-42.46167",
+   "name": "Triphammer Rd & Iroquois Rd",
+   "lon": -76.48274,
+   "lat": 42.46167
+  },
+  {
+   "station_id": "ithaca--76.48279-42.44942",
+   "name": "East Ave (2)",
+   "lon": -76.48279,
+   "lat": 42.44942
+  },
+  {
+   "station_id": "ithaca--76.48282-42.45054",
+   "name": "East Ave & Forest Home Dr (1)",
+   "lon": -76.48282,
+   "lat": 42.45054
+  },
+  {
+   "station_id": "ithaca--76.48294-42.44722",
+   "name": "East Ave & Tower Rd (2)",
+   "lon": -76.48294,
+   "lat": 42.44722
+  },
+  {
+   "station_id": "ithaca--76.48303-42.44622",
+   "name": "East Ave & Campus Rd (1)",
+   "lon": -76.48303,
+   "lat": 42.44622
+  },
+  {
+   "station_id": "ithaca--76.48364-42.44850",
+   "name": "East Ave & Tower Rd (1)",
+   "lon": -76.48364,
+   "lat": 42.4485
+  },
+  {
+   "station_id": "ithaca--76.48375-42.44963",
+   "name": "East Ave (1)",
+   "lon": -76.48375,
+   "lat": 42.44963
+  },
+  {
+   "station_id": "ithaca--76.48388-42.45799",
+   "name": "Country Club Rd & Kelvin Pl Exd",
+   "lon": -76.48388,
+   "lat": 42.45799
+  },
+  {
+   "station_id": "ithaca--76.48418-42.43287",
+   "name": "Giles St & Water St",
+   "lon": -76.48418,
+   "lat": 42.43287
+  },
+  {
+   "station_id": "ithaca--76.48438-42.44524",
+   "name": "Campus Rd & Sage Ave",
+   "lon": -76.48438,
+   "lat": 42.44524
+  },
+  {
+   "station_id": "ithaca--76.48491-42.45089",
+   "name": "University Ave & Central Ave",
+   "lon": -76.48491,
+   "lat": 42.45089
+  },
+  {
+   "station_id": "ithaca--76.48496-42.44082",
+   "name": "College Ave & Catherine St",
+   "lon": -76.48496,
+   "lat": 42.44082
+  },
+  {
+   "station_id": "ithaca--76.48498-42.43846",
+   "name": "College Ave & Brandon Pl",
+   "lon": -76.48498,
+   "lat": 42.43846
+  },
+  {
+   "station_id": "ithaca--76.48501-42.43946",
+   "name": "College Ave & Bool St",
+   "lon": -76.48501,
+   "lat": 42.43946
+  },
+  {
+   "station_id": "ithaca--76.48511-42.44797",
+   "name": "Central Ave & Tower Rd (2)",
+   "lon": -76.48511,
+   "lat": 42.44797
+  },
+  {
+   "station_id": "ithaca--76.48516-42.44653",
+   "name": "Central Ave & Tower Rd (1)",
+   "lon": -76.48516,
+   "lat": 42.44653
+  },
+  {
+   "station_id": "ithaca--76.48525-42.44245",
+   "name": "Oak Ave & College Ave",
+   "lon": -76.48525,
+   "lat": 42.44245
+  },
+  {
+   "station_id": "ithaca--76.48574-42.45317",
+   "name": "Roberts Pl & Highland Ave",
+   "lon": -76.48574,
+   "lat": 42.45317
+  },
+  {
+   "station_id": "ithaca--76.48594-42.43740",
+   "name": "Mitchell St & Blair St",
+   "lon": -76.48594,
+   "lat": 42.4374
+  },
+  {
+   "station_id": "ithaca--76.48608-42.45800",
+   "name": "Highland Rd & Country Club Rd",
+   "lon": -76.48608,
+   "lat": 42.458
+  },
+  {
+   "station_id": "ithaca--76.48718-42.44206",
+   "name": "Dryden Rd & Eddy St",
+   "lon": -76.48718,
+   "lat": 42.44206
+  },
+  {
+   "station_id": "ithaca--76.48777-42.44648",
+   "name": "West Ave & Campus Rd",
+   "lon": -76.48777,
+   "lat": 42.44648
+  },
+  {
+   "station_id": "ithaca--76.48890-42.45438",
+   "name": "Thurston Ave & Ridgewood Rd",
+   "lon": -76.4889,
+   "lat": 42.45438
+  },
+  {
+   "station_id": "ithaca--76.48950-42.45484",
+   "name": "Ridgewood Rd & Thurston Ave",
+   "lon": -76.4895,
+   "lat": 42.45484
+  },
+  {
+   "station_id": "ithaca--76.48971-42.42541",
+   "name": "Lyceum Dr & Main Campus Rd",
+   "lon": -76.48971,
+   "lat": 42.42541
+  },
+  {
+   "station_id": "ithaca--76.48991-42.44219",
+   "name": "Stewart Ave & Williams St",
+   "lon": -76.48991,
+   "lat": 42.44219
+  },
+  {
+   "station_id": "ithaca--76.48993-42.44188",
+   "name": "Stewart Ave & Osmun Pl",
+   "lon": -76.48993,
+   "lat": 42.44188
+  },
+  {
+   "station_id": "ithaca--76.49003-42.42282",
+   "name": "Lyceum Dr (3)",
+   "lon": -76.49003,
+   "lat": 42.42282
+  },
+  {
+   "station_id": "ithaca--76.49016-42.44905",
+   "name": "Stewart Ave & University Ave (2)",
+   "lon": -76.49016,
+   "lat": 42.44905
+  },
+  {
+   "station_id": "ithaca--76.49093-42.42903",
+   "name": "S Hill Recreation Way & Hudson St",
+   "lon": -76.49093,
+   "lat": 42.42903
+  },
+  {
+   "station_id": "ithaca--76.49105-42.44822",
+   "name": "Stewart Ave & University Ave (1)",
+   "lon": -76.49105,
+   "lat": 42.44822
+  },
+  {
+   "station_id": "ithaca--76.49153-42.43985",
+   "name": "Sage Pl & E Seneca St",
+   "lon": -76.49153,
+   "lat": 42.43985
+  },
+  {
+   "station_id": "ithaca--76.49154-42.42623",
+   "name": "Main Campus Rd & Grant Egbert Blvd",
+   "lon": -76.49154,
+   "lat": 42.42623
+  },
+  {
+   "station_id": "ithaca--76.49167-42.44934",
+   "name": "University Ave & Lake St (2)",
+   "lon": -76.49167,
+   "lat": 42.44934
+  },
+  {
+   "station_id": "ithaca--76.49188-42.43478",
+   "name": "Renzetti Pl & Hillview Pl",
+   "lon": -76.49188,
+   "lat": 42.43478
+  },
+  {
+   "station_id": "ithaca--76.49198-42.44944",
+   "name": "University Ave & Lake St (1)",
+   "lon": -76.49198,
+   "lat": 42.44944
+  },
+  {
+   "station_id": "ithaca--76.49203-42.42313",
+   "name": "Gym Rd (4)",
+   "lon": -76.49203,
+   "lat": 42.42313
+  },
+  {
+   "station_id": "ithaca--76.49207-42.42177",
+   "name": "Lyceum Dr (2)",
+   "lon": -76.49207,
+   "lat": 42.42177
+  },
+  {
+   "station_id": "ithaca--76.49226-42.42511",
+   "name": "Grant Egbert Blvd & Gym Rd",
+   "lon": -76.49226,
+   "lat": 42.42511
+  },
+  {
+   "station_id": "ithaca--76.49281-42.44806",
+   "name": "University Ave & Cornell Ave",
+   "lon": -76.49281,
+   "lat": 42.44806
+  },
+  {
+   "station_id": "ithaca--76.49295-42.45140",
+   "name": "Lake St & E Lincoln St (2)",
+   "lon": -76.49295,
+   "lat": 42.4514
+  },
+  {
+   "station_id": "ithaca--76.49352-42.45086",
+   "name": "Lake St & E Lincoln St (1)",
+   "lon": -76.49352,
+   "lat": 42.45086
+  },
+  {
+   "station_id": "ithaca--76.49399-42.42023",
+   "name": "Lyceum Dr (1)",
+   "lon": -76.49399,
+   "lat": 42.42023
+  },
+  {
+   "station_id": "ithaca--76.49438-42.42035",
+   "name": "Gym Rd (3)",
+   "lon": -76.49438,
+   "lat": 42.42035
+  },
+  {
+   "station_id": "ithaca--76.49444-42.43963",
+   "name": "E State St & Seneca Way",
+   "lon": -76.49444,
+   "lat": 42.43963
+  },
+  {
+   "station_id": "ithaca--76.49446-42.45260",
+   "name": "Lake St & E Falls St",
+   "lon": -76.49446,
+   "lat": 42.4526
+  },
+  {
+   "station_id": "ithaca--76.49454-42.42124",
+   "name": "Gym Rd (2)",
+   "lon": -76.49454,
+   "lat": 42.42124
+  },
+  {
+   "station_id": "ithaca--76.49456-42.44335",
+   "name": "Linn St & University Ave",
+   "lon": -76.49456,
+   "lat": 42.44335
+  },
+  {
+   "station_id": "ithaca--76.49491-42.42294",
+   "name": "Textor Cir & Campus Center Ln (2)",
+   "lon": -76.49491,
+   "lat": 42.42294
+  },
+  {
+   "station_id": "ithaca--76.49566-42.45103",
+   "name": "Queen St & Linn St",
+   "lon": -76.49566,
+   "lat": 42.45103
+  },
+  {
+   "station_id": "ithaca--76.49572-42.43942",
+   "name": "S Aurora St & E State St",
+   "lon": -76.49572,
+   "lat": 42.43942
+  },
+  {
+   "station_id": "ithaca--76.49578-42.42000",
+   "name": "Towers Rd & Terrace Dorms Dr",
+   "lon": -76.49578,
+   "lat": 42.42
+  },
+  {
+   "station_id": "ithaca--76.49588-42.44130",
+   "name": "E Buffalo St & N Aurora St",
+   "lon": -76.49588,
+   "lat": 42.4413
+  },
+  {
+   "station_id": "ithaca--76.49605-42.42067",
+   "name": "Gym Rd (1)",
+   "lon": -76.49605,
+   "lat": 42.42067
+  },
+  {
+   "station_id": "ithaca--76.49626-42.44723",
+   "name": "E Yates St & N Aurora St",
+   "lon": -76.49626,
+   "lat": 42.44723
+  },
+  {
+   "station_id": "ithaca--76.49665-42.42166",
+   "name": "Textor Cir & Campus Center Ln (1)",
+   "lon": -76.49665,
+   "lat": 42.42166
+  },
+  {
+   "station_id": "ithaca--76.49692-42.43671",
+   "name": "E Spencer St & Pleasant St",
+   "lon": -76.49692,
+   "lat": 42.43671
+  },
+  {
+   "station_id": "ithaca--76.49697-42.42830",
+   "name": "Farm Rd & Coddington Rd",
+   "lon": -76.49697,
+   "lat": 42.4283
+  },
+  {
+   "station_id": "ithaca--76.49712-42.44058",
+   "name": "E Seneca St & N Tioga St",
+   "lon": -76.49712,
+   "lat": 42.44058
+  },
+  {
+   "station_id": "ithaca--76.49729-42.42008",
+   "name": "Gym Rd & Conservatory Dr (3)",
+   "lon": -76.49729,
+   "lat": 42.42008
+  },
+  {
+   "station_id": "ithaca--76.49747-42.41850",
+   "name": "Terrace Dorms Dr & Tower Rd",
+   "lon": -76.49747,
+   "lat": 42.4185
+  },
+  {
+   "station_id": "ithaca--76.49768-42.43861",
+   "name": "E Green St & S Cayuga St",
+   "lon": -76.49768,
+   "lat": 42.43861
+  },
+  {
+   "station_id": "ithaca--76.49805-42.46191",
+   "name": "E Shore Dr & Renwick Pl",
+   "lon": -76.49805,
+   "lat": 42.46191
+  },
+  {
+   "station_id": "ithaca--76.49817-42.42051",
+   "name": "Gym Rd & Conservatory Dr (2)",
+   "lon": -76.49817,
+   "lat": 42.42051
+  },
+  {
+   "station_id": "ithaca--76.49841-42.44772",
+   "name": "Utica St & E Yates St",
+   "lon": -76.49841,
+   "lat": 42.44772
+  },
+  {
+   "station_id": "ithaca--76.49842-42.43713",
+   "name": "E Clinton St & S Cayuga St",
+   "lon": -76.49842,
+   "lat": 42.43713
+  },
+  {
+   "station_id": "ithaca--76.49850-42.42009",
+   "name": "Gym Rd & Conservatory Dr (1)",
+   "lon": -76.4985,
+   "lat": 42.42009
+  },
+  {
+   "station_id": "ithaca--76.49851-42.44169",
+   "name": "E Buffalo St & N Cayuga St (2)",
+   "lon": -76.49851,
+   "lat": 42.44169
+  },
+  {
+   "station_id": "ithaca--76.49852-42.45662",
+   "name": "Rosemary Ln & Lake St",
+   "lon": -76.49852,
+   "lat": 42.45662
+  },
+  {
+   "station_id": "ithaca--76.49853-42.44122",
+   "name": "E Buffalo St & N Cayuga St (1)",
+   "lon": -76.49853,
+   "lat": 42.44122
+  },
+  {
+   "station_id": "ithaca--76.49859-42.44056",
+   "name": "E Seneca St & N Cayuga St",
+   "lon": -76.49859,
+   "lat": 42.44056
+  },
+  {
+   "station_id": "ithaca--76.49907-42.45507",
+   "name": "Ithaca High School & N Cayuga St",
+   "lon": -76.49907,
+   "lat": 42.45507
+  },
+  {
+   "station_id": "ithaca--76.49913-42.43602",
+   "name": "S Cayuga St & N Titus Ave",
+   "lon": -76.49913,
+   "lat": 42.43602
+  },
+  {
+   "station_id": "ithaca--76.49913-42.44020",
+   "name": "N Cayuga St & E Seneca St",
+   "lon": -76.49913,
+   "lat": 42.4402
+  },
+  {
+   "station_id": "ithaca--76.49914-42.44488",
+   "name": "Farm St & N Cayuga St",
+   "lon": -76.49914,
+   "lat": 42.44488
+  },
+  {
+   "station_id": "ithaca--76.49921-42.43671",
+   "name": "W Clinton St & S Cayuga St",
+   "lon": -76.49921,
+   "lat": 42.43671
+  },
+  {
+   "station_id": "ithaca--76.49929-42.43945",
+   "name": "W State St & N Cayuga St",
+   "lon": -76.49929,
+   "lat": 42.43945
+  },
+  {
+   "station_id": "ithaca--76.49931-42.44936",
+   "name": "E Lewis St & N Cayuga St",
+   "lon": -76.49931,
+   "lat": 42.44936
+  },
+  {
+   "station_id": "ithaca--76.49941-42.44462",
+   "name": "Lake Ave & Cascadilla St",
+   "lon": -76.49941,
+   "lat": 42.44462
+  },
+  {
+   "station_id": "ithaca--76.49941-42.46064",
+   "name": "N Cayuga St",
+   "lon": -76.49941,
+   "lat": 42.46064
+  },
+  {
+   "station_id": "ithaca--76.49983-42.43895",
+   "name": "W Green St & S Cayuga St",
+   "lon": -76.49983,
+   "lat": 42.43895
+  },
+  {
+   "station_id": "ithaca--76.49991-42.45633",
+   "name": "N Cayuga St & Ithaca High School",
+   "lon": -76.49991,
+   "lat": 42.45633
+  },
+  {
+   "station_id": "ithaca--76.50032-42.43594",
+   "name": "S Geneva St & W Clinton St (2)",
+   "lon": -76.50032,
+   "lat": 42.43594
+  },
+  {
+   "station_id": "ithaca--76.50042-42.41886",
+   "name": "Danby Rd & State Rte 96B",
+   "lon": -76.50042,
+   "lat": 42.41886
+  },
+  {
+   "station_id": "ithaca--76.50052-42.41165",
+   "name": "College Cir & College Circle Dr",
+   "lon": -76.50052,
+   "lat": 42.41165
+  },
+  {
+   "station_id": "ithaca--76.50053-42.43758",
+   "name": "S Geneva St & W Clinton St (1)",
+   "lon": -76.50053,
+   "lat": 42.43758
+  },
+  {
+   "station_id": "ithaca--76.50084-42.41427",
+   "name": "College Cir",
+   "lon": -76.50084,
+   "lat": 42.41427
+  },
+  {
+   "station_id": "ithaca--76.50091-42.44402",
+   "name": "N Geneva St & Cascadilla St",
+   "lon": -76.50091,
+   "lat": 42.44402
+  },
+  {
+   "station_id": "ithaca--76.50119-42.44957",
+   "name": "Adams St & Auburn St",
+   "lon": -76.50119,
+   "lat": 42.44957
+  },
+  {
+   "station_id": "ithaca--76.50154-42.43282",
+   "name": "Wood St & S Albany St",
+   "lon": -76.50154,
+   "lat": 42.43282
+  },
+  {
+   "station_id": "ithaca--76.50171-42.44056",
+   "name": "N Albany St & W Seneca St",
+   "lon": -76.50171,
+   "lat": 42.44056
+  },
+  {
+   "station_id": "ithaca--76.50271-42.44242",
+   "name": "W Court St & N Albany St",
+   "lon": -76.50271,
+   "lat": 42.44242
+  },
+  {
+   "station_id": "ithaca--76.50282-42.44000",
+   "name": "W Seneca St & N Albany St",
+   "lon": -76.50282,
+   "lat": 42.44
+  },
+  {
+   "station_id": "ithaca--76.50287-42.43935",
+   "name": "W State St & N Plain St",
+   "lon": -76.50287,
+   "lat": 42.43935
+  },
+  {
+   "station_id": "ithaca--76.50291-42.43140",
+   "name": "Elmira Rd & S Plain St",
+   "lon": -76.50291,
+   "lat": 42.4314
+  },
+  {
+   "station_id": "ithaca--76.50324-42.43737",
+   "name": "S Plain St & Cleveland Ave",
+   "lon": -76.50324,
+   "lat": 42.43737
+  },
+  {
+   "station_id": "ithaca--76.50327-42.40172",
+   "name": "Jonni Cir",
+   "lon": -76.50327,
+   "lat": 42.40172
+  },
+  {
+   "station_id": "ithaca--76.50331-42.44853",
+   "name": "Adams St & Alice Miller Way",
+   "lon": -76.50331,
+   "lat": 42.44853
+  },
+  {
+   "station_id": "ithaca--76.50342-42.43439",
+   "name": "N Titus Ave & S Plain St",
+   "lon": -76.50342,
+   "lat": 42.43439
+  },
+  {
+   "station_id": "ithaca--76.50356-42.47125",
+   "name": "E Shore Dr & State Rte 34",
+   "lon": -76.50356,
+   "lat": 42.47125
+  },
+  {
+   "station_id": "ithaca--76.50377-42.43557",
+   "name": "S Plain St & Center St",
+   "lon": -76.50377,
+   "lat": 42.43557
+  },
+  {
+   "station_id": "ithaca--76.50420-42.44008",
+   "name": "W Seneca St & N Plain St",
+   "lon": -76.5042,
+   "lat": 42.44008
+  },
+  {
+   "station_id": "ithaca--76.50477-42.43402",
+   "name": "S Titus Ave & Fair St",
+   "lon": -76.50477,
+   "lat": 42.43402
+  },
+  {
+   "station_id": "ithaca--76.50500-42.44656",
+   "name": "Hancock St & 3rd St",
+   "lon": -76.505,
+   "lat": 42.44656
+  },
+  {
+   "station_id": "ithaca--76.50505-42.43842",
+   "name": "W Green St & S Corn St",
+   "lon": -76.50505,
+   "lat": 42.43842
+  },
+  {
+   "station_id": "ithaca--76.50571-42.45254",
+   "name": "Willow Ave & Pier Rd",
+   "lon": -76.50571,
+   "lat": 42.45254
+  },
+  {
+   "station_id": "ithaca--76.50590-42.44545",
+   "name": "4th St & Morris Ave",
+   "lon": -76.5059,
+   "lat": 42.44545
+  },
+  {
+   "station_id": "ithaca--76.50629-42.42712",
+   "name": "Spencer Rd & Stone Quarry Rd",
+   "lon": -76.50629,
+   "lat": 42.42712
+  },
+  {
+   "station_id": "ithaca--76.50662-42.44965",
+   "name": "N Meadow St & 3rd St",
+   "lon": -76.50662,
+   "lat": 42.44965
+  },
+  {
+   "station_id": "ithaca--76.50675-42.44216",
+   "name": "Washington St & W Court St",
+   "lon": -76.50675,
+   "lat": 42.44216
+  },
+  {
+   "station_id": "ithaca--76.50681-42.43247",
+   "name": "Wood St & Fair St",
+   "lon": -76.50681,
+   "lat": 42.43247
+  },
+  {
+   "station_id": "ithaca--76.50744-42.44025",
+   "name": "W Seneca St & N Meadow St",
+   "lon": -76.50744,
+   "lat": 42.44025
+  },
+  {
+   "station_id": "ithaca--76.50747-42.43634",
+   "name": "N Titus Ave & Center St",
+   "lon": -76.50747,
+   "lat": 42.43634
+  },
+  {
+   "station_id": "ithaca--76.50782-42.43880",
+   "name": "S Meadow St & W Green St",
+   "lon": -76.50782,
+   "lat": 42.4388
+  },
+  {
+   "station_id": "ithaca--76.50874-42.44179",
+   "name": "N Meadow St & W Court St (2)",
+   "lon": -76.50874,
+   "lat": 42.44179
+  },
+  {
+   "station_id": "ithaca--76.50875-42.44456",
+   "name": "N Meadow St & Cascadilla St",
+   "lon": -76.50875,
+   "lat": 42.44456
+  },
+  {
+   "station_id": "ithaca--76.50878-42.44275",
+   "name": "N Meadow St & W Court St (1)",
+   "lon": -76.50878,
+   "lat": 42.44275
+  },
+  {
+   "station_id": "ithaca--76.50908-42.42580",
+   "name": "Spencer Rd & S Meadow St",
+   "lon": -76.50908,
+   "lat": 42.4258
+  },
+  {
+   "station_id": "ithaca--76.50919-42.45079",
+   "name": "3rd St & 3rd St Exn",
+   "lon": -76.50919,
+   "lat": 42.45079
+  },
+  {
+   "station_id": "ithaca--76.50981-42.44616",
+   "name": "Carpenter Cir",
+   "lon": -76.50981,
+   "lat": 42.44616
+  },
+  {
+   "station_id": "ithaca--76.50989-42.43559",
+   "name": "Cecil A Malone Dr & S Meadow St",
+   "lon": -76.50989,
+   "lat": 42.43559
+  },
+  {
+   "station_id": "ithaca--76.50992-42.43963",
+   "name": "W State St & N Fulton St",
+   "lon": -76.50992,
+   "lat": 42.43963
+  },
+  {
+   "station_id": "ithaca--76.51002-42.44035",
+   "name": "W Seneca St & N Fulton St",
+   "lon": -76.51002,
+   "lat": 42.44035
+  },
+  {
+   "station_id": "ithaca--76.51008-42.44496",
+   "name": "N Fulton St & Cascadilla St",
+   "lon": -76.51008,
+   "lat": 42.44496
+  },
+  {
+   "station_id": "ithaca--76.51039-42.42930",
+   "name": "S Meadow St",
+   "lon": -76.51039,
+   "lat": 42.4293
+  },
+  {
+   "station_id": "ithaca--76.51099-42.44389",
+   "name": "Cascadilla St & N Fulton St (2)",
+   "lon": -76.51099,
+   "lat": 42.44389
+  },
+  {
+   "station_id": "ithaca--76.51127-42.42594",
+   "name": "Elmira Rd & State Rte 13 (3)",
+   "lon": -76.51127,
+   "lat": 42.42594
+  },
+  {
+   "station_id": "ithaca--76.51156-42.44386",
+   "name": "Cascadilla St & N Fulton St (1)",
+   "lon": -76.51156,
+   "lat": 42.44386
+  },
+  {
+   "station_id": "ithaca--76.51245-42.42849",
+   "name": "SW Park Rd",
+   "lon": -76.51245,
+   "lat": 42.42849
+  },
+  {
+   "station_id": "ithaca--76.51264-42.44306",
+   "name": "Old Taughannock Blvd & Taughannock Blvd",
+   "lon": -76.51264,
+   "lat": 42.44306
+  },
+  {
+   "station_id": "ithaca--76.51323-42.44179",
+   "name": "Taughannock Blvd & Old Taughannock Blvd",
+   "lon": -76.51323,
+   "lat": 42.44179
+  },
+  {
+   "station_id": "ithaca--76.51461-42.45296",
+   "name": "Cass Park Access Rd & Park Rd",
+   "lon": -76.51461,
+   "lat": 42.45296
+  },
+  {
+   "station_id": "ithaca--76.51481-42.44711",
+   "name": "Cass Park Access Rd (3)",
+   "lon": -76.51481,
+   "lat": 42.44711
+  },
+  {
+   "station_id": "ithaca--76.51510-42.43863",
+   "name": "Cherry St & Taber St",
+   "lon": -76.5151,
+   "lat": 42.43863
+  },
+  {
+   "station_id": "ithaca--76.51536-42.43754",
+   "name": "Cherry St & Cecil A Malone Dr (2)",
+   "lon": -76.51536,
+   "lat": 42.43754
+  },
+  {
+   "station_id": "ithaca--76.51537-42.44083",
+   "name": "Floral Ave & Elm St",
+   "lon": -76.51537,
+   "lat": 42.44083
+  },
+  {
+   "station_id": "ithaca--76.51578-42.43528",
+   "name": "Cherry St & Cecil A Malone Dr (1)",
+   "lon": -76.51578,
+   "lat": 42.43528
+  },
+  {
+   "station_id": "ithaca--76.51609-42.45763",
+   "name": "Cass Park Access Rd (2)",
+   "lon": -76.51609,
+   "lat": 42.45763
+  },
+  {
+   "station_id": "ithaca--76.51709-42.45540",
+   "name": "Cass Park Access Rd (1)",
+   "lon": -76.51709,
+   "lat": 42.4554
+  },
+  {
+   "station_id": "ithaca--76.51755-42.42128",
+   "name": "Elmira Rd & State Rte 13 (2)",
+   "lon": -76.51755,
+   "lat": 42.42128
+  },
+  {
+   "station_id": "ithaca--76.51785-42.43650",
+   "name": "Floral Ave & State Rte 13A",
+   "lon": -76.51785,
+   "lat": 42.4365
+  },
+  {
+   "station_id": "ithaca--76.51800-42.44014",
+   "name": "Chestnut St & Hook Pl",
+   "lon": -76.518,
+   "lat": 42.44014
+  },
+  {
+   "station_id": "ithaca--76.51833-42.41940",
+   "name": "Spencer Rd & Elmira Rd",
+   "lon": -76.51833,
+   "lat": 42.4194
+  },
+  {
+   "station_id": "ithaca--76.51923-42.43630",
+   "name": "Chestnut St & Abbott Ln (2)",
+   "lon": -76.51923,
+   "lat": 42.4363
+  },
+  {
+   "station_id": "ithaca--76.52024-42.41878",
+   "name": "Elmira Rd & Spencer Rd (3)",
+   "lon": -76.52024,
+   "lat": 42.41878
+  },
+  {
+   "station_id": "ithaca--76.52034-42.41866",
+   "name": "Elmira Rd & Spencer Rd (2)",
+   "lon": -76.52034,
+   "lat": 42.41866
+  },
+  {
+   "station_id": "ithaca--76.52100-42.41943",
+   "name": "Elmira Rd & Spencer Rd (1)",
+   "lon": -76.521,
+   "lat": 42.41943
+  },
+  {
+   "station_id": "ithaca--76.52135-42.41693",
+   "name": "E Buttermilk Falls Rd & Buttermilk Falls Rd W",
+   "lon": -76.52135,
+   "lat": 42.41693
+  },
+  {
+   "station_id": "ithaca--76.52151-42.43470",
+   "name": "Chestnut St & Abbott Ln (1)",
+   "lon": -76.52151,
+   "lat": 42.4347
+  },
+  {
+   "station_id": "ithaca--76.52199-42.42005",
+   "name": "Elmira Rd & State Rte 13 (1)",
+   "lon": -76.52199,
+   "lat": 42.42005
+  },
+  {
+   "station_id": "ithaca--76.52226-42.43670",
+   "name": "Elm St & W Village Pl",
+   "lon": -76.52226,
+   "lat": 42.4367
+  },
+  {
+   "station_id": "ithaca--76.52299-42.45247",
+   "name": "Hector St & Campbell Ave",
+   "lon": -76.52299,
+   "lat": 42.45247
+  },
+  {
+   "station_id": "ithaca--76.52303-42.43521",
+   "name": "W Village Pl & Elm St",
+   "lon": -76.52303,
+   "lat": 42.43521
+  },
+  {
+   "station_id": "ithaca--76.52350-42.41953",
+   "name": "Buttermilk Falls Rd W",
+   "lon": -76.5235,
+   "lat": 42.41953
+  },
+  {
+   "station_id": "ithaca--76.52397-42.44177",
+   "name": "Warren Pl & Cliff Park Rd",
+   "lon": -76.52397,
+   "lat": 42.44177
+  },
+  {
+   "station_id": "ithaca--76.52539-42.44573",
+   "name": "Warren Pl & Richard Pl",
+   "lon": -76.52539,
+   "lat": 42.44573
+  },
+  {
+   "station_id": "ithaca--76.52621-42.44844",
+   "name": "Warren Pl & Hector St",
+   "lon": -76.52621,
+   "lat": 42.44844
+  },
+  {
+   "station_id": "ithaca--76.53008-42.46062",
+   "name": "Trumansburg Rd & Bundy Rd",
+   "lon": -76.53008,
+   "lat": 42.46062
+  },
+  {
+   "station_id": "ithaca--76.53367-42.43611",
+   "name": "Elm St Exd & Coy Glen Rd",
+   "lon": -76.53367,
+   "lat": 42.43611
+  },
+  {
+   "station_id": "ithaca--76.53486-42.41640",
+   "name": "Mancini Rd & Mancini Dr",
+   "lon": -76.53486,
+   "lat": 42.4164
+  },
+  {
+   "station_id": "ithaca--76.53953-42.43604",
+   "name": "Elm St Exd & Valleyview Rd",
+   "lon": -76.53953,
+   "lat": 42.43604
+  },
+  {
+   "station_id": "ithaca--76.54040-42.40989",
+   "name": "Elmira Rd & Seven Mile Dr",
+   "lon": -76.5404,
+   "lat": 42.40989
+  },
+  {
+   "station_id": "ithaca--76.54311-42.46612",
+   "name": "W Hill Cir & W Hill Dr",
+   "lon": -76.54311,
+   "lat": 42.46612
+  }
+ ]
+}

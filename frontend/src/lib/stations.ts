@@ -13,6 +13,7 @@
 import type { Dials } from "./dials.ts";
 import { formatStationDistance } from "./format.ts";
 import type { LonLat } from "./geo.ts";
+import { tEs } from "./i18n.ts";
 import { usesBikeshare, type PresetId } from "./presets.ts";
 
 export type StationAction = "pickup" | "dropoff";
@@ -28,7 +29,8 @@ export interface NearbyStation {
   /** Straight line from the point, in metres. */
   distance_m: number;
   bikes: number;
-  ebikes: number;
+  /** Null where the feed does not tell them apart. */
+  ebikes: number | null;
   docks: number;
   /** The riding the station adds, straight-line metres; null (or absent) without the trip's other end. */
   extra_m?: number | null;
@@ -54,17 +56,26 @@ export const stationDistance = formatStationDistance;
  * 2 open docks". `bikes` counts e-bikes too.
  */
 export function stationCounts(station: Pick<NearbyStation, "bikes" | "ebikes" | "docks">): string {
-  const classic = Math.max(0, station.bikes - station.ebikes);
-  const ebikes = station.ebikes === 1 ? "1 e-bike" : `${station.ebikes} e-bikes`;
-  const docks = station.docks === 1 ? "1 open dock" : `${station.docks} open docks`;
-  return `${classic} classic, ${ebikes}, ${docks}`;
+  return countsOf(station).join(", ");
 }
+
+function countsOf({ bikes, ebikes, docks }: Pick<NearbyStation, "bikes" | "ebikes" | "docks">): string[] {
+  const open = docks === 1 ? tEs("{n} open dock", { n: 1 }) : tEs("{n} open docks", { n: docks });
+  if (ebikes === null) return [bikes === 1 ? tEs("{n} bike", { n: 1 }) : tEs("{n} bikes", { n: bikes }), open];
+  return [
+    tEs("{n} classic", { n: Math.max(0, bikes - ebikes) }),
+    ebikes === 1 ? tEs("{n} e-bike", { n: 1 }) : tEs("{n} e-bikes", { n: ebikes }),
+    open,
+  ];
+}
+
+const fullWords = (percent: number) => tEs("{n}% full", { n: Math.round(percent) });
 
 /** Why a station sits where it does in the list, in words: "on your way", "adds 0.1 mi (160 m) of riding", or null without the trip's other end. */
 export function wayWords(station: Pick<NearbyStation, "extra_m" | "on_the_way">): string | null {
-  if (station.on_the_way === true) return "on your way";
+  if (station.on_the_way === true) return tEs("on your way");
   if (station.on_the_way === false && typeof station.extra_m === "number") {
-    return `adds ${stationDistance(station.extra_m)} of riding`;
+    return tEs("adds {distance} of riding", { distance: stationDistance(station.extra_m) });
   }
   return null;
 }
@@ -77,7 +88,7 @@ export function wayWords(station: Pick<NearbyStation, "extra_m" | "on_the_way">)
 export function stationLabel(
   station: Pick<NearbyStation, "name" | "percent_full" | "bikes" | "ebikes" | "docks" | "distance_m" | "extra_m" | "on_the_way">,
 ): string {
-  const base = `${station.name}, ${Math.round(station.percent_full)}% full: ${stationCounts(station)}, ${stationDistance(station.distance_m)}`;
+  const base = `${station.name}, ${fullWords(station.percent_full)}: ${stationCounts(station)}, ${stationDistance(station.distance_m)}`;
   const why = wayWords(station);
   return why ? `${base}, ${why}` : base;
 }
@@ -85,44 +96,44 @@ export function stationLabel(
 /** The same facts apart, as its button shows them under the name: a fact a cell. */
 export function stationFacts(station: NearbyStation): string[] {
   const why = wayWords(station);
-  return [`${Math.round(station.percent_full)}% full`, ...stationCounts(station).split(", "), stationDistance(station.distance_m), ...(why ? [why] : [])];
+  return [fullWords(station.percent_full), ...countsOf(station), stationDistance(station.distance_m), ...(why ? [why] : [])];
 }
 
 /** The section's heading. */
 export function stationsHeading(action: StationAction): string {
-  return action === "pickup" ? "Nearby stations to pick up a bike" : "Nearby stations to return a bike";
+  return action === "pickup" ? tEs("Nearby stations to pick up a bike") : tEs("Nearby stations to return a bike");
 }
 
 /** The one line that says what the list is; the status line says its order. */
 export function stationsLede(action: StationAction): string {
-  return action === "pickup" ? "At least 3/4 full, so likely a bike." : "At most 1/4 full, so likely a space.";
+  return action === "pickup" ? tEs("At least 3/4 full, so likely a bike.") : tEs("At most 1/4 full, so likely a space.");
 }
 
 /** What the status line says once a list has loaded. */
 export function stationsListed(count: number, directed: boolean): string {
-  const what = count === 1 ? "station" : "stations";
-  return `${count} ${what}, ${directed ? "on your way first" : "nearest first"}.`;
+  if (count === 1) return directed ? tEs("1 station, on your way first.") : tEs("1 station, nearest first.");
+  return directed ? tEs("{count} stations, on your way first.", { count }) : tEs("{count} stations, nearest first.", { count });
 }
 
 /** Said when the list is empty, or could not be had. */
 export function stationsEmpty(action: StationAction, availability: NearbyStationsAnswer["availability"]): string {
-  if (availability === "unknown") return "Station counts are unavailable right now.";
+  if (availability === "unknown") return tEs("Station counts are unavailable right now.");
   return action === "pickup"
-    ? "No station nearby is at least 3/4 full right now."
-    : "No station nearby is at most 1/4 full right now.";
+    ? tEs("No station nearby is at least 3/4 full right now.")
+    : tEs("No station nearby is at most 1/4 full right now.");
 }
 
 /** The reading's age, said once under a list. */
 export function stationsFreshness(availability: NearbyStationsAnswer["availability"]): string {
   return availability === "stale"
-    ? "Not live: counts are a minute or two old."
-    : "Live counts, about a minute old at most.";
+    ? tEs("Not live: counts are a minute or two old.")
+    : tEs("Live counts, about a minute old at most.");
 }
 
 /** What is said when a station is chosen, or the choice is cleared. */
 export function chosenSaid(action: StationAction, station: NearbyStation | null): string {
-  const what = action === "pickup" ? "pick-up" : "drop-off";
-  return station ? `${station.name} chosen for the ${what}.` : `The ${what} station is chosen for you again.`;
+  if (action === "pickup") return station ? tEs("{station} chosen for the pick-up.", { station: station.name }) : tEs("The pick-up station is chosen for you again.");
+  return station ? tEs("{station} chosen for the drop-off.", { station: station.name }) : tEs("The drop-off station is chosen for you again.");
 }
 
 // --- Choosing one ---------------------------------------------------------------

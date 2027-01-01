@@ -8,7 +8,7 @@
  * once, on a load that has no plan of its own. A bfcache restore (`pageshow` with
  * `persisted`, App.tsx) drops it, since that Back never loads the page again.
  */
-import { t } from "./i18n.ts";
+import { deviceLanguage, language, t } from "./i18n.ts";
 import { signInHasChoice } from "./stressEditor.ts";
 
 export const PLAN_KEY = "routemaker.plan-before-sign-in";
@@ -135,6 +135,15 @@ export const DELETE_ACCOUNT_PAGE = "/delete-account";
 
 /** The privacy policy (core.privacy_policy.PATH), linked from Settings > About and from the deletion page. */
 export const PRIVACY_PAGE = "/privacy";
+
+/**
+ * A sign-in page's address with the app's language: the page is the server's own, in Spanish or English, and goes by the
+ * browser's languages without it (core.page_language), so it is said only where they could differ.
+ */
+export function signInHref(path: "/auth/login" | "/auth/sign-ins"): string {
+  if (language() === "es") return `${path}?lang=es`;
+  return deviceLanguage() === "es" ? `${path}?lang=en` : path;
+}
 
 /**
  * The Sign in buttons' words: "Sign in with Discord" where Discord is the only sign-in, "Sign in" once Google or
