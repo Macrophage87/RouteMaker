@@ -1992,7 +1992,7 @@ model's forces (`routemaker.effort`, Martin et al. 1998: rolling resistance 0.00
   pace, never faster than the flat speed and never slower than 5 mph. The request's
   system weight moves at that same power, so a loaded bike climbs slower, down to
   pushing pace in its low gears, and no rider climbs a steeper grade faster than a
-  gentler one (timed in steps of 0.1% of grade); the steepness penalty never changes with
+  gentler one (timed in steps of 0.1% of grade); without a motor the steepness penalty never changes with
   weight (the calm search's effort blend and Mountain Goat's effort tiebreak still weigh
   it). The extra seconds over the flat cost what the same seconds of flat riding do.
 - **Past the endurance pace**, where holding 5 mph takes more, the penalty is the
@@ -2043,8 +2043,10 @@ model's forces (`routemaker.effort`, Martin et al. 1998: rolling resistance 0.00
   plain bike's 0.49 mi (783 m); now it costs 89 ft (27 m). The steepness penalty is the
   slider's, counted for the share of the climb's seconds the motor leaves (`hill_cost._motor_share`;
   Stephen, 2027-01-01), so Cargo's assisted ride keeps its hill-averse start but never counts a
-  hill for more than without the motor: 8% is 4.2 flat miles a mile, where it was 8.2 and plain
-  Cargo's is 7.4. It is pushed only where the rider at FTP and the motor cannot hold 5 mph
+  hill for more seconds than without the motor at the same flat speed: carrying cargo, 8% is 4.2 flat
+  miles a mile, where it was 8.2 and plain Cargo's is 7.4. Where both bikes are pushed (past about 17%
+  carrying cargo, 13% with passengers) the seconds are the same, which is more flat miles at the
+  assisted bike's faster flat speed. It is pushed only where the rider at FTP and the motor cannot hold 5 mph
   (8 km/h).
 
 The penalty is for choosing routes only: no time shown to riders includes it. Descents

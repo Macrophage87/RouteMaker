@@ -465,7 +465,7 @@ def profile_cost_s(
     """A profile's (`core.routing.grade_profile`) climbing time and steepness penalty,
     seconds, over its rising windows (`window_cost_s`), at the LT1 grade the hills slider
     sets. Each window is weighed over the time its whole climb takes. `assist_w`: an
-    electric assist's watts (ASSIST_W), which shorten the climbing time, and its penalty with it."""
+    electric assist's watts (ASSIST_W), which shorten the climbing time and the penalty with it."""
     lt1 = lt1_grade_for(hills)
     windows = [(s, e, r) for s, e, r in effort.windows_along(profile) if e > s]
     # Each window's climb: the riding time of the rising windows around it, until the road
