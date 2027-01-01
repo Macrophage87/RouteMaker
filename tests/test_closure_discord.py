@@ -544,3 +544,24 @@ def test_a_second_days_closure_stays_as_it_is_while_the_first_days_is_still_list
     discord.add("A word more")  # read again
     agent.run(client=Claude([first, second]))
     assert list(ReviewedClosure.objects.values_list("pk", "ended_at")) == before
+
+
+@db
+@pytest.mark.parametrize(
+    "other",
+    [
+        dict(first_day="", last_day=""),
+        dict(first_day=today(-3), last_day=today(20)),
+        dict(first_day=today(0), last_day=today(0), hours="11:30-23:00"),
+    ],
+    ids=["undated", "under way", "this evening"],
+)
+def test_a_closure_over_for_the_day_opens_no_stretch_another_keeps_shut(
+    live, midday, discord, other
+) -> None:
+    discord.add(WORDS)
+    over = dict(first_day=today(0), last_day=today(0), hours="06:30-11:00")
+    both = [dict(FOUND, posted=today(0), **day) for day in (over, other)]
+    agent.run(client=Claude(both[1:]))
+    agent.run(client=Claude(both))
+    assert ReviewedClosure.objects.filter(ended_at=None).count() == 1

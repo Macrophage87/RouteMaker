@@ -1902,18 +1902,13 @@ def apply(
     ours = source.key == DISCORD.key
 
     def order(item) -> tuple:
-        # Today's before a later one of the same stretch; one that lapses by itself hides neither.
+        # Today's before a later one of the same stretch. One that lapses by itself, or whose
+        # hours are over, hides neither.
         lapsed = ours and _undated_over(item, today)
-        return lapsed, max(item["first_day"], today.isoformat())
+        done = bool(item.get("hours")) and rc.over(item["last_day"], item["hours"])
+        return lapsed, done, max(item["first_day"], today.isoformat())
 
     wanted = sorted(wanted, key=order)
-    # Each stretch's last listed start: a day whose hours are over makes way for a later one.
-    latest: dict[str, str] = {}
-    for item in wanted:
-        if item["first_day"] <= soonest.isoformat():
-            for line in item["lines"]:
-                key = closure_key(source, line)
-                latest[key] = max(latest.get(key, ""), item["first_day"])
     for item in wanted:
         last = item["last_day"]
         if last and date.fromisoformat(last) < today:
@@ -1924,7 +1919,7 @@ def apply(
             continue  # entered once it is within reach
         for line in item["lines"]:
             key = closure_key(source, line)
-            if key in keep or (done and latest.get(key, "") > first):
+            if key in keep:
                 continue  # two closures drawn as one stretch: one closure
             keep.add(key)
             if done:  # over for the day, though still listed: no "Reopened" post
