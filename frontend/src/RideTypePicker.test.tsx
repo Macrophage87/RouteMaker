@@ -70,7 +70,7 @@ test("a tile's (i) opens what its ride type weighs, a card per factor; Back give
     ["Avoiding traffic", "40 of 100", "40%", "Balanced"],
     ["Climb tolerance", "Up to 8%", "53%", "More than most riders."],
     ["Smooth pavement", "90 of 100", "90%", "Avoids gravel and dirt."],
-    ["Fewer turns", "30 sec", "100%", "Each turn counts as this much more. Sharp turns: 3× the extra."],
+    ["Turns at junctions", "30 sec", "50%", "Each turn counts as this much more. Sharp turns: 3× the extra."],
     ["Waiting at lights and stops", "3×", "60%", "Each minute counts as 3."],
   ]);
   assert.match(screen.text(), /Avoids winding trails\./);

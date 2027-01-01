@@ -45,7 +45,7 @@ export interface Dials {
    */
   trailsOff?: boolean;
   /**
-   * "Fewer turns" (the backlog's "fewer turns" item, 2026-11-12): set by choosing that named option among the routes
+   * "Fewer turns", now a named option's choice or an older link's (`turnSeconds`) (the backlog's "fewer turns" item, 2026-11-12): set by choosing that named option among the routes
    * (lib/neighbours.ts rideDials), and since 2026-11-20 by Plan's own switch in the Ride settings popout (the owner:
    * "Have it pop out to all ride parameters"). In the link and a saved route.
    */
@@ -63,7 +63,13 @@ export interface Dials {
    */
   waitWeight?: number;
   /**
-   * "Sharp turns" (the owner, 2026-11-20: "I find sharp turns pretty fun, but I hate standing at lights"): how much a
+   * "Turns" (Stephen, 2027-01-01: "the turns slider should be for all turn tolerance"): the seconds of riding a turn
+   * counts as, 0 to TURN_SECONDS_MAX; sharp turns, U-turns and braking move in step. It took the place of Fewer turns and
+   * Sharp turns, which an older link, file or saved ride may still hold. Absent is the ride type's (`ownTurnSeconds`).
+   */
+  turnSeconds?: number;
+  /**
+   * An older link's "Sharp turns" (the owner, 2026-11-20: "I find sharp turns pretty fun, but I hate standing at lights"): how much a
    * sharp turn's or U-turn's extra and the time a turn loses braking from speed count when routes are compared, 0 to
    * SHARP_TURN_WEIGHT_MAX, below the ride type's own (`ownSharpTurnWeight`) too. Plan only; absent is the ride type's.
    * In the link.
@@ -449,16 +455,30 @@ export function offersStopsAndTurns(preset: PresetId): boolean {
   return !onFoot(preset) && !runs(preset) && !isTransit(preset) && !usesBikeshare(preset);
 }
 
-/**
- * The ride types that already plan for fewer turns: their router charges a turn 30 s (core/presets.py
- * HIGH_MANEUVER_PENALTY_S) and the ranking counts it at that, so Plan's "Fewer turns" box would change next to nothing
- * and is not shown on them.
- */
+/** The ride types that count a turn as 30 s (core/presets.py HIGH_MANEUVER_PENALTY_S), as Fewer turns does. */
 const FEWER_TURNS_ALREADY: readonly PresetId[] = ["group-ride", "mass-ride", "road-bike", "tandem"];
 
-/** Whether Plan shows the "Fewer turns" box: a ride type that takes it and does not plan that way already. */
-export function showsFewerTurns(preset: PresetId): boolean {
-  return offersStopsAndTurns(preset) && !FEWER_TURNS_ALREADY.includes(preset);
+const TURN_SECONDS = 15;
+const FEWER_TURNS_SECONDS = 30;
+/** The most a turn may count as (core/presets.py MAX_TURN_COST_S), and the slider's step. */
+export const TURN_SECONDS_MAX = 60;
+export const TURN_SECONDS_STEP = 5;
+
+/** The seconds a plain turn counts as on a ride type (core/presets.py own_turn_s). */
+export function ownTurnSeconds(preset: PresetId): number {
+  return FEWER_TURNS_ALREADY.includes(preset) ? FEWER_TURNS_SECONDS : TURN_SECONDS;
+}
+
+/** The rider's seconds a turn, where they differ from the ride type's own and it takes them, else undefined. */
+export function fitTurnSeconds(preset: PresetId, seconds: unknown): number | undefined {
+  if (!offersStopsAndTurns(preset) || typeof seconds !== "number" || !Number.isFinite(seconds)) return undefined;
+  const stepped = Math.max(0, Math.min(TURN_SECONDS_MAX, Math.round(seconds / TURN_SECONDS_STEP) * TURN_SECONDS_STEP));
+  return stepped !== ownTurnSeconds(preset) ? stepped : undefined;
+}
+
+/** The seconds a turn the plan uses: the rider's, an older Fewer turns, else the ride type's own. */
+export function turnSecondsOf(preset: PresetId, dials: Pick<Dials, "turnSeconds" | "fewerTurns">): number {
+  return fitTurnSeconds(preset, dials.turnSeconds) ?? (dials.fewerTurns === true ? FEWER_TURNS_SECONDS : ownTurnSeconds(preset));
 }
 
 /** The waits and sharp turns sliders' step (the owner, 2026-11-20: "maybe put some fractional levels too, like half"). */
@@ -655,7 +675,8 @@ export function fitDials(preset: PresetId, dials: Partial<Dials>): Dials {
     ...(offersEasyMtb(preset) && dials.easyMtb === true && !(offersPaved(preset) && dials.paved === true) ? { easyMtb: true } : {}),
     ...(offersAtvTrails(preset) && dials.atvTrails === true ? { atvTrails: true } : {}),
     // Fewer turns and the rider's wait weight (2026-11-20), on a ride type that takes them.
-    ...(offersStopsAndTurns(preset) && dials.fewerTurns === true ? { fewerTurns: true } : {}),
+    ...(offersStopsAndTurns(preset) && dials.fewerTurns === true && typeof dials.turnSeconds !== "number" ? { fewerTurns: true } : {}),
+    ...(fitTurnSeconds(preset, dials.turnSeconds) !== undefined ? { turnSeconds: fitTurnSeconds(preset, dials.turnSeconds) } : {}),
     ...(fitWaitWeight(preset, dials.waitWeight) !== undefined ? { waitWeight: fitWaitWeight(preset, dials.waitWeight) } : {}),
     ...(fitSharpTurnWeight(preset, dials.sharpTurnWeight) !== undefined ? { sharpTurnWeight: fitSharpTurnWeight(preset, dials.sharpTurnWeight) } : {}),
     ...(fitTarget(dials.targetDistanceM) !== undefined ? { targetDistanceM: fitTarget(dials.targetDistanceM) } : {}),
@@ -688,6 +709,7 @@ export function dialFields(dials: Dials): Record<string, string | number | boole
   if (dials.assist) fields.assist = true;
   if (dials.trailsOff) fields.trails_off = true;
   if (dials.fewerTurns) fields.fewer_turns = true;
+  if (typeof dials.turnSeconds === "number") fields.turn_cost_s = dials.turnSeconds;
   if (dials.paved) fields.paved = true;
   // The rider's wait weight, only above the ride type's own (the API takes 1 to 10 and counts at most 5).
   if (typeof dials.waitWeight === "number" && Number.isFinite(dials.waitWeight) && dials.waitWeight > 1) {

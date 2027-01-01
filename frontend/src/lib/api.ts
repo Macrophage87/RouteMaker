@@ -1375,6 +1375,8 @@ export interface RouteResponse {
     avoid_gravel?: boolean;
     /** "Fewer turns" and "All paved" (a named option chosen, then its ride's re-plans); absent from an older API. */
     fewer_turns?: boolean;
+    /** "Turns", in seconds; null or absent is the ride type's own. */
+    turn_cost_s?: number | null;
     wait_weight?: number;
     sharp_turn_weight?: number;
     paved?: boolean;
