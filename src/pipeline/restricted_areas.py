@@ -2572,6 +2572,23 @@ WILDERNESS_NO_BICYCLE = "wilderness"
 STATE_WILDERNESS_NO_BICYCLE = "state_wilderness"
 WHY_STATE_WILDERNESS = "closed: in New York State wilderness, where bicycles are barred ("
 WHY_STATE_DESIGNATED = "open: tagged for bicycles in a primitive or canoe area (6 NYCRR 196.7)"
+# The trails DEC itself opens to bicycles in the St. Regis Canoe Area, by OSM way id (read
+# 2027-01-01): its Unit Management Plan, June 2006, p. 83, "Open the Fish Pond Truck Trail and the
+# St. Regis Pond Truck Trail to mountain bike use"
+# (https://extapps.dec.ny.gov/docs/lands_forests_pdf/srcafinal.pdf). The rest of the Fish Pond one
+# is mapped as tracks, which the rule leaves alone. The St. Regis Pond one, 1,400 ft from the Fish
+# Pond one to the pond's fish dam, is mapped as a canoe carry; 1227055199, `bicycle=yes`, is the
+# plan's ski trail by Bone Pond, not opened. A way renumbered upstream closes (err closed).
+STATE_OPENED_WAYS = {
+    1227046412: "Fish Pond Truck Trail",
+    1227055145: "Fish Pond Truck Trail",
+    1328262677: "Fish Pond Truck Trail",
+    1049195472: "St. Regis Pond Truck Trail",
+}
+WHY_STATE_OPENED = (
+    "open: the state's own plan opens it to bicycles (STATE_OPENED_WAYS; St. Regis Canoe Area"
+    " Unit Management Plan, 2006, p. 83)"
+)
 # Written by scripts/build_wilderness.py from Wilderness Connect and PAD-US (docs/SOURCES.md).
 WILDERNESS_FILE = Path(__file__).resolve().parents[1] / "core" / "geodata" / "wilderness.geojson"
 # Only what lies more than this far inside the boundary counts as inside (our default,
@@ -2672,8 +2689,8 @@ def wilderness_closures(
     whole, and is not listed.
 
     The law outranks the way's own `bicycle=yes` or `designated`. Open: an owner's override
-    (`reopened`), and what the park itself opens (`park_opened`, `wilderness_park_opened`). A
-    way whose own tags already close it (`track_closed_by_tags`) is the tag rules' and is not
+    (`reopened`), what the park itself opens (`park_opened`, `wilderness_park_opened`) and what
+    New York's own plan does (`STATE_OPENED_WAYS`). A way whose own tags already close it (`track_closed_by_tags`) is the tag rules' and is not
     listed; `skip` are the ways the rules before this one judged, or in a park closed. In a
     `trails_only` area a track or service road is not judged, and a trail tagged
     `bicycle=designated` is taken as one the department allows."""
@@ -2695,6 +2712,8 @@ def wilderness_closures(
             status, why = OPEN, WHY_OVERRIDE
         elif osm_id in park_opened:
             status, why = OPEN, WHY_WILDERNESS_PARK
+        elif osm_id in STATE_OPENED_WAYS:
+            status, why = OPEN, WHY_STATE_OPENED
         elif area.trails_only and tags.get("bicycle") == "designated":
             status, why = OPEN, WHY_STATE_DESIGNATED
         elif area.rule:

@@ -449,7 +449,7 @@ ES_PLAN: dict[str, str] = {
     "A trail permit may be required": "Puede requerirse un permiso para el sendero",
     "Closed: unpaved, or a trail, in a National Park Service park and not designated for bikes": "Cerrada: sin pavimentar, o un sendero, en un parque del National Park Service y no designada para bicis",
     "Federal law (36 CFR 4.30) allows bikes in national parks only on park roads, parking areas and routes designated for bikes": "La ley federal (36 CFR 4.30) permite bicis en los parques nacionales solo en calles del parque, estacionamientos y rutas designadas para bicis",
-    "Closed: in protected New York State land, where bikes aren't allowed on trails": "Cerrada: en tierras protegidas del estado de Nueva York, donde no se permiten bicis en los senderos",
+    "Closed: New York State bars bikes on trails here": "Cerrada: el estado de Nueva York prohíbe las bicis en los senderos de aquí",
     "Closed: in a federal wilderness, where bikes aren't allowed (Wilderness Act)": "Cerrada: en un área silvestre federal, donde no se permiten bicis (Wilderness Act)",
     "Closed: a private community's street or path, behind a gate or tagged private, for residents and their guests": "Cerrada: calle o sendero de una comunidad privada, con portón o marcada como privada, para residentes y sus invitados",
     "Closed: no bicycles (a no-bike sign or rule, as mapped)": "Cerrada: no se permiten bicicletas (según una señal o regla en el mapa)",

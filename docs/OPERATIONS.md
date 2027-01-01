@@ -4873,7 +4873,8 @@ dc-baltimore,virginia,western-md-pittsburgh,virginia-rest,west-virginia,maryland
 ```
 
 **The app ships first.** A release that knows the four shows, routes and searches nothing in them while
-`RM_COVERAGE_AREAS` leaves them out. Don't add them to any `.env` by hand before their map is in. On
+`RM_COVERAGE_AREAS` leaves them out (the ghost bikes, wilderness and ferries in the app's own files are
+held to the areas served). Don't add them to any `.env` by hand before their map is in. On
 the beta the swap writes them itself, and `rollback-map` takes them back ("A map with a new area",
 under "The beta server from the same run"). At home, set them just before `import-result.sh --swap`.
 
@@ -10724,7 +10725,8 @@ Travilah quarry pit off Shady Grove Rd over nine ways tagged only `highway=track
   and Catskills' wilderness, under their own reason (`rm:no_bicycle=state_wilderness`). In the
   Adirondacks' primitive areas and St. Regis Canoe Area (`trails_only`) bicycles may use public roads
   and the roads DEC opens to them, so tracks and service roads there are left to the other rules, a
-  trail tagged `bicycle=designated` stays open, and the map does not draw these areas. Essex Chain
+  trail tagged `bicycle=designated` stays open, and so do the two truck trails DEC's St. Regis plan opens
+  (`STATE_OPENED_WAYS`, by way id); the map does not draw these areas. Essex Chain
   Lakes Primitive Area is left out: its former roads are open to bicycles. The Catskills' four
   Primitive Bicycle Corridors are gaps in the shapes, so their trails stay open.
 - **Pennsylvania's business-district sidewalks: 75 Pa.C.S. 3508(b), state law.** From the v0.50.0

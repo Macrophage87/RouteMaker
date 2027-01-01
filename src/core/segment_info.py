@@ -326,7 +326,7 @@ ACCESS_WORDS = {
     ),
     "state_wilderness": (
         False,
-        "Closed: in protected New York State land, where bikes aren't allowed on trails",
+        "Closed: New York State bars bikes on trails here",
     ),
     "gated": (
         False,

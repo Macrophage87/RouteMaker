@@ -260,6 +260,19 @@ def test_a_primitive_area_closes_its_trails_and_leaves_its_roads(areas):
     assert judged(held, {"highway": "path", "bicycle": "yes"}).closed
 
 
+def test_the_truck_trails_the_st_regis_plan_opens_stay_open(areas):
+    """DEC's 2006 plan, p. 83: the Fish Pond and St. Regis Pond Truck Trails, by way id. Another
+    trail tagged `bicycle=yes` there stays closed, and a tag that closes one of them still does."""
+    held = areas(new_york(trails_only=True))
+    tags = {"highway": "path", "bicycle": "yes"}
+    ids = (1227046412, 1227055145, 1328262677, 1049195472, 1227055199)
+    found = {m.way_id: m for m in ra.wilderness_closures([(i, tags, WITHIN) for i in ids], held)}
+    assert [i for i in ids if found[i].closed] == [1227055199]
+    assert found[1049195472].why == ra.WHY_STATE_OPENED and "p. 83" in ra.WHY_STATE_OPENED
+    shut = {"highway": "path", "bicycle": "no"}
+    assert ra.wilderness_closures([(1049195472, shut, WITHIN)], held) == []
+
+
 CORRIDORS = [(-74.07883, 42.11156), (-74.16767, 42.12573), (-74.25773, 42.16496)]
 
 

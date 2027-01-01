@@ -847,6 +847,13 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   but for four Primitive Bicycle Corridors (Diamond Notch, Dutcher Notch, Mink Hollow, Overlook
   Turnpike), "where bicycles are permitted": 100 ft gaps in the wilderness shapes. The Catskills have
   no primitive or canoe areas, and no regulation like 196.7 was found for them.
+- Opened by DEC, read 2027-01-01: the St. Regis Canoe Area Unit Management Plan, June 2006, p. 83
+  (<https://extapps.dec.ny.gov/docs/lands_forests_pdf/srcafinal.pdf>): "Open the Fish Pond Truck Trail and
+  the St. Regis Pond Truck Trail to mountain bike use", as far as the circle at Fish Pond and the landing by
+  the St. Regis Pond fish dam (`restricted_areas.STATE_OPENED_WAYS`).
+- Left closed: Crane Pond Road, in the Pharaoh Lake Wilderness. The Adirondack plan (p. 76) leaves its
+  right-of-way out of the wilderness, but says in the same paragraph that the state closed the road by order on
+  December 4, 1989, upheld in court; DEC's page calls it the Crane Pond Trail. No source found opens it to bicycles.
 
 ## Land and open water past the map's edge (Census Bureau, Natural Earth)
 
