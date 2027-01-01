@@ -7310,7 +7310,7 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
         if stress is None:
             stress = presets.stress_start(leg_preset, body.carrying)
         candidate_costing = presets.costing(leg_preset, stress, leg_hills, assist=motor)
-    # The rider's own pace (Settings' Riding speed), so the trips are ranked as they are timed.
+    # The rider's own pace (Plan's Riding speed), so the trips are ranked as they are timed.
     own_speed = presets.rider_speed(body.preset, body.cycling_speed_kmh)
     if own_speed is None and body.novice_legs and motor and not share:
         # Novice has no motor of its own: its legs ride at the e-bike's pace all the same.

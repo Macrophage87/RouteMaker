@@ -102,6 +102,7 @@ export function speedSliderView(mph: number | null, own: number): {
   max: number;
   step: number;
   words: string;
+  spoken?: string;
   ends: [string, string, string];
   disabled: boolean;
   how: string;
@@ -111,6 +112,8 @@ export function speedSliderView(mph: number | null, own: number): {
     max: SPEED_MAX_MPH,
     step: 1,
     words: formatSpeed(speedKmh(mph ?? own)),
+    // The name under the slider is not read out, so the value says it.
+    spoken: mph === null ? `${t("Ride type's")}: ${formatSpeed(speedKmh(own))}` : undefined,
     ends: [formatSpeedOneUnit(SPEED_MIN_MPH), `${t("Ride type's")}: ${formatSpeedOneUnit(own)}`, formatSpeedOneUnit(SPEED_MAX_MPH)],
     disabled: false,
     how: SPEED_HINT(),

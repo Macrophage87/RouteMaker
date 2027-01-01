@@ -115,7 +115,7 @@ const Slider = planScoped(function Slider(props: {
         step={view.step ?? 5}
         value={view.scale ? view.scale.toSlider(props.value) : props.value}
         aria-labelledby={nameId}
-        aria-valuetext={view.words}
+        aria-valuetext={view.spoken ?? view.words}
         aria-describedby={view.noteSaid ? saidId : view.note ? noteId : undefined}
         disabled={view.disabled}
         onChange={(event) => {

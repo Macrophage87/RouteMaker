@@ -7,6 +7,7 @@ import { choose, click, press, render, type as typeIn } from "./testSupport/rend
 import { RideSection } from "./app/Planner.tsx";
 import { startDials, type Dials } from "./lib/dials.ts";
 import { METRES_PER_MILE } from "./lib/format.ts";
+import { KEY_SETTLE_MS } from "./lib/settle.ts";
 import type { PresetId } from "./lib/presets.ts";
 
 async function plan(preset: PresetId, start: Dials = startDials(preset), props: { card?: boolean; typeCard?: boolean; hideTarget?: boolean; mph?: number | null } = {}) {
@@ -97,12 +98,25 @@ test("Riding speed is on the page, at the ride type's own until moved, and back 
   assert.equal(more.length, 0);
   assert.equal(slider.labels?.[0]?.querySelector("span")?.textContent, "Riding speed");
   assert.equal(slider.value, "16");
-  assert.equal(slider.getAttribute("aria-valuetext"), "16 mph (26 km/h)");
+  assert.equal(slider.getAttribute("aria-valuetext"), "Ride type's: 16 mph (26 km/h)");
   await slide(slider, "20");
   assert.equal(seen.mph, 20);
+  assert.equal(slider.getAttribute("aria-valuetext"), "20 mph (32 km/h)");
   assert.match(onPage(".dial-ends")[0].textContent ?? "", /Ride type's: 16 mph/);
   await slide(slider, "16");
   assert.equal(seen.mph, null);
+});
+
+test("a speed the rider set holds on another ride type, and arrow keys set it", async () => {
+  const { seen, onPage } = await plan("cargo", startDials("cargo"), { mph: 18 });
+  const slider = onPage<HTMLInputElement>('input[type="range"]')[0];
+  assert.equal(slider.value, "18");
+  await typeIn(slider, "19");
+  await act(async () => {
+    slider.dispatchEvent(new window.KeyboardEvent("keyup", { key: "ArrowRight", bubbles: true }) as unknown as Event);
+    await new Promise((done) => setTimeout(done, KEY_SETTLE_MS + 50));
+  });
+  assert.equal(seen.mph, 19);
 });
 
 test("Riding speed comes after the ride type's own settings", async () => {
@@ -118,7 +132,7 @@ for (const preset of ["mass-ride", "bikeshare", "walk", "run"] as const) {
 }
 
 for (const [why, preset, props] of [
-  ["a ride type with no setting of its own", "default", {}],
+  ["Everyday where no speed is offered", "default", {}],
   ["the folded ride card", "trailmaxxing", { card: true }],
   ["Go", "trailmaxxing", { typeCard: false }],
   ["Plan's Loop by distance box showing", "trailmaxxing", { hideTarget: true }],
