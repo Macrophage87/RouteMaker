@@ -18,7 +18,7 @@ a message naming `RM_BETA_HOST` when it is missing; on a server set up before v0
 | Docker | One compose project, `routemaker-beta`: containers postgis, api, worker, photon and four routers, plus the four trail routers (valhalla-offroad, valhalla-mtb, valhalla-paved, valhalla-paved-weekend) once their tiles are on the host; one network | `scripts/beta/beta-compose.sh down` |
 | `/data/routemaker-src` | The checkout of the exact release sha | `rm -rf` it |
 | `/data/routemaker` | `DATA_ROOT`: tiles, database files, Photon index, base map, front end, backups | `rm -rf` it, only after the owner agrees |
-| `/data/routemaker-incoming` | The bundle as shipped from home (about 4 GB) | `rm -rf` it |
+| `/data/routemaker-incoming` | The bundle as shipped from home (about 4 GB; its graphs and the installed ones are the same files) | `rm -rf` it |
 | nginx | **One new file** (`routemaker-beta.conf`) and one htpasswd file beside `nginx.conf`. No existing file is edited. Once running, nginx also writes the beta's own two logs, `/var/log/nginx/rmbeta-access.log` and `/var/log/nginx/rmbeta-error.log` (rotated with the host's other nginx logs) | delete both files, `nginx -t`, reload; then `rm -f` the two logs and their rotated copies (`rmbeta-*.log*`) |
 | `/var/www/routemaker-acme` | Only if option A (certbot `--webroot`) is chosen | `rm -rf` it |
 | `~/routemaker-beta-state` | Mode 700: the before/after copies of `nginx -T` and the other sites' status codes | `rm -rf` it |
@@ -556,13 +556,19 @@ scripts/beta/receive-data.sh --bundle "$RM_INCOMING" --env-file .env verify     
 sudo scripts/beta/receive-data.sh --bundle "$RM_INCOMING" --env-file .env files  # installs, switches `current`, re-verifies
 ```
 
-`files` copies the four routing graphs under `tiles/<graph>/<build>/` and points `current` at the new
+`files` puts the routing graphs under `tiles/<graph>/<build>/` and points `current` at the new
 build (the old one is recorded as `previous` and kept), then elevation, base map, the Photon index, the
 transit schedule (`tiles/transit/transit-schedule.json`, read by the transit ride types; docs/OPERATIONS.md,
 "Transit schedule") and the front end. It installs only the files `SHA256SUMS` lists and only the builds `MANIFEST.txt`
 names, so anything an earlier bundle left in `$RM_INCOMING` is skipped (and reported). If photon is
 running and the bundle carries its index, `files` stops photon first and starts it again after.
-It verifies every installed file's sha256 again. It refuses if `/data` lacks room.
+It verifies every installed file's sha256 again. It refuses if `/data` lacks room for what it copies.
+
+**The graphs are not copied.** With `$RM_INCOMING` and `$RM_DATA` on one disk, each graph file gets a second
+name under `tiles/` (a hard link), so an installed graph and the bundle's are one file and take its room once.
+Deleting the bundle, or downloading another over it, leaves the served graph, and frees only what is not
+installed. Never edit a graph file in place under either name: it changes both, and so does a `chown` or `chmod`.
+Everything else is copied, and on two disks the graphs are too.
 
 Then the database, which needs postgis running first:
 

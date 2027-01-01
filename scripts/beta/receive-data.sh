@@ -13,7 +13,9 @@
 #            DATA_ROOT, switch each graph's `current` link to the new build, and verify the
 #            installed files again. Only files SHA256SUMS lists are installed, and only the
 #            tile builds MANIFEST.txt's tiles= line names: anything an earlier bundle left in
-#            the bundle directory is skipped (and reported). If the bundle carries the Photon
+#            the bundle directory is skipped (and reported). The graphs' files are hard links to
+#            the bundle's where both are on one disk, so they take no second copy; the rest, whose
+#            names a later map uses again, are copied. If the bundle carries the Photon
 #            index and photon is running, photon is stopped while its index is replaced and
 #            started again afterwards. Run it with sudo: DATA_ROOT's directories are owned by
 #            the container uid after scripts/prepare_data_root.sh.
@@ -248,7 +250,7 @@ fi
 
 # The paths SHA256SUMS lists under a prefix, one per line, sorted. A sha256sum line is 64 hex
 # digits, two characters, then the path.
-listed() { awk -v p="$1" '{ f = substr($0, 67); if (index(f, p) == 1) print f }' "$bundle/SHA256SUMS" | sort; }
+listed() { awk -v p="$1" '{ f = substr($0, 67); if (p == "" || index(f, p) == 1) print f }' "$bundle/SHA256SUMS" | sort; }
 
 rsync_in=(rsync -a --no-owner --no-group "--chmod=D755,F644")
 
@@ -275,14 +277,76 @@ install_listed() { # prefix delete(0|1) [path to leave out]
 	rm -f "$list"
 }
 
+# The listed files that `files` copies, by size: not db/, which is restored and never installed,
+# nor the paths under the prefixes given (the graphs, where they can be linked).
+bytes_to_copy() { # [prefix...]
+	local skip
+	skip=$(printf '%s\n' db/ "$@")
+	listed "" | SKIP="$skip" awk 'BEGIN { n = split(ENVIRON["SKIP"], p, "\n") } { for (i = 1; i <= n; i++) if (p[i] != "" && index($0, p[i]) == 1) next; print }' |
+		(cd "$bundle" && tr '\n' '\0' | xargs -0 -r stat -L -c %s --) | awk '{ s += $1 } END { printf "%d", s }'
+}
+# Room for that many bytes more under DATA_ROOT, plus 10 %: the bundle stays until the owner removes it.
+room_or_die() {
+	local avail
+	avail=$(df -B1 --output=avail "$data_root" | tail -n 1 | tr -d ' ')
+	[ "$avail" -ge $(($1 + $1 / 10)) ] || die "not enough room on $data_root: need about $(($1 / 1048576)) MiB, have $((avail / 1048576)) MiB"
+}
+# Whether a graph file of the bundle can be given a second name under DATA_ROOT/tiles: tried, since
+# only the kernel knows (another disk, another mount of the same one, another account's file).
+can_link() { # bundle path of one file
+	local probe="$data_root/tiles/.link-probe"
+	mkdir -p "$data_root/tiles" && rm -f "$probe" || return 1
+	ln "$bundle/$1" "$probe" 2>/dev/null || return 1
+	rm -f "$probe"
+}
+# Before install_listed, for a graph's build folder: gives each listed file a second name under
+# DATA_ROOT (a hard link) instead of a second copy, so the install needs no room for it. Safe only
+# because nothing writes into these files: a build's name is never used for another build, and the
+# bundle's files are replaced (ship-data.sh's rsync, `aws s3 sync`) or deleted, never rewritten, so
+# removing or replacing either name leaves the other. Everything else reuses its names, so it is
+# copied. Owner and mode belong to both names: set here to what a copy would get. A file that
+# cannot be linked is left for install_listed to copy, once there is room.
+link_listed() { # prefix
+	local f new left=0 linked=0
+	while IFS= read -r f; do
+		[ ! "$bundle/$f" -ef "$data_root/$f" ] || { linked=$((linked + 1)); continue; }
+		new="$data_root/$f.link-new"
+		(umask 022 && mkdir -p "$(dirname "$new")") && rm -f "$new"
+		if [ -f "$bundle/$f" ] && [ ! -L "$bundle/$f" ] && chmod 644 "$bundle/$f" 2>/dev/null &&
+			{ [ "$(id -u)" != 0 ] || chown 0:0 "$bundle/$f" 2>/dev/null; } && ln "$bundle/$f" "$new" 2>/dev/null; then
+			mv -fT "$new" "$data_root/$f"
+			linked=$((linked + 1))
+		else
+			left=$((left + $(stat -L -c %s "$bundle/$f")))
+		fi
+	done < <(listed "$1")
+	note "${1%/}: $linked file(s) linked from the bundle, taking no more room"
+	[ "$left" = 0 ] || room_or_die "$left"
+}
+
 # ================================================================================================
 if [ "$command_name" = files ]; then
 	verify_bundle
 
-	need=$(manifest_value bytes)
-	avail=$(df -B1 --output=avail "$data_root" | tail -n 1 | tr -d ' ')
-	# a copy plus 10 %: the bundle stays until the owner removes it
-	if [ "$avail" -lt $((need + need / 10)) ]; then die "not enough room on $data_root: need about $((need / 1048576)) MiB, have $((avail / 1048576)) MiB"; fi
+	pairs=""; graphs=()
+	if has_part tiles; then
+		pairs=$(manifest_value tiles)
+		[ -n "$pairs" ] || die "the manifest carries tiles but names no builds (tiles=)"
+		for pair in $pairs; do
+			variant=${pair%%=*}; build=${pair#*=}
+			case "$variant" in '' | *[!A-Za-z0-9._-]*) die "odd variant in the manifest: '$pair'" ;; esac
+			case "$build" in '' | . | .. | *[!A-Za-z0-9._-]*) die "odd build in the manifest: '$pair'" ;; esac
+			[ -d "$bundle/tiles/$variant/$build" ] || die "the manifest names tiles/$variant/$build, which is not in the bundle"
+			graphs+=("tiles/$variant/$build/")
+		done
+	fi
+	link_graphs=0
+	if [ ${#graphs[@]} -gt 0 ]; then
+		probe=$(listed "${graphs[0]}" | sed -n 1p)
+		if [ -n "$probe" ] && can_link "$probe"; then link_graphs=1; else note "the bundle and $data_root/tiles cannot share files (not on one disk?): the graphs are copied"; fi
+	fi
+	if [ "$link_graphs" = 1 ]; then need=$(bytes_to_copy "${graphs[@]}"); else need=$(bytes_to_copy); fi
+	room_or_die "$need"
 
 	photon_stopped=0; photon_restarted=0
 	trap '[ "$photon_stopped" = 0 ] || [ "$photon_restarted" = 1 ] || note "photon was stopped for the install and is STILL STOPPED: once files succeeds, scripts/beta/beta-compose.sh start photon"' EXIT
@@ -295,14 +359,6 @@ if [ "$command_name" = files ]; then
 	fi
 
 	if has_part tiles; then
-		pairs=$(manifest_value tiles)
-		[ -n "$pairs" ] || die "the manifest carries tiles but names no builds (tiles=)"
-		for pair in $pairs; do
-			variant=${pair%%=*}; build=${pair#*=}
-			case "$variant" in '' | *[!A-Za-z0-9._-]*) die "odd variant in the manifest: '$pair'" ;; esac
-			case "$build" in '' | . | .. | *[!A-Za-z0-9._-]*) die "odd build in the manifest: '$pair'" ;; esac
-			[ -d "$bundle/tiles/$variant/$build" ] || die "the manifest names tiles/$variant/$build, which is not in the bundle"
-		done
 		for build_dir in "$bundle"/tiles/*/*/; do
 			[ -d "$build_dir" ] || continue
 			rel=${build_dir#"$bundle"/tiles/}; rel=${rel%/}
@@ -314,6 +370,7 @@ if [ "$command_name" = files ]; then
 		for pair in $pairs; do
 			variant=${pair%%=*}; build=${pair#*=}
 			dest="$data_root/tiles/$variant"
+			[ "$link_graphs" = 0 ] || link_listed "tiles/$variant/$build/"
 			install_listed "tiles/$variant/$build/" 1
 			# scripts/prepare_data_root.sh made `current` an empty DIRECTORY (a bind-mount
 			# source); `ln -sfn` into it would put the link inside it. Only an empty one goes.

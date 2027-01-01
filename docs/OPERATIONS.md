@@ -12701,7 +12701,9 @@ re-rate drafts to `$RM_STATE` first. Then it runs the runbook's "New data only" 
 5. The local smoke test, tried again while the app and routers start.
 
 **The download** checks first that the bundle is whole, that its commit is this checkout's, its
-areas, and the room for the download, the install and the database copy, in GB. It needs no sudo and
+areas, and the room for the download, the install and the database copy, in GB. The install counts
+only what is copied: not the database files, nor the graphs where the bundle and `DATA_ROOT` share a
+disk (they are linked: BETA-RUNBOOK.md, "The graphs are not copied"). It needs no sudo and
 touches nothing under `DATA_ROOT`. A drop is tried again (ten times, 30 seconds apart), and a run
 stopped for any reason carries on from the files it finished. A file that fails its checksum is
 fetched once more.
