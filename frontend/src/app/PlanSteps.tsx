@@ -31,6 +31,11 @@ const typing = (at: Element | null, was: Element | null, typed: EventTarget | nu
 export function PlanSteps({ routing, onCancel }: { routing: PlanRouting | null; onCancel: () => void }) {
   const due = useLongerThan(routing !== null, STEPS_AFTER_MS);
   const [open, setOpen] = useState(false);
+  // Its code is in before it opens: one that came later would open over a box gone to meanwhile.
+  const [ready, setReady] = useState(StepsDialog.loaded);
+  useEffect(() => {
+    if (due && !ready) void StepsDialog.load().then(() => setReady(true), () => {});
+  }, [due, ready]);
   const was = useRef<Element | null>(null);
   const typed = useRef<EventTarget | null>(null);
   const planning = routing !== null;
@@ -46,7 +51,7 @@ export function PlanSteps({ routing, onCancel }: { routing: PlanRouting | null; 
   // which the seconds make twice a second. Nor over a box being typed in or just gone to, as a link's first route is planned.
   useEffect(() => {
     if (!due) setOpen(false);
-    else if (!open && !document.querySelector("dialog:modal") && !typing(document.activeElement, was.current, typed.current)) setOpen(true);
+    else if (!open && ready && !document.querySelector("dialog:modal") && !typing(document.activeElement, was.current, typed.current)) setOpen(true);
   });
   const opener = useRef<Element | null>(null);
   // Closed: the focus goes back, unless the page has put it elsewhere. Folded away by the new route, it goes to the
