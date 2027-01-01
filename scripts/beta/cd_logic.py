@@ -227,7 +227,7 @@ PLAIN_PATH = re.compile(r"[A-Za-z0-9._/+@=,~-]+")
 # Paths that never affect the server (documentation, reports, CI, the phone app): ignored entirely.
 INERT_PREFIXES = ("docs/", "reports/", ".github/", "fixtures/", "mobile/")
 INERT_SUFFIXES = (".md",)
-COMPOSE_FILES = ("compose.yaml", "compose.beta.yaml")
+COMPOSE_FILES = ("compose.yaml", "compose.beta.yaml", "compose.beta.routers.yaml")
 # A FORMAT_VERSION change in either tile module needs no data from home: the tile cache is
 # keyed on the version, so the release deploys and the agent runs the pre-draw (OWNER-DECISIONS
 # 436). The one pre-draw command (predraw_stress_tiles) draws both the stress and the Mass Ride tiles.

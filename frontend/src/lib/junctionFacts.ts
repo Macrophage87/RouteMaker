@@ -728,8 +728,8 @@ export async function attachJunctionFacts(
     note.textContent = ONE_RATING_NOTE;
     // The ways-in group already carries this sentence as its name: read once, not twice.
     note.setAttribute("aria-hidden", "true");
-    // Under the title, its control line and where it is.
-    const above = body.querySelector(".junction-card-where") ?? body.querySelector(".junction-control") ?? body.firstElementChild;
+    // Under the title, its control line, where it is and Street View, which so stays put as the drawing comes.
+    const above = body.querySelector(".junction-card-street-view") ?? body.querySelector(".junction-card-where") ?? body.querySelector(".junction-control") ?? body.firstElementChild;
     if (above) above.after(figure);
     else body.prepend(figure);
     // A route's own junction has two lists: its own movement, then the others behind a fold, where the impossible go.

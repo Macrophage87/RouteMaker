@@ -14,6 +14,8 @@ import { ratedDotFill, ratedLevelText } from "./ratedDot.ts";
 import { FEET_PER_MILE, KM_PER_MILE, both, formatDistance } from "./format.ts";
 import { t, tEs } from "./i18n.ts";
 import { corkersFor } from "./profileChart.ts";
+import type { LonLat } from "./geo.ts";
+import { STREET_VIEW_NOTE, STREET_VIEW_TEXT, streetViewUrl } from "./roadInfo.ts";
 
 export type Severity = JunctionWarning["severity"];
 
@@ -372,6 +374,18 @@ export function ratedLines(rated: Pick<RatedJunction, "moves"> & { move?: RatedJ
       yours: move.move === rated.move,
     }))
     .sort((a, b) => Number(b.yours) - Number(a.yours));
+}
+
+/** A junction card's Street View button: Google's public link at the junction, its privacy note the description. */
+export function streetViewLink(at: LonLat): HTMLAnchorElement {
+  const link = document.createElement("a");
+  link.className = "junction-card-street-view";
+  link.href = streetViewUrl(at);
+  link.target = "_blank";
+  link.rel = "noopener noreferrer";
+  link.title = STREET_VIEW_NOTE;
+  link.textContent = STREET_VIEW_TEXT;
+  return link;
 }
 
 /** The lines as the card's list: the movement, its level and its wait in columns, "Your route" over this route's. */

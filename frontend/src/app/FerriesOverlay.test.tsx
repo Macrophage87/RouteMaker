@@ -49,7 +49,7 @@ async function show(...answers: Array<object | null>) {
     on: () => undefined,
     off: () => undefined,
   };
-  await render(<Ferries getMap={() => map as unknown as MapLibreMap} />);
+  await render(<Ferries getMap={() => map as unknown as MapLibreMap} riding={false} actionFor={() => null} />);
   await settle();
   return { layers, names: () => (sources.get(FERRIES_SOURCE_ID)?.data.features ?? []).map((f) => f.properties.name) };
 }

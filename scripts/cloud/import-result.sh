@@ -139,7 +139,7 @@
 # CLOUD_GIT [git], CLOUD_RECEIVE, CLOUD_BETA_COMPOSE, CLOUD_SMOKE [the scripts/beta/ ones],
 # CLOUD_WARM [scripts/beta/warm-routers.sh], CLOUD_PREDRAW [scripts/beta/predraw.sh],
 # CLOUD_LOCK_WAIT_S [900, the longest wait for the deploy agent's lock],
-# CLOUD_MEMINFO [/proc/meminfo, the --beta router gate's], RM_CD_PAVED_MIN_MIB [11004],
+# CLOUD_MEMINFO [/proc/meminfo, the --beta router gate's], RM_CD_PAVED_MIN_MIB [10504],
 # CLOUD_SMOKE_TRIES [20], CLOUD_SMOKE_WAIT_S [15], CLOUD_ROUTER_WAIT_S [180, the longest wait for a restarted router to answer],
 # CLOUD_PHOTON_WAIT_S [300, the longest wait for a recreated photon to answer],
 # CLOUD_SYNC_TRIES [10], CLOUD_SYNC_WAIT_S [30], CLOUD_API_WAIT_S [300], CLOUD_NOW_HM [the UTC time
@@ -895,7 +895,7 @@ if [ "$beta" = 1 ]; then
 	# Road Bike's two routers start only with room for their startup peak, the agent's own gate
 	# (scripts/beta/auto-release.sh, RM_CD_PAVED_MIN_MIB): available memory plus what this
 	# project's running containers hold. A running one is recreated whatever the reading.
-	paved_min_mib=${RM_CD_PAVED_MIN_MIB:-11004}
+	paved_min_mib=${RM_CD_PAVED_MIN_MIB:-10504}
 	case "$paved_min_mib" in '' | *[!0-9]*) die "RM_CD_PAVED_MIN_MIB must be a whole number of MiB" ;; esac
 	paved_room_mib() {
 		local avail ids held=0

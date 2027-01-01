@@ -120,7 +120,7 @@
 #                                network) before the owner is alerted [30]
 #   RM_CD_PAVED_MIN_MIB          MiB of available memory plus what this project's running containers
 #                                hold, below which a stopped valhalla-paved or valhalla-paved-weekend
-#                                is left stopped [11004]
+#                                is left stopped [10504]
 #   RM_CD_HOST                   Host header for the local health check [RM_BETA_HOST from the
 #                                checkout's .env; one of the two is required]
 # DOCKER and CURL name the docker and curl binaries [docker, curl] (the tests use stubs).
@@ -170,8 +170,10 @@ load_vars() {
 	docker_free_gib=${RM_CD_DOCKER_FREE_GIB:-3}
 	case "$docker_free_gib" in '' | *[!0-9]*) die "RM_CD_DOCKER_FREE_GIB must be a whole number of GiB" ;; esac
 	# Road Bike's routers start only where available memory plus what this project's running
-	# containers already hold reaches the startup peak (10604 MiB, every cap less the standard router's map room) plus the 0.39 GiB
-	# margin of check_beta_compose.py: 11004 MiB. It was 10748 MiB (a 10348 MiB peak) until the
+	# containers already hold reaches the startup peak (10104 MiB, every cap less the standard router's map room) plus the 0.39 GiB
+	# margin of check_beta_compose.py: 10504 MiB. With the routers' shared limit (router-limit.sh) the
+	# peak is 10080 MiB, so the same figure holds. It was 11004 MiB (a 10604 MiB peak) until
+	# Photon's cap went to 800M (v0.56.0), 10748 MiB (a 10348 MiB peak) until the
 	# worker went to 768M (the owner's choice 2026-12-23, "Raise ceiling to 10.15 GiB"),
 	# 10172 MiB (a 9772 MiB peak) until the
 	# ceiling was raised to 9.9 GiB for the smaller worker set (the owner's choice 2026-12-13,
@@ -180,7 +182,7 @@ load_vars() {
 	# caps"), and 8803 MiB before Road Bike's weekend router came in (2026-11-08).
 	# Counting `available` alone, with the stack up, counted postgis, photon and memcached twice
 	# and left it stopped on a host with room (2026-11-03: 5759 available + 3258 held = 9017).
-	paved_min_mib=${RM_CD_PAVED_MIN_MIB:-11004}
+	paved_min_mib=${RM_CD_PAVED_MIN_MIB:-10504}
 	case "$paved_min_mib" in '' | *[!0-9]*) die "RM_CD_PAVED_MIN_MIB must be a whole number of MiB" ;; esac
 	progress="$cd_dir/in-progress"
 	# The agent's own files: the installed copy, so a release cannot change the agent under a pass.
@@ -975,7 +977,7 @@ on_signal() { # signal-name exit-code
 }
 
 rollback() { # old-sha old-short
-	local old=$1 old_short=$2 action ok=1 dump before
+	local old=$1 old_short=$2 action ok=1 dump before again
 	local -a fresh=()
 	say "rolling back (steps done: ${done_steps:-none})"
 	local plan
@@ -1004,11 +1006,18 @@ rollback() { # old-sha old-short
 			# Recreated: the four only. The release rolled back to may be one whose compose gives the trail
 			# routers their old 768M caps, over the budget, so a rollback never starts or recreates them;
 			# nothing here stops them either, that is done by hand (docs/BETA-RUNBOOK.md, rollback A).
+			# Where the routers share one limit (router-limit.sh, v0.56.0), every running one is: a release
+			# from before it knows no slice, and a trail router left in it would keep its larger
+			# cap beside the four's own. A rollback goes back one release, so never to the 768M caps.
 			# Warmed: those `up -d` recreated or started (a new container id), not the rest.
 			recreate-services)
+				again=$ROUTERS
+				[ ! -e "${RM_LIMIT_UNITS:-/etc/systemd/system}/system-rmrouters.slice" ] ||
+					again=$(tr ' ' '\n' <<<"$ROUTERS $(running_routers)" | sort -u | xargs)
 				# shellcheck disable=SC2086 # one argument per router
-				before=$(router_ids $ROUTERS)
-				step "recreate photon and the routers" bc up -d photon $ROUTERS </dev/null || ok=0
+				before=$(router_ids $again)
+				# shellcheck disable=SC2086
+				step "recreate photon and the routers" bc up -d photon $again </dev/null || ok=0
 				read -ra fresh <<<"$(recreated "$before")"
 				[ "${#fresh[@]}" = 0 ] || warm_routers "${fresh[@]}" ;;
 			# Restarted: every router running now, as the deploy restarted them, so none keeps the undone

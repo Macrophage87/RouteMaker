@@ -536,6 +536,28 @@ export function surfaceView(preset: PresetId, dials: Dials): SurfaceView | null 
   };
 }
 
+/** Mountain Bike's hardest trail, on Plan's main page (DialsPanel.tsx RideTypeSettings). */
+export const HARDEST_TRAIL_LABEL = (): string => t("Hardest trail");
+/** The (i) button's subject, in English: InfoButton words it in the page's language. */
+export const HARDEST_TRAIL_ABOUT = "hardest trail";
+
+/**
+ * Surface's trail choices by their level alone ("Level 2 (blue)"), which fits a phone's line. A ride set to no trails
+ * in Ride settings' Surface (Paved only) keeps that as the choice shown.
+ */
+export function hardestTrailView(surface: SurfaceView | null): SurfaceView | null {
+  if (!surface) return null;
+  const levels = new Map<Surface, (typeof MTB_LEVEL_OPTIONS)[number]>(
+    MTB_LEVEL_OPTIONS.map((option) => [option.level === 1 ? "easy-mtb" : (`mtb-${option.level}` as Surface), option]),
+  );
+  const options = surface.options.filter(([id]) => levels.has(id) || id === surface.value);
+  return {
+    value: surface.value,
+    options: options.map(([id, words]) => [id, levels.get(id)?.label ?? words] as const),
+    info: MTB_LEVEL_OPTIONS.map((option) => [option.label, option.hint] as const),
+  };
+}
+
 /** "MTB trails up to Level 3 (black)": a trail choice's name, from the level's own words. */
 function mtbUpTo(level: string): string {
   return t("MTB trails up to {level}", { level });

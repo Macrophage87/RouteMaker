@@ -12541,7 +12541,9 @@ built by hand is never replaced). The topo lines wait in the stage. `--swap`, af
    `ship-data.sh` never sends it to the beta).
 2. Place search: `docker compose stop photon`, `photon` to `photon.prev` (an older `photon.prev`
    is deleted first), `photon.next` to `photon`, then `docker compose up -d --force-recreate
-   photon`. A plain `up -d` keeps serving the old folder.
+   photon`. A plain `up -d` keeps serving the old folder. On the beta, an index for a larger area
+   has not been tried at Photon's 384 MB heap; raising it is two lines in `.env`
+   (docs/BETA-RUNBOOK.md, "Photon's memory margin").
 3. Test searches: for each of the map's boxes, the place nearest its middle, then a search for
    that place's name. Each must land inside the map. A failure prints the commands to go back.
 
