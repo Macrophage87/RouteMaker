@@ -11421,8 +11421,34 @@ summary.closure-notices-heading {
   justify-content: center;
   gap: 8px 6px;
 }
+/* Each a solid color of its own, apart from Save's blue (the owner, 2027-01-01: "Add some colors. The white boxes get
+   missed."). Words on them 7:1 or more in both themes. */
+.save-route-and {
+  --and-share: #86198f;
+  --and-garmin: #115e59;
+  --and-wahoo: #9a3412;
+}
+.theme-dark .save-route-and {
+  --and-share: #f0abfc;
+  --and-garmin: #5eead4;
+  --and-wahoo: #fdba74;
+}
 .save-route-and > button {
   padding-inline: 10px;
+  color: var(--accent-text);
+  font-weight: 700;
+}
+.save-route-and > .save-and-share {
+  background: var(--and-share);
+  border-color: var(--and-share);
+}
+.save-route-and > .save-and-garmin {
+  background: var(--and-garmin);
+  border-color: var(--and-garmin);
+}
+.save-route-and > .save-and-wahoo {
+  background: var(--and-wahoo);
+  border-color: var(--and-wahoo);
 }
 .save-route-and > .hint {
   flex: 1 0 100%;
