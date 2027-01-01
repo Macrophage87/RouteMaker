@@ -104,7 +104,7 @@ test("every slider position has words, and Mass Ride's locked slider says what i
     }
   }
   const hills: Array<[number, string]> = [
-    [-100, "hills up to 1%"], [0, "hills up to 8%"], [10, "hills up to 9%"], [11, "some extra climbing"], [79, "some extra climbing"], [80, "seeks hills"],
+    [-100, "hills up to 1%"], [0, "hills up to 8%"], [1, "some extra climbing"], [79, "some extra climbing"], [80, "seeks hills"],
   ];
   for (const [value, words] of hills) assert.equal(hillsShort(value, true), words, `hills ${value}`);
   // Right of the middle on every ride type but Mountain Goat: the grade goes on up (OWNER-DECISIONS 242).

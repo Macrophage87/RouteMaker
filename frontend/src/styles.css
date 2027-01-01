@@ -1126,17 +1126,12 @@ button.secondary {
 }
 
 .plan-route,
-.plan-routing,
 .plan-change {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   margin: 0;
-}
-
-.plan-routing progress {
-  flex: 1 1 8rem;
 }
 
 .route-button {

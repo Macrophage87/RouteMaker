@@ -295,7 +295,7 @@ if (mine(11)) {
 
   // The slider: named once, described by the calm note (in Plan's Ride settings popup, 2026-11-20).
   await openRide(p);
-  const slider = await axNode(p, ".dial input[type=range]");
+  const slider = await axNode(p, "dialog .dial input[type=range]");
   check("slider: its name is its label alone", slider?.name === "Traffic", JSON.stringify(slider?.name));
   check("slider: the calm note is its description", /^Calmest: the least stressful route, within a distance limit\./.test(slider?.description ?? ""), (slider?.description ?? "").slice(0, 60));
 
@@ -303,7 +303,7 @@ if (mine(11)) {
   await p.eval(`window.__said = []; new MutationObserver(() => { const t = document.querySelector('.status-line').textContent.trim(); if (t) window.__said.push(t); })
     .observe(document.querySelector('.status-line'), { childList: true, subtree: true, characterData: true }); true`);
   const before = p.routeRequests;
-  await p.eval("document.querySelector('.dial input[type=range]').focus(); true");
+  await p.eval("document.querySelector('dialog .dial input[type=range]').focus(); true");
   for (let i = 0; i < 4; i++) {
     await p.key("ArrowLeft", "ArrowLeft", 37);
     await sleep(120);
@@ -331,7 +331,7 @@ if (mine(6)) for (const [label, size] of [["phone", { width: 390, height: 844, m
     upToDate && JSON.stringify(upToDate.buttons.map((x) => x.name)) === JSON.stringify(["Save route", size.mobile ? "Start ride" : "Simulate ride", "Manual mode", "Clear the plan"]) && upToDate.buttons.every((x) => x.h >= 44 && x.w >= 44), JSON.stringify(upToDate));
   const before = p.routeRequests;
   // A slider moved (set as a rider's drag would: the phone's sheet may have it out of view).
-  await p.eval("(() => { const i = document.querySelector('.dial input[type=range]'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; const d = Number(i.step || 1) * 5; const v = Number(i.value); i.focus(); set.call(i, String(v - d >= Number(i.min) ? v - d : v + d)); i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new FocusEvent('focusout', { bubbles: true })); return true; })()");
+  await p.eval("(() => { const i = document.querySelector('dialog .dial input[type=range]'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; const d = Number(i.step || 1) * 5; const v = Number(i.value); i.focus(); set.call(i, String(v - d >= Number(i.min) ? v - d : v + d)); i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new FocusEvent('focusout', { bubbles: true })); return true; })()");
   await sleep(600);
   const changed = await bar();
   const zoom = await p.eval("(() => { const z = document.querySelector('.maplibregl-ctrl-top-right'); return z ? Math.round(z.getBoundingClientRect().left) : 9999; })()");
@@ -453,7 +453,7 @@ if (mine(4)) for (const [label, size] of [["phone", { width: 390, height: 844, m
   await p.eval("[...document.querySelectorAll('.plan-map-bar .save-route-form button')].find((b) => b.textContent.trim() === 'Cancel').click(); true");
   await sleep(200);
   const back = escBack && fits && await p.eval("document.activeElement === document.querySelector('.plan-map-bar .save-route-open')");
-  await p.eval("(() => { const i = document.querySelector('.dial input[type=range]'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; const d = Number(i.step || 1) * 5; const v = Number(i.value); set.call(i, String(v - d >= Number(i.min) ? v - d : v + d)); i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new FocusEvent('focusout', { bubbles: true })); return true; })()");
+  await p.eval("(() => { const i = document.querySelector('dialog .dial input[type=range]'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; const d = Number(i.step || 1) * 5; const v = Number(i.value); set.call(i, String(v - d >= Number(i.min) ? v - d : v + d)); i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new FocusEvent('focusout', { bubbles: true })); return true; })()");
   await sleep(600);
   const changed = await names();
   // Update route pressed: once the route is up to date, Save route takes its place and the focus with it.
@@ -1473,7 +1473,7 @@ if (mine(4)) {
   await pressRoute(p);
   await sleep(1000);
   const during = await p.eval(`(() => { const g = document.querySelector('progress.planning'); return g ? { label: g.getAttribute('aria-label'), indeterminate: !g.hasAttribute('value'), shown: g.getBoundingClientRect().height > 0, live: !!g.closest('[aria-live]'), loading: document.querySelector('.loading')?.textContent, bars: document.querySelectorAll('progress.planning').length, inPanel: !!g.closest('.plan-panel') } : null; })()`);
-  // In Plan the Route button becomes the bar. The server is first asked for its step after 2 s (lib/planProgress.ts), so
+  // In Plan the popup of steps (app/PlanSteps.tsx) holds the bar. The server is first asked for its step after 2 s (lib/planProgress.ts), so
   // until then the bar says only that it is planning, with no share done.
   check("slow plan: a labelled, indeterminate progress bar shows while it plans, outside the live region", during?.label === "Planning route: Planning" && during.indeterminate && during.shown && !during.live, JSON.stringify(during));
   const early = await p.eval("window.__said.length");
@@ -4855,8 +4855,8 @@ if (mine(11)) {
   check("kids: it plans nothing until Route, which plans once, at the top of the traffic slider with hills toward avoid, and the link carries it",
     pickPlans === 0 && p.routeRequests - before === 1 && sent.preset === "novice" && sent.stress === 100 && sent.hills === -60 && /preset=novice/.test(hash) && /stress=100/.test(hash) && /hills=-60/.test(hash),
     `${p.routeRequests - before} plans, ${JSON.stringify({ preset: sent.preset, stress: sent.stress, hills: sent.hills })}, ${hash}`);
-  const traffic = await axNode(p, ".dials input[type=range]");
-  const sliders = await p.eval("[...document.querySelectorAll('.dials input[type=range]')].slice(0, 2).map((e) => ({ value: Number(e.value), words: e.getAttribute('aria-valuetext') }))");
+  const traffic = await axNode(p, "dialog .dials input[type=range]");
+  const sliders = await p.eval("[...document.querySelectorAll('dialog .dials input[type=range]')].slice(0, 2).map((e) => ({ value: Number(e.value), words: e.getAttribute('aria-valuetext') }))");
   check("kids: the sliders moved to its start and say so in words",
     sliders[0]?.value === 100 && sliders[1]?.value === 4 && traffic?.name === "Traffic" && /^Calmest: /.test(traffic?.valuetext ?? "") && sliders[1]?.words === "Easy up to 4%" /* -60, Novice's start, on the slider's grade percent */,
     JSON.stringify({ sliders, traffic }));

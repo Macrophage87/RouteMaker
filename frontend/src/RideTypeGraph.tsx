@@ -7,11 +7,12 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode 
 import { Slider, withFewerTurns, withSharpTurnWeight, withWaitWeight } from "./DialsPanel.tsx";
 import { hillsGradePosition, seeksClimbs, sharpTurnWeightOf, waitWeightOf, type Dials } from "./lib/dials.ts";
 import { panelView, SHARP_TURNS_LABEL, type SliderView } from "./lib/dialsPanel.ts";
+import { formatRoughDistance, METRES_PER_MILE } from "./lib/format.ts";
 import { t } from "./lib/i18n.ts";
 import { planScoped } from "./lib/planScope.ts";
 import type { PresetId } from "./lib/presets.ts";
-import { calmUnit, entryOf, FIRST_PICK, graphNames, inUnits, lead, LEVELS, loadFigures, short, sources, tagName, type GraphId, type RideFigures } from "./lib/rideFigures.ts";
-import { rideFactors } from "./lib/ridePriorities.ts";
+import { calmUnit, entryOf, FIRST_PICK, graphNames, inUnits, lead, LEVELS, loadFigures, short, seekSources, sources, tagName, type Source, type GraphId, type RideFigures } from "./lib/rideFigures.ts";
+import { rideFactors, SEEK_PER_PCT } from "./lib/ridePriorities.ts";
 import { ROUTE_AVOID_MAGENTA } from "./lib/avoidColour.ts";
 import { ACCESSIBILITY_PALETTE, currentPalette, currentTiers, halfStep } from "./stressStyle.js";
 
@@ -206,10 +207,10 @@ export const GraphKey = planScoped(function GraphKey({ graph }: { graph: GraphId
   );
 });
 
-const Sources = planScoped(function Sources({ graph, figures, preset, dials, share }: { graph: GraphId; figures: RideFigures; preset: PresetId; dials: Dials; share: number }) {
+const Sources = planScoped(function Sources({ list }: { list: readonly Source[] }) {
   return (
     <ul role="list" className="ride-graph-sources">
-      {sources(graph, figures, preset, dials, share).map(({ tag, name, line }) => (
+      {list.map(({ tag, name, line }) => (
         <li key={name}>
           <span className={`ride-graph-tag ${tag}`}>{tagName(tag)}</span>
           <span>
@@ -230,7 +231,7 @@ export interface GraphedRide {
 /** One ride's graph with its sentence and sources; `folded` puts the sources behind a press (Compare). */
 export const RideGraph = planScoped(function RideGraph({ graph, ride, figures, tops, at, onPick, folded }: { graph: GraphId; ride: GraphedRide; figures: RideFigures; tops: { left: number; right: number }; at: number; onPick: (at: number) => void; folded?: boolean }) {
   const factor = rideFactors(ride.preset, ride.dials).find((one) => one.id === graph)!;
-  const list = <Sources graph={graph} figures={figures} preset={ride.preset} dials={ride.dials} share={factor.share} />;
+  const list = <Sources list={sources(graph, figures, ride.preset, ride.dials, factor.share)} />;
   const phone = window.matchMedia("(max-width: 520px)").matches;
   return (
     <div>
@@ -267,8 +268,8 @@ export function adjustable(graph: GraphId, preset: PresetId, dials: Dials): bool
   return graph === "traffic" || graph === "hills" || (graph === "turns" && view.sharpTurns !== null) || (graph === "waits" && view.waits !== null);
 }
 
-/** From this hills setting up, Mountain Goat seeks climbs, which has no graph (lib/ridePriorities.ts hills). */
-const SEEK_FROM = 10;
+/** The last step of Mountain Goat's hills setting before it seeks climbs (lib/ridePriorities.ts hills). */
+const TOLERATE_TO = -5;
 
 /** The setting itself, moved here to see its graph change (Stephen, 2027-01-01: "Let people adjust the weight and adjust the chart to match those settings"). */
 const Adjust = planScoped(function Adjust({ graph, preset, dials, onDials }: { graph: GraphId; preset: PresetId; dials: Dials; onDials: (dials: Dials) => void }) {
@@ -278,7 +279,7 @@ const Adjust = planScoped(function Adjust({ graph, preset, dials, onDials }: { g
   const slider = (label: string, of: SliderView, at: number, set: (value: number) => Dials, words = of.words) => (
     <Slider label={label} about={label} view={{ ...of, words, note: undefined, noteSaid: undefined, how: undefined }} value={at} onDraft={(to) => onDials(set(to))} onRelease={() => {}} />
   );
-  const hills: SliderView = seeksClimbs(preset) ? { ...view.hills, max: SEEK_FROM, ends: [view.hills.ends[0], "", `${hillsGradePosition(SEEK_FROM)}%`] } : view.hills;
+  const hills: SliderView = seeksClimbs(preset) ? { ...view.hills, max: TOLERATE_TO, ends: [view.hills.ends[0], "", `${hillsGradePosition(TOLERATE_TO)}%`] } : view.hills;
   return (
     <div className="dials ride-setting-dials">
       {graph === "traffic" && slider(name, view.traffic, dials.stress, (stress) => ({ ...dials, stress }), value)}
@@ -302,6 +303,52 @@ const Adjust = planScoped(function Adjust({ graph, preset, dials, onDials }: { g
 
 /** How long a slider rests before its figures are asked for, so a drag asks a few times, not at every step. Our default. */
 const REST_MS = 120;
+
+/** The most extra distance climb seeking may add, percent (core/presets.py seek_distance_ratio). */
+const SEEK_MOST_PCT = 50;
+/** The trip its sentence and bars are for, miles: each step of the slider adds a whole one. */
+const TRIP = 20;
+
+/** The (i) on Mountain Goat's Seeking climbs: how much farther it may go (Stephen, 2027-01-01: "yes, add it"). */
+export const SeekClimbs = planScoped(function SeekClimbs({ dials, onDials }: { dials: Dials; onDials: (dials: Dials) => void }) {
+  const pct = Math.round(dials.hills / SEEK_PER_PCT);
+  const most = TRIP * (1 + pct / 100);
+  const far = (miles: number) => formatRoughDistance(miles * METRES_PER_MILE);
+  const view: SliderView = {
+    min: 0,
+    max: SEEK_MOST_PCT,
+    scale: { toSlider: () => pct, fromSlider: (to) => to * SEEK_PER_PCT },
+    words: pct === 0 ? t("None") : t("Up to {n}%", { n: pct }),
+    ends: ["0%", "", `${SEEK_MOST_PCT}%`],
+    disabled: false,
+  };
+  const bar = (name: string, length: number) => (
+    <div>
+      <span>{name}</span>
+      <i style={{ width: `${(length / (TRIP * (1 + SEEK_MOST_PCT / 100))) * 100}%` }} />
+    </div>
+  );
+  return (
+    <div className="ride-setting">
+      {dials.stress === 100 ? (
+        <p className="notice" role="note">{`${t("Climbs only choose between equally calm routes.")} ${t("Lower Avoiding traffic to go farther for climbs.")}`}</p>
+      ) : (
+        <>
+          <div className="dials ride-setting-dials">
+            <Slider label={t("Extra distance")} about={t("Extra distance")} view={view} value={dials.hills} onDraft={(hills) => onDials({ ...dials, hills })} onRelease={() => {}} />
+          </div>
+          <p className="ride-seek-said">{bold(pct === 0 ? t("Adds no distance to find climbs.") : t("{n} can become **{most}**.", { n: far(TRIP), most: far(most) }))}</p>
+          <div className="ride-seek-bars" aria-hidden="true">
+            {bar(t("Direct"), TRIP)}
+            {bar(t("With climbs"), most)}
+          </div>
+        </>
+      )}
+      <h3>{t("How it chooses")}</h3>
+      <Sources list={seekSources(dials)} />
+    </div>
+  );
+});
 
 /** The (i) on one setting. */
 export const RideSettingGraph = planScoped(function RideSettingGraph({ graph, ride, onDials }: { graph: GraphId; ride: GraphedRide; onDials: (dials: Dials) => void }) {

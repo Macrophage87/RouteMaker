@@ -34,6 +34,8 @@ interface Props {
   preset: PresetId;
   dials: Dials;
   onChoose: (preset: PresetId, dials: Dials) => void;
+  /** With a route planned, after Use this changed the ride: plans it again (Stephen, 2027-01-01: "It should just reroute after choosing a different setting, after you save"). */
+  onReroute?: ((preset: PresetId, dials: Dials) => void) | null;
   /** What Go starts on, one "Go starts on" select under More rides (lib/rideTypeCards.ts GoStartsOn). */
   go?: GoDefault;
   /** On Plan's ride card (app/RideCard.tsx): the button is the ride type's name alone. */
@@ -51,7 +53,7 @@ const RidePicture = later(
 
 const FOCUSABLE = "button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), summary, [tabindex]:not([tabindex='-1'])";
 
-export const RideTypePicker = planScoped(function RideTypePicker({ preset, dials, onChoose, go, card }: Props) {
+export const RideTypePicker = planScoped(function RideTypePicker({ preset, dials, onChoose, onReroute, go, card }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const openerRef = useRef<HTMLButtonElement>(null);
   // Its tiles are in the page only while it is open, so each opening starts at the first of its views.
@@ -75,7 +77,8 @@ export const RideTypePicker = planScoped(function RideTypePicker({ preset, dials
     titleRef.current?.scrollIntoView?.({ block: "end" });
   }, [deeper]);
   const titleRef = useRef<HTMLHeadingElement>(null);
-  const toSettings = useRef(false);
+  // The focus goes elsewhere than back to the opener: to Ride settings, or where planning the route puts it.
+  const focusMoves = useRef(false);
   const show = (next: typeof view) => {
     setView(next);
     setSearching(false);
@@ -114,9 +117,8 @@ export const RideTypePicker = planScoped(function RideTypePicker({ preset, dials
     if (!dialog) return;
     const onClose = () => {
       setShown(false);
-      // Change settings and Create: Ride settings has the focus.
-      if (!toSettings.current) openerRef.current?.focus();
-      toSettings.current = false;
+      if (!focusMoves.current) openerRef.current?.focus();
+      focusMoves.current = false;
     };
     dialog.addEventListener("close", onClose);
     return () => dialog.removeEventListener("close", onClose);
@@ -149,13 +151,15 @@ export const RideTypePicker = planScoped(function RideTypePicker({ preset, dials
     return { ...setup, dials: movedFor(choice) ?? setup.dials };
   };
   const use = (choice: Choice) => {
-    if (movedFor(choice)) {
-      const setup = setupOf(choice);
-      onChoose(setup.preset, setup.dials);
-      close();
-    } else if (inUse(choice)) close();
-    else if (choice.own) pickOwn(choice.own);
-    else pick(choice.id, choice.people ? "people" : undefined);
+    const setup = setupOf(choice);
+    const changed = setup.preset !== preset || JSON.stringify(setup.dials) !== JSON.stringify(dials);
+    if (changed) onChoose(setup.preset, setup.dials);
+    focusMoves.current = changed && !!onReroute;
+    close();
+    if (changed && onReroute) {
+      openerRef.current?.focus();
+      onReroute(setup.preset, setup.dials);
+    }
   };
   const adjust = (choice: Choice) => {
     // The one in use keeps the sliders the rider moved.
@@ -163,7 +167,7 @@ export const RideTypePicker = planScoped(function RideTypePicker({ preset, dials
       const setup = setupOf(choice);
       onChoose(setup.preset, setup.dials);
     }
-    toSettings.current = true;
+    focusMoves.current = true;
     close();
     requestSettings();
   };
@@ -283,7 +287,7 @@ export const RideTypePicker = planScoped(function RideTypePicker({ preset, dials
                 onPassengers: () => pick("cargo", "people"),
                 // Create (the owner, 2026-11-21): Ride settings opens with its name box ready.
                 onCreate: () => {
-                  toSettings.current = true;
+                  focusMoves.current = true;
                   close();
                   requestCreate();
                 },

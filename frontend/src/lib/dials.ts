@@ -103,7 +103,7 @@ export interface Dials {
    */
   systemWeightKg?: number;
   /**
-   * The rider's own riding speed (lib/ridingSpeed.ts), in km/h: the pace the route is timed at instead of the
+   * The rider's own riding speed (lib/ridingSpeed.ts), in km/h: the pace the route is chosen and timed at instead of the
    * ride type's. Added to the request only (App's planDials), never the link; absent is the ride type's own.
    */
   ridingSpeedKmh?: number;
@@ -798,7 +798,7 @@ export function hillsAtGrade(pct: number): number {
 
 /** The hills slider in words: the grade it sets, whole percent; Mountain Goat's right half seeks climbs. */
 export function hillsWords(hills: number, climbs: boolean): string {
-  if (climbs && hills > 10) return hills < 80 ? t("Some extra climbing") : t("Seeks hills");
+  if (climbs && hills > 0) return hills < 80 ? t("Some extra climbing") : t("Seeks hills");
   return t("Easy up to {grade}%", { grade: Math.round(lt1GradePct(hills)) });
 }
 

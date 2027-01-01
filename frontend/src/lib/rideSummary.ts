@@ -34,7 +34,7 @@ export function trafficShort(stress: number): string {
  * Mountain Goat's right half, "some extra climbing" or "seeks hills".
  */
 export function hillsShort(hills: number, climbs: boolean): string {
-  if (climbs && hills > 10) return hills < 80 ? t("some extra climbing") : t("seeks hills");
+  if (climbs && hills > 0) return hills < 80 ? t("some extra climbing") : t("seeks hills");
   return t("hills up to {grade}%", { grade: hillsGradePosition(hills) });
 }
 
@@ -143,7 +143,7 @@ export function settingsShort(preset: PresetId, dials: Dials): string {
   const rest = rideSummaryParts(preset, { ...dials, loop: undefined })
     .slice(bare ? 1 : 2)
     .filter((part) => part !== when && part !== hills);
-  const said = [when, ...(bare ? [] : [seeksClimbs(preset) && dials.hills > 10 ? hills : t("hills {grade}%", { grade: hillsGradePosition(dials.hills) })])];
+  const said = [when, ...(bare ? [] : [seeksClimbs(preset) && dials.hills > 0 ? hills : t("hills {grade}%", { grade: hillsGradePosition(dials.hills) })])];
   const text = [...said, ...(rest.length > 0 ? [t("+{count} more", { count: rest.length })] : [])].join(", ");
   return text.slice(0, 1).toUpperCase() + text.slice(1);
 }
