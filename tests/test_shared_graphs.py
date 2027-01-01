@@ -229,6 +229,53 @@ def test_a_pack_needs_room(tiles, capsys):
     assert not (tiles / "shared").exists()
 
 
+def test_a_second_pack_or_prune_waits_its_turn(tiles, monkeypatch, capsys):
+    """Without the lock the second emptied the folder the first then gave its final name."""
+    whole, seen = packer.verify_folder, []
+
+    def while_verifying(folder, *rest):
+        whole(folder, *rest)
+        seen.append(run("pack", "--tiles", str(tiles)))
+        seen.append(run("prune", "--tiles", str(tiles)))
+
+    monkeypatch.setattr(packer, "verify_folder", while_verifying)
+    assert run("pack", "--tiles", str(tiles)) == 0
+    assert seen == [1, 1]
+    assert "another pack or prune is at work" in capsys.readouterr().err
+    monkeypatch.undo()
+    assert run("verify", "--tiles", str(tiles)) == 0
+
+
+def test_prune_removes_what_a_killed_pack_left(packed, tiles):
+    left = packed.with_name(".20261231T000000Z.part")
+    left.mkdir()
+    (left / "store.bin").write_bytes(b"half")
+    assert packer.prune(tiles, dry_run=True) == [left.name]
+    assert packer.prune(tiles) == [left.name]
+    assert list(packed.parent.iterdir()) == [packed]
+
+
+def test_a_store_can_be_read_by_other_users_whatever_the_umask(tiles):
+    before = os.umask(0o077)
+    try:
+        assert run("pack", "--tiles", str(tiles)) == 0
+    finally:
+        os.umask(before)
+    folder = tiles / "shared" / BUILD
+    assert [p.stat().st_mode & 0o777 for p in (folder.parent, folder)] == [0o755, 0o755]
+    assert {p.stat().st_mode & 0o777 for p in folder.iterdir()} == {0o644}
+
+
+@pytest.mark.parametrize("size", [b"", b"00000000021", b"00000003100"])
+def test_a_tar_that_is_not_whole_is_refused(tiles, capsys, size):
+    """Empty; an index that is not whole entries; an index longer than the file."""
+    header = (b"index.bin".ljust(124, b"\0") + size).ljust(512, b"\0") + bytes(64)
+    (tiles / "paved" / BUILD / "tiles.tar").write_bytes(header if size else b"")
+    assert run("pack", "--tiles", str(tiles)) == 1
+    assert "FAILED" in capsys.readouterr().err
+    assert list((tiles / "shared").iterdir()) == []
+
+
 class Router:
     """serve.py's main, with the folders of a container in tmp_path and the router not started."""
 

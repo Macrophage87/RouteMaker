@@ -7229,7 +7229,8 @@ disk, not less.
 **A new map.** A store belongs to one build, by name (`$RM_DATA/tiles/shared/<build>/`), and each router looks
 for the build its `current` link names. After a map swap, a rollback or a spot fix, a router whose build has no
 store serves its `tiles.tar` until someone packs that build and restarts the routers. `pack_graphs.py prune`
-removes the stores of builds that no graph's folder holds and no link names; the rebuild's own pruning
+removes the stores of builds that no graph's folder holds and no link names, and what a killed pack left
+(`shared/.<build>.part`); only one pack or prune runs at a time; the rebuild's own pruning
 (`pipeline.retention`) has the same rule.
 
 **Mappings.** Each run of the store that a router reads is one memory mapping, and Linux allows a process 65,530

@@ -12,13 +12,14 @@ and a small map for each graph (valhalla/shared/serve.py has the format, and how
 serves it). The tiles.tar files are only read; they stay, and are what a router goes back to.
 
 pack    writes beside the final name, runs `verify`, and only then gives the folder its name, so a
-        folder with its name is always whole. --build is standard's `current` unless given. It
-        stops, and leaves nothing, when the disk would be left with less than --keep-free GB
-        [10, our default], or when a graph needs more than MAX_MAPPINGS mappings.
+        folder with its name is always whole. One pack or prune runs at a time. --build is
+        standard's `current` unless given. It stops, and leaves nothing, when the disk would be left
+        with less than --keep-free GB [10, our default], or when a graph needs more than
+        MAX_MAPPINGS mappings.
 verify  reads the whole store against its checksum, and, for every graph whose tiles.tar is there,
         compares every byte of every tile.
 prune   removes the stores of builds no graph has any more. A build that any variant's folder still
-        holds, or any link names, keeps its store.
+        holds, or any link names, keeps its store. It also removes what a killed pack left.
 
 It needs only Python 3.10 and no packages, so it runs on the server itself, or on the
 machine that builds the map. docs/OPERATIONS.md, "One shared store for the routing graphs".
@@ -36,6 +37,7 @@ import shutil
 import struct
 import sys
 import time
+from contextlib import contextmanager
 from pathlib import Path
 
 _serve = Path(__file__).resolve().parents[1] / "valhalla" / "shared" / "serve.py"
@@ -68,17 +70,39 @@ def say(text: str) -> None:
     print(f"pack_graphs: {text}", flush=True)
 
 
+@contextmanager
+def only_one(shared: Path):
+    """Held by pack and prune: a second pack of a build would empty the folder the first is about to
+    give its final name. The kernel lets go of it however the process ends."""
+    import fcntl
+
+    handle = os.open(shared, os.O_RDONLY)
+    try:
+        try:
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise Failed(f"another pack or prune is at work in {shared}") from None
+        yield
+    finally:
+        os.close(handle)
+
+
 class Graph:
     """A finished tiles.tar, by its index.bin, which Valhalla's own tools put first."""
 
     def __init__(self, path: Path) -> None:
         with open(path, "rb") as handle:
             self.mtime_ns = os.fstat(handle.fileno()).st_mtime_ns
+            if os.fstat(handle.fileno()).st_size < 512:
+                raise Failed(f"{path} is cut short")
             self.raw = mmap.mmap(handle.fileno(), 0, access=mmap.ACCESS_READ)
         self.header = self.raw[:512]
         if self.header[:10] != b"index.bin\0":
             raise Failed(f"{path} does not start with an index.bin")
-        size = int(self.header[124:136].strip(b"\0 "), 8)
+        digits = self.header[124:136].strip(b"\0 ")
+        size = int(digits, 8) if re.fullmatch(rb"[0-7]+", digits) else -1
+        if size < 0 or size % ENTRY.size or 512 + size > len(self.raw):
+            raise Failed(f"{path}: its index has an odd size, or is cut short")
         self.entries = list(ENTRY.iter_unpack(self.raw[512 : 512 + size]))
         self.tiles = {tile: (at, length) for at, tile, length in self.entries}
         if len(self.tiles) != len(self.entries) or not self.entries:
@@ -362,21 +386,24 @@ def prune(tiles: Path, dry_run: bool = False) -> list[str]:
     root = tiles / "shared"
     if not root.is_dir():
         return []
-    used = set()
-    for variant in tiles.iterdir():
-        if variant.name == "shared" or variant.is_symlink() or not variant.is_dir():
-            continue
-        for entry in variant.iterdir():
-            used.add(os.path.basename(os.readlink(entry)) if entry.is_symlink() else entry.name)
-    gone = sorted(
-        e.name
-        for e in root.iterdir()
-        if e.is_dir() and e.name not in used and BUILD.fullmatch(e.name)
-    )
-    for name in gone:
-        say(f"{'would remove' if dry_run else 'removing'} {root / name}: no graph has that build")
-        if not dry_run:
-            shutil.rmtree(root / name)
+    with only_one(root):
+        used = set()
+        for variant in tiles.iterdir():
+            if variant.name == "shared" or variant.is_symlink() or not variant.is_dir():
+                continue
+            for entry in variant.iterdir():
+                used.add(os.path.basename(os.readlink(entry)) if entry.is_symlink() else entry.name)
+        gone = sorted(
+            e.name
+            for e in root.iterdir()
+            if e.is_dir() and e.name not in used and BUILD.fullmatch(e.name)
+        )
+        # The lock is ours, so a folder with a pack's working name was left by a killed one.
+        gone += sorted(e.name for e in root.glob(".*.part") if e.is_dir())
+        for name in gone:
+            say(f"{'would remove' if dry_run else 'removing'} {root / name}: no graph uses it")
+            if not dry_run:
+                shutil.rmtree(root / name)
     return gone
 
 
@@ -396,21 +423,27 @@ def pack(tiles: Path, build: str, keep_free: int, mapping_cost: int = MAPPING_CO
             f"too little room: {total / 2e9:.0f} GB for the store (at most, we expect) and "
             f"{keep_free / 1e9:.0f} GB to spare"
         )
-    final.parent.mkdir(mode=0o755, exist_ok=True)
-    part = final.with_name(f".{build}.part")
-    shutil.rmtree(part, ignore_errors=True)
-    part.mkdir(mode=0o755)
-    began = time.monotonic()
-    try:
-        write_store({name: Graph(paths[name]) for name in names}, part, keep_free, mapping_cost)
-        say(f"packed in {time.monotonic() - began:.0f} s; checking it")
-        verify_folder(part, tiles, build)
-        for path in part.iterdir():
-            path.chmod(0o644)
-        os.rename(part, final)
-    except BaseException:
+    if not final.parent.is_dir():
+        final.parent.mkdir(exist_ok=True)
+        final.parent.chmod(0o755)  # whatever the umask: a router's reader may be another user
+    with only_one(final.parent):
+        if final.exists():  # another pack finished since the look above
+            raise Failed(f"{final} is there already; `verify` checks it")
+        part = final.with_name(f".{build}.part")
         shutil.rmtree(part, ignore_errors=True)
-        raise
+        part.mkdir(mode=0o755)
+        began = time.monotonic()
+        try:
+            write_store({name: Graph(paths[name]) for name in names}, part, keep_free, mapping_cost)
+            say(f"packed in {time.monotonic() - began:.0f} s; checking it")
+            verify_folder(part, tiles, build)
+            for path in part.iterdir():
+                path.chmod(0o644)
+            part.chmod(0o755)
+            os.rename(part, final)
+        except BaseException:
+            shutil.rmtree(part, ignore_errors=True)
+            raise
     size = sum(path.stat().st_size for path in final.iterdir())
     say(
         f"{final}: {len(names)} graphs, {total / 1e9:.1f} GB in {size / 1e9:.1f} GB, "
