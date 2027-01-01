@@ -75,7 +75,7 @@ function hills(preset: PresetId, at: number, stress: number): Factor {
   if (seeksClimbs(preset) && at >= 0) {
     // In words, no number (Stephen, 2026-12-28: "take the number off and put that description on the card"): core/presets.py
     // seek_distance_ratio, but at the top of the traffic slider the calm search decides (lib/dialsPanel.ts SEEK_CALM_NOTE).
-    const line = stress === 100 ? t("Climbs only choose between equally calm routes.") : at === 0 ? t("Adds no distance to find climbs.") : t("Will add up to {n}% more distance to find the most climbing.", { n: Math.round(at / SEEK_PER_PCT) });
+    const line = at === 0 ? t("Adds no distance to find climbs.") : stress === 100 ? t("Climbs only choose between equally calm routes.") : t("Will add up to {n}% more distance to find the most climbing.", { n: Math.round(at / SEEK_PER_PCT) });
     return { id: "hills", name: t("Seeking climbs"), share: stress === 100 ? 0 : at / 100, line, climbs: true };
   }
   const grade = hillsGradePosition(at);

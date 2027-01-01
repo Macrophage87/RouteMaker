@@ -161,9 +161,9 @@ const started = (own: string, now: string) => (own === now ? t("Starts at {own}.
 export function seekSources(dials: Dials): Source[] {
   const at = (hills: number) => `${Math.round(hills / SEEK_PER_PCT)}%`;
   return [
-    from("default", t("Worth the detour"), t("Each extra mile must add {climb} of climbing.", { climb: feet(QUOTED.climbFtPerMile) })),
+    from("default", t("Worth the detour"), t("{climb} of climbing per extra mile.", { climb: feet(QUOTED.climbFtPerMile) })),
     from("choice", t("Busy climbs"), t("Skipped if a calmer climb is nearly as good.")),
-    from("default", t("Long rides"), t("No climb search between points over {span} apart.", { span: formatRoughDistance(SEEK_MAX_SPAN_M) })),
+    from("default", t("Long rides"), t("No search between points over {span} apart.", { span: formatRoughDistance(SEEK_MAX_SPAN_M) })),
     from("default", t("This ride type"), started(at(rideStart("mountain-goat").hills), at(dials.hills))),
   ];
 }

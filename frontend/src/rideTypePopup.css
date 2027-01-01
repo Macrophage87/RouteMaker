@@ -482,7 +482,8 @@ dialog#sheet-ride:modal > .sheet-header,
 }
 
 @media (forced-colors: active) {
-  .ride-factor-bar i {
+  .ride-factor-bar i,
+  .ride-seek-bars i {
     forced-color-adjust: none;
     background: Highlight;
   }

@@ -266,9 +266,9 @@ test("Seeking climbs has an (i) that moves how much distance it may add, with no
   await click(screen.button("About Seeking climbs"));
   assert.ok(screen.dialog("Seeking climbs"));
   assert.equal(range(screen).getAttribute("aria-valuetext"), "Up to 50%");
-  assert.match(screen.text(), /A trip of 10 miles can grow to 15 miles\./);
+  assert.match(screen.text(), /20 mi \(32 km\) can become 30 mi \(48 km\)\./);
   await type(range(screen), "20");
-  assert.match(screen.text(), /can grow to 12 miles\..*Starts at 50%\. Yours is 20%\./s);
+  assert.match(screen.text(), /can become 24 mi \(39 km\)\..*Starts at 50%\. Yours is 20%\./s);
   assert.equal(asked.length, 0);
   await type(range(screen), "0");
   assert.match(screen.text(), /Adds no distance to find climbs\./);
@@ -284,7 +284,8 @@ test("at the top of the traffic setting, Seeking climbs says climbs only break t
   const { screen } = await card("Mountain Goat", "mountain-goat", { ...startDials("mountain-goat"), stress: 100 });
   await click(screen.button("About Seeking climbs"));
   assert.match(screen.text(), /Climbs only choose between equally calm routes\./);
-  assert.doesNotMatch(screen.text(), /can grow to/);
+  assert.doesNotMatch(screen.text(), /can become/);
+  assert.equal(range(screen), null);
 });
 
 test("with a route planned, Use this plans it again once, and only for a change; moving a slider does not", async () => {

@@ -35,7 +35,7 @@ interface Props {
   dials: Dials;
   onChoose: (preset: PresetId, dials: Dials) => void;
   /** With a route planned, after Use this changed the ride: plans it again (Stephen, 2027-01-01: "It should just reroute after choosing a different setting, after you save"). */
-  onReroute?: (() => void) | null;
+  onReroute?: ((preset: PresetId, dials: Dials) => void) | null;
   /** What Go starts on, one "Go starts on" select under More rides (lib/rideTypeCards.ts GoStartsOn). */
   go?: GoDefault;
   /** On Plan's ride card (app/RideCard.tsx): the button is the ride type's name alone. */
@@ -158,7 +158,7 @@ export const RideTypePicker = planScoped(function RideTypePicker({ preset, dials
     close();
     if (changed && onReroute) {
       openerRef.current?.focus();
-      onReroute();
+      onReroute(setup.preset, setup.dials);
     }
   };
   const adjust = (choice: Choice) => {

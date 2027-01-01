@@ -591,7 +591,7 @@ export interface RideSectionProps {
   /** Plan on a phone, a setting changed since the route was drawn: Done reads Update route (lib/sidebarParts.ts RideSettings). */
   onUpdate?: (() => void) | null;
   /** Plans the route shown again, after Use this in the ride types (RideTypePicker.tsx); null with none planned. */
-  onReroute?: (() => void) | null;
+  onReroute?: ((id: PresetId, dials: Dials) => void) | null;
   /** On Plan's ride card (RideCard.tsx): the two buttons are its parts, in a few words. */
   card?: boolean;
 }

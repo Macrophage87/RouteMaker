@@ -211,3 +211,25 @@ for (const width of [390, 1280]) {
     await page.unmount();
   });
 }
+
+test("Use this plans nothing where the points are too few, and keeps what the ride type said about the points", async () => {
+  const page = await openApp({ hash: TWO, mode: "plan", answer: site() });
+  await drawn(page);
+  const plans = () => page.asked.filter(({ path }) => path === "/api/route").length;
+  const live = () => [...page.container.querySelectorAll('[aria-live], [role="status"]')].map((el) => el.textContent).join(" ");
+  const useIt = async (tile: string) => {
+    await click(page.container.querySelector<HTMLElement>(".ride-type-current button")!);
+    if (!page.all("button", `About ${tile}`)[0]) await press(page, "More rides");
+    await press(page, `About ${tile}`);
+    await press(page, "Use this");
+  };
+  const before = plans();
+  await useIt("Rebalance Ride");
+  assert.match(live(), /no destination.*Planning route/s);
+  await page.until(() => plans() > before);
+  await page.wait(600);
+  const from = plans();
+  await useIt("Gravel");
+  await page.wait(800);
+  assert.equal(plans(), from, "one point: nothing to plan");
+});

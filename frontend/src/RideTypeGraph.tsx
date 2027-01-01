@@ -7,11 +7,11 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode 
 import { Slider, withFewerTurns, withSharpTurnWeight, withWaitWeight } from "./DialsPanel.tsx";
 import { hillsGradePosition, seeksClimbs, sharpTurnWeightOf, waitWeightOf, type Dials } from "./lib/dials.ts";
 import { panelView, SHARP_TURNS_LABEL, type SliderView } from "./lib/dialsPanel.ts";
+import { formatRoughDistance, METRES_PER_MILE } from "./lib/format.ts";
 import { t } from "./lib/i18n.ts";
 import { planScoped } from "./lib/planScope.ts";
 import type { PresetId } from "./lib/presets.ts";
 import { calmUnit, entryOf, FIRST_PICK, graphNames, inUnits, lead, LEVELS, loadFigures, short, seekSources, sources, tagName, type Source, type GraphId, type RideFigures } from "./lib/rideFigures.ts";
-import { metricFirst } from "./lib/units.ts";
 import { rideFactors, SEEK_PER_PCT } from "./lib/ridePriorities.ts";
 import { ROUTE_AVOID_MAGENTA } from "./lib/avoidColour.ts";
 import { ACCESSIBILITY_PALETTE, currentPalette, currentTiers, halfStep } from "./stressStyle.js";
@@ -306,15 +306,14 @@ const REST_MS = 120;
 
 /** The most extra distance climb seeking may add, percent (core/presets.py seek_distance_ratio). */
 const SEEK_MOST_PCT = 50;
-/** The trip its bars are drawn for, miles or km. */
-const TRIP = 10;
+/** The trip its sentence and bars are for, miles: each step of the slider adds a whole one. */
+const TRIP = 20;
 
 /** The (i) on Mountain Goat's Seeking climbs: how much farther it may go (Stephen, 2027-01-01: "yes, add it"). */
 export const SeekClimbs = planScoped(function SeekClimbs({ dials, onDials }: { dials: Dials; onDials: (dials: Dials) => void }) {
   const pct = Math.round(dials.hills / SEEK_PER_PCT);
-  const calmFirst = dials.stress === 100;
   const most = TRIP * (1 + pct / 100);
-  const far = (n: number) => (metricFirst() ? t("{n} km", { n: short(n) }) : t("{n} miles", { n: short(n) }));
+  const far = (miles: number) => formatRoughDistance(miles * METRES_PER_MILE);
   const view: SliderView = {
     min: 0,
     max: SEEK_MOST_PCT,
@@ -331,14 +330,14 @@ export const SeekClimbs = planScoped(function SeekClimbs({ dials, onDials }: { d
   );
   return (
     <div className="ride-setting">
-      <div className="dials ride-setting-dials">
-        <Slider label={t("Extra distance")} about={t("Extra distance")} view={view} value={dials.hills} onDraft={(hills) => onDials({ ...dials, hills })} onRelease={() => {}} />
-      </div>
-      {calmFirst ? (
-        <p className="notice" role="note">{t("Climbs only choose between equally calm routes.")}</p>
+      {dials.stress === 100 ? (
+        <p className="notice" role="note">{`${t("Climbs only choose between equally calm routes.")} ${t("Lower Avoiding traffic to go farther for climbs.")}`}</p>
       ) : (
         <>
-          <p className="ride-seek-said">{bold(pct === 0 ? t("Adds no distance to find climbs.") : t("A trip of {n} can grow to **{most}**.", { n: far(TRIP), most: far(most) }))}</p>
+          <div className="dials ride-setting-dials">
+            <Slider label={t("Extra distance")} about={t("Extra distance")} view={view} value={dials.hills} onDraft={(hills) => onDials({ ...dials, hills })} onRelease={() => {}} />
+          </div>
+          <p className="ride-seek-said">{bold(pct === 0 ? t("Adds no distance to find climbs.") : t("{n} can become **{most}**.", { n: far(TRIP), most: far(most) }))}</p>
           <div className="ride-seek-bars" aria-hidden="true">
             {bar(t("Direct"), TRIP)}
             {bar(t("With climbs"), most)}
