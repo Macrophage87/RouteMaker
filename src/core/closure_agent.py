@@ -911,6 +911,191 @@ SOURCES = (
             ),
         )
     ),
+    # Added 2027-01-01 for the next map (the owner, 2026-12-18, as above): northern Pennsylvania,
+    # New York City with Long Island and North Jersey, New England with the lower Hudson, and
+    # upstate New York, each opened that day with the agent's own request, its robots.txt allowing
+    # it. The Empire State Trail's page also lists its stretch through the city and the lower
+    # Hudson, so those wait for upstate. What was left out, and why, is in docs/SOURCES.md.
+    *(
+        Source(
+            code,
+            f"NPS, {name}",
+            f"https://www.nps.gov/{code}/planyourvisit/conditions.htm",
+            nps_units.BY_CODE[code].place,
+            map_area=nps_units.BY_CODE[code].area,
+        )
+        for code, name in (("dewa", "Delaware Water Gap"), ("caco", "Cape Cod"))
+    ),
+    *(
+        Source(key, name, page, place, map_area=map_area)
+        for map_area, pages in (
+            (
+                nps_units.NORTHERN_PENNSYLVANIA,
+                (
+                    (
+                        "lowermac",
+                        "Lower Macungie Township news",
+                        "https://www.lowermac.com/m/newsflash",
+                        "Lower Macungie Township, Pennsylvania",
+                    ),
+                    (
+                        "allentwn",
+                        "City of Allentown, Street Closures",
+                        "https://www.allentownpa.gov/en-us/Government/Departments/Public-Works/Street-Maintenance/Street-Closures",
+                        "Allentown, Pennsylvania",
+                    ),
+                    (
+                        "loyalsck",
+                        "Pennsylvania DCNR, Loyalsock State Forest advisories",
+                        "https://www.pa.gov/agencies/dcnr/recreation/where-to-go/state-forests/find-a-forest/loyalsock/advisories",
+                        "Pennsylvania",
+                    ),
+                    (
+                        "tiogasf",
+                        "Pennsylvania DCNR, Tioga State Forest advisories",
+                        "https://www.pa.gov/agencies/dcnr/recreation/where-to-go/state-forests/find-a-forest/tioga/advisories",
+                        "Pennsylvania",
+                    ),
+                    (
+                        "sproul",
+                        "Pennsylvania DCNR, Sproul State Forest advisories",
+                        "https://www.pa.gov/agencies/dcnr/recreation/where-to-go/state-forests/find-a-forest/sproul/advisories",
+                        "Pennsylvania",
+                    ),
+                ),
+            ),
+            (
+                nps_units.NEW_YORK_CITY,
+                (
+                    (
+                        "hudrivpk",
+                        "Hudson River Park, Advisories",
+                        "https://hudsonriverpark.org/advisories/",
+                        "Manhattan, New York",
+                    ),
+                    (
+                        "westchpk",
+                        "Westchester County Parks",
+                        "https://parks.westchestercountyny.gov/",
+                        "Westchester County, New York",
+                    ),
+                    (
+                        "njpalis",
+                        "Palisades Interstate Park in New Jersey, Advisories",
+                        "https://njpalisades.org/advisories/",
+                        "Bergen County, New Jersey",
+                    ),
+                    (
+                        "franktwp",
+                        "Franklin Township news",
+                        "https://www.franklintwpnj.org/m/newsflash",
+                        "Somerset County, New Jersey",
+                    ),
+                ),
+            ),
+            (
+                nps_units.NEW_ENGLAND,
+                (
+                    (
+                        "lexingtn",
+                        "Lexington news",
+                        "https://www.lexingtonma.gov/m/newsflash",
+                        "Lexington, Massachusetts",
+                    ),
+                    (
+                        "concord",
+                        "Concord news",
+                        "https://www.concordma.gov/m/newsflash",
+                        "Concord, Massachusetts",
+                    ),
+                    (
+                        "malden",
+                        "City of Malden, Alert Center",
+                        "https://www.cityofmalden.org/AlertCenter.aspx",
+                        "Malden, Massachusetts",
+                    ),
+                    (
+                        "northamp",
+                        "Northampton news",
+                        "https://northamptonma.gov/m/newsflash",
+                        "Northampton, Massachusetts",
+                    ),
+                    (
+                        "amherst",
+                        "Amherst, Alert Center",
+                        "https://www.amherstma.gov/AlertCenter.aspx",
+                        "Amherst, Massachusetts",
+                    ),
+                    (
+                        "pittsfld",
+                        "City of Pittsfield news",
+                        "https://www.pittsfieldma.gov/m/newsflash",
+                        "Pittsfield, Massachusetts",
+                    ),
+                    (
+                        "yarmouth",
+                        "Yarmouth news",
+                        "https://www.yarmouth.ma.us/m/newsflash",
+                        "Yarmouth, Massachusetts",
+                    ),
+                    (
+                        "barharbr",
+                        "Bar Harbor news",
+                        "https://www.barharbormaine.gov/m/newsflash",
+                        "Bar Harbor, Maine",
+                    ),
+                    (
+                        "simsbury",
+                        "Simsbury news",
+                        "https://www.simsbury-ct.gov/m/newsflash",
+                        "Simsbury, Connecticut",
+                    ),
+                    (
+                        "ridot",
+                        "Rhode Island DOT, Travel Advisories",
+                        "https://www.dot.ri.gov/travel/traveladvisories.php",
+                        "Rhode Island",
+                    ),
+                ),
+            ),
+            (
+                nps_units.UPSTATE_NEW_YORK,
+                (
+                    (
+                        "canals",
+                        "New York State Canals, Canalway Trail Alerts",
+                        "https://www.canals.ny.gov/Trails/Canalway-Trail-Alerts",
+                        "New York State",
+                    ),
+                    (
+                        "empiretr",
+                        "Empire State Trail, Trail Closures",
+                        "https://empiretrail.ny.gov/trail-closures",
+                        "New York State",
+                    ),
+                    (
+                        "essexny",
+                        "Essex County, Road Closure Advisories",
+                        "https://apps.essexcountyny.gov/ECRoadAdvisories.html",
+                        "Essex County, New York",
+                    ),
+                    (
+                        "cattco",
+                        "Cattaraugus County, Road Closures",
+                        "https://www.cattco.gov/road-closures",
+                        "Cattaraugus County, New York",
+                    ),
+                    (
+                        "chemung",
+                        "Chemung County news",
+                        "https://www.chemungcountyny.gov/m/newsflash",
+                        "Chemung County, New York",
+                    ),
+                ),
+            ),
+        )
+        for key, name, page, place in pages
+    ),
 )
 # Every other NPS unit in the areas we cover or are building (`routemaker.nps_units`, v0.44.0):
 # read by its alerts alone, all units' in one API call a run (`nps_alerts_all`); its home page

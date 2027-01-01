@@ -1896,6 +1896,57 @@ sample pages (`tests/data/closures`), and docs/OPERATIONS.md, "DC closures", has
       PennDOT District 6's bulletin (a sheet), Camden County's weekly road work (RSS), Philadelphia's
       street permits, SEPTA's bus detours, PennDOT's closed bridges layer, Montgomery County's road
       conditions, 511NJ's RSS and New Jersey's work zones (its `vehicle_impact` is not usable).
+  - Added 2027-01-01 for the next map (the owner, 2026-12-18, as above), each opened that day with
+    the agent's request, its robots.txt allowing it, each read only once its area is served:
+    - Northern Pennsylvania (`northern-pennsylvania`): Lower Macungie Township,
+      <https://www.lowermac.com/m/newsflash> (`lowermac`); Allentown, Street Closures,
+      <https://www.allentownpa.gov/en-us/Government/Departments/Public-Works/Street-Maintenance/Street-Closures>
+      (`allentwn`); DCNR's Loyalsock, Tioga and Sproul state forests, at the address above
+      (`loyalsck`, `tiogasf`, `sproul`)
+    - New York City, Long Island and North Jersey (`new-york-city`): Hudson River Park,
+      <https://hudsonriverpark.org/advisories/> (`hudrivpk`, the Greenway's agency from the Battery
+      to 59th Street); Westchester County Parks, <https://parks.westchestercountyny.gov/>
+      (`westchpk`); Palisades Interstate Park in New Jersey, <https://njpalisades.org/advisories/>
+      (`njpalis`); Franklin Township, Somerset County, <https://www.franklintwpnj.org/m/newsflash>
+      (`franktwp`, the D&R Canal's bridges)
+    - New England (`new-england`): news or alert pages of Lexington,
+      <https://www.lexingtonma.gov/m/newsflash> (`lexingtn`); Concord,
+      <https://www.concordma.gov/m/newsflash> (`concord`); Malden,
+      <https://www.cityofmalden.org/AlertCenter.aspx> (`malden`); Northampton,
+      <https://northamptonma.gov/m/newsflash> (`northamp`); Amherst,
+      <https://www.amherstma.gov/AlertCenter.aspx> (`amherst`, the Norwottuck Rail Trail's closure);
+      Pittsfield, <https://www.pittsfieldma.gov/m/newsflash> (`pittsfld`); Yarmouth,
+      <https://www.yarmouth.ma.us/m/newsflash> (`yarmouth`); Bar Harbor,
+      <https://www.barharbormaine.gov/m/newsflash> (`barharbr`); Simsbury,
+      <https://www.simsbury-ct.gov/m/newsflash> (`simsbury`); and Rhode Island DOT,
+      <https://www.dot.ri.gov/travel/traveladvisories.php> (`ridot`)
+    - Upstate New York (`upstate-new-york`): the Canal Corporation's Canalway Trail Alerts,
+      <https://www.canals.ny.gov/Trails/Canalway-Trail-Alerts> (`canals`); the Empire State Trail,
+      <https://empiretrail.ny.gov/trail-closures> (`empiretr`; its stretch through the city and the
+      lower Hudson too, so read only once upstate is on); Essex County,
+      <https://apps.essexcountyny.gov/ECRoadAdvisories.html> (`essexny`); Cattaraugus County,
+      <https://www.cattco.gov/road-closures> (`cattco`); Chemung County,
+      <https://www.chemungcountyny.gov/m/newsflash> (`chemung`)
+    - NPS: Delaware Water Gap's and Cape Cod's conditions pages, `https://www.nps.gov/<dewa |
+      caco>/planyourvisit/conditions.htm`, with their alerts; 28 more units by alerts alone
+      (`routemaker.nps_units`)
+    - Left out: closures mostly by night, which would be drawn all day, or of lanes (New York City
+      DOT's weekly advisory, Connecticut DOT, VTrans, Ithaca, South Burlington); news pages over the
+      agent's 60,000 characters (Sussex County NJ, Burlington VT, Wellfleet); pages that name no
+      ends or no days, or only parts of a park (PennDOT District 2's detours, Bergen and Union
+      counties, Weiser and Pinchot state forests, Dennis, Orleans, Central Park, Brooklyn Bridge
+      Park); pages with no closure that day (the Wallkill Valley Rail Trail, the Eastern Trail,
+      Gateway's conditions, Moshannon and Delaware state forests). No closure page was found, or
+      none could be reached, for the D&L, Minuteman, Harlem Valley, Farmington Canal and Airline
+      trails, the East Coast Greenway and New York's state parks
+    - Refused the agent (403, or robots.txt bars it), so a person would have to watch them: New York
+      City Parks, Massachusetts DCR and MassDOT, Maine's state agencies, the White and Green
+      Mountain and Allegheny national forests, Nassau, Suffolk, Rockland, Orange, Ulster, Columbia,
+      Broome and Tompkins counties NY, Morris, Somerset, Middlesex, Passaic, Essex, Hudson and
+      Warren counties NJ, and Buffalo, Rochester, Syracuse, Yonkers, Jersey City, Scranton,
+      Providence, New Haven and Stamford
+    - Feeds found but not read, each needing a reader: 511NY, New York City's street closures map,
+      Sussex County NJ's road closures map.
 - Left out (bot screens refuse the worker): Sarasota County, the City of
   Sarasota, Lee and Collier counties, Naples, Venice, North Port, Florida State Parks, SWFWMD,
   the City of Pittsburgh, Allegheny and Westmoreland counties, Prince George's DPW&T, the City of
