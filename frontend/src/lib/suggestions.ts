@@ -8,22 +8,24 @@
  * is always there; "I like the fallback because I can also poll one of several bike groups I'm a part
  * of"), and the suggestion is marked as sent so it can be approved or deleted later.
  */
+import { serverSaid } from "./serverSaid.ts";
 import { stepLabel } from "./stressEditor.ts";
 
 export { STEP_WORDS } from "./stepWords.ts";
-import { STEP_WORDS } from "./stepWords.ts";
+import { STEP_WORDS, ratingWords } from "./stepWords.ts";
+import { tEs } from "./i18n.ts";
 
-export const SUGGEST_TEXT = "Suggest a change";
-export const SUGGEST_HEADING = "Suggest a traffic stress level";
-export const SUGGEST_LEVEL_LABEL = "The level you suggest";
-export const SUGGEST_REASON_LABEL = "Why (required)";
+export const SUGGEST_TEXT = tEs("Suggest a change");
+export const SUGGEST_HEADING = tEs("Suggest a traffic stress level");
+export const SUGGEST_LEVEL_LABEL = tEs("The level you suggest");
+export const SUGGEST_REASON_LABEL = tEs("Why (required)");
 export const SUGGEST_REASON_MAX = 500;
 export const SUGGEST_PRIVACY: readonly string[] = [
-  "An admin reviews it before anything changes.",
-  "A public poll may show the road's location and your reason.",
-  "Never shared: your name or the spot you clicked.",
+  tEs("An admin reviews it before anything changes."),
+  tEs("A public poll may show the road's location and your reason."),
+  tEs("Never shared: your name or the spot you clicked."),
 ];
-export const SUGGEST_SEND = "Send suggestion";
+export const SUGGEST_SEND = tEs("Send suggestion");
 export const REVIEW_HEADING = "Rider suggestions";
 export const COPY_POST = "Copy post";
 export const COPIED = "Copied";
@@ -32,7 +34,7 @@ export const COPY_FAILED = "Could not copy. Select the post and copy it.";
 /** A step and its words, as the slider reads it: "2.5, Fine for most confident adults". */
 export function suggestValueText(step: number): string {
   const words = STEP_WORDS[stepLabel(step)];
-  return words ? `${stepLabel(step)}, ${words}` : stepLabel(step);
+  return words ? `${stepLabel(step)}, ${ratingWords(words)}` : stepLabel(step);
 }
 
 export interface SuggestRequest {
@@ -133,8 +135,8 @@ export async function fetchMySuggestion(origin: string, wayId: number, signal?: 
 
 /** The road panel's line after "Your suggestion:": "LTS 2 (Fine for adults). Waiting for review." */
 export function mySuggestionText(mine: MySuggestion): string {
-  const level = mine.step >= 5 ? "Avoid" : `LTS ${stepLabel(mine.step)} (${mine.words})`;
-  return `${level}. ${mine.status_words}`;
+  const level = mine.step >= 5 ? "Avoid" : `LTS ${stepLabel(mine.step)} (${ratingWords(mine.words)})`;
+  return `${level}. ${tEs(mine.status_words)}`;
 }
 
 export interface DiscordPost {
@@ -150,18 +152,18 @@ type Fetch = typeof fetch;
 /** The form's own check before sending: the field and its sentence, or null. */
 export function suggestProblem(reason: string): { field: "reason"; message: string } | null {
   const text = reason.trim();
-  if (!text) return { field: "reason", message: "Say why, in a sentence or two." };
+  if (!text) return { field: "reason", message: tEs("Say why, in a sentence or two.") };
   if (text.length > SUGGEST_REASON_MAX) {
-    return { field: "reason", message: `The reason is at most ${SUGGEST_REASON_MAX} characters.` };
+    return { field: "reason", message: tEs("The reason is at most {max} characters.", { max: SUGGEST_REASON_MAX }) };
   }
   return null;
 }
 
 function refused(status: number, message: string | null): string {
-  if (message && [400, 403, 404, 409].includes(status)) return message;
-  if (status === 401) return "You are signed out. Sign in again.";
-  if (status === 429) return "Too many in the last hour. Wait a while and try again.";
-  return "Nothing was sent. Try again shortly.";
+  if (message && [400, 403, 404, 409].includes(status)) return serverSaid(message);
+  if (status === 401) return tEs("You are signed out. Sign in again.");
+  if (status === 429) return tEs("Too many in the last hour. Wait a while and try again.");
+  return tEs("Nothing was sent. Try again shortly.");
 }
 
 export async function call<T>(
@@ -199,7 +201,7 @@ export async function call<T>(
 /** POST /api/stress-suggestions. */
 export async function sendSuggestion(origin: string, request: SuggestRequest, csrf: string | null, run: Fetch = fetch): Promise<SuggestOutcome> {
   const r = await call<{ message: string }>(`${origin}/api/stress-suggestions`, { method: "POST", body: JSON.stringify(request) }, csrf, run);
-  return r.ok ? { kind: "sent", message: r.body.message } : { kind: "refused", status: r.status, message: r.message, field: r.field };
+  return r.ok ? { kind: "sent", message: serverSaid(r.body.message) } : { kind: "refused", status: r.status, message: r.message, field: r.field };
 }
 
 /** GET /api/stress-suggestions/open (instance admin). */
@@ -236,12 +238,12 @@ function levelName(step: number, words: string): string {
 /** The short form's reason list, as the server gives it with the ticket: [key, words]. */
 export type QuickReason = [string, string];
 
-export const QUICK_REASONS_LABEL = "Why";
+export const QUICK_REASONS_LABEL = tEs("Why");
 /** The one-tap reason that reports the road closed (core/signed_out_suggestions.py, CLOSED). */
 export const QUICK_CLOSED = "closed";
-export const QUICK_OTHER_LABEL = "What else (up to 200 characters)";
+export const QUICK_OTHER_LABEL = tEs("What else (up to 200 characters)");
 export const QUICK_OTHER_MAX = 200;
-export const QUICK_NOTE = "Reviewed before anything changes. No account or address is kept.";
+export const QUICK_NOTE = tEs("Reviewed before anything changes. No account or address is kept.");
 
 /**
  * A step as the short form's slider says it (the owner, 2026-10-13: a half step reads "Between 2 and 3:
@@ -249,10 +251,10 @@ export const QUICK_NOTE = "Reviewed before anything changes. No account or addre
  */
 export function quickValueText(step: number): string {
   if (step >= 5) return "Avoid";
-  const words = STEP_WORDS[stepLabel(step)] ?? "";
+  const words = ratingWords(STEP_WORDS[stepLabel(step)] ?? "");
   if (Number.isInteger(step)) return `${step}: ${words}`;
   const low = Math.floor(step);
-  return `Between ${low} and ${step >= 4.5 ? "Avoid" : low + 1}: ${words}`;
+  return tEs("Between {low} and {high}: {words}", { low, high: step >= 4.5 ? "Avoid" : low + 1, words });
 }
 
 /** The short form's own check before sending: the field and its sentence, or null. */
@@ -263,10 +265,10 @@ export function quickProblem(
   other: string,
 ): { field: "step" | "reasons" | "other"; message: string } | null {
   // "Closed" (v0.7.0 closures) is a closure report: the level may stay as it is.
-  if (step === current && !reasons.includes(QUICK_CLOSED)) return { field: "step", message: "Move the slider to your level." };
-  if (reasons.length === 0) return { field: "reasons", message: "Pick at least one reason." };
-  if (reasons.includes("other") && !other.trim()) return { field: "other", message: "Say what else, in a few words." };
-  if (other.trim().length > QUICK_OTHER_MAX) return { field: "other", message: `Other is at most ${QUICK_OTHER_MAX} characters.` };
+  if (step === current && !reasons.includes(QUICK_CLOSED)) return { field: "step", message: tEs("Move the slider to your level.") };
+  if (reasons.length === 0) return { field: "reasons", message: tEs("Pick at least one reason.") };
+  if (reasons.includes("other") && !other.trim()) return { field: "other", message: tEs("Say what else, in a few words.") };
+  if (other.trim().length > QUICK_OTHER_MAX) return { field: "other", message: tEs("Other is at most {n} characters.", { n: QUICK_OTHER_MAX }) };
   return null;
 }
 
@@ -302,8 +304,8 @@ export interface QuickRequest {
 /** POST /api/stress-suggestions/signed-out. */
 export async function sendQuick(origin: string, request: QuickRequest, csrf: string | null, run: Fetch = fetch): Promise<SuggestOutcome> {
   const r = await call<{ message: string }>(`${origin}/api/stress-suggestions/signed-out`, { method: "POST", body: JSON.stringify(request) }, csrf, run);
-  if (r.ok) return { kind: "sent", message: r.body.message };
-  const message = r.status === 429 ? "That's 10 suggestions today. Thank you; try again tomorrow." : r.message;
+  if (r.ok) return { kind: "sent", message: serverSaid(r.body.message) };
+  const message = r.status === 429 ? tEs("That's 10 suggestions today. Thank you; try again tomorrow.") : r.message;
   return { kind: "refused", status: r.status, message, field: r.field };
 }
 

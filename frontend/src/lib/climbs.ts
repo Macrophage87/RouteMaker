@@ -20,6 +20,7 @@
 import { EXCLUDED_CLIMB_IDS } from "./climbExclusions.ts";
 import { formatClimb, formatDistance, formatFeet, formatMilesSpelled, unitsFirstDeep } from "./format.ts";
 import type { LonLat } from "./geo.ts";
+import { tEs } from "./i18n.ts";
 import { hexToRgb, rasterise, type Raster, type Rgb } from "./stationIcons.ts";
 
 export type ClimbCategory = "5" | "4" | "3" | "2" | "1" | "HC";
@@ -57,10 +58,10 @@ export interface Climb {
  */
 export type ClimbSurface = "road" | "path" | "gravel" | "mtb";
 export const CLIMB_SURFACES: ReadonlyArray<{ surface: ClimbSurface; code: string | null; colour: string; label: string; words: string }> = [
-  { surface: "road", code: null, colour: "#9d174d", label: "Road", words: "On roads." },
-  { surface: "path", code: "p", colour: "#0f766e", label: "Paved path, no traffic", words: "On a paved traffic-free path." },
-  { surface: "gravel", code: "g", colour: "#8a4b08", label: "Gravel or dirt", words: "Mostly gravel or dirt." },
-  { surface: "mtb", code: "m", colour: "#5b21b6", label: "Mountain-bike trail", words: "On a mountain-bike trail." },
+  { surface: "road", code: null, colour: "#9d174d", label: tEs("Road"), words: tEs("On roads.") },
+  { surface: "path", code: "p", colour: "#0f766e", label: tEs("Paved path, no traffic"), words: tEs("On a paved traffic-free path.") },
+  { surface: "gravel", code: "g", colour: "#8a4b08", label: tEs("Gravel or dirt"), words: tEs("Mostly gravel or dirt.") },
+  { surface: "mtb", code: "m", colour: "#5b21b6", label: tEs("Mountain-bike trail"), words: tEs("On a mountain-bike trail.") },
 ];
 const SURFACE_BY_CODE = new Map(CLIMB_SURFACES.filter((s) => s.code).map((s) => [s.code as string, s.surface]));
 export const climbSurfaceOf = (c: Pick<Climb, "surface">): ClimbSurface => c.surface ?? "road";
@@ -283,7 +284,25 @@ export function parseClimbs(rows: readonly unknown[]): Climb[] {
 
 /** "Category 3", or "Hors catégorie (HC)" spelled out, as a screen reader would otherwise read "H C". */
 export function categoryName(category: ClimbCategory): string {
-  return category === "HC" ? "Hors catégorie (HC)" : `Category ${category}`;
+  return category === "HC" ? tEs("Hors catégorie (HC)") : tEs("Category {category}", { category });
+}
+
+/** "Category 3 climb", or "Hors catégorie (HC) climb". */
+export function categoryClimb(category: ClimbCategory): string {
+  return category === "HC" ? tEs("Hors catégorie (HC) climb") : tEs("Category {category} climb", { category });
+}
+
+/**
+ * A climb's own name as shown (pipeline.climb_names: "Foxville Road up Catoctin Mountain", "Foxville Road to Braddock
+ * Gap", "Sugarloaf Mountain climb", "Climb near Thurmont"): its joining words in Spanish, the roads and hills as they are.
+ */
+export function climbNameSaid(name: string): string {
+  let m: RegExpExecArray | null;
+  if ((m = /^Climb near (.+)$/.exec(name))) return tEs("Climb near {place}", { place: m[1] });
+  if ((m = /^(.+) climb$/.exec(name))) return tEs("{hill} climb", { hill: m[1] });
+  if ((m = /^(.+?) up (.+)$/.exec(name))) return tEs("{road} up {hill}", { road: m[1], hill: m[2] });
+  if ((m = /^(.+) to (.+ (?:Gap|Pass|Notch|Saddle))$/.exec(name))) return tEs("{road} to {hill}", { road: m[1], hill: m[2] });
+  return name;
 }
 
 /** The climb's length in words, miles first: "2.1 miles (3.4 km)", "1.0 mile (1.6 km)" (format.ts). */
@@ -291,14 +310,14 @@ export const climbLength = formatMilesSpelled;
 
 /** The accessible name, as the owner's example: "Category 3 climb, 2.1 miles (3.4 km) at 4.6%". */
 export function climbLabel(c: Pick<Climb, "category" | "lengthM" | "gradePct">): string {
-  return `${categoryName(c.category)} climb, ${climbLength(c.lengthM)} at ${c.gradePct.toFixed(1)}%`;
+  return tEs("{climb}, {length} at {grade}%", { climb: categoryClimb(c.category), length: climbLength(c.lengthM), grade: c.gradePct.toFixed(1) });
 }
 
 /** The shape in words, so the cue is never the picture alone. */
 export const SHAPE_WORDS: Record<ClimbShape, string> = {
-  circle: "circle, under 4% average",
-  square: "square, 4% to 7.9% average",
-  diamond: "diamond, 8% or steeper average",
+  circle: tEs("circle, under 4% average"),
+  square: tEs("square, 4% to 7.9% average"),
+  diamond: tEs("diamond, 8% or steeper average"),
 };
 
 /**
@@ -306,9 +325,9 @@ export const SHAPE_WORDS: Record<ClimbShape, string> = {
  * note that the icon means steepness on the map"): the same three bands as the legend.
  */
 export const SHAPE_STEEPNESS: Record<ClimbShape, string> = {
-  circle: "Gentle: under 4%",
-  square: "Moderate: 4 to 7.9%",
-  diamond: "Steep: 8% or more",
+  circle: tEs("Gentle: under 4%"),
+  square: tEs("Moderate: 4 to 7.9%"),
+  diamond: tEs("Steep: 8% or more"),
 };
 
 /**
@@ -317,16 +336,16 @@ export const SHAPE_STEEPNESS: Record<ClimbShape, string> = {
  * Catoctin Mountain, Category 2 climb, 7.5 miles (12.1 km) at 3.0%".
  */
 export function climbNamedLabel(c: Pick<Climb, "name" | "category" | "lengthM" | "gradePct">): string {
-  return c.name ? `${c.name}, ${climbLabel(c)}` : climbLabel(c);
+  return c.name ? `${climbNameSaid(c.name)}, ${climbLabel(c)}` : climbLabel(c);
 }
 
 /** The details after the name: the gain, the surface, the roads' stress. */
 export function climbDetails(c: Climb): string[] {
-  const out = [`${formatClimb(c.gainM)} gained.`];
+  const out = [tEs("{climb} gained.", { climb: formatClimb(c.gainM) })];
   // Its surface in words, so the colour is never the only cue; a file before `s` has only `u`.
   if (c.surface) out.push(CLIMB_SURFACES.find((s) => s.surface === c.surface)!.words);
-  else if (c.unpaved) out.push("Mostly unpaved.");
-  if (c.busy) out.push("Mostly on busy roads (LTS 3 or higher).");
+  else if (c.unpaved) out.push(tEs("Mostly unpaved."));
+  if (c.busy) out.push(tEs("Mostly on busy roads (LTS 3 or higher)."));
   return out;
 }
 
@@ -335,7 +354,7 @@ export function climbCard(c: Climb): { title: string; details: string[]; caution
   return { title: climbNamedLabel(c), details: climbDetails(c), caution: CLIMB_CAUTION };
 }
 
-export const CLIMB_CAUTION = `Heights sampled about every ${formatFeet(30.48)}: short pitches may be steeper.`;
+export const CLIMB_CAUTION = tEs("Heights sampled about every {distance}: short pitches may be steeper.", { distance: formatFeet(30.48) });
 
 // --- Along the route -------------------------------------------------------------
 
@@ -459,15 +478,16 @@ export function climbsAlongRoute(line: readonly LonLat[], climbs: readonly Climb
 
 /** One line of the list: "At 4.2 mi (6.8 km): Snider Lane, Category 4 climb, 1.3 miles (2.1 km) at 4.6%. 318 ft (97 m) gained." */
 export function climbAlongText(item: ClimbAlong): string {
-  return [`At ${formatDistance(item.startM)}: ${climbNamedLabel(item.climb)}.`, ...climbDetails(item.climb)].join(" ");
+  return [tEs("At {distance}: {climb}.", { distance: formatDistance(item.startM), climb: climbNamedLabel(item.climb) }), ...climbDetails(item.climb)].join(" ");
 }
 
 /** The list's count line: "2 climbs on your route: 1 Category 4, 1 Category 5." */
 export function climbAlongCount(items: readonly ClimbAlong[]): string {
   const parts = CLIMB_CATEGORIES.map((category) => [category, items.filter((i) => i.climb.category === category).length] as const)
     .filter(([, n]) => n > 0)
-    .map(([category, n]) => `${n} ${categoryName(category)}`);
-  return `${items.length} ${items.length === 1 ? "climb" : "climbs"} on your route: ${parts.join(", ")}.`;
+    .map(([category, n]) => (category === "HC" ? tEs("{count} Hors catégorie (HC)", { count: n }) : tEs("{count} Category {category}", { count: n, category })));
+  const list = parts.join(", ");
+  return items.length === 1 ? tEs("1 climb on your route: {list}.", { list }) : tEs("{count} climbs on your route: {list}.", { count: items.length, list });
 }
 
 // --- The map's layers ------------------------------------------------------------

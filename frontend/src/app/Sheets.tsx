@@ -16,7 +16,7 @@ import { rideTypeSections } from "../lib/rideTypeGroups.ts";
 import { goRide, setGoRide, useOwnRideTypes } from "../lib/ownRideTypes.ts";
 import { makesSense, useRidePlaces } from "../lib/ridePlaces.ts";
 import type { RideTypePopupProps } from "../RideTypePopup.tsx";
-import { DELETE_ACCOUNT_PAGE, PRIVACY_PAGE, isPlainClick, rememberPlanForPage, rememberPlanForSignIn, signInLabel, tabSession } from "../lib/signIn.ts";
+import { DELETE_ACCOUNT_PAGE, PRIVACY_PAGE, isPlainClick, rememberPlanForPage, rememberPlanForSignIn, signInHref, signInLabel, tabSession } from "../lib/signIn.ts";
 import { signInHasChoice } from "../lib/stressEditor.ts";
 import { DiscordLogo } from "../DiscordLogo.tsx";
 import { SignOutEverywhereForm, SignOutForm } from "../SignOut.tsx";
@@ -825,7 +825,7 @@ export function SettingsSheet(props: SettingsSheetProps) {
                 <Icon name="user" size={16} /> {signInHasChoice() ? t("Signed in.") : t("Signed in with Discord.")}
               </p>
               {/* Discord, Google and Apple linked to one account (Stephen 2026-11-13): their page on the server. */}
-              {signInHasChoice() && <a href="/auth/sign-ins">{t("Sign-in methods")}</a>}
+              {signInHasChoice() && <a href={signInHref("/auth/sign-ins")}>{t("Sign-in methods")}</a>}
               <SignOutForm />
               {/* Beside Sign out, the one control that ends every sign-in, apps' too (core.auth_views). */}
               <SignOutEverywhereForm />
@@ -837,7 +837,7 @@ export function SettingsSheet(props: SettingsSheetProps) {
             <>
               <a
                 className="button save-route-sign-in"
-                href="/auth/login"
+                href={signInHref("/auth/login")}
                 onClick={(e) => isPlainClick(e) && rememberPlanForSignIn(tabSession(), window.location.hash, linkNote !== "")}
               >
                 {!signInHasChoice() && <DiscordLogo />}

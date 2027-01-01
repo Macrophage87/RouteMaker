@@ -11020,6 +11020,13 @@ phrases in `frontend/src/i18n/checked/<code>.json` (the next export marks them) 
 `sync`. From Excel the sheet must be saved as "CSV UTF-8" (the import says so otherwise; a
 semicolon-separated save is read). Review the diff before committing; `tests/test_translation_sheet.py` covers the round trip.
 
+**Plan and the cards: English and Spanish only** (the owner, 2026-12-31, picked "Planner and road cards"). A phrase only
+Plan or a card shows goes through `tEs()` instead of `t()`, with its Spanish in `es.ts`; on the server through
+`lang.es()`, with its Spanish in `routemaker/lang_es_plan.py`. The other languages show the English and need no entry.
+The road and junction cards' answers are put in Spanish at the end (`core/cards_es.py`, asked for with `lang=es`), and
+the server's refusals where the app shows them (`lib/serverSaid.ts`), so what travels and is compared stays English.
+Raters' reasons for a level and agency notices stay as written.
+
 **Adding or changing a phrase.** Write the English through `t()`, add its Spanish to `es.ts`
 (and, for a server sentence, to `lang_es.py` and the other 25 `lang_<code>.py`, then run
 `scripts/translation_sheet.py sync`), then run the two front-end tests: for a Go or Ride

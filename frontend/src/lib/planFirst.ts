@@ -11,10 +11,10 @@
  * - whether the plan changed since the route was drawn (planChanged), and why Reset is unavailable.
  */
 import type { DescriptionEntry, RouteResponse } from "./api.ts";
-import { t } from "./i18n.ts";
+import { t, tEs } from "./i18n.ts";
 import { pathLengthM, type LonLat } from "./geo.ts";
 import { formatDistance, formatDistanceChange } from "./format.ts";
-import { namePoints } from "./pointKinds.ts";
+import { namePoints, namingSaid } from "./pointKinds.ts";
 import type { StressMetres } from "./stressBar.ts";
 
 /** Where a phrase of the plan takes the rider: a point's row, the ride type, or one of the two sliders. */
@@ -285,7 +285,7 @@ function legsOf(drawn: LeggedRoute, isVia: (p: LonLat) => boolean, nameOf: (p: L
   const say = (i: number) => {
     const index = i % points.length;
     const place = nameOf(points[index]);
-    const role = named[index]?.name ?? "Start";
+    const role = named[index] ? namingSaid(named[index]) : tEs("Start");
     return place ? `${role} (${place})` : role;
   };
   return ends.map((end, k) => ({

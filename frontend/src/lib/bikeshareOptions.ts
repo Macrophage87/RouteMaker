@@ -12,7 +12,7 @@ import type { BikeshareOption, BikesharePlan } from "./api.ts";
 import type { Ending } from "./dials.ts";
 import { formatDistance, formatDuration } from "./format.ts";
 import { haversineM, type LonLat } from "./geo.ts";
-import { t } from "./i18n.ts";
+import { t, tEs } from "./i18n.ts";
 import type { Pins } from "./stations.ts";
 
 /** The options kept for one trip: its start, end and ride type (`key`). */
@@ -146,7 +146,7 @@ export function optionName(letter: string, option: BikeshareOption): string {
 
 /** What is said when an option is picked (always: it re-plans). */
 export function optionSaid(letter: string, option: BikeshareOption): string {
-  return `Option ${letter}: picking up at ${option.pickup.name}. Planning it.`;
+  return tEs("Option {letter}: picking up at {place}. Planning it.", { letter, place: option.pickup.name });
 }
 
 // ---- A free-floating e-bike (follow-up review of PR #95) ----
@@ -215,7 +215,7 @@ export function replayFor<R>(first: FirstAnswer<R> | null, asked: string | null,
 
 /** What is said when a free e-bike's option is shown again from the first answer (nothing is re-planned). */
 export function optionReplaySaid(letter: string, option: BikeshareOption): string {
-  return `Option ${letter}: picking up at ${option.pickup.name}, as first planned.`;
+  return tEs("Option {letter}: picking up at {place}, as first planned.", { letter, place: option.pickup.name });
 }
 
 /**
@@ -223,5 +223,5 @@ export function optionReplaySaid(letter: string, option: BikeshareOption): strin
  * it is not re-planned, since asking again could plan another bike or a dock.
  */
 export function stationlessUnavailable(letter: string): string {
-  return `Option ${letter}, an e-bike outside a dock, came from the first plan, and the ride's settings have changed since, so it cannot be planned again.`;
+  return tEs("Option {letter}, an e-bike outside a dock, came from the first plan, and the ride's settings have changed since, so it cannot be planned again.", { letter });
 }
