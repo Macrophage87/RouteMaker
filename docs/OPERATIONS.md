@@ -11448,8 +11448,9 @@ a space between, the whole in double quotes):
     BIKESHARE_FEEDS="cdphp=https://..."
 
 then allows its host outbound and runs `docker compose up -d api`. Its docks, counts and routes are then
-the feed's, and the committed docks again whenever it does not answer. It must be https. A key in the
-address (`?key=...`) is sent with its other feeds too; one that must go in a header needs code. Check: a
+the feed's, and the committed docks again whenever it does not answer. It must be https, with
+no spaces in it. A key in the address (`?key=...`) is sent with its other feeds too. These need code: a key
+that goes in a header, feeds on another host than the one given, and GBFS 3. Check: a
 dock's card there shows bikes. The address is a secret: never in the repository, a log or a chat.
 
 `ithaca` and `valleybike` are in no public list: their places are from their own sites

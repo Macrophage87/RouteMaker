@@ -50,6 +50,8 @@ export interface DockInfo {
   classic: number | null;
   ebikes: number | null;
   docks: number | null;
+  /** Both kinds together, where a feed does not tell them apart (Reddy's). */
+  bikes?: number | null;
   closed: boolean;
 }
 
@@ -219,6 +221,7 @@ export function parseDocks(value: unknown): DocksAnswer | null {
       classic: count(d.classic),
       ebikes: count(d.ebikes),
       docks: count(d.docks),
+      bikes: count(d.bikes),
       closed: d.closed === true,
     });
   }
@@ -358,13 +361,15 @@ export function mergeOperators(known: readonly OperatorInfo[], told: readonly Op
 
 // --- Words ---------------------------------------------------------------------------------
 
-/** A line each: "5 classic", "2 e-bikes", "3 open docks"; or "Closed", or "Bike and dock counts unknown". */
-export function dockCounts(dock: Pick<DockInfo, "classic" | "ebikes" | "docks" | "closed">): string[] {
+/** A line each: "5 classic", "2 e-bikes", "3 open docks"; "7 bikes" where the kinds are not told apart; or "Closed", or "Bike and dock counts unknown". */
+export function dockCounts(dock: Pick<DockInfo, "classic" | "ebikes" | "docks" | "bikes" | "closed">): string[] {
   if (dock.closed) return [t("Closed")];
-  if (dock.classic === null || dock.ebikes === null || dock.docks === null) return [t("Bike and dock counts unknown")];
-  const classic = t("{n} classic", { n: dock.classic });
-  const ebikes = dock.ebikes === 1 ? t("{n} e-bike", { n: 1 }) : t("{n} e-bikes", { n: dock.ebikes });
+  const unsorted = dock.classic === null || dock.ebikes === null;
+  if (dock.docks === null || (unsorted && typeof dock.bikes !== "number")) return [t("Bike and dock counts unknown")];
   const docks = dock.docks === 1 ? t("{n} open dock", { n: 1 }) : t("{n} open docks", { n: dock.docks });
+  if (unsorted) return [dock.bikes === 1 ? t("{n} bike", { n: 1 }) : t("{n} bikes", { n: dock.bikes! }), docks];
+  const classic = t("{n} classic", { n: dock.classic! });
+  const ebikes = dock.ebikes === 1 ? t("{n} e-bike", { n: 1 }) : t("{n} e-bikes", { n: dock.ebikes! });
   return [classic, ebikes, docks];
 }
 

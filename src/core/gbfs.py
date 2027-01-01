@@ -171,8 +171,8 @@ def hosts_only(hosts: frozenset[str]) -> Callable[[str], bool]:
 
 
 def _no_key(url: str) -> str:
-    """The address as a log may have it: its query may hold an operator's key."""
-    return url.partition("?")[0]
+    """The address as a log may have it, its host alone: the rest may hold an operator's key."""
+    return urllib.parse.urlsplit(url).hostname or "?"
 
 
 class _SameHostsOnly(urllib.request.HTTPRedirectHandler):
@@ -252,7 +252,7 @@ class StationStatus:
     last_reported: int | None = None
     # False where the feed gives no `num_ebikes_available` and its vehicle types could not be
     # read either: `ebikes` (0) is then not a count, and the map says the e-bikes are unknown
-    # (core.micromobility.docks_in). Every system routing uses publishes the count or its types.
+    # (core.micromobility.docks_in). Reddy's has both kinds and counts only the two together.
     ebikes_known: bool = True
 
     @property
@@ -260,7 +260,14 @@ class StationStatus:
         return max(0, self.bikes - self.ebikes)
 
     def bikes_of(self, bike: str) -> int:
+        """Those of the kind; of either where the feed does not tell them apart."""
+        if not self.ebikes_known:
+            return self.bikes
         return min(self.ebikes, self.bikes) if bike == "ebike" else self.classic
+
+    def said_of(self, bike: str) -> int | None:
+        """`bikes_of` as a rider may be told it: None for e-bikes the feed does not count."""
+        return self.bikes_of(bike) if self.ebikes_known or bike != "ebike" else None
 
     @property
     def can_rent(self) -> bool:
@@ -384,6 +391,8 @@ def parse_discovery(
         url = re.sub(r"^http://", "https://", url)
         if allowed(url):
             found[name] = url
+        elif name == REQUIRED_FEED:
+            logger.warning("bikeshare feeds: %s is on %s, not allowed", name, _no_key(url))
     return found
 
 

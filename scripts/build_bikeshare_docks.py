@@ -434,6 +434,10 @@ def main(argv: list[str] | None = None, fetch: Callable[[], list[dict]] = fetch_
         for operator in HUBS:
             doc = from_points(operator, features)
             out = GEODATA / f"docks-{operator}.json"
+            had = len(json.loads(out.read_text("utf-8"))["stations"]) if out.is_file() else 0
+            if len(doc["stations"]) * 2 < max(had, 4):
+                print(f"docks: CHECK {operator}: {had} -> {len(doc['stations'])}; kept as it is")
+                continue
             out.write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
             print(f"docks: {operator}: {len(doc['stations'])}")
     if args.bts:

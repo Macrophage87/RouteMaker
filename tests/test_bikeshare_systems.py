@@ -252,10 +252,51 @@ def test_only_an_https_feed_is_used_and_only_for_a_system_without_its_own(settin
     assert micromobility.feed_url(micromobility.BY_ID["citibike"]) is None
 
 
-def test_a_refused_address_is_logged_without_its_key() -> None:
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "https://[bad",
+        "https://u:s3cret@x.example/g",
+        "https://x.example:s3cret/g",
+        "https://x/\u201dg",
+    ],
+)
+def test_a_mistyped_feed_leaves_the_docks_and_is_said_without_its_key(
+    settings, monkeypatch, caplog, bad
+) -> None:
+    settings.BIKESHARE_FEEDS = {"ithaca": bad, "ithica": bad}
+    micromobility._say_unknown_feeds.cache_clear()
+    monkeypatch.setattr(micromobility, "_clients", {})
+    ithaca = micromobility.BY_ID["ithaca"]
+    assert len(micromobility.client_for(ithaca).snapshot().stations) == 224 and not ithaca.counts
+    assert "1 of its ids" in caplog.text and "ithaca's" in caplog.text
+    assert bad not in caplog.text and "s3cret" not in caplog.text
+
+
+@pytest.mark.parametrize(
+    "url", ["https://elsewhere.example/s3cret?key=s3cret", "https://u:s3cret@elsewhere.example/"]
+)
+def test_a_refused_address_is_logged_without_its_key(url) -> None:
     with pytest.raises(gbfs.Unavailable) as error:
-        gbfs.http_get("https://elsewhere.example/gbfs.json?key=s3cret", 1.0)
-    assert "s3cret" not in str(error.value)
+        gbfs.http_get(url, 1.0)
+    assert "elsewhere.example" in str(error.value) and "s3cret" not in str(error.value)
+
+
+def test_a_transit_trip_cites_the_bikeshare_as_it_was_read(monkeypatch) -> None:
+    """With a key the credit is the operator's; with its feed down, its docks have no counts."""
+    monkeypatch.setattr(transit, "_ranked", lambda *a, **k: [])
+    cdphp = micromobility.BY_ID["cdphp"]
+    for system in (
+        replace(cdphp.system, counts=True, credit="CDPHP Cycle!"),
+        replace(cdphp.system, counts=False),
+    ):
+        ride = transit.Leg(transit.SHARE, 60.0, ([-73.75, 42.65], [-73.76, 42.66]), "B")
+        option = transit.Option("share", (ride,))
+        moment = transit.moments_of(datetime(2027, 7, 1, 12, tzinfo=ridetime.ZONE))[0]
+        plan = transit.Plan("bikeshare-transit", [option], moment, [], shared=(system,))
+        out = transit.block(plan)
+        assert out["credits"] == [system.credit]
+        assert (bikeshare.no_counts_said(system) in out["notes"]) is (not system.counts)
 
 
 # --- Reddy: http addresses and a slow clock ------------------------------------------------------
@@ -306,6 +347,10 @@ def test_reddys_http_addresses_are_asked_on_https_and_its_slow_clock_is_allowed_
     assert reddy.slow_clock and read(True) == {"fresh": False, "silent": True}
     assert read(False) == {"fresh": True, "silent": True}
     assert all(url.startswith("https://") for url in asked)
+    # It counts its bikes and not their kinds: either kind is planned, and neither count is claimed.
+    status = gbfs.parse_status(docs["station_status"])["fresh"]
+    assert (status.bikes_of("ebike"), status.said_of("ebike")) == (4, None)
+    assert (status.bikes_of("classic"), status.said_of("classic")) == (4, 4)
     # A feed that stopped is not a slow clock.
     docs["station_status"]["last_updated"] = now - 5 * 3600
     last_hours = now - 5 * 3600

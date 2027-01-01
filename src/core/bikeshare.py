@@ -632,7 +632,7 @@ class NearbyStation:
     percent_full: int
     distance_m: float
     bikes: int
-    ebikes: int
+    ebikes: int | None  # None: the feed does not tell them apart
     docks: int
     # The riding the station adds (`extra_riding_m`) and whether that is "on your way";
     # None for both when the list has no other end to measure against.
@@ -777,7 +777,7 @@ def nearby_stations(
                 percent_full=round(fullness * 100),
                 distance_m=round(distance, 1),
                 bikes=status.bikes,
-                ebikes=min(status.ebikes, status.bikes),
+                ebikes=min(status.ebikes, status.bikes) if status.ebikes_known else None,
                 docks=status.docks,
                 extra_m=None if extra is None else round(extra, 1),
                 on_the_way=None if extra is None else on_the_way(extra),
@@ -907,9 +907,11 @@ def _stop_out(pick: Pick, bike: str, snapshot: gbfs.Snapshot) -> dict:
         "lat": round(pick.lat, 6),
         "station_id": pick.station_id,
         "availability": "known" if pick.known or pick.kind != "dock" else "unknown",
-        "bikes_available": None if st is None else st.bikes_of(bike),
-        "classic_available": None if st is None else st.classic,
-        "ebikes_available": None if st is None else min(st.ebikes, st.bikes),
+        "bikes_available": None if st is None else st.said_of(bike),
+        "classic_available": st.classic if st is not None and st.ebikes_known else None,
+        "ebikes_available": (
+            min(st.ebikes, st.bikes) if st is not None and st.ebikes_known else None
+        ),
         "docks_available": None if st is None else st.docks,
     }
 
@@ -941,10 +943,10 @@ def _start_step(
             distance=miles(walk.distance_m),
         )
     st = pick.status
-    if st is None:
+    n = None if st is None else st.said_of(bike)
+    if n is None:
         count = t("availability unknown")
     else:
-        n = st.bikes_of(bike)
         count = t("1 available") if n == 1 else t("{n} available", n=n)
     lead = (
         t("Start at the dock at {place}", place=pick.name)

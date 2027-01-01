@@ -223,6 +223,7 @@ def test_the_endpoint_answers_the_view(client, feeds):
         "classic",
         "ebikes",
         "docks",
+        "bikes",
         "closed",
         "app_links",
     }

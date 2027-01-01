@@ -28,7 +28,8 @@ export interface NearbyStation {
   /** Straight line from the point, in metres. */
   distance_m: number;
   bikes: number;
-  ebikes: number;
+  /** Null where the feed does not tell them apart. */
+  ebikes: number | null;
   docks: number;
   /** The riding the station adds, straight-line metres; null (or absent) without the trip's other end. */
   extra_m?: number | null;
@@ -54,9 +55,10 @@ export const stationDistance = formatStationDistance;
  * 2 open docks". `bikes` counts e-bikes too.
  */
 export function stationCounts(station: Pick<NearbyStation, "bikes" | "ebikes" | "docks">): string {
-  const classic = Math.max(0, station.bikes - station.ebikes);
   const ebikes = station.ebikes === 1 ? "1 e-bike" : `${station.ebikes} e-bikes`;
   const docks = station.docks === 1 ? "1 open dock" : `${station.docks} open docks`;
+  if (station.ebikes === null) return `${station.bikes === 1 ? "1 bike" : `${station.bikes} bikes`}, ${docks}`;
+  const classic = Math.max(0, station.bikes - station.ebikes);
   return `${classic} classic, ${ebikes}, ${docks}`;
 }
 

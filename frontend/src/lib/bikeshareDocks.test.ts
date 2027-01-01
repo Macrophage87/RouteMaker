@@ -110,6 +110,9 @@ test("words: the counts with 0 said as 0, closed and unknown, the feed's time an
   assert.deepEqual(dockCounts(parsed.docks[1]), ["0 classic", "0 e-bikes", "1 open dock"]);
   assert.deepEqual(dockCounts(parsed.docks[2]), ["Closed"]);
   assert.deepEqual(dockCounts(parsed.docks[3]), ["Bike and dock counts unknown"]);
+  // A feed that counts its bikes and not their kinds (Reddy's).
+  const unsorted = parseDocks({ ...answer, docks: [{ ...answer.docks[0], classic: null, ebikes: null, bikes: 7 }] })!;
+  assert.deepEqual(dockCounts(unsorted.docks[0]), ["7 bikes", "3 open docks"]);
   const card = dockCard(parsed.docks[0], parsed);
   assert.equal(card[0], "Union Station");
   assert.deepEqual(card.slice(1, 4), ["5 classic", "2 e-bikes", "3 open docks"]);

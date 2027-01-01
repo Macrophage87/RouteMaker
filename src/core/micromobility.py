@@ -46,10 +46,13 @@ cue; no logos.
 
 from __future__ import annotations
 
+import logging
+import re
 import threading
 import urllib.parse
 from dataclasses import dataclass, replace
 from datetime import date
+from functools import lru_cache
 from pathlib import Path
 
 from django.conf import settings
@@ -59,6 +62,8 @@ from routemaker import coverage, ridetime
 from routemaker.geo import Point, haversine
 
 from . import gbfs, presets
+
+logger = logging.getLogger(__name__)
 
 # The largest view answered, in degrees: about 13 by 14 miles (21 by 22 km) at DC's
 # latitude, the map at about zoom 11 on a large screen. The map asks from zoom 12 in.
@@ -127,7 +132,17 @@ def feed_url(operator: Operator) -> str | None:
     """The live feed this deployment has been given for an operator that publishes none openly
     (`BIKESHARE_FEEDS`, its key in it: a secret, never logged or sent to a rider)."""
     url = settings.BIKESHARE_FEEDS.get(operator.id) if operator.docks_file is not None else None
-    return url if url and urllib.parse.urlsplit(url).scheme == "https" else None
+    return url if url and _fetchable(url) else None
+
+
+def _fetchable(url: str) -> bool:
+    """A plain https address, with no name and password in it."""
+    try:
+        parts = urllib.parse.urlsplit(url)
+        plain = parts.scheme == "https" and parts.hostname and parts.port is None
+    except ValueError:
+        return False
+    return bool(plain) and not parts.username and re.fullmatch(r"[!-~]+", url) is not None
 
 
 BTS = "Bureau of Transportation Statistics"
@@ -522,12 +537,23 @@ def client_for(operator: Operator) -> Client | None:
         return found
 
 
+@lru_cache(maxsize=1)
+def _say_unknown_feeds() -> None:
+    """Once a process: an id in `BIKESHARE_FEEDS` that no docks-only bikeshare has."""
+    known = {o.id for o in OPERATORS if o.docks_file is not None}
+    if unknown := len(settings.BIKESHARE_FEEDS.keys() - known):
+        logger.warning("BIKESHARE_FEEDS: %d of its ids are no docks-only bikeshare's", unknown)
+
+
 def _client(operator: Operator) -> Client:
+    _say_unknown_feeds()
     if operator.docks_file is None:
         return _live(operator, operator.discovery_url or "", operator.hosts, operator.system)
     path, url = GEODATA / operator.docks_file, feed_url(operator)
     places = replace(operator.system, counts=False)
     if url is None:
+        if operator.id in settings.BIKESHARE_FEEDS:  # its value is a secret
+            logger.warning("BIKESHARE_FEEDS: %s's is no plain https address", operator.id)
         return gbfs.StationFile(path, places)
     system = replace(operator.system, credit=operator.name)
     hosts = frozenset({urllib.parse.urlsplit(url).hostname or ""})
@@ -625,6 +651,7 @@ class Dock:
     classic: int | None  # None: availability unknown
     ebikes: int | None
     docks: int | None  # free slots
+    bikes: int | None  # of both kinds: known where the feed does not tell them apart
     closed: bool
     app_links: dict[str, str]  # into the operator's app (gbfs.app_links)
 
@@ -680,14 +707,14 @@ def docks_in(snapshot: gbfs.Snapshot, box: Box) -> list[Dock]:
             continue
         status = snapshot.status.get(station.station_id) if snapshot.status is not None else None
         if snapshot.status is None:
-            counts = (None, None, None, False)
+            counts = (None, None, None, None, False)
         elif (
             status is None
             or snapshot.reporting_stale(status)
             or not status.installed
             or not (status.renting or status.returning)
         ):
-            counts = (0, 0, 0, True)
+            counts = (0, 0, 0, 0, True)
         else:
             classic = status.classic if status.ebikes_known else None
             ebikes = min(status.ebikes, status.bikes) if status.ebikes_known else None
@@ -695,6 +722,7 @@ def docks_in(snapshot: gbfs.Snapshot, box: Box) -> list[Dock]:
                 classic if status.renting else 0,
                 ebikes if status.renting else 0,
                 status.docks if status.returning else 0,
+                status.bikes if status.renting else 0,
                 False,
             )
         out.append(
