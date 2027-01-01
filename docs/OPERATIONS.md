@@ -64,6 +64,7 @@ Contents:
 - [Bicycle closures in the tiles: before, during and after a rebuild](#bicycle-closures-in-the-tiles-before-during-and-after-a-rebuild)
 - [Best order and nearest places: the routers' riding-time matrix (OWNER-DECISIONS 449)](#best-order-and-nearest-places-the-routers-riding-time-matrix-owner-decisions-449)
 - [Router memory settings (v0.44.0)](#router-memory-settings-v0440)
+- [One shared store for the routing graphs (built in v0.56.0, off)](#one-shared-store-for-the-routing-graphs-built-in-v0560-off)
 - [After a rebuild: restart the routers](#after-a-rebuild-restart-the-routers)
 - [The open data download (after a map swap)](#the-open-data-download-after-a-map-swap)
 - [Ratings sets (numbered copies of the ratings)](#ratings-sets-numbered-copies-of-the-ratings)
@@ -7197,6 +7198,69 @@ The routers read `valhalla/*.json` only at start. A deploy that changes these ke
 warms the beta's routers by itself (docs/BETA-RUNBOOK.md); elsewhere restart them by hand (below).
 The `MALLOC_` lines need `up -d`; a restart does not apply them.
 
+## One shared store for the routing graphs (built in v0.56.0, off)
+
+The eight graphs are mostly the same bytes, each in a `tiles.tar` of its own. `scripts/pack_graphs.py`
+writes one store with every distinct stretch of pages once, and a small map for each graph. A small library
+loaded into the unmodified router image lets a router read its graph from there: the same tiles, so the
+same routes. It saves file cache and disk reads, not the memory searches need, so the memory caps stay.
+
+Measured in a test container, not on the beta:
+
+| Map | Graphs | Separate files | Store |
+|---|---|---|---|
+| 2026-12-27 | all eight | 15.8 GB; 8.5 GB of file cache after the same requests | 5.3 GB; 3.2 GB |
+| 2026-12-25, the full trial map | standard, paved, e-bike, mtb | 16.7 GB | 7.5 GB |
+| The full map (estimate) | all eight | 32 GB | 11 GB |
+
+**It is off.** `BETA_SHARED_GRAPHS=1` in the beta's `.env` turns it on (the coordinator's pick, 2027-01-01:
+left off): `scripts/beta/beta-compose.sh` then adds `compose.beta.shared-graphs.yaml`, which starts each router
+through `valhalla/shared/serve.py`. It works with or without the routers' shared memory limit.
+
+| What a router finds at start, once it is on | What it does |
+|---|---|
+| No store for the build `current` names | Serves its `tiles.tar` |
+| A store that passes its checks | Serves from it; its log says `from the shared store` |
+| A store that fails a check | A `WARNING` in its log, and it serves its `tiles.tar` |
+| The same, and no `tiles.tar` | Stops with an error |
+
+The checks look at 1,024 pages spread over the graph (our default), so one wrong byte elsewhere would pass
+them. The whole store is checked when it is packed, and by `verify`.
+
+**To turn it on** (on the beta, as the login user; `$RM_DATA` and `$RM_SRC` from `vars.sh`; a quiet hour):
+
+```sh
+cd "$RM_SRC"
+sudo systemd-run --scope -p MemoryMax=1G nice -n 10 python3 -I scripts/pack_graphs.py pack --tiles "$RM_DATA/tiles"
+echo 'BETA_SHARED_GRAPHS=1' >> .env
+python3 scripts/check_beta_compose.py --env-file .env
+scripts/beta/beta-compose.sh --profile offroad up -d valhalla-standard      # one first
+scripts/beta/beta-compose.sh --profile offroad logs valhalla-standard | grep serve:
+```
+
+Then the other routers the same way, one at a time, and `scripts/beta/warm-routers.sh --data "$RM_DATA"`
+with their names. It reads the store once for all of them, and warns of a router that did not take it.
+The 1 GB limit (our default) keeps the pack's file reads from pushing the routers' and other sites' files out
+of memory. The disk is not limited, so others may read slowly for the minute or two it takes. The pack stops
+rather than leave less than 10 GB free (our default). Root owns the store, and everyone can read it.
+
+**To turn it off:** set `BETA_SHARED_GRAPHS=0` and run the `up -d` lines again. Never delete the `tiles.tar`
+files: this way back, the spot fix, `ship-data.sh` and `check_operations` read them. So a packed map takes more disk, not less.
+
+**A new map.** A store belongs to one build (`$RM_DATA/tiles/shared/<build>/`). After a map swap, a rollback
+or a spot fix, a router whose build has no store serves its `tiles.tar` until someone packs that build and
+restarts the routers. `sudo python3 -I scripts/pack_graphs.py prune --tiles "$RM_DATA/tiles"` removes the stores of
+builds no graph has any more; nothing on the beta does it by itself. If a new map is refused for lack of room,
+turn this off and delete `$RM_DATA/tiles/shared` first: a store in use frees its room only once its routers restart.
+
+**Mappings.** Each run of the store is one memory mapping, and Linux allows a process 65,530. The most any graph
+needed was 10,435, and 21,324 on the full map. The packer refuses over 30,000 (our default);
+`--mapping-cost 16` roughly halves them for a slightly larger store.
+
+**The library**, `valhalla/shared/sharedgraph.so`, is committed, since neither the router image nor the server
+has a compiler. `scripts/build_shared_graph_library.sh` builds it, and `--check` builds it again and compares. x86-64 only.
+A release that changes it or `serve.py` reaches a router at its next restart.
+
 ## After a rebuild: restart the routers
 
 **`valhalla_service` does not reload tiles.** It opens `mjolnir.tile_extract`
@@ -7257,6 +7321,8 @@ beta, which has little headroom). For each router named that is running (the ask
    cap. They are clean, reclaimable pages: under host pressure the other sites still win, and
    nothing is OOM-killed.
 2. It sends one short route (in Washington, inside every graph) from the api's container.
+
+A router on the shared store (above) has that read in place of its `tiles.tar`, once for all of them.
 
 Routes are unchanged. Warming never fails what calls it: each problem is a
 `warm-routers: WARNING` line (a note in the agent's report), and the exit status is 0. It is

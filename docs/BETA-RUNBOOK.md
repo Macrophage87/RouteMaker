@@ -1795,6 +1795,9 @@ a deploy pass holds the agent's lock. The restart steps above still work as writ
 is simply already current. `check_operations` stays the backstop: a router still on an older build an hour after
 the swap is reported, and the alerts post it.
 
+With `BETA_SHARED_GRAPHS=1` in `.env` (off unless the owner sets it), the routers read one shared store in place of
+a file each, when the served build has been packed: docs/OPERATIONS.md, "One shared store for the routing graphs".
+
 Install (once, as the beta's login user; no sudo):
 
 ```sh
