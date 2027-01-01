@@ -4,7 +4,7 @@
  * (src/core/ride_figures.py; "Make sure these update as logic updates"). The few a sentence below states itself are in
  * QUOTED, which tests/test_ride_figures.py holds to the planner's.
  */
-import { dialFields, hillsGradePosition, rideStart, sharpTurnWeightOf, waitWeightOf, type Dials } from "./dials.ts";
+import { dialFields, hillsGradePosition, rideStart, sharpTurnWeightOf, turnSecondsOf, waitWeightOf, type Dials } from "./dials.ts";
 import { FEET_PER_METRE, formatDistance, formatFeet, formatSpeed, KM_PER_MILE, METRES_PER_FOOT, METRES_PER_MILE, SEEK_MAX_SPAN_M, formatRoughDistance } from "./format.ts";
 import { t } from "./i18n.ts";
 import { rideIdOf, type PresetId } from "./presets.ts";
@@ -219,16 +219,16 @@ export function sources(graph: GraphId, f: RideFigures, preset: PresetId, dials:
   if (graph === "turns") {
     const sharp = sharpTurnWeightOf(preset, dials);
     return [
-      from("default", t("Each turn"), t("Copenhagen riders: {right} for a right, {left} for a left. We charge more.", { right: feet(62), left: feet(154) }), CITED.skov),
+      from("default", t("Each turn"), t("Copenhagen riders: {right} for a right, {left} for a left.", { right: feet(62), left: feet(154) }), CITED.skov),
       from("default", t("Two quick turns"), t("The second, within {distance}, counts double.", { distance: feet(QUOTED.jogFt) })),
-      from("default", t("Sharp and U-turns"), sharp === 1 ? t("Extra seconds.") : t("Extra seconds, times {n}.", { n: sharp })),
+      from("default", t("Sharp and U-turns"), sharp === 1 || turnSecondsOf(preset, dials) === 0 ? t("Extra seconds.") : t("Extra seconds, times {n}.", { n: sharp })),
       from("default", t("Braking"), t("The time lost slowing down and speeding up.")),
     ];
   }
   const weight = waitWeightOf(preset, dials);
   return [
     from("default", t("Stop sign"), t("About 8 seconds at {speed}. A 2001 study suggests 9.5.", { speed: formatSpeed(18) }), CITED.fajans),
-    from("measured", t("City light"), t("The median red crossing a big road, from about 2,300 DC-area rides."), { name: t("Our measurements"), url: "/about/routing.html#junction-time" }),
+    from("measured", t("City light"), t("The median red crossing a big road, on DC-area rides."), { name: t("Our measurements"), url: "/about/routing.html#junction-time" }),
     from("choice", t("Suburban light"), t("On a big road, counted {n} times, or up to {most} with this setting.", { n: QUOTED.suburbanWeight, most: QUOTED.mostWeight })),
     from("default", t("This ride type"), started(`${waitWeightOf(preset, start)}×`, `${weight}×`)),
     rideTime(),

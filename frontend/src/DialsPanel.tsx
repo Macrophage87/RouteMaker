@@ -55,7 +55,7 @@ interface Props {
   hideTarget?: boolean;
   /** Offer Leave at, a day and start time (lib/startTime.ts): Plan only (the owner, 2026-11-13), not the docks' ride types. */
   startTime?: boolean;  /**
-   * Offer Waiting at lights and stops and Fewer turns (the owner, 2026-11-20): Plan's Ride settings popout only, so Go
+   * Offer Waiting at lights and stops and Turns at junctions (the owner, 2026-11-20): Plan's Ride settings popout only, so Go
    * keeps one control per feature.
    */
   stopsAndTurns?: boolean;

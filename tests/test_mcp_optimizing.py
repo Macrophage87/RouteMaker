@@ -595,6 +595,8 @@ def test_fewer_turns_and_all_paved_are_sent_kept_and_said_missing_from_the_link(
     turns = tools.call("plan_route", {"points": [east(0), east(4)], "turn_cost_s": 0})
     assert api.routes[-1]["turn_cost_s"] == 0
     assert "&turns=0" in turns["link"]
+    tools.call("revise_route", {"draft_id": turns["draft_id"], "fewer_turns": True})
+    assert api.routes[-1]["fewer_turns"] is True and "turn_cost_s" not in api.routes[-1]
     plain = re.sub(r"/s/\w+#", "/#", turns["link"]).split("&route=")[0]
     tools.call("open_link", {"link": plain})
     assert api.routes[-1]["turn_cost_s"] == 0

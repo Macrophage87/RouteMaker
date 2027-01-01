@@ -738,8 +738,8 @@ dialog#sheet-ride:modal > .sheet-header,
 /* Room to press each on a phone. */
 .ride-graph-sources a {
   display: inline-block;
-  margin-right: 10px;
-  padding: 4px 0;
+  margin-right: 14px;
+  padding: 9px 0;
 }
 
 .ride-graph-tag {

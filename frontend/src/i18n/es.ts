@@ -3941,7 +3941,7 @@ export const ES: Readonly<Record<string, string>> = {
   "Priced as packed gravel, since those paths ride fine.": "Se valora como grava compacta, porque en esos caminos se rueda bien.",
   "Sets this to {n} of 100.": "Pone esto en {n} de 100.",
   "Each turn": "Cada giro",
-  "Copenhagen riders: {right} for a right, {left} for a left. We charge more.": "Ciclistas de Copenhague: {right} por un giro a la derecha, {left} a la izquierda. Cobramos más.",
+  "Copenhagen riders: {right} for a right, {left} for a left.": "Ciclistas de Copenhague: {right} por un giro a la derecha, {left} a la izquierda.",
   "Two quick turns": "Dos giros seguidos",
   "The second, within {distance}, counts double.": "El segundo, a menos de {distance}, cuenta doble.",
   "Sharp and U-turns": "Giros cerrados y en U",
@@ -3950,7 +3950,7 @@ export const ES: Readonly<Record<string, string>> = {
   "Braking": "Frenado",
   "The time lost slowing down and speeding up.": "El tiempo perdido al frenar y acelerar.",
   "About 8 seconds at {speed}. A 2001 study suggests 9.5.": "Unos 8 segundos a {speed}. Un estudio de 2001 sugiere 9.5.",
-  "The median red crossing a big road, from about 2,300 DC-area rides.": "La mediana del rojo al cruzar una calle grande, según unos 2,300 viajes en el área de DC.",
+  "The median red crossing a big road, on DC-area rides.": "La mediana del rojo al cruzar una calle grande, en viajes en el área de DC.",
   "On a big road, counted {n} times, or up to {most} with this setting.": "En una calle grande, contado {n} veces, o hasta {most} con este ajuste.",
   // ---- Plan: elevation, ride and Mass Ride charts, climbs (tEs, 2026-12-31) ----
   "Arrow keys move along the route; Page Up and Page Down move further; Home and End go to the ends; C and Shift+C go to the next and previous climb, I and Shift+I to the next and previous intersection. The three charts share one position.": "Las flechas avanzan por la ruta; Re Pág y Av Pág avanzan más; Inicio y Fin van a los extremos; C y Mayús+C van a la subida siguiente y anterior; I y Mayús+I, a la intersección siguiente y anterior. Los tres gráficos comparten una posición.",

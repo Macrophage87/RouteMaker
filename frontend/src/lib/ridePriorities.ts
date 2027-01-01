@@ -96,7 +96,7 @@ function turns(preset: PresetId, dials: Dials): Factor {
   const seconds = turnSecondsOf(preset, dials);
   const sharp = sharpTurnWeightOf(preset, dials);
   const each = t("Each turn counts as this much more.");
-  return { id: "turns", graph: true, name: TURNS_LABEL(), value: t("{n} sec", { n: seconds }), share: seconds / TURN_SECONDS_MAX, line: sharp === 1 ? each : `${each} ${t("Sharp turns: {n}× the extra.", { n: sharp })}` };
+  return { id: "turns", graph: true, name: TURNS_LABEL(), value: t("{n} sec", { n: seconds }), share: seconds / TURN_SECONDS_MAX, line: sharp === 1 || seconds === 0 ? each : `${each} ${t("Sharp turns: {n}× the extra.", { n: sharp })}` };
 }
 
 function waits(weight: number): Factor {

@@ -12168,7 +12168,7 @@ def _plan(
         presets.wait_weight_for(preset_name, dials.wait_weight),
         ice_ride,
         asked=dials.paved
-        or dials.fewer_turns
+        or (dials.fewer_turns and dials.turn_cost_s is None)
         or (dials.turn_cost_s or 0) > presets.own_turn_s(preset_name)
         or (dials.sharp_turn_weight or 0) > 1,
     )

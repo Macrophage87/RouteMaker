@@ -10501,6 +10501,9 @@ class Server:
             early_notes.append(
                 "left out of the plan (not ridden along or across): " + "; ".join(avoided)
             )
+        # "Fewer turns" asked for now takes the place of the draft's earlier seconds a turn.
+        if args.get("fewer_turns") and args.get("turn_cost_s") is None:
+            options.pop("turn_cost_s", None)
         for key in args.get("clear_settings") or []:
             if key == "max_miles_from_metro":
                 limit = None
