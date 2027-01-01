@@ -8,7 +8,7 @@ import { hillsGradePosition, type Dials } from "./lib/dials.ts";
 import { t } from "./lib/i18n.ts";
 import { planScoped } from "./lib/planScope.ts";
 import type { PresetId } from "./lib/presets.ts";
-import { entryOf, FIRST_PICK, graphNames, lead, LEVELS, loadFigures, short, sources, tagName, type GraphId, type RideFigures } from "./lib/rideFigures.ts";
+import { calmUnit, entryOf, FIRST_PICK, graphNames, inUnits, lead, LEVELS, loadFigures, short, sources, tagName, type GraphId, type RideFigures } from "./lib/rideFigures.ts";
 import { rideFactors } from "./lib/ridePriorities.ts";
 import { ROUTE_AVOID_MAGENTA } from "./lib/avoidColour.ts";
 import { ACCESSIBILITY_PALETTE, currentPalette, currentTiers, halfStep } from "./stressStyle.js";
@@ -46,7 +46,7 @@ const CLIMB_TOP = 12;
 /** The axes' tops, one for every ride shown, so two graphs side by side read alike. */
 export function topsOf(graph: GraphId, rides: readonly RideFigures[]): { left: number; right: number } {
   const left = Math.max(...rides.flatMap((f) => valuesOf(graph, f)));
-  return { left: graph === "hills" ? Math.min(left, CLIMB_TOP) : left, right: Math.max(...rides.flatMap((f) => f.junction)) };
+  return { left: graph === "hills" ? Math.min(left, CLIMB_TOP) : left, right: inUnits(Math.max(...rides.flatMap((f) => f.junction))) };
 }
 
 /** Each level's color on the map now, a half step in the accessibility colors as its lower level with blocks of the next. */
@@ -102,6 +102,7 @@ const Chart = planScoped(function Chart({ graph, figures: f, name, grade, at, on
   const unit = graph === "turns" || graph === "waits" ? "s" : "×";
   const ticks = ({ top, step: by }: { top: number; step: number }) => Array.from({ length: Math.round(top / by) + 1 }, (_, i) => i * by);
   const values = valuesOf(graph, f);
+  const junctions = f.junction.map((value, i) => `${middle(i)},${y(inUnits(value), right.top)}`).join(" ");
   const line = (of: number[]) => of.map((value, i) => `${middle(i)},${T + plotH - (plotH * value) / left.top}`).join(" ");
   const fills = traffic ? LEVELS.map((level) => levelFill(level, id)) : [];
   const onKeyDown = (event: KeyboardEvent) => {
@@ -159,12 +160,12 @@ const Chart = planScoped(function Chart({ graph, figures: f, name, grade, at, on
       {traffic && (
         <>
           {ticks(right).map((value) => <text key={value} x={W - R + 7} y={y(value, right.top) + 4}>{value}</text>)}
-          <polyline className="ride-graph-halo" points={f.junction.map((value, i) => `${middle(i)},${y(value, right.top)}`).join(" ")} />
-          <polyline className="ride-graph-junctions" points={f.junction.map((value, i) => `${middle(i)},${y(value, right.top)}`).join(" ")} />
-          {f.junction.map((value, i) => <circle key={names[i]} cx={middle(i)} cy={y(value, right.top)} r={5} />)}
-          {LEVELS.map((level, i) => entryOf(f, i) > 0 && <text key={level} className="ride-graph-value" x={middle(i)} y={y(f.road[i], left.top) - 7} textAnchor="middle">{level === 5 && W > 400 ? `+${short(entryOf(f, i))}` : "+"}</text>)}
+          <polyline className="ride-graph-halo" points={junctions} />
+          <polyline className="ride-graph-junctions" points={junctions} />
+          {f.junction.map((value, i) => <circle key={names[i]} cx={middle(i)} cy={y(inUnits(value), right.top)} r={5} />)}
+          {LEVELS.map((level, i) => entryOf(f, i) > 0 && <text key={level} className="ride-graph-value" x={middle(i)} y={y(f.road[i], left.top) - 7} textAnchor="middle">{level === 5 && W > 400 ? `+${short(inUnits(entryOf(f, i)))}` : "+"}</text>)}
           <text x={6} y={14}>{t("Calm miles per mile")}</text>
-          <text x={W} y={14} textAnchor="end">{t("Per junction")}</text>
+          <text x={W} y={14} textAnchor="end">{`${t("Per junction")}, ${calmUnit()}`}</text>
         </>
       )}
       {!traffic && <text x={6} y={14}>{hills ? t("Flat miles per mile") : graph === "surface" ? t("Paved miles per mile") : t("Seconds counted")}</text>}

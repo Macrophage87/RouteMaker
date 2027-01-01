@@ -9,6 +9,7 @@ import { removeOwn, saveOwn } from "./lib/ownRideTypes.ts";
 import type { PresetId } from "./lib/presets.ts";
 import { sources } from "./lib/rideFigures.ts";
 import { rideFactors } from "./lib/ridePriorities.ts";
+import { setUnitsForTest } from "./lib/units.ts";
 import { setAccessibility } from "./stressStyle.js";
 
 const EVERYDAY = {
@@ -47,16 +48,16 @@ test("a setting's (i) opens its graph, the keys and a tap choose a level, and Ba
   const { screen } = await card("Everyday");
   await click(screen.button("About Avoiding traffic"));
   assert.ok(screen.dialog("Avoiding traffic: 70 of 100"));
-  assert.equal(said(screen), "LTS 4: a mile of road counts as 14 calm miles. A junction counts as 4.2.");
+  assert.equal(said(screen), "LTS 4: a mile of road counts as 14 calm miles. A junction counts as 4.2 calm mi.");
   const graph = screen.get("slider");
   await press(graph, "End");
-  assert.equal(said(screen), "Avoid: a mile of road counts as 20 calm miles. A junction counts as 5.4. Each time you enter the road adds 2.5.");
+  assert.equal(said(screen), "Avoid: a mile of road counts as 20 calm miles. A junction counts as 5.4 calm mi. Each time you enter the road adds 2.5 calm mi.");
   assert.equal(graph.getAttribute("aria-valuetext"), said(screen));
   await press(graph, "Home");
   assert.match(said(screen)!, /^LTS 1: .* Its junctions are free\.$/);
   await act(async () => void graph.querySelectorAll(".ride-graph-hit")[4].dispatchEvent(new Event("click", { bubbles: true })));
   assert.match(said(screen)!, /^LTS 3: .* 4\.3 calm miles/);
-  assert.match(screen.text(), /How we got these.*Our choice.*LTS 4\.5\. 5\.7 more than LTS 4/s);
+  assert.match(screen.text(), /How we got these.*Our choice.*LTS 4\.5\. 5\.7 more per mile than LTS 4/s);
   await click(screen.button("Back to Everyday"));
   assert.equal(document.activeElement, screen.button("About Avoiding traffic"));
 });
@@ -147,6 +148,19 @@ test("the levels take the accessibility colors: stripes for a half step, an edge
     assert.equal(bars[8].style.stroke, "#f0e442");
   } finally {
     setAccessibility(false);
+  }
+});
+
+test("a metric rider's junctions are in calm km, on the axis and in the words", async () => {
+  setUnitsForTest("metric");
+  try {
+    const { screen } = await card("Everyday");
+    await click(screen.button("About Avoiding traffic"));
+    assert.match(said(screen)!, /A junction counts as 6\.7 calm km\./);
+    assert.match(screen.text(), /Per junction, calm km/);
+    assert.match(screen.text(), /LTS 3 junction\. 0\.48 calm km:/);
+  } finally {
+    setUnitsForTest("us");
   }
 });
 

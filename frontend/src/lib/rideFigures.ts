@@ -5,9 +5,11 @@
  * QUOTED, which tests/test_ride_figures.py holds to the planner's.
  */
 import { dialFields, hillsGradePosition, rideStart, sharpTurnWeightOf, waitWeightOf, type Dials } from "./dials.ts";
+import { FEET_PER_METRE, formatDistance, formatFeet, formatSpeed, KM_PER_MILE, METRES_PER_FOOT, METRES_PER_MILE } from "./format.ts";
 import { t } from "./i18n.ts";
 import { rideIdOf, type PresetId } from "./presets.ts";
 import { readSpeed, takesRiderSpeed, withSpeed } from "./ridingSpeed.ts";
+import { metricFirst } from "./units.ts";
 
 export type GraphId = "traffic" | "hills" | "surface" | "turns" | "waits";
 
@@ -75,6 +77,12 @@ export const FIRST_PICK: Readonly<Record<GraphId, number>> = { traffic: 6, hills
 /** Three digits at most: "1.05", "4.3", "14". */
 export const short = (n: number) => String(n >= 10 ? Math.round(n) : n >= 2 ? Number(n.toFixed(1)) : Number(n.toFixed(2)));
 
+/** Calm miles as the rider's own units count them. */
+export const inUnits = (miles: number) => (metricFirst() ? miles * KM_PER_MILE : miles);
+export const calmUnit = () => (metricFirst() ? t("calm km") : t("calm mi"));
+const calm = (miles: number) => `${short(inUnits(miles))} ${calmUnit()}`;
+const feet = (n: number) => formatFeet(n * METRES_PER_FOOT);
+
 /** The charge for entering a road of this level, calm miles; 0 for none. */
 export const entryOf = (figures: RideFigures, at: number) => (LEVELS[at] >= figures.entry_from ? figures.avoid_entry : 0);
 
@@ -86,8 +94,8 @@ export function lead(graph: GraphId, f: RideFigures, at: number): string {
     const entry = entryOf(f, at);
     return [
       t("{level}: a mile of road counts as {n} calm miles.", { level, n: strong(short(f.road[at])) }),
-      f.junction[at] > 0 ? t("A junction counts as {n}.", { n: strong(short(f.junction[at])) }) : t("Its junctions are free."),
-      entry > 0 && t("Each time you enter the road adds {n}.", { n: strong(short(entry)) }),
+      f.junction[at] > 0 ? t("A junction counts as {n}.", { n: strong(calm(f.junction[at])) }) : t("Its junctions are free."),
+      entry > 0 && t("Each time you enter the road adds {n}.", { n: strong(calm(entry)) }),
     ].filter(Boolean).join(" ");
   }
   if (graph === "hills") {
@@ -97,8 +105,8 @@ export function lead(graph: GraphId, f: RideFigures, at: number): string {
   }
   if (graph === "surface") return t("{surface}: a mile counts as {n} paved miles.", { surface: graphNames(graph)[at], n: strong(short(f.surface[at])) });
   if (graph === "turns") {
-    const feet = Math.round((f.turn[at] * f.mph * 5280) / 3600 / 10) * 10;
-    return t("{turn}: counts as {n} seconds of riding, about {feet} ft.", { turn: graphNames(graph)[at], n: strong(f.turn[at]), feet });
+    const metres = (f.turn[at] * f.mph * KM_PER_MILE) / 3.6;
+    return t("{turn}: counts as {n} seconds of riding, about {distance}.", { turn: graphNames(graph)[at], n: strong(f.turn[at]), distance: feet(Math.round((metres * FEET_PER_METRE) / 10) * 10) });
   }
   return t("{place}: a wait of {shown} seconds counts as {n}.", { place: graphNames(graph)[at], shown: f.wait_shown[at], n: strong(f.wait[at]) });
 }
@@ -126,14 +134,14 @@ function trafficSources(f: RideFigures, dials: Dials): Source[] {
     ...(top
       ? [
           from("choice", t("Busiest first"), t("Avoids LTS {level} and up first. The graph shows how far it will detour.", { level: novice ? 3 : 4 })),
-          from("default", t("Roads"), t("Extra miles worth riding to avoid 1 mile: {a} for LTS 3, {b} for LTS 4, {c} for Avoid.", { a: extra(4), b: extra(6), c: extra(8) })),
+          from("default", t("Roads"), t("Miles worth riding to avoid a mile: {a} for LTS 3, {b} for LTS 4, {c} for Avoid.", { a: extra(4), b: extra(6), c: extra(8) })),
         ]
       : [from("router", t("Roads"), t("The router's price at this setting. Real roads vary.")), ...((dials.stress ?? 0) > 80 ? [from("default", t("Above 80"), t("Adds our own price to the router's."))] : [])]),
     from("default", t("LTS 1.5 and 2"), f.road[2] < 1.5 ? t("Only break ties between similar routes.") : t("Count for more than the tiebreak other rides use.")),
-    ...(top || novice ? [] : [from("choice", "LTS 4.5", t("{n} more than LTS 4. Detours add at most 25%, or {mi} mile if that is more.", { n: QUOTED.lts45Mi, mi: QUOTED.lts45DetourMi }))]),
-    from("default", novice ? t("Entering LTS 4 and up") : t("Entering Avoid"), t("{n} calm miles each time, on top of the road's own cost.", { n: short(f.avoid_entry) })),
-    from("study", t("LTS 3 junction"), t("{n} miles: the top of what GPS studies of riders found (Portland 2012, Eugene 2017).", { n: QUOTED.lts3JunctionMi })),
-    from("choice", t("Harder junctions"), t("{a} miles at LTS 4 and {b} at Avoid. Portland riders: 0.32 to 0.62.", { a: QUOTED.lts4JunctionMi, b: QUOTED.avoidJunctionMi })),
+    ...(top || novice ? [] : [from("choice", "LTS 4.5", t("{n} more per mile than LTS 4. Detours add at most 25%, or {distance} if that is more.", { n: QUOTED.lts45Mi, distance: formatDistance(QUOTED.lts45DetourMi * METRES_PER_MILE) }))]),
+    from("default", novice ? t("Entering LTS 4 and up") : t("Entering Avoid"), t("{n} each time, on top of the road's own cost.", { n: calm(f.avoid_entry) })),
+    from("study", t("LTS 3 junction"), t("{n}: the top of what GPS studies of riders found (Portland 2012, Eugene 2017).", { n: calm(QUOTED.lts3JunctionMi) })),
+    from("choice", t("Harder junctions"), t("{a} at LTS 4 and {b} at Avoid. Portland riders: {c} to {d}.", { a: calm(QUOTED.lts4JunctionMi), b: calm(QUOTED.avoidJunctionMi), c: short(inUnits(0.32)), d: calm(0.62) })),
     ...(top
       ? [from("default", t("At this setting"), t("Junctions count {a} times that at LTS 3, {b} times at LTS 4 and up, and LTS 4 at least {n} minutes.", { a: f.junction_times[0], b: f.junction_times[1], n: f.red_minutes }))]
       : [
@@ -178,15 +186,15 @@ export function sources(graph: GraphId, f: RideFigures, preset: PresetId, dials:
   if (graph === "turns") {
     const sharp = sharpTurnWeightOf(preset, dials);
     return [
-      from("default", t("Each turn"), t("Copenhagen riders: 62 ft for a right, 154 ft for a left (2018). We charge more.")),
-      from("default", t("Two quick turns"), t("The second, within {n} ft, counts double.", { n: QUOTED.jogFt })),
+      from("default", t("Each turn"), t("Copenhagen riders: {right} for a right, {left} for a left (2018). We charge more.", { right: feet(62), left: feet(154) })),
+      from("default", t("Two quick turns"), t("The second, within {distance}, counts double.", { distance: feet(QUOTED.jogFt) })),
       from("default", t("Sharp and U-turns"), sharp === 1 ? t("Extra seconds.") : t("Extra seconds, times {n}.", { n: sharp })),
       from("default", t("Braking"), t("The time lost slowing down and speeding up.")),
     ];
   }
   const weight = waitWeightOf(preset, dials);
   return [
-    from("default", t("Stop sign"), t("About 8 seconds at 11 mph. A 2001 study suggests 9.5 (Fajans and Curry).")),
+    from("default", t("Stop sign"), t("About 8 seconds at {speed}. A 2001 study suggests 9.5 (Fajans and Curry).", { speed: formatSpeed(18) })),
     from("measured", t("City light"), t("The median red crossing a big road, from about 2,300 DC-area rides.")),
     from("choice", t("Suburban light"), t("On a big road, counted {n} times, or up to {most} with this setting.", { n: QUOTED.suburbanWeight, most: QUOTED.mostWeight })),
     from("default", t("This ride type"), started(`${waitWeightOf(preset, start)}×`, `${weight}×`)),
