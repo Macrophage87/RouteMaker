@@ -2288,6 +2288,11 @@ dialog.go-spot {
   padding: 4px 10px;
 }
 
+.road-info-body .road-info-place .road-info-button {
+  padding: 4px 10px;
+  font-weight: 400;
+}
+
 .road-info-place-why {
   margin: 4px 0 0;
   font-size: 0.8125rem;
@@ -2347,7 +2352,8 @@ dialog.go-spot {
 }
 
 /* Change LTS (OWNER-DECISIONS 441m) is a button, drawn as the links beside it. */
-.road-info-body .road-info-button {
+.road-info-body .road-info-button,
+.junction-card .junction-card-street-view {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -2361,7 +2367,8 @@ dialog.go-spot {
   font-weight: 600;
 }
 
-.road-info-body .road-info-button:hover {
+.road-info-body .road-info-button:hover,
+.junction-card .junction-card-street-view:hover {
   background: var(--bg-soft);
 }
 
@@ -2880,6 +2887,10 @@ ul.station-links {
 }
 .junction-card p {
   margin: 4px 0 0;
+}
+.junction-card .junction-card-street-view {
+  margin-top: 8px;
+  font-weight: 400;
 }
 .junction-card-moves {
   list-style: none;

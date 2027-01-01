@@ -2254,7 +2254,7 @@ export const ES: Readonly<Record<string, string>> = {
   "With two or more stops, Best order puts them in the order that rides best.": "Con dos o más paradas, Mejor orden las pone en el orden que mejor se recorre.",
   "Press and hold the map for the road there: its stress, speed and whether bikes may ride, and buttons to start, end or stop there.": "Mantenga presionado el mapa para ver la calle de ese punto: su estrés, su velocidad y si se permiten bicis, con botones para empezar, terminar o parar allí.",
   "Right-click the map for the road there: its stress, speed and whether bikes may ride, and buttons to start, end or stop there.": "Haga clic derecho en el mapa para ver la calle de ese punto: su estrés, su velocidad y si se permiten bicis, con botones para empezar, terminar o parar allí.",
-  "More: Street View, Edit in OSM; Details and sources has every figure and where it came from.": "Más: Street View, Editar en OSM; Detalles y fuentes tiene cada dato y de dónde viene.",
+  "More: Edit in OSM; Details and sources has every figure and where it came from.": "Más: Editar en OSM; Detalles y fuentes tiene cada dato y de dónde viene.",
   "Log from a ride's 311 button or by holding a road.": "Anote desde el botón 311 de un recorrido o manteniendo presionada una calle.",
   "Log from a ride's 311 button or by right-clicking a road.": "Anote desde el botón 311 de un recorrido o con un clic derecho en una calle.",
   "Copy the report into the site, then check it off.": "Copie el reporte en el sitio y luego márquelo.",

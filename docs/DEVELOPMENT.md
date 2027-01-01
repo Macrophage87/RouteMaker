@@ -9386,7 +9386,8 @@ then a top row of real buttons (441n), "Set as start", "Set as end" (not in a lo
 Start / Destination / Stop choice does (`applyPlace`: loop-aware, the coverage check, the
 cap; an unavailable one is `aria-disabled` with its reason beside it and as its
 description), say "Stop 2 set here." and the like, and close the panel, the focus going
-back to what opened it (the map, after a long press). Then (2026-12-24, one label and value a line): what stops or
+back to what opened it (the map, after a long press). "Street View" ends that row (the owner, 2027-01-01: "It's
+used quite a lot"), its privacy note its description, and both junction cards have it too (`streetViewLink`). Then (2026-12-24, one label and value a line): what stops or
 warns a rider ("Bikes: Not allowed, military area", "Walk your bike", "Watch for"), the big level, the facts in view
 (`cardFacts`: bike lane ("Not known" where no source says, never "None"; `core.segment_info.no_lane_words`, `routemaker.bike_space`), lanes, speed limit, cars a day, bus lane, pavement, setting; "estimated" beside an estimate, the source
 and note behind each (i)), the other `summary` lines (bike access only where it is not a plain "Allowed"), the raters' why word for word (under the level on
@@ -9400,8 +9401,8 @@ only); a line with nothing useful is left out, but bike access is always in Deta
 station's pages follow, then a closed native `<details>` "Details and sources" with every
 section (a heading each, the figures a description list with the source in words), the
 way's OSM id and distance, and the credit; then one **More** button (2026-12-27, the owner:
-"Simplicity should be the default") that shows Add note, Save to Favorites and the action row (441m), links drawn
-as buttons: "Street View" (its privacy note its description) and "Edit in OSM"
+"Simplicity should be the default") that shows Add note, Save to Favorites and the action row (441m), with a link drawn
+as a button, "Edit in OSM"
 (`https://www.openstreetmap.org/edit?way=ID`, hidden without a way id, its note "Needs an
 OpenStreetMap account. Don't copy from Google Street View."). "Change LTS" is an instance
 admin's button behind More too (StressEditor.tsx; docs/OPERATIONS.md, "Change LTS"); a rider

@@ -13,7 +13,7 @@
  * - Escape closes the card.
  * - After a group's zoom, the focus goes to the first member's new marker.
  */
-import { movesList, ratedLines, textLines, type JunctionGroup, type JunctionItem } from "./intersectionMarkers.ts";
+import { movesList, ratedLines, streetViewLink, textLines, type JunctionGroup, type JunctionItem } from "./intersectionMarkers.ts";
 import { t, tEs } from "./i18n.ts";
 
 /** What opened the card: a marker on the map, or a row of the summary's list. */
@@ -118,6 +118,6 @@ export function junctionCardBody(item: JunctionItem): HTMLDivElement {
     rest = [fold];
   }
   const moves = rated.length ? [movesList(mine.length ? mine : others)] : [];
-  body.append(title, ...reason, line(item.where, "junction-card-where"), ...moves, ...rest, line(tEs("Drag the route away to avoid it."), "hint"));
+  body.append(title, ...reason, line(item.where, "junction-card-where"), streetViewLink([item.lon, item.lat]), ...moves, ...rest, line(tEs("Drag the route away to avoid it."), "hint"));
   return body;
 }

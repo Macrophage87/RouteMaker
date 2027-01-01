@@ -2377,7 +2377,7 @@ const bareSpot = (p) =>
       const x = Math.round(r.left + r.width * fx), y = Math.round(r.top + r.height * fy);
       if (document.elementFromPoint(x, y) === c) return [x, y]; }
     return null; })()`);
-// The road panel's More (the owner, 2026-12-27): everything but the facts and Start, End and Stop is behind it.
+// The road panel's More (the owner, 2026-12-27): everything but the facts, Start, End, Stop and Street View is behind it.
 const openMore = async (p) => {
   await p.eval("(() => { const m = document.querySelector('dialog.road-info .road-info-more-button'); if (m && m.getAttribute('aria-expanded') !== 'true') m.click(); return true; })()");
   await sleep(150);
@@ -2499,7 +2499,7 @@ if (mine(35)) {
       /Traffic volume = 18,400 vehicles a day/.test(rows) && /Bike access = Open to bicycles/.test(rows), JSON.stringify(body).slice(0, 600));
   check("road panel: the Mass Ride capacity is not shown on another ride type's map", !body.mass, JSON.stringify(body.sections.map((x) => x.id)));
   const row = await p.eval(`(() => { const d = document.querySelector('dialog.road-info'); const ul = d.querySelector('ul.road-info-buttons');
-    const link = (t) => { const a = [...(ul?.querySelectorAll('a.road-info-button') ?? [])].find((x) => x.textContent === t);
+    const link = (t) => { const a = [...d.querySelectorAll('a.road-info-button')].find((x) => x.textContent === t);
       return { href: a?.href ?? '', target: a?.target, rel: a?.rel, note: document.getElementById(a?.getAttribute('aria-describedby') ?? '')?.textContent ?? '' }; };
     return { names: [...(ul?.querySelectorAll('a') ?? [])].map((a) => a.textContent), last: d.querySelector('.road-info-body').lastElementChild?.className ?? '',
       sv: link('Street View'), osm: link('Edit in OSM') }; })()`);
@@ -2507,8 +2507,8 @@ if (mine(35)) {
   check("road panel: Street View is Google's public link for the point on the road the panel describes (441o), in a new tab, with no opener or referrer, its privacy note its description",
     sv.href === "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=38.910000,-77.040000" && sv.target === "_blank" && /noopener/.test(sv.rel) && /noreferrer/.test(sv.rel) &&
       sv.note === "Opens in a new tab. Google gets this spot only if you open it.", JSON.stringify(sv));
-  check("road panel: More holds Street View then Edit in OSM (no Change LTS before the editor exists); Edit in OSM opens the way in OpenStreetMap's editor, with its note",
-    JSON.stringify(row.names) === JSON.stringify(["Street View", "Edit in OSM"]) && row.last === "road-info-actions" &&
+  check("road panel: More holds Edit in OSM, Street View being in view above (no Change LTS before the editor exists); Edit in OSM opens the way in OpenStreetMap's editor, with its note",
+    JSON.stringify(row.names) === JSON.stringify(["Edit in OSM"]) && row.last === "road-info-actions" &&
       row.osm.href === "https://www.openstreetmap.org/edit?way=101" && row.osm.target === "_blank" && /noopener/.test(row.osm.rel) && /noreferrer/.test(row.osm.rel) &&
       row.osm.note === "Needs an OpenStreetMap account. Don't copy from Google Street View.", JSON.stringify(row));
   const said = await saidInDialog(p, "Connecticut Avenue Northwest: LTS 3, for experienced cyclists.");
@@ -2708,8 +2708,8 @@ if (mine(35)) {
       underHeading: after(d.querySelector('h2'), ul) && after(ul, d.querySelector('ul.road-info-summary')), pins: document.querySelectorAll('.pin').length }; })()`);
   // Add note is behind More (2026-12-27). Set as Home left the road panel in #1258 (the owner, 2026-11-13); Home is set
   // from the Home sheet's search, the map or Settings (App.tsx).
-  check("road panel: under the heading, Set as start, Set as end and Add as stop are the only buttons, available on a two-point plan",
-    topAsk.opened && JSON.stringify(top.tags) === JSON.stringify(["BUTTON:Set as start:", "BUTTON:Set as end:", "BUTTON:Add as stop:"]) && top.underHeading,
+  check("road panel: under the heading, Set as start, Set as end, Add as stop and Street View are the only actions, available on a two-point plan",
+    topAsk.opened && JSON.stringify(top.tags) === JSON.stringify(["BUTTON:Set as start:", "BUTTON:Set as end:", "BUTTON:Add as stop:", "A:Street View:"]) && top.underHeading,
     JSON.stringify({ ...top, ...topAsk, now: topAsk.opened ? undefined : await infoNow(p) }));
   await p.eval("[...document.querySelectorAll('dialog.road-info .road-info-place button')].find((b) => b.textContent === 'Add as stop')?.focus(); true");
   await armInfoClose(p);
@@ -2831,7 +2831,7 @@ if (mine(4)) {
   // The owner's "I have to scroll": on a phone the common case fits, the action row on screen, nothing to scroll.
   const fit = await p.eval(`(() => { const d = document.querySelector('dialog.road-info'); const r = d.getBoundingClientRect();
     const row = d.querySelector('.road-info-actions')?.getBoundingClientRect();
-    const big = [...d.querySelectorAll('.road-info-more-button, .road-info-place button')].every((a) => a.getBoundingClientRect().height >= 44);
+    const big = [...d.querySelectorAll('.road-info-more-button, .road-info-place li > *')].every((a) => a.getBoundingClientRect().height >= 44);
     return { scroll: d.scrollHeight - d.clientHeight, top: Math.round(r.top), bottom: Math.round(r.bottom), rowBottom: Math.round(row?.bottom ?? 9999), vh: innerHeight, big }; })()`);
   check("road panel: on a phone the compact panel fits the screen without scrolling, the top row's buttons and More 44px tall",
     fit.scroll <= 1 && fit.top >= 0 && fit.bottom <= fit.vh && fit.rowBottom <= fit.vh && fit.big, JSON.stringify(fit));
@@ -2874,8 +2874,8 @@ if (mine(13)) {
   const row = await p.eval(`(() => { const ul = document.querySelector('dialog.road-info ul.road-info-buttons');
     const last = ul?.querySelector('li:last-child > *');
     return { names: [...(ul?.querySelectorAll('li > *') ?? [])].map((e) => e.textContent), lastTag: last?.tagName, height: Math.round(last?.getBoundingClientRect().height ?? 0) }; })()`);
-  check("stress editor: an instance admin's More holds Add note, Save to Favorites, Street View, Edit in OSM, a Change LTS button, then Log for 311 (Stephen, 2026-10-20), at least 44px tall (the panel opened by the keyboard)",
-    opened && JSON.stringify(row.names) === JSON.stringify(["Add note", "Save to Favorites", "Street View", "Edit in OSM", "Change LTS", "Log for 311"]) && row.lastTag === "BUTTON" && row.height >= 44, JSON.stringify(row));
+  check("stress editor: an instance admin's More holds Add note, Save to Favorites, Edit in OSM, a Change LTS button, then Log for 311 (Stephen, 2026-10-20), at least 44px tall (the panel opened by the keyboard)",
+    opened && JSON.stringify(row.names) === JSON.stringify(["Add note", "Save to Favorites", "Edit in OSM", "Change LTS", "Log for 311"]) && row.lastTag === "BUTTON" && row.height >= 44, JSON.stringify(row));
 
   // Open the editor: in the same dialog, in place of the row, the focus on its heading.
   await p.eval("[...document.querySelectorAll('dialog.road-info button')].find((b) => b.textContent === 'Change LTS').click(); true");

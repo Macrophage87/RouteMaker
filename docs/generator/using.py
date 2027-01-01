@@ -1158,6 +1158,7 @@ panel and in Where am I?. A mile with no post is marked too.</li>
 <ul>
 <li><strong>Use this spot:</strong> <strong>Set as start</strong>, <strong>Add as stop</strong> (it asks for a name) or
 <strong>Set as end</strong>.</li>
+<li><strong>Street View</strong> opens Google in a new tab; Google gets the spot only if you open it. Junction cards have it too.</li>
 <li><strong>Next</strong>, anything that stops you: bikes not allowed (the rating then waits in Details and
 sources), walk your bike, or what to watch for.</li>
 <li><strong>The level and why</strong>, in one box: the level large and in the map's own color ("LTS 3, For experienced cyclists"), and under it why, in the raters' own words.</li>
@@ -1177,7 +1178,7 @@ trails have no facts.</li>
 <li><strong>More</strong> has the rest:
 <ul>
 <li><strong>Add note</strong> in Plan and, signed in, <strong>Save to Favorites</strong>. Home is set from the Home sheet.</li>
-<li><strong>Street View</strong>, and <strong>Edit in OSM</strong> to fix OpenStreetMap, the map itself {c("osm")}.</li>
+<li><strong>Edit in OSM</strong> to fix OpenStreetMap, the map itself {c("osm")}.</li>
 <li><strong>Suggest a change</strong> to a road's level, <strong>Suggest a junction change</strong>, or <strong>Mark a hazard</strong> on a Mass Ride.</li>
 <li><strong>Log for 311</strong>.</li>
 </ul></li>

@@ -1290,7 +1290,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Details and sources": "Detail dan sumber",
   "Press and hold the map for the road there: its stress, speed and whether bikes may ride, and buttons to start, end or stop there.": "Tekan lama peta untuk melihat jalan di sana: tingkat stres, kecepatan, dan apakah sepeda boleh lewat, serta tombol untuk mulai, selesai, atau berhenti di sana.",
   "Right-click the map for the road there: its stress, speed and whether bikes may ride, and buttons to start, end or stop there.": "Klik kanan peta untuk melihat jalan di sana: tingkat stres, kecepatan, dan apakah sepeda boleh lewat, serta tombol untuk mulai, selesai, atau berhenti di sana.",
-  "More: Street View, Edit in OSM; Details and sources has every figure and where it came from.": "Lainnya: Street View, Edit di OSM; Detail dan sumber berisi setiap angka dan asalnya.",
+  "More: Edit in OSM; Details and sources has every figure and where it came from.": "Lainnya: Edit di OSM; Detail dan sumber berisi setiap angka dan asalnya.",
   "End set here. Loop off: the ride ends here.": "Titik akhir dipasang di sini. Putaran mati: perjalanan berakhir di sini.",
   "Looking up this road…": "Mencari jalan ini…",
   "Federal land:": "Lahan federal:",

@@ -1290,7 +1290,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Details and sources": "ዝርዝራትን ምንጭታትን",
   "Press and hold the map for the road there: its stress, speed and whether bikes may ride, and buttons to start, end or stop there.": "ብዛዕባ እቲ ኣብኡ ዘሎ መንገዲ ንምፍላጥ ካርታ ጠውቒ ሓዝ፦ ጸቕጡ፣ ፍጥነቱን ብሽክለታ ይፍቀድ እንተኾይኑን፣ ከምኡውን ኣብኡ ንምጅማር፣ ንምውዳእ ወይ ደው ንምባል መልጎማት።",
   "Right-click the map for the road there: its stress, speed and whether bikes may ride, and buttons to start, end or stop there.": "ብዛዕባ እቲ ኣብኡ ዘሎ መንገዲ ንምፍላጥ ኣብ ካርታ የማናይ ጠውቕ፦ ጸቕጡ፣ ፍጥነቱን ብሽክለታ ይፍቀድ እንተኾይኑን፣ ከምኡውን ኣብኡ ንምጅማር፣ ንምውዳእ ወይ ደው ንምባል መልጎማት።",
-  "More: Street View, Edit in OSM; Details and sources has every figure and where it came from.": "ተወሳኺ: Street View, ኣብ OSM ኣመሓይሽ፤ ዝርዝራትን ምንጭታትን ነፍሲ ወከፍ ቁጽርን ምንጩን የርኢ።",
+  "More: Edit in OSM; Details and sources has every figure and where it came from.": "ተወሳኺ: ኣብ OSM ኣመሓይሽ፤ ዝርዝራትን ምንጭታትን ነፍሲ ወከፍ ቁጽርን ምንጩን የርኢ።",
   "End set here. Loop off: the ride ends here.": "መወዳእታ ኣብዚ ተቐሚጡ። ዙርያ ጠፊኡ፦ ጉዕዞ ኣብዚ ይውዳእ።",
   "Looking up this road…": "እዚ መንገዲ ይድለ ኣሎ…",
   "Federal land:": "ፌደራላዊ መሬት፦",
