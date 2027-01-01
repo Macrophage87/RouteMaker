@@ -1,0 +1,47 @@
+# The beta's eight routers under one shared memory limit, with larger caps inside it.
+#
+# Never used by itself or by hand: scripts/beta/beta-compose.sh adds it after compose.beta.yaml,
+# and only while `scripts/beta/router-limit.sh check` finds the limit in force on this host: the
+# systemd slice system-rmrouters.slice, 5 GiB and no swap, which the owner sets up once with sudo
+# (`router-limit.sh install`; docs/BETA-RUNBOOK.md, "One memory limit for the routers"). Without it
+# the routers keep compose.beta.yaml's own smaller caps.
+#
+# Why: at the smaller caps a long ride does not fit (measured 2027-01-01, one plan at a time, in a
+# test container: an 83-mile plan at 320M and a 97-mile one at 600M and 640M were killed). The caps
+# below add up to 14 GiB, more than the host has; but only two plans run at once, so the eight share
+# 5 GiB instead. At 4 GiB, 70 plans in a row all finished in the same test. Sizes: the
+# coordinator's picks, 2027-01-01; 1 GiB with one worker, 2 GiB with two, 3 GiB for the standard.
+#
+# When the eight together reach 5 GiB, the kernel first takes back map file pages, then kills the
+# largest router, which restarts. alert.sh counts those (the slice's own memory.events.local).
+#
+# `cgroup_parent` puts a container's cgroup inside the slice. cpu_shares, oom_score_adj and
+# everything else stay compose.beta.yaml's. scripts/check_beta_compose.py counts the eight as 5 GiB and
+# refuses this file's caps on a router that is not in the slice.
+x-one-worker: &one-worker
+  cgroup_parent: system-rmrouters.slice
+  memswap_limit: 1024M
+  deploy:
+    resources:
+      limits: { memory: 1024M }
+x-two-workers: &two-workers
+  cgroup_parent: system-rmrouters.slice
+  memswap_limit: 2048M
+  deploy:
+    resources:
+      limits: { memory: 2048M }
+
+services:
+  valhalla-standard:
+    cgroup_parent: system-rmrouters.slice
+    memswap_limit: 3072M
+    deploy:
+      resources:
+        limits: { memory: 3072M }
+  valhalla-no-trail: *two-workers
+  valhalla-ebike: *two-workers
+  valhalla-weekend: *two-workers
+  valhalla-paved: *two-workers
+  valhalla-offroad: *one-worker
+  valhalla-mtb: *one-worker
+  valhalla-paved-weekend: *one-worker
