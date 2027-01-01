@@ -21,7 +21,11 @@ The operators (`OPERATORS`), all with Capital Bikeshare's defaults (one Layers s
 all): Capital Bikeshare; from v0.45.0 Pittsburgh's POGOH; from v0.53.0 the public docked systems
 with no feed we may use, whose docks are places without counts: Richmond's from OpenStreetMap,
 seven smaller ones from the Bureau of Transportation Statistics (scripts/build_bikeshare_docks.py;
-those left out, and why, are in docs/SOURCES.md), and Philadelphia's Indego, with a live feed.
+those left out, and why, are in docs/SOURCES.md), and Philadelphia's Indego, with a live feed;
+from v0.56.0 New York's, upstate's and New England's (Stephen, 2026-12-31: "Has bikeshare and
+transit been built for these new areas? If not, do so."). One whose feed needs a key is its docks
+without counts until the deployment has it (`feed_url`; "The key might take some time, put the dock
+locations on as a fallback until they do.").
 
 Routing uses the one local to the trip (`routing_for`; v0.53.0, Stephen, 2026-12-27: "It shouldn't
 be hard to tell which bikeshare to use, they are separated by at least a hundred miles"). Each has
@@ -43,10 +47,12 @@ cue; no logos.
 from __future__ import annotations
 
 import threading
-from dataclasses import dataclass
+import urllib.parse
+from dataclasses import dataclass, replace
 from datetime import date
 from pathlib import Path
 
+from django.conf import settings
 from django.utils import timezone
 
 from routemaker import coverage, ridetime
@@ -58,7 +64,8 @@ from . import gbfs, presets
 # latitude, the map at about zoom 11 on a large screen. The map asks from zoom 12 in.
 MAX_SPAN_LON = 0.25
 MAX_SPAN_LAT = 0.2
-MAX_DOCKS = 500
+# More than the densest view has: 2,167 of Citi Bike's 2,520 docks (2027-01-01).
+MAX_DOCKS = 3000
 MAX_FREE_BIKES = 500
 # A free bike's position, rounded: 4 decimals is about 36 ft (11 m).
 FREE_BIKE_DECIMALS = 4
@@ -95,11 +102,13 @@ class Operator:
     # The months it is off the street (1 to 12). Each is our default, unmeasured: none of these
     # systems publishes its dates (docs/SOURCES.md says what each rests on).
     closed_months: frozenset[int] = frozenset()
+    # Its feed's clock runs behind, so its stations' reports are timed by the feed's own.
+    slow_clock: bool = False
 
     @property
     def counts(self) -> bool:
         """Whether we have its counts of bikes and free docks."""
-        return self.docks_file is None
+        return self.docks_file is None or feed_url(self) is not None
 
     @property
     def system(self) -> gbfs.System:
@@ -114,10 +123,17 @@ class Operator:
         )
 
 
+def feed_url(operator: Operator) -> str | None:
+    """The live feed this deployment has been given for an operator that publishes none openly
+    (`BIKESHARE_FEEDS`, its key in it: a secret, never logged or sent to a rider)."""
+    url = settings.BIKESHARE_FEEDS.get(operator.id) if operator.docks_file is not None else None
+    return url if url and urllib.parse.urlsplit(url).scheme == "https" else None
+
+
 BTS = "Bureau of Transportation Statistics"
 
 
-def _bts(
+def _places(
     id: str,
     name: str,
     initial: str,
@@ -125,10 +141,14 @@ def _bts(
     area: tuple[float, float, float, float],
     closed_months: frozenset[int] = frozenset(),
     bikes: frozenset[str] = gbfs.BOTH_BIKES,
+    *,
+    credit: str = BTS,
+    outside_page: str | None = None,
 ) -> Operator:
-    """A docked system whose docks are the Bureau's list of them: places only (Stephen,
+    """A docked system whose docks are a list of places, the Bureau's or `credit`'s (Stephen,
     2026-12-27: "Generally, add every transit system and bikeshare with the map"). Each `area` is
-    its docks' with about 5 to 10 mi (8 to 16 km) of room (our default, unmeasured)."""
+    its docks' with about 5 to 10 mi (8 to 16 km) of room (our default, unmeasured).
+    `outside_page`: its own page letting an e-bike end outside a dock."""
     return Operator(
         id=id,
         name=name,
@@ -136,12 +156,14 @@ def _bts(
         colour=colour,
         discovery_url=None,
         hosts=frozenset(),
-        licensed=True,  # docs/SOURCES.md, "Bureau of Transportation Statistics"
+        licensed=True,  # docs/SOURCES.md, under its `credit` or its name
         on_by_default=True,
         docked=True,
-        credit=BTS,
+        credit=credit,
         area=area,
         docks_file=f"docks-{id}.json",
+        ebike_page=outside_page,
+        outside_docks=outside_page is not None,
         closed_months=closed_months,
         bikes=bikes,
     )
@@ -218,8 +240,8 @@ OPERATORS: tuple[Operator, ...] = (
         # in New Jersey (-75.1247, 39.8276), is outside it.
         area=(-75.35, 39.85, -74.95, 40.15),
     ),
-    _bts("danville", "Danville Rides", "D", "#1d4ed8", (-79.55, 36.45, -79.25, 36.7)),
-    _bts(
+    _places("danville", "Danville Rides", "D", "#1d4ed8", (-79.55, 36.45, -79.25, 36.7)),
+    _places(
         "chestertown",
         "Chestertown Bike Share",
         "T",
@@ -229,7 +251,7 @@ OPERATORS: tuple[Operator, ...] = (
         closed_months=frozenset({12, 1, 2}),
         bikes=frozenset({presets.BIKE_CLASSIC}),
     ),
-    _bts(
+    _places(
         "susquecycle",
         "SusqueCycle",
         "S",
@@ -238,9 +260,9 @@ OPERATORS: tuple[Operator, ...] = (
         # Its 2025 report speaks of "extending the operating season" and gives no dates.
         closed_months=frozenset({12, 1, 2, 3}),
     ),
-    _bts("hershey", "Hershey Bike Share", "H", "#78350f", (-76.84, 40.15, -76.54, 40.38)),
-    _bts("lancaster", "Bike It Lancaster", "L", "#9a3412", (-76.45, 39.92, -76.15, 40.16)),
-    _bts(
+    _places("hershey", "Hershey Bike Share", "H", "#78350f", (-76.84, 40.15, -76.54, 40.38)),
+    _places("lancaster", "Bike It Lancaster", "L", "#9a3412", (-76.45, 39.92, -76.15, 40.16)),
+    _places(
         "wyoways",
         "WYOways",
         "W",
@@ -249,7 +271,7 @@ OPERATORS: tuple[Operator, ...] = (
         # Its page: "closed for the Season" (read 2026-12-24), back "with warmer weather".
         closed_months=frozenset({12, 1, 2, 3}),
     ),
-    _bts(
+    _places(
         "meadville",
         "Meadville Bikeshare",
         "M",
@@ -257,6 +279,143 @@ OPERATORS: tuple[Operator, ...] = (
         (-80.28, 41.52, -80.0, 41.75),
         # April to November (a Shared-Use Mobility Center case study, 2022, revised 2025).
         closed_months=frozenset({12, 1, 2, 3}),
+    ),
+    # New York, its suburbs, upstate and New England (v0.56.0). Each box is its docks' (2027-01-01)
+    # with some miles of room (our default, unmeasured), short of the next system's.
+    Operator(
+        id="citibike",
+        name="Citi Bike",
+        initial="C",
+        colour="#003b70",
+        discovery_url="https://gbfs.citibikenyc.com/gbfs/2.3/gbfs.json",
+        hosts=frozenset({"gbfs.citibikenyc.com", "gbfs.lyft.com"}),
+        licensed=True,  # docs/SOURCES.md, "Citi Bike"
+        on_by_default=True,
+        docked=True,
+        credit="Citi Bike",
+        area=(-74.2, 40.5, -73.7, 40.95),
+    ),
+    Operator(
+        id="wolfride",
+        name="Wolf Ride",
+        initial="W",
+        colour="#990000",
+        discovery_url="https://stonybrook.publicbikesystem.net/customer/gbfs/v2/gbfs.json",
+        hosts=frozenset({"stonybrook.publicbikesystem.net"}),
+        licensed=True,  # docs/SOURCES.md, "Wolf Ride"
+        on_by_default=True,
+        docked=True,
+        credit="Wolf Ride",
+        area=(-73.2, 40.85, -73.05, 40.97),
+        bikes=frozenset({presets.BIKE_CLASSIC}),
+        # April 1 to December 15 (the university's page); its feed says the rest of December.
+        closed_months=frozenset({1, 2, 3}),
+    ),
+    _places(
+        "mover",
+        "Project MOVER",
+        "M",
+        "#0e7490",
+        (-73.98, 40.96, -73.75, 41.28),
+        # Paused December 19, 2025, to April 2026 (Yonkers Times).
+        closed_months=frozenset({1, 2, 3}),
+        bikes=frozenset({presets.BIKE_EBIKE}),
+    ),
+    Operator(
+        id="bluebikes",
+        name="Bluebikes",
+        initial="B",
+        colour="#1d5fa8",
+        discovery_url="https://gbfs.bluebikes.com/gbfs/2.3/gbfs.json",
+        hosts=frozenset({"gbfs.bluebikes.com", "gbfs.lyft.com"}),
+        licensed=True,  # docs/SOURCES.md, "Bluebikes"
+        on_by_default=True,
+        docked=True,
+        credit="Bluebikes",
+        area=(-71.28, 42.15, -70.75, 42.6),
+    ),
+    _places(
+        "newhaven",
+        "Ride New Haven",
+        "N",
+        "#4338ca",
+        (-73.05, 41.2, -72.8, 41.42),
+        bikes=frozenset({presets.BIKE_EBIKE}),
+    ),
+    _places(
+        "valleybike",
+        "ValleyBike",
+        "V",
+        "#166534",
+        (-72.9, 42.0, -72.4, 42.48),
+        # Earlier winters it was put away; none of this one's dates were found.
+        closed_months=frozenset({12, 1, 2, 3}),
+        bikes=frozenset({presets.BIKE_EBIKE}),
+        credit="ValleyBike",
+    ),
+    _places(
+        "minuteman",
+        "Minuteman Bike Share",
+        "M",
+        "#7c2d12",
+        (-71.55, 42.38, -71.29, 42.56),
+        # April 1 to November 30 (Acton's page).
+        closed_months=frozenset({12, 1, 2, 3}),
+        bikes=frozenset({presets.BIKE_CLASSIC}),
+    ),
+    _places(
+        "port",
+        "Port Bikeshare",
+        "P",
+        "#155e75",
+        (-70.97, 42.73, -70.78, 42.88),
+        # "Returns this spring" (April 2026); no dates published.
+        closed_months=frozenset({12, 1, 2, 3}),
+    ),
+    _places(
+        "portland",
+        "Portland Bikeshare",
+        "P",
+        "#1e40af",
+        (-70.38, 43.58, -70.15, 43.75),
+        # Out seven months of the year (Bicycle Coalition of Maine, April 2025).
+        closed_months=frozenset({12, 1, 2, 3}),
+    ),
+    _places(
+        "cdphp",
+        "CDPHP Cycle!",
+        "C",
+        "#b45309",
+        (-74.35, 42.5, -73.55, 43.5),
+        # April 1, 2026 (CDTA); put away on November 23, 2025.
+        closed_months=frozenset({12, 1, 2, 3}),
+        outside_page="https://www.cdphpcycle.org/",
+    ),
+    _places(
+        "ithaca",
+        "Ithaca Bikeshare",
+        "I",
+        "#6b21a8",
+        (-76.62, 42.36, -76.38, 42.56),
+        bikes=frozenset({presets.BIKE_EBIKE}),
+        credit="Ithaca Bikeshare",
+        outside_page="https://ithacabikeshare.org/",
+    ),
+    Operator(
+        id="reddy",
+        name="Reddy Bikeshare",
+        initial="R",
+        colour="#b91c1c",
+        discovery_url="https://reddybikeshare.socialbicycles.com/opendata/gbfs.json",
+        hosts=frozenset({"reddybikeshare.socialbicycles.com"}),
+        licensed=True,  # docs/SOURCES.md, "Reddy Bikeshare"
+        on_by_default=True,
+        docked=True,
+        credit="Reddy Bikeshare",
+        area=(-79.15, 42.78, -78.65, 43.2),
+        # On a winter pause until "early Spring" (its site, 2026-12-24); March 17 in 2026.
+        closed_months=frozenset({12, 1, 2}),
+        slow_clock=True,  # 34 min behind on 2026-12-24 and 2027-01-01
     ),
 )
 GEODATA = Path(__file__).resolve().parent / "geodata"
@@ -345,11 +504,12 @@ def routing_near(points, day: date | None = None) -> list[Operator]:
 # One client per other operator, made the first time it is asked for (Capital Bikeshare's is
 # `gbfs.client`). Each keeps its live copy as that one does, shared by every worker
 # (`gbfs.DatabaseStore.of`).
-_clients: dict[str, gbfs.Gbfs | gbfs.StationFile] = {}
+Client = gbfs.Gbfs | gbfs.StationFile | gbfs.LiveOrPlaces
+_clients: dict[str, Client] = {}
 _clients_lock = threading.Lock()
 
 
-def client_for(operator: Operator) -> gbfs.Gbfs | gbfs.StationFile | None:
+def client_for(operator: Operator) -> Client | None:
     """The operator's docks as they are now, or None when they may not be read."""
     if not usable(operator):
         return None
@@ -362,21 +522,37 @@ def client_for(operator: Operator) -> gbfs.Gbfs | gbfs.StationFile | None:
         return found
 
 
-def _client(operator: Operator) -> gbfs.Gbfs | gbfs.StationFile:
-    if operator.docks_file is not None:
-        return gbfs.StationFile(GEODATA / operator.docks_file, operator.system)
-    hosts = operator.hosts
+def _client(operator: Operator) -> Client:
+    if operator.docks_file is None:
+        return _live(operator, operator.discovery_url or "", operator.hosts, operator.system)
+    path, url = GEODATA / operator.docks_file, feed_url(operator)
+    places = replace(operator.system, counts=False)
+    if url is None:
+        return gbfs.StationFile(path, places)
+    system = replace(operator.system, credit=operator.name)
+    hosts = frozenset({urllib.parse.urlsplit(url).hostname or ""})
+    return gbfs.LiveOrPlaces(_live(operator, url, hosts, system), gbfs.StationFile(path, places))
+
+
+def _live(
+    operator: Operator, discovery_url: str, hosts: frozenset[str], system: gbfs.System
+) -> gbfs.Gbfs:
+    # A key given in the discovery feed's address goes on the other feeds' too.
+    key = urllib.parse.urlsplit(discovery_url).query
 
     def fetch(url: str, timeout: float) -> bytes:
+        if key and not urllib.parse.urlsplit(url).query:
+            url = f"{url}?{key}"
         return gbfs.http_get(url, timeout, hosts)
 
     return gbfs.Gbfs(
         fetch,
-        discovery_url=operator.discovery_url or "",
+        discovery_url=discovery_url,
         store=gbfs.DatabaseStore.of(operator.id),
         allowed=gbfs.hosts_only(hosts),
-        system=operator.system,
+        system=system,
         area=operator.area,
+        slow_clock=operator.slow_clock,
     )
 
 

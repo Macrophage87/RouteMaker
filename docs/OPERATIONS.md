@@ -11394,7 +11394,9 @@ route chart width estimate).
 
 The api container makes outbound HTTPS requests to each bikeshare operator's official GBFS feeds
 (Capital Bikeshare: `gbfs.capitalbikeshare.com`, `gbfs.lyft.com`; POGOH:
-`pittsburgh.publicbikesystem.net`; Indego: `gbfs.bcycle.com`; `core.gbfs`) while anyone is
+`pittsburgh.publicbikesystem.net`; Indego: `gbfs.bcycle.com`; from v0.56.0, once their areas are on the
+map, Citi Bike: `gbfs.citibikenyc.com`; Bluebikes: `gbfs.bluebikes.com`, both also `gbfs.lyft.com`; Wolf Ride:
+`stonybrook.publicbikesystem.net`; Reddy: `reddybikeshare.socialbicycles.com`; `core.gbfs`) while anyone is
 planning a bikeshare route, asking for the nearest stations or looking at docks in that operator's
 area: **one reading an operator about every 60 s for the whole deployment**,
 not one per api worker, and none for an operator nobody is near. The workers share the latest reading
@@ -11437,6 +11439,26 @@ its bikeshares in the same release: look for each public docked system there wit
 its open feed if it has one, else add it to `BTS` in that script and to `core.micromobility.OPERATORS`
 and `KNOWN_OPERATORS` (`frontend/src/lib/bikeshareDocks.ts`), and list those left out in docs/SOURCES.md.
 
+**A feed that needs a key.** Five systems of Drop Mobility's (`cdphp`, `newhaven`, `mover`, `ithaca`,
+`valleybike`) and Tandem Mobility's (`minuteman`, `port`, `portland`, and the smaller ones above but Meadville)
+may give us a live feed; until then their docks show without counts. When one does, the owner puts its
+discovery feed's whole address, key and all, in the server's `.env`, by the system's id (two or more with
+a space between, the whole in double quotes):
+
+    BIKESHARE_FEEDS="cdphp=https://..."
+
+then allows its host outbound and runs `docker compose up -d api`. Its docks, counts and routes are then
+the feed's, and the committed docks again whenever it does not answer. It must be https. A key in the
+address (`?key=...`) is sent with its other feeds too; one that must go in a header needs code. Check: a
+dock's card there shows bikes. The address is a secret: never in the repository, a log or a chat.
+
+`ithaca` and `valleybike` are in no public list: their places are from their own sites
+(`scripts/build_bikeshare_docks.py --points`, docs/SOURCES.md).
+
+**When New York, New England or upstate goes on the map:** check that ValleyBike still runs
+(docs/SOURCES.md), allow the hosts above, and add the new systems to the help pages
+(docs/generator: acknowledgements, sources, architecture, using).
+
 Every bikeshare comes with its app's button at the dock (the owner, 2026-12-27: "Add in each time we add a
 bikeshare"). Add the app its own page tells riders to get to `frontend/src/lib/bikeshareApps.ts` and to
 docs/SOURCES.md, "Apps at the dock", and its Android package to `<queries>` in
@@ -11444,7 +11466,7 @@ docs/SOURCES.md, "Apps at the dock", and its Android package to `<queries>` in
 or none we can be sure of, set `live_map` in `KNOWN_OPERATORS` to its own map page: the button then says "Live map".
 
 An e-bike may end outside a dock only on a system whose own rules allow it: `Operator.outside_docks`
-in `core.micromobility`, true of Capital Bikeshare alone. Set it for a new system only after reading
+in `core.micromobility`, true of Capital Bikeshare, CDPHP Cycle! and Ithaca Bikeshare. Set it for a new system only after reading
 that on its site, never from its feed's `geofencing_zones` (POGOH lists an empty one, and its bikes go
 back to a dock). Refresh DC's no-parking zones with the places (`--zones`), or alone:
 

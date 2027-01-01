@@ -841,7 +841,8 @@ def outside_reason(reason: str, system: gbfs.System) -> str:
 def outside_words(fee: dict | None, system: gbfs.System) -> str:
     """What to know before leaving an e-bike outside a dock, with the operator's page."""
     said = [fee_words(fee), t("Lock it to a public bike rack.")]
-    said.append(t("Check the {system} app for shaded no-parking areas.", system=system.name))
+    if system.id == "cabi":  # the one app we know to shade them
+        said.append(t("Check the {system} app for shaded no-parking areas.", system=system.name))
     if system.ebike_page:
         said.append(system.ebike_page)
     return " ".join(said)

@@ -95,6 +95,19 @@ def test_a_system_whose_docks_cannot_be_read_does_not_win_the_overlap(monkeypatc
         ([-76.3056, 40.038], "lancaster"),
         ([-75.965, 40.33], "wyoways"),
         ([-80.15, 41.638], "meadville"),
+        ([-73.9857, 40.7484], "citibike"),
+        ([-74.0431, 40.7178], "citibike"),  # Jersey City
+        ([-73.125, 40.912], "wolfride"),
+        ([-73.8615, 41.0762], "mover"),
+        ([-71.0589, 42.3601], "bluebikes"),
+        ([-72.9279, 41.3083], "newhaven"),
+        ([-72.6412, 42.3251], "valleybike"),
+        ([-71.3489, 42.4604], "minuteman"),
+        ([-70.8773, 42.8126], "port"),
+        ([-70.2568, 43.6591], "portland"),
+        ([-73.7562, 42.6526], "cdphp"),
+        ([-76.5019, 42.4440], "ithaca"),
+        ([-78.8784, 42.8864], "reddy"),
     ],
 )
 def test_a_ride_uses_the_system_where_it_starts(point, system) -> None:
@@ -134,7 +147,16 @@ DOCK_COUNTS = {
     "lancaster": 18,
     "wyoways": 4,
     "meadville": 8,
+    "mover": 54,
+    "newhaven": 43,
+    "minuteman": 4,
+    "port": 5,
+    "portland": 40,
+    "cdphp": 179,
+    "ithaca": 224,
+    "valleybike": 69,
 }
+OWN_SITE = {"ithaca": "Ithaca Bikeshare", "valleybike": "ValleyBike"}
 
 
 @pytest.mark.parametrize(("system", "docks"), DOCK_COUNTS.items())
@@ -147,7 +169,8 @@ def test_each_listed_systems_docks_are_named_places_in_its_area(system, docks) -
     names = [s.name for s in snapshot.stations]
     assert len(set(names)) == docks and not {"", "-", "Warehouse", "Danville Holding"} & set(names)
     assert (snapshot.system.id, snapshot.system.counts) == (system, False)
-    assert snapshot.system.credit == "Bureau of Transportation Statistics"
+    bureau = "Bureau of Transportation Statistics"
+    assert snapshot.system.credit == OWN_SITE.get(system, bureau)
     # Close enough together to ride between: none more than 5 mi (8 km) from another.
     points = [Point(s.lon, s.lat) for s in snapshot.stations]
     for here in points:
@@ -158,6 +181,137 @@ def test_a_closed_system_is_in_no_transit_trip_then() -> None:
     reading = [-75.965, 40.33]
     assert [o.id for o in micromobility.routing_near([reading], date(2026, 11, 30))] == ["wyoways"]
     assert micromobility.routing_near([reading], date(2026, 12, 1)) == []
+
+
+@pytest.mark.parametrize("operator", micromobility.OPERATORS, ids=lambda o: o.id)
+def test_a_system_is_hidden_until_its_area_is_on_the_map(operator, settings) -> None:
+    summer = date(2027, 7, 1)
+    assert micromobility.offered(operator, summer)
+    settings.COVERAGE_JOINED = {}
+    assert micromobility.offered(operator, summer) == (operator.id in {"cabi", "chestertown"})
+
+
+# --- A feed that needs a key ---------------------------------------------------------------------
+
+KEYED = "https://feeds.example/systems/ithaca/gbfs.json?key=s3cret"
+
+
+def keyed_feed(asked: list[str], up: bool = True):
+    hub = {"station_id": "h1", "name": "The Commons", "lon": -76.497, "lat": 42.4396}
+    root = "https://feeds.example/systems/ithaca"
+    status = {"station_id": "h1", "num_bikes_available": 3, "num_docks_available": 5}
+    status |= {"is_installed": 1, "is_renting": 1, "is_returning": 1}
+    docs = {
+        "gbfs": {
+            "data": {
+                "en": {
+                    "feeds": [
+                        {"name": n, "url": f"{root}/{n}.json"}
+                        for n in ("station_information", "station_status")
+                    ]
+                }
+            }
+        },
+        "station_information": {"data": {"stations": [hub]}},
+        "station_status": {"data": {"stations": [status]}},
+    }
+
+    def get(url: str, timeout: float, hosts: frozenset[str]) -> bytes:
+        asked.append(url)
+        if not up:
+            raise gbfs.Unavailable("down")
+        return json.dumps(docs[url.partition("?")[0].rsplit("/", 1)[1][:-5]]).encode()
+
+    return get
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("up", [True, False])
+def test_a_key_turns_docks_into_live_counts_and_they_are_the_fallback(
+    settings, monkeypatch, up
+) -> None:
+    ithaca = micromobility.BY_ID["ithaca"]
+    assert not ithaca.counts
+    settings.BIKESHARE_FEEDS = {"ithaca": KEYED}
+    monkeypatch.setattr(micromobility, "_clients", {})
+    asked: list[str] = []
+    monkeypatch.setattr(gbfs, "http_get", keyed_feed(asked, up))
+    snapshot = micromobility.client_for(ithaca).snapshot()
+    assert ithaca.counts and all(url.endswith("?key=s3cret") for url in asked)
+    if up:
+        assert [s.name for s in snapshot.stations] == ["The Commons"]
+        assert snapshot.status["h1"].bikes == 3 and snapshot.system.counts
+    else:
+        assert len(snapshot.stations) == 224 and snapshot.status is None
+        assert not snapshot.system.counts
+
+
+def test_only_an_https_feed_is_used_and_only_for_a_system_without_its_own(settings) -> None:
+    settings.BIKESHARE_FEEDS = {"ithaca": "http://feeds.example/gbfs.json", "citibike": KEYED}
+    assert micromobility.feed_url(micromobility.BY_ID["ithaca"]) is None
+    assert micromobility.feed_url(micromobility.BY_ID["citibike"]) is None
+
+
+def test_a_refused_address_is_logged_without_its_key() -> None:
+    with pytest.raises(gbfs.Unavailable) as error:
+        gbfs.http_get("https://elsewhere.example/gbfs.json?key=s3cret", 1.0)
+    assert "s3cret" not in str(error.value)
+
+
+# --- Reddy: http addresses and a slow clock ------------------------------------------------------
+
+
+def test_reddys_http_addresses_are_asked_on_https_and_its_slow_clock_is_allowed_for() -> None:
+    reddy = micromobility.BY_ID["reddy"]
+    root = "reddybikeshare.socialbicycles.com/opendata"
+    now, behind = 1_800_000_000, 34 * 60
+    feeds = [
+        {"name": n, "url": f"http://{root}/{n}.json"}
+        for n in ("station_information", "station_status")
+    ]
+    places = [
+        {"station_id": i, "name": i, "lon": -78.87, "lat": 42.88} for i in ("fresh", "silent")
+    ]
+    last = {"fresh": now - behind - 60, "silent": now - behind - 3 * 3600}
+    docs = {
+        "gbfs": {"data": {"en": {"feeds": feeds}}},
+        "station_information": {"data": {"stations": places}},
+        "station_status": {
+            "last_updated": now - behind,
+            "data": {
+                "stations": [
+                    {"station_id": i, "num_bikes_available": 4, "last_reported": at}
+                    for i, at in last.items()
+                ]
+            },
+        },
+    }
+    asked: list[str] = []
+
+    def get(url: str, timeout: float) -> bytes:
+        asked.append(url)
+        return json.dumps(docs[url.rsplit("/", 1)[1][:-5]]).encode()
+
+    def read(slow: bool) -> dict[str, bool]:
+        snapshot = gbfs.Gbfs(
+            get,
+            Clock(),
+            discovery_url=reddy.discovery_url,
+            wall=lambda: now,
+            allowed=gbfs.hosts_only(reddy.hosts),
+            slow_clock=slow,
+        ).snapshot()
+        return {i: snapshot.reporting_stale(s) for i, s in snapshot.status.items()}
+
+    assert reddy.slow_clock and read(True) == {"fresh": False, "silent": True}
+    assert read(False) == {"fresh": True, "silent": True}
+    assert all(url.startswith("https://") for url in asked)
+    # A feed that stopped is not a slow clock.
+    docs["station_status"]["last_updated"] = now - 5 * 3600
+    last_hours = now - 5 * 3600
+    for station in docs["station_status"]["data"]["stations"]:
+        station["last_reported"] = last_hours
+    assert read(True) == {"fresh": True, "silent": True}
 
 
 # --- Richmond's docks -------------------------------------------------------------------------
@@ -380,7 +534,9 @@ def kinds() -> dict[str, set[str]]:
 
 def test_the_kinds_of_bike_known_and_either_accepted_where_they_are_not() -> None:
     """docs/SOURCES.md says where each is read."""
-    assert kinds() == {"rva": {"ebike"}, "chestertown": {"classic"}}
+    ebikes = ("rva", "mover", "newhaven", "valleybike", "ithaca")
+    classic = ("chestertown", "wolfride", "minuteman")
+    assert kinds() == {i: {"ebike"} for i in ebikes} | {i: {"classic"} for i in classic}
     for operator in micromobility.OPERATORS:
         for bike in ("classic", "ebike"):
             refused = bikeshare.no_such_bike(operator.system, bike)
@@ -638,4 +794,5 @@ def test_the_builder_writes_each_listed_systems_file_and_keeps_one_that_shrank(t
 
 def test_the_builder_writes_a_file_for_every_system_that_reads_one() -> None:
     files = {o.id for o in micromobility.OPERATORS if o.docks_file}
-    assert files == {"rva", *builder.BTS} and set(DOCK_COUNTS) == set(builder.BTS)
+    assert files == {"rva", *builder.BTS, *builder.HUBS}
+    assert set(DOCK_COUNTS) == {*builder.BTS, *builder.HUBS}

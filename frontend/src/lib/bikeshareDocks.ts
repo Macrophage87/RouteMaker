@@ -104,6 +104,19 @@ export const KNOWN_OPERATORS: readonly OperatorInfo[] = [
   { id: "lancaster", name: "Bike It Lancaster", initial: "L", colour: "#9a3412", licensed: true, on_by_default: true, docked: true },
   { id: "wyoways", name: "WYOways", initial: "W", colour: "#3730a3", licensed: true, on_by_default: true, docked: true },
   { id: "meadville", name: "Meadville Bikeshare", initial: "M", colour: "#3f6212", licensed: true, on_by_default: true, docked: true },
+  // New York and New England (v0.56.0): Citi Bike, Wolf Ride, Bluebikes and Reddy with counts.
+  { id: "citibike", name: "Citi Bike", initial: "C", colour: "#003b70", licensed: true, on_by_default: true, docked: true },
+  { id: "wolfride", name: "Wolf Ride", initial: "W", colour: "#990000", licensed: true, on_by_default: true, docked: true },
+  { id: "mover", name: "Project MOVER", initial: "M", colour: "#0e7490", licensed: true, on_by_default: true, docked: true },
+  { id: "bluebikes", name: "Bluebikes", initial: "B", colour: "#1d5fa8", licensed: true, on_by_default: true, docked: true },
+  { id: "newhaven", name: "Ride New Haven", initial: "N", colour: "#4338ca", licensed: true, on_by_default: true, docked: true },
+  { id: "valleybike", name: "ValleyBike", initial: "V", colour: "#166534", licensed: true, on_by_default: true, docked: true },
+  { id: "minuteman", name: "Minuteman Bike Share", initial: "M", colour: "#7c2d12", licensed: true, on_by_default: true, docked: true },
+  { id: "port", name: "Port Bikeshare", initial: "P", colour: "#155e75", licensed: true, on_by_default: true, docked: true },
+  { id: "portland", name: "Portland Bikeshare", initial: "P", colour: "#1e40af", licensed: true, on_by_default: true, docked: true },
+  { id: "cdphp", name: "CDPHP Cycle!", initial: "C", colour: "#b45309", licensed: true, on_by_default: true, docked: true },
+  { id: "ithaca", name: "Ithaca Bikeshare", initial: "I", colour: "#6b21a8", licensed: true, on_by_default: true, docked: true },
+  { id: "reddy", name: "Reddy Bikeshare", initial: "R", colour: "#b91c1c", licensed: true, on_by_default: true, docked: true },
 ];
 
 /** Below it each service is one label. Our choice: under 12 a computer's view is wider than the server's largest for docks. */

@@ -6548,8 +6548,8 @@ def bikeshare_docks(request, params: Query[DocksIn], response: HttpResponse):
                 "unknown" if snapshot.status is None else ("stale" if snapshot.stale else "live")
             )
             as_of = snapshot.as_of
-        if (mine or bikes) and operator.credit not in credit:
-            credit.append(operator.credit)
+        if (mine or bikes) and snapshot.system.credit not in credit:
+            credit.append(snapshot.system.credit)
         docks += mine[: micromobility.MAX_DOCKS - len(docks)]
         free += bikes[: micromobility.MAX_FREE_BIKES - len(free)]
     return Status(

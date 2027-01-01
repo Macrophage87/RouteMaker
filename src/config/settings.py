@@ -575,6 +575,14 @@ MTA_BUS_API_KEY = os.environ.get("MTA_BUS_API_KEY", "").strip()
 NJTRANSIT_USERNAME = os.environ.get("NJTRANSIT_USERNAME", "").strip()
 NJTRANSIT_PASSWORD = os.environ.get("NJTRANSIT_PASSWORD", "").strip()
 MAPILLARY_ACCESS_TOKEN = os.environ.get("MAPILLARY_ACCESS_TOKEN", "").strip()
+# Bikeshares' live feeds that need a key (core.micromobility.feed_url), by operator id, each whole
+# with its key, spaces between: "cdphp=https://... ithaca=https://...". Empty: docks, no counts.
+BIKESHARE_FEEDS = {
+    name: url
+    for name, _, url in (
+        entry.partition("=") for entry in os.environ.get("BIKESHARE_FEEDS", "").split()
+    )
+}
 # The Census Bureau's ACS API key (free), for the connector's who_lives_along (the advocacy
 # toolkit, 2026-12-04; mcp/routemaker_mcp.py reads it from the environment, as on a rider's own
 # computer). Server-side only. Empty: that tool says the server has no key.
