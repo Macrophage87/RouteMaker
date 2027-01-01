@@ -2453,7 +2453,7 @@ class Dials:
     # to 60, in place of the ride type's own and of "Fewer turns". None: the ride type's.
     turn_cost_s: float | None = None
     # The rider's "Sharp bends" (`presets.MAX_BEND_WEIGHT`): what a second lost slowing for a bend
-    # counts as in the ranking and in `core.bend_round`, 0 to 5. 0: bends are not read.
+    # counts as in `core.bend_round` and among equally calm routes, 0 to 5. 0: bends are not read.
     bend_weight: float = 0.0
     # "Keep to roads, not trails" (trails off): plan on the no-trail graph, whatever the ride type
     # (`presets.variant_for_ride`). Mass Ride is always on it.
@@ -12210,7 +12210,7 @@ def _plan(
         fewer_turns=dials.fewer_turns,
         turn_cost_s=dials.turn_cost_s,
         turn_scale=presets.turn_scale(preset_name, dials.turn_cost_s),
-        bend_weight=dials.bend_weight,
+        bend_weight=0.0 if preset_name == "mass-ride" else dials.bend_weight,
         wait_weight=presets.wait_weight_for(preset_name, dials.wait_weight),
         sharp_weight=presets.sharp_turn_weight_for(preset_name, dials.sharp_turn_weight),
         road_bike_buttons=presets.road_bike_buttons_for(preset_name),
@@ -12629,13 +12629,12 @@ def _plan(
     # once more without the route's worst (`core.bend_round`). Where the fit round runs.
     bend_info = None
     if (
-        dials.bend_weight > 0
+        refine_context.bend_weight > 0
         and not quick
         and not fixed
         and not climb_seek
         and not dirt_kept
         and request.get("costing") == "bicycle"
-        and preset_name != "mass-ride"
     ):
         from . import bend_round
 

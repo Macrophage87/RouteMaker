@@ -11,7 +11,7 @@ import pytest
 from test_refine import BASE, context
 from test_winding_round import PARKWAY, STRAIGHT, WINDING, Fake, ctx_for, read_of, trip
 
-from core import bend_round, refine, route_cache, routing
+from core import bend_round, fit_round, refine, route_cache, routing
 from routemaker import bends
 
 MPH = 0.44704
@@ -179,6 +179,27 @@ class TestTheRound:
         busy = read_of([(STRAIGHT, "1")] * 4 + [(PARKWAY, tier)] * 16, 1500.0)
         shape, info, _fake, _ctx = self.settle(monkeypatch, busy, weight=5.0)
         assert shape == "trail" and info["refused"] == why
+
+    def test_a_little_more_lts3_is_still_busier(self, monkeypatch) -> None:
+        # Inside the level rounds' own allowance (50 m and 2%), which a bend does not get.
+        trail = bendy(read_of([(STRAIGHT, "3")] * 20, 2000.0), 60.0)
+        busier = read_of([(STRAIGHT, "3")] * 21, 2100.0)
+        ctx = dataclasses.replace(ctx_for(), bend_weight=5.0)
+        gone = dataclasses.replace(busier, lts3_m=trail.lts3_m + 40.0, exposure_m=trail.exposure_m)
+        assert bend_round.refusal(gone, trail, ctx) == "busier"
+
+    def test_the_calmest_setting_keeps_its_own_order(self, monkeypatch) -> None:
+        calm = read_of([(STRAIGHT, "1")] * 20, 2000.0)
+        ctx = dataclasses.replace(ctx_for(), bend_weight=5.0, maxcalm=True)
+        assert bend_round.refusal(calm, TRAIL, ctx) is None
+        monkeypatch.setattr(refine, "calmer", lambda read, best, ctx: read is TRAIL)
+        assert bend_round.refusal(calm, TRAIL, ctx) == "busier"
+
+    def test_no_private_drive_is_put_back(self, monkeypatch) -> None:
+        calm = read_of([(STRAIGHT, "1")] * 20, 2000.0)
+        monkeypatch.setattr(fit_round, "adds_through", lambda new, old, ctx: True)
+        ctx = dataclasses.replace(ctx_for(), bend_weight=3.0, drives_closed=True)
+        assert bend_round.refusal(calm, TRAIL, ctx) == "through"
 
     def test_a_far_longer_way_round_is_refused(self, monkeypatch) -> None:
         far = read_of([(STRAIGHT, "1")] * 40, 4000.0)

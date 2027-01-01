@@ -440,9 +440,10 @@ class RouteIn(Schema):
         allow_inf_nan=False,
         description=(
             'The Ride settings\' "Sharp bends": how many seconds of riding each second lost'
-            " slowing for a bend too tight to ride at speed counts as when routes are ranked,"
-            " and the router is asked once more for a way round the worst. Sweeping curves are"
-            " free, and turns at junctions are `turn_cost_s`'s. Never onto busier roads. 0, every"
+            " slowing for a bend too tight to ride at speed counts as when"
+            " the router is asked once more for a way round the worst. Sweeping curves are"
+            " free, and turns at junctions are `turn_cost_s`'s. Never onto more LTS 3,"
+            " 4 or Avoid. 0, every"
             " ride type's own: bends are not read. Bike ride types only; ignored on Mass Ride,"
             " Run, Best order and the transit and Bikeshare ride types."
         ),
@@ -4063,7 +4064,8 @@ class BendsOut(Schema):
     refused: str | None = Field(
         default=None,
         description=(
-            "Why it did not: `score`, `lts4`, `avoid`, `busier`, `ceiling`, `loop` or `searched`."
+            "Why it did not: `score`, `lts4`, `avoid`, `busier`, `through` (a private drive),"
+            " `ceiling`, `loop` or `searched`."
         ),
     )
     limited: str | None = Field(

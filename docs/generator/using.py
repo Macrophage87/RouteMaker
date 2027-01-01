@@ -418,7 +418,7 @@ defaults), on roads and trails alike. It starts at 30 on Group Ride, Mass Ride, 
 Sharp turns, U-turns, quick double turns and braking count more, and move in step. A link or saved ride made with the
 older Fewer turns or Sharp turns settings keeps them until you move this slider.
 <strong>Sharp bends</strong>, on the same ride types but Mass Ride, starts off. Turned up, each second lost slowing for a bend too tight to ride at
-speed counts as up to 5 (our default), so a straighter route can win if it is no busier. Sweeping curves are free. All three are kept in the plan's link and its GPX
+speed counts as up to 5 (our default), so a straighter route can win if it has no more busy road. Sweeping curves are free. All three are kept in the plan's link and its GPX
 file, and Go plans with them too. See
 <a href="/about/routing.html#junction-time">time lost at junctions</a>.</li>
 <li><strong>Riding speed</strong>, under the ride type in Plan and under Advanced: your pace on the flat, 6 to 30 mph

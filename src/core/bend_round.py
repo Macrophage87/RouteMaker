@@ -7,8 +7,9 @@ more with its worst bends excluded (`exclude_locations`), as the winding-trail r
 winding trail (`core.winding_round`, whose point count and clearance it uses). That round's own
 loop is not used: it prices whole ways at an LTS level, and a bend is a place with a time.
 
-Traffic comes first: the way round must score better with its bends counted, and may not add LTS
-4 or Avoid, or be busier by the level rounds' guard (`refine.level_round_refusal`).
+Traffic comes first: the way round must score better with its bends counted, and may not add
+LTS 3, 4 or Avoid, a harder junction or a private drive, nor fail the level rounds' guard
+(`refine.level_round_refusal`).
 """
 
 from __future__ import annotations
@@ -17,7 +18,7 @@ import logging
 
 from routemaker.geo import Point, haversine
 
-from . import refine, routing
+from . import fit_round, refine, routing
 from .winding_round import CLEARANCE_M, POINTS_PER_ROUND
 
 logger = logging.getLogger(__name__)
@@ -50,6 +51,18 @@ def refusal(found: refine.Analysis, read: refine.Analysis, ctx: refine.Context) 
         return "lts4"
     if found.avoid_m > read.avoid_m + refine.LTS4_SLACK_M:
         return "avoid"
+    # LTS 3 and up, and the junctions drawn orange or red. The level rounds' guard below allows a
+    # little more of them; a bend is not worth any. LTS 2 is calm, and weighs in the score.
+    busy_m = found.lts3_m + found.orange_m + found.top_m
+    if found.top_m > read.top_m + refine.LTS4_SLACK_M or (
+        busy_m > read.lts3_m + read.orange_m + read.top_m + refine.LTS4_SLACK_M
+    ):
+        return "busier"
+    # At the calmest setting the search's own order decides, not the score.
+    if ctx.maxcalm and refine.calmer(read, found, ctx):
+        return "busier"
+    if fit_round.brings_drive(found, read, ctx):
+        return "through"
     return refine.level_round_refusal(found, read, ctx)
 
 

@@ -137,10 +137,10 @@ test("Sharp bends says each bend's lost seconds and what they count, and Use thi
   const { screen, chosen } = await card("Everyday");
   assert.match(screen.text(), /Sharp bendsOffBends cost nothing extra\./);
   await click(screen.button("About Sharp bends"));
-  assert.equal(said(screen), "A bend of 30 ft (9 m) radius: 0.1 seconds lost count as 0.");
+  assert.equal(said(screen), "A bend of 15 ft (5 m) radius: 0.5 seconds lost count as 0.");
   assert.match(screen.text(), /Radius of the bend/);
-  await press(screen.get("slider", /^Graph/), "Home");
-  assert.match(said(screen)!, /^A bend of 15 ft \(5 m\) radius: 0\.5 seconds/);
+  await press(screen.get("slider", /^Graph/), "ArrowRight");
+  assert.match(said(screen)!, /^A bend of 30 ft \(9 m\) radius: 0\.1 seconds/);
   await type(range(screen), "2");
   await click(screen.button("Use this"));
   assert.deepEqual([chosen.length, chosen[0].dials.bendWeight], [1, 2]);

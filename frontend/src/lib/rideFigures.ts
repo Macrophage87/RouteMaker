@@ -83,7 +83,7 @@ export function graphNames(graph: GraphId): string[] {
 }
 
 /** Where each graph starts: what the setting is mostly about. */
-export const FIRST_PICK: Readonly<Record<GraphId, number>> = { traffic: 6, hills: 8, surface: 1, turns: 0, bends: 1, waits: 1 };
+export const FIRST_PICK: Readonly<Record<GraphId, number>> = { traffic: 6, hills: 8, surface: 1, turns: 0, bends: 0, waits: 1 };
 
 /** Three digits at most: "1.05", "4.3", "14". */
 export const short = (n: number) => String(n >= 10 ? Math.round(n) : n >= 2 ? Number(n.toFixed(1)) : Number(n.toFixed(2)));
@@ -238,8 +238,7 @@ export function sources(graph: GraphId, f: RideFigures, preset: PresetId, dials:
     return [
       from("default", t("Bend speed"), t("What a comfortable {n}° lean allows. Not measured.", { n: QUOTED.leanDeg })),
       from("default", t("Braking"), t("The time lost slowing down and speeding up.")),
-      from("default", t("Which bends"), t("Read from the map's lines, on roads and trails. Sweeping curves are free, and junctions are under Turns.")),
-      from("choice", t("Which way round"), t("Traffic still comes first.")),
+      from("default", t("Which bends"), t("Read from the map's lines. Junctions are under Turns.")),
     ];
   }
   const weight = waitWeightOf(preset, dials);
