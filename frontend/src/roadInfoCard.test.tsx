@@ -105,8 +105,7 @@ test("the card shows Start, End, Stop and Street View, and keeps the rest behind
   assert.equal(look.length, 1, "once, not in More too");
   assert.equal(look[0].getAttribute("href"), "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=38.900000,-77.000000");
   assert.equal(look[0].getAttribute("rel"), "noopener noreferrer");
-  const note = document.getElementById(look[0].getAttribute("aria-describedby") as string);
-  assert.equal(note?.textContent, "Opens in a new tab. Google gets this spot only if you open it.");
+  assert.equal(look[0].getAttribute("title"), "Opens in a new tab. Google gets this spot only if you open it.");
 });
 
 test("a mountain bike trail links to its keeper's page, outside More, in a new tab", async () => {

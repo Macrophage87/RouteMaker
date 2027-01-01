@@ -1158,7 +1158,7 @@ panel and in Where am I?. A mile with no post is marked too.</li>
 <ul>
 <li><strong>Use this spot:</strong> <strong>Set as start</strong>, <strong>Add as stop</strong> (it asks for a name) or
 <strong>Set as end</strong>.</li>
-<li><strong>Street View</strong> opens Google in a new tab; Google gets the spot only if you open it. Junction cards have it too.</li>
+<li><strong>Street View</strong> opens in a new tab; only then does Google get the spot. Also on junction cards.</li>
 <li><strong>Next</strong>, anything that stops you: bikes not allowed (the rating then waits in Details and
 sources), walk your bike, or what to watch for.</li>
 <li><strong>The level and why</strong>, in one box: the level large and in the map's own color ("LTS 3, For experienced cyclists"), and under it why, in the raters' own words.</li>

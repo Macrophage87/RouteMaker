@@ -755,7 +755,7 @@ export function RoadInfoDialog({ request, hazards = null, massRide, station, rai
                 href={streetViewUrl(streetViewPoint(ready, request.point))}
                 target="_blank"
                 rel="noopener noreferrer"
-                aria-describedby={id("sv-note")}
+                title={STREET_VIEW_NOTE}
               >
                 {STREET_VIEW_TEXT}
               </a>
@@ -1076,7 +1076,7 @@ export function RoadInfoDialog({ request, hazards = null, massRide, station, rai
               <ul className="hint road-info-notes">
                 <li>
                   <span aria-hidden="true">{STREET_VIEW_TEXT}: </span>
-                  <span id={id("sv-note")}>{STREET_VIEW_NOTE}</span>
+                  <span>{STREET_VIEW_NOTE}</span>
                 </li>
                 {osmEdit && (
                   <li>

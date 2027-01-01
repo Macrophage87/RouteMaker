@@ -1147,8 +1147,8 @@ JUNCTIONS = f"""  <section>
     Under its title it says how the junction is controlled (a traffic signal, an all-way stop, a stop or yield
     sign, a crosswalk with neither, or none), marked "estimated" where the map has none, and it names each
     movement by its road, such as "Across Rhode Island Ave NE". It lists each movement that can be made
-    there, with its level and, where our raters rated it, its wait. <strong>Street View</strong> opens Google's
-    pictures of the junction in a new tab. On a route's own marker the route's movement is in view, and the rest and what
+    there, with its level and, where our raters rated it, its wait. <strong>Street View</strong> shows it in Google,
+    in a new tab. On a route's own marker the route's movement is in view, and the rest and what
     the junction costs open under "Other moves and cost".</p>
     <p>The card also draws the junction: its roads at their real directions with their names, a compass rose,
     and a dot on each way in; ways in that meet close together share one dot. Tap a dot to see the movements from
