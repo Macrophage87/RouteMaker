@@ -79,13 +79,18 @@ main() {
 		fi
 		variant=${router#valhalla-}
 		tar="$data/tiles/$variant/current/tiles.tar"
-		# Only the router knows which one it took: serve.py leaves a folder named for the build in
-		# its /tmp when it is the shared store.
+		# Only the router knows which one it took: once serve.py has made way for the router, a folder
+		# named for the build in its /tmp says the shared store; /data/all-tiles is there only with
+		# BETA_SHARED_GRAPHS=1.
 		build=$(basename "$(readlink "$data/tiles/$variant/current" 2>/dev/null)")
 		store="$data/tiles/shared/$build/store.bin"
-		if [ -r "$store" ] && timeout "$ask" "$compose" exec -T "$router" \
-			test -d "/tmp/routemaker-shared-graph/$build" </dev/null >/dev/null 2>&1; then
-			tar=$store
+		if [ -r "$store" ]; then
+			# shellcheck disable=SC2016 # the container's shell's, not this one's
+			case "$(timeout "$ask" "$compose" exec -T "$router" sh -c 'while grep -q serve.py /proc/1/cmdline; do sleep 1; done
+if [ -d "/tmp/routemaker-shared-graph/$1" ]; then echo shared; elif [ -d /data/all-tiles ]; then echo plain; fi' sh "$build" </dev/null 2>/dev/null)" in
+				shared) tar=$store ;;
+				plain) warn "$router: serves its tiles.tar, not the shared store packed for $build; its log says why" ;;
+			esac
 		fi
 		case "$read_already" in *" $tar "*) tar="" ;; esac
 		if [ -z "$tar" ]; then

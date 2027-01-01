@@ -14,6 +14,7 @@ import os
 import platform
 import random
 import shutil
+import signal
 import struct
 import subprocess
 import sys
@@ -35,6 +36,12 @@ packer = importlib.util.module_from_spec(_spec)
 sys.modules["pack_graphs"] = packer
 _spec.loader.exec_module(packer)
 serve = packer.serve
+_spec = importlib.util.spec_from_file_location(
+    "check_beta_compose", REPO / "scripts" / "check_beta_compose.py"
+)
+beta_check = importlib.util.module_from_spec(_spec)
+sys.modules["check_beta_compose"] = beta_check
+_spec.loader.exec_module(beta_check)
 
 needs_library = pytest.mark.skipif(
     sys.platform != "linux" or platform.machine() != "x86_64",
@@ -220,6 +227,21 @@ def test_a_pack_that_fails_leaves_nothing(tiles, monkeypatch, capsys):
     monkeypatch.setattr(packer, "MAX_MAPPINGS", 3)
     assert run("pack", "--tiles", str(tiles)) == 1
     assert "mappings, over the 3 we allow" in capsys.readouterr().err
+    assert list((tiles / "shared").iterdir()) == []
+
+
+def test_a_pack_cut_off_leaves_nothing(tiles, monkeypatch):
+    """A dropped SSH connection, mid-pack; and what a run killed outright left is cleared."""
+    left = tiles / "shared" / ".20261201T000000Z.part"
+    left.mkdir(parents=True)
+    old = [signal.getsignal(n) for n in (signal.SIGHUP, signal.SIGTERM)]
+    monkeypatch.setattr(packer, "verify_folder", lambda *_: signal.raise_signal(signal.SIGHUP))
+    try:
+        with pytest.raises(SystemExit):
+            run("pack", "--tiles", str(tiles))
+    finally:
+        for number, handler in zip((signal.SIGHUP, signal.SIGTERM), old, strict=True):
+            signal.signal(number, handler)
     assert list((tiles / "shared").iterdir()) == []
 
 
@@ -522,3 +544,35 @@ def test_switched_on_every_router_starts_through_serve_and_nothing_else_changes(
         assert volume["read_only"] is True
         assert volume["bind"] == {"create_host_path": False}
         assert volume["target"] == str(serve.SHARED.parent)
+
+
+@pytest.mark.skipif(shutil.which("docker") is None, reason="docker compose renders the files")
+@pytest.mark.parametrize("limit", [False, True])
+def test_rendered_it_only_adds_to_each_router_with_or_without_the_shared_limit(limit):
+    """Beside compose.beta.routers.yaml too, whichever comes first."""
+
+    def rendered(*files: str) -> dict:
+        command = ["docker", "compose", "-f", "compose.yaml", "-f", "compose.beta.yaml"]
+        command += [part for name in files for part in ("-f", name)]
+        command += ["--env-file", "/dev/null", "--profile", "offroad", "config"]
+        done = subprocess.run(
+            command,
+            cwd=REPO,
+            env={"PATH": os.environ["PATH"], "HOME": os.environ["HOME"], **beta_check.DUMMY_ENV},
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        return yaml.safe_load(done.stdout)
+
+    others = ["compose.beta.routers.yaml"] if limit else []
+    plain = rendered(*others)
+    shared = rendered(*others, OVERLAY.name)
+    assert shared["services"] == rendered(OVERLAY.name, *others)["services"]
+    assert beta_check.check(shared, beta_check.DUMMY_ENV["DATA_ROOT"]) == []
+    for name, service in shared["services"].items():
+        if name.startswith("valhalla-"):
+            assert service.pop("entrypoint")[-1] == "/conf/shared/serve.py"
+            assert service["volumes"].pop()["target"] == str(serve.SHARED.parent)
+            plain["services"][name].pop("entrypoint", None)
+    assert shared["services"] == plain["services"]

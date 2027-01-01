@@ -34,6 +34,7 @@ import mmap
 import os
 import re
 import shutil
+import signal
 import struct
 import sys
 import time
@@ -430,6 +431,8 @@ def pack(tiles: Path, build: str, keep_free: int, mapping_cost: int = MAPPING_CO
         if final.exists():  # another pack finished since the look above
             raise Failed(f"{final} is there already; `verify` checks it")
         part = final.with_name(f".{build}.part")
+        for left in final.parent.glob(".*.part"):  # of a run that was killed outright
+            shutil.rmtree(left)
         shutil.rmtree(part, ignore_errors=True)
         part.mkdir(mode=0o755)
         began = time.monotonic()
@@ -465,6 +468,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--dry-run", action="store_true", help="prune: only say what would go")
     args = parser.parse_args(argv)
+    for name in (signal.SIGHUP, signal.SIGTERM):  # a dropped connection leaves nothing half packed
+        signal.signal(name, lambda number, _frame: sys.exit(128 + number))
     try:
         if args.command == "prune":
             prune(args.tiles, args.dry_run)
