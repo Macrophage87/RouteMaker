@@ -4668,3 +4668,10 @@ def test_ship_held_switches_the_junction_ratings_only_when_asked(beta: Beta) -> 
     assert done.returncode == 0, done.stdout + done.stderr
     assert f"--junction-ratings --swap {RUN}" in beta.calls()
     assert "and its junction ratings" in beta.status()
+
+
+def test_the_shared_graphs_file_makes_the_routers_again_and_holds_nothing():
+    """It binds only DATA_ROOT/tiles, which is always there; BETA_SHARED_GRAPHS=1 turns it on."""
+    result = _gate({"compose.beta.shared-graphs.yaml": (None, "source: ${DATA_ROOT}/tiles\n")})
+    assert result["compose_changed"] is True
+    assert result["reasons"] == []

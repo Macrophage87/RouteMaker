@@ -47,6 +47,9 @@
 # with `docker context use` still applies (it lives in DOCKER_CONFIG / HOME); DOCKER_CONTEXT,
 # DOCKER_TLS_VERIFY and DOCKER_CERT_PATH in the environment are refused (above), not dropped.
 #
+# One shared store for the routers' graphs: compose.beta.shared-graphs.yaml is added only with
+# BETA_SHARED_GRAPHS=1 in .env (docs/OPERATIONS.md, "One shared store for the routing graphs").
+#
 # BETA_ENV_FILE names the env file [<repo>/.env]; DOCKER is the docker binary [docker]
 # (tests point it at a stub).
 set -eu
@@ -211,6 +214,14 @@ for arg in "$@"; do
 	esac
 done
 [ -n "$sub" ] || die "no compose command given"
+
+# The routers' graphs from one shared store (the header). The last such line counts, as in compose.
+shared_graphs=$(env_values BETA_SHARED_GRAPHS | tail -n 1)
+case "$shared_graphs" in
+	1) set -- -f compose.beta.shared-graphs.yaml "$@" ;;
+	'' | 0) ;;
+	*) die "$env_file sets BETA_SHARED_GRAPHS to something other than 1 or 0" ;;
+esac
 
 case "$sub" in
 	up | create)

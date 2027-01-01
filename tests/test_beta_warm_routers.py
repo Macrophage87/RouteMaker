@@ -249,3 +249,22 @@ def test_a_docker_that_does_not_answer_is_a_router_skipped_not_a_hung_pass(host:
     assert time.monotonic() - started < 20
     assert "valhalla-standard is not running (or docker did not answer in 2s)" in done.stdout
     assert host.routes() == []
+
+
+def test_the_shared_store_is_read_once_for_all_the_routers_on_it(host: Host) -> None:
+    """A router on the store all the graphs share (valhalla/shared/serve.py) leaves a folder in its
+    /tmp; the stub's `exec` says it is there unless $STUB_DIR/route-fails exists."""
+    for variant in ("standard", "paved"):
+        host.tiles(variant)
+    store = host.data / "tiles" / "shared" / "20261213T080000Z" / "store.bin"
+    store.parent.mkdir(parents=True)
+    store.write_text("store")
+    host.running("valhalla-standard", "valhalla-paved")
+    done = host.warm("--data", str(host.data), "valhalla-standard", "valhalla-paved")
+    assert done.returncode == 0
+    assert "valhalla-standard: read its store.bin" in done.stdout
+    assert "valhalla-paved: its graph is in the shared store, read already" in done.stdout
+    assert len(host.routes()) == 2
+    (host.tmp / "route-fails").touch()  # the folder is not there: the routers are on tiles.tar
+    done = host.warm("--data", str(host.data), "valhalla-standard", "valhalla-paved")
+    assert done.stdout.count("read its tiles.tar") == 2
