@@ -314,7 +314,7 @@ test("the check is a POST of the line, and a failure never holds the route up", 
 });
 
 test("Save route sits beside Share; My routes is a popup from Save and load, in Plan and Go, with the routes kept for offline", () => {
-  const sheets = readFileSync(new URL("../app/Sheets.tsx", import.meta.url), "utf8");
+  const sheets = readFileSync(new URL("../app/PopupSheets.tsx", import.meta.url), "utf8");
   // The owner, 2026-10-18: "the files tab (maybe call it save or load) is where we should save the routes and search for them".
   assert.doesNotMatch(sheets, /<MyRoutes |<KeptRoutes /);
   // Stephen, 2026-11-12: "Put the load rides in a popout and have save load be mostly about saving and exporting":

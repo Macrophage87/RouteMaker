@@ -1640,7 +1640,10 @@ def open_page(url: str, client=None) -> str:
             page = block.content.content.source
             if page.type != "text":
                 raise ValueError("a PDF")
-            return " ".join(page.data.split())[: closure_discord.LINK_CHARS_MAX]
+            words = " ".join(page.data.split())
+            if not words:
+                raise ValueError("a blank page")
+            return words[: closure_discord.LINK_CHARS_MAX]
     raise ValueError("the page was not opened")
 
 
@@ -1897,6 +1900,15 @@ def apply(
     soonest = today + timedelta(days=rc.AGENT_AHEAD_DAYS)
     keep: set[str] = set()
     ours = source.key == DISCORD.key
+
+    def order(item) -> tuple:
+        # Today's before a later one of the same stretch. One that lapses by itself, or whose
+        # hours are over, hides neither.
+        lapsed = ours and _undated_over(item, today)
+        done = bool(item.get("hours")) and rc.over(item["last_day"], item["hours"])
+        return lapsed, done, max(item["first_day"], today.isoformat())
+
+    wanted = sorted(wanted, key=order)
     for item in wanted:
         last = item["last_day"]
         if last and date.fromisoformat(last) < today:

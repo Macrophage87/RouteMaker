@@ -929,7 +929,8 @@ ROUTES = f"""  <section>
           <tr><th scope="row">Group Ride, Road Bike, Mountain Goat</th><td>1.9 to 2.8</td><td>5.4 to 6.3</td><td>11 to 12</td><td>LTS 4.5, plus entry charge</td></tr>
           <tr><th scope="row">Everyday, Gravel, E-bike, Cargo carrying cargo</th><td>2.9 to 5.8</td><td>13 to 16</td><td>19 to 21</td><td>LTS 4.5, plus entry charge</td></tr>
           <tr><th scope="row">Cargo with passengers, Tandem</th><td>3.2 to 6.8</td><td>16 to 19</td><td>21 to 25</td><td>LTS 4.5, plus entry charge</td></tr>
-          <tr><th scope="row">Trailmaxxing, Calm</th><td>6</td><td>11, avoided before anything else</td><td>15, avoided before anything else</td><td>16, avoided before anything else</td></tr>
+          <tr><th scope="row">Trailmaxxing</th><td>6</td><td>11, avoided before anything else</td><td>15, avoided before anything else</td><td>16, avoided before anything else</td></tr>
+          <tr><th scope="row">Calm</th><td>11</td><td>16, as Avoid</td><td>16, as Avoid</td><td>16, plus entry charge, avoided before anything else</td></tr>
           <tr><th scope="row">Mass Ride</th><td>1</td><td>1</td><td>1</td><td>1, plus entry charge</td></tr>
         </tbody>
       </table>
