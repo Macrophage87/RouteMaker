@@ -2464,6 +2464,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   // ---- Go's Ride settings popup, Map tools and Saved routes (the 2026-12-02 review, A3) ----
   "{weight}x": "{weight}x",
   "Waiting at lights and stops": "Ожидание на светофорах и остановках",
+  "Sharp bends": "Крутые изгибы",
+  "sharp bends": "крутые изгибы",
+  "Each second lost slowing for a bend counts as this many riding.": "Каждая секунда, потерянная на торможение перед изгибом, считается за столько секунд езды.",
+  "For bends too tight to ride at speed. Sweeping curves are free. Higher looks for a way round, but traffic still comes first. How fast a bend can be ridden is our estimate, not measured.": "Для изгибов, слишком крутых, чтобы держать скорость. Плавные изгибы ничего не стоят. Выше значит искать объезд, но движение машин всё равно важнее. Скорость на изгибе мы оцениваем, а не измеряем.",
+  "sharp bends count {weight}x": "крутые изгибы считаются {weight}x",
   "Turns at junctions": "Повороты на перекрёстках",
   "turns at junctions": "повороты на перекрёстках",
   "A turn counts as this much more riding.": "Один поворот считается за столько лишней езды.",

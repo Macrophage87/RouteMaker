@@ -16,7 +16,7 @@ import { setAccessibility } from "./stressStyle.js";
 const EVERYDAY = {
   mph: 11.2, road: [1, 1.05, 1.1, 2.72, 4.33, 9.34, 14.34, 20, 20], junction: [0, 0, 0, 0.15, 0.3, 0.53, 4.16, 4.78, 5.4], avoid_entry: 2.54, entry_from: 5, junction_times: [1, 1], red_minutes: 18,
   climb_time: [1, 1, 1.2, 1.5, 1.9, 2.2, 2.25, 2.25, 2.25, 2.25, 2.25, 2.25, 2.25], climb: [1, 1, 1.2, 1.5, 1.9, 2.2, 2.47, 2.7, 2.96, 3.5, 4.5, 6.2, 8.8],
-  surface: [1, 1.29, 1.98, 7], loose_gravel: false, turn: [15, 30, 30, 46], wait_shown: [8, 29, 45], wait: [8, 29, 90],
+  surface: [1, 1.29, 1.98, 7], loose_gravel: false, turn: [15, 30, 30, 46], bend_shown: [0.5, 0.1, 0, 0], bend: [0, 0, 0, 0], wait_shown: [8, 29, 45], wait: [8, 29, 90],
 };
 const ROAD_BIKE = { ...EVERYDAY, road: [1, 1.02, 1.04, 1.72, 2.39, 4.1, 5.82, 11.48, 11.48], loose_gravel: true, wait: [30, 87, 225] };
 
@@ -131,6 +131,19 @@ test("a setting moved on the ride type in use is used; Back to the tiles drops i
   await type(range(screen), "45");
   await click(screen.button("Use this"));
   assert.deepEqual([chosen.length, chosen[0].dials.turnSeconds, chosen[0].dials.waitWeight], [1, 45, undefined]);
+});
+
+test("Sharp bends says each bend's lost seconds and what they count, and Use this keeps the move", async () => {
+  const { screen, chosen } = await card("Everyday");
+  assert.match(screen.text(), /Sharp bendsOffBends cost nothing extra\./);
+  await click(screen.button("About Sharp bends"));
+  assert.equal(said(screen), "A bend of 30 ft (9 m) radius: 0.1 seconds lost count as 0.");
+  assert.match(screen.text(), /Radius of the bend/);
+  await press(screen.get("slider", /^Graph/), "Home");
+  assert.match(said(screen)!, /^A bend of 15 ft \(5 m\) radius: 0\.5 seconds/);
+  await type(range(screen), "2");
+  await click(screen.button("Use this"));
+  assert.deepEqual([chosen.length, chosen[0].dials.bendWeight], [1, 2]);
 });
 
 test("offline after a move, the slider stays and Try again brings the graph; Change settings takes the move", async () => {

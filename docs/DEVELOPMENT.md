@@ -5588,6 +5588,15 @@ the connector). The ranking scales everything else a turn costs with it (`preset
 older settings are no longer shown, but a link, file or saved ride that holds them plans with them until
 the slider is moved.
 
+Under it, "Sharp bends" (Stephen, 2027-01-01: "turning so sharply thst you can't go at speed"): 0, off on
+every ride type, to 5 in half steps (`dials.ts` `bendWeight`, `bends=N` in a link, `bend_weight` on
+`POST /api/route` and in the connector; not on Mass Ride). Each second a route loses slowing for a bend away
+from a junction counts as that many of riding. `routemaker/bends.py` reads the bends off the route's line and
+says how a curve drawn with few points is kept from reading as a corner; `refine.weigh_bends` leaves out those
+at a turn or a wait. The score and the third level both count them, since the router's own cost has none, and
+`core.bend_round` asks the router once more without the worst, held to no more LTS 4 or Avoid and the level
+rounds' guard. The answer's `bends` says what came of it. Tests: tests/test_bends.py.
+
 An older one, "Sharp turns" (the owner: "I find sharp turns pretty fun, but I hate standing at lights"),
 sits under the waits slider: 0 to 5 from the ride type's own weight (`dials.ts`
 `SHARP_TURN_WEIGHTS`, `fitSharpTurnWeight`; Road Bike 3x, Tandem and Cargo 2x, others 1x, our defaults,

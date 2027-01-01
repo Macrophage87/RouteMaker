@@ -1,6 +1,7 @@
 """The figures behind the (i) graphs on Plan's ride type card (core.ride_figures), held to the
 prices a plan is ranked with (Stephen, 2026-12-31: "Make sure these update as logic updates")."""
 
+import math
 import re
 from pathlib import Path
 from types import SimpleNamespace
@@ -8,7 +9,7 @@ from types import SimpleNamespace
 import pytest
 
 from core import hillseek, presets, refine, ride_figures, routing
-from routemaker import calm, hill_cost, intersections, junction_delay
+from routemaker import bends, calm, hill_cost, intersections, junction_delay
 
 MILE = ride_figures.METRES_PER_MILE
 AT = {level: i for i, level in enumerate(ride_figures.LEVELS)}
@@ -44,6 +45,7 @@ def test_a_junction_costs_what_the_ranking_adds_for_it(stress, level):
     )
     ctx = SimpleNamespace(
         rate=0.0, weight=refine.intersection_weight(stress), quiet_cost=quiet, wait_weight=1.0,
+        bend_weight=0.0,
         red_detour_s=refine.red_detour_s_for(stress), maxcalm=False, costing=costing,
         exposure=presets.EXPOSURE_STANDARD, ice=0, lts45_first=None,
     )  # fmt: skip
@@ -164,6 +166,7 @@ def test_the_numbers_the_cards_sentences_state_are_the_planners():
         "mostWeight": junction_delay.MAX_STACKED_WEIGHT,
         "climbFtPerMile": hillseek.CLIMB_PER_EXTRA_M * 5280,
         "slowestKmh": hill_cost.V_MIN_MS * 3.6,
+        "leanDeg": math.degrees(math.atan(bends.LEAN_TAN)),
     }
     assert quoted.keys() == planner.keys()
     for name, own in planner.items():
@@ -201,3 +204,20 @@ def test_the_riders_turns_scale_every_turn_in_step(preset):
     assert double == pytest.approx([2 * n for n in own], abs=1.5)
     # In place of Fewer turns, and never above it unasked.
     assert of(preset, turn_cost_s=5, fewer_turns=True)["turn"][0] == pytest.approx(5, abs=1)
+
+
+def test_a_bend_costs_what_the_ranking_adds_for_it_and_nothing_until_it_is_weighed():
+    assert of()["bend"] == [0, 0, 0, 0]
+    got = of("road-bike", bend_weight=3.0)
+    assert got["bend_shown"] == sorted(got["bend_shown"], reverse=True) and got["bend_shown"][0] > 0
+    for shown, counted in zip(got["bend_shown"], got["bend"], strict=True):
+        ctx = SimpleNamespace(bend_weight=3.0)
+        assert counted == pytest.approx(
+            refine.bend_s(SimpleNamespace(bend_lost_s=shown), ctx), abs=0.2
+        )
+
+
+def test_the_page_draws_the_planners_bends():
+    source = (Path(__file__).parents[1] / "frontend/src/lib/rideFigures.ts").read_text()
+    drawn = re.search(r"BEND_FT = \[(.*?)\]", source).group(1)
+    assert tuple(int(n) for n in drawn.split(",")) == ride_figures.BEND_FT

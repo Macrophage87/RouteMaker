@@ -2464,6 +2464,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   // ---- Go's Ride settings popup, Map tools and Saved routes (the 2026-12-02 review, A3) ----
   "{weight}x": "{weight}x",
   "Waiting at lights and stops": "等燈同停車",
+  "Sharp bends": "急彎",
+  "sharp bends": "急彎",
+  "Each second lost slowing for a bend counts as this many riding.": "因為彎位減速而損失嘅每一秒，當做咁多秒踩車計。",
+  "For bends too tight to ride at speed. Sweeping curves are free. Higher looks for a way round, but traffic still comes first. How fast a bend can be ridden is our estimate, not measured.": "指彎得太急、保持唔到速度嘅彎位。平緩嘅彎唔計。數值愈高，愈會搵路繞過，但始終以交通情況行先。過彎速度係我哋嘅估計，唔係實測。",
+  "sharp bends count {weight}x": "急彎當 {weight}x 計",
   "Turns at junctions": "路口轉彎",
   "turns at junctions": "路口轉彎",
   "A turn counts as this much more riding.": "每次轉彎當多踩咁多車計。",

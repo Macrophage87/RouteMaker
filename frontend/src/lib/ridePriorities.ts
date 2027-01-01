@@ -4,8 +4,8 @@
  * number as a bar on its own scale ("graphical weights are also needed"), then what the ride type does besides. Read from the dials it starts at, so an own ride type's cards are its
  * own. The figures are core/presets.py's (tests/test_presets.py holds the ones written here to it).
  */
-import { TURNS_LABEL } from "./dialsPanel.ts";
-import { LT1_GRADE_MAX_PCT, WAIT_WEIGHT_MAX, hillsGradePosition, offersTargetDistance, seeksClimbs, sharpTurnWeightOf, TURN_SECONDS_MAX, turnSecondsOf, stressWords, trailsAreOff, waitWeightOf, type Dials } from "./dials.ts";
+import { BENDS_LABEL, TURNS_LABEL } from "./dialsPanel.ts";
+import { BEND_WEIGHT_MAX, LT1_GRADE_MAX_PCT, fitBendWeight, offersBends, WAIT_WEIGHT_MAX, hillsGradePosition, offersTargetDistance, seeksClimbs, sharpTurnWeightOf, TURN_SECONDS_MAX, turnSecondsOf, stressWords, trailsAreOff, waitWeightOf, type Dials } from "./dials.ts";
 import { t } from "./i18n.ts";
 import type { GraphId } from "./rideFigures.ts";
 import { onFoot, runs, type PresetId } from "./presets.ts";
@@ -99,6 +99,10 @@ function turns(preset: PresetId, dials: Dials): Factor {
   return { id: "turns", graph: true, name: TURNS_LABEL(), value: t("{n} sec", { n: seconds }), share: seconds / TURN_SECONDS_MAX, line: sharp === 1 || seconds === 0 ? each : `${each} ${t("Sharp turns: {n}× the extra.", { n: sharp })}` };
 }
 
+function bends(weight: number): Factor {
+  return { id: "bends", graph: true, name: BENDS_LABEL(), value: weight === 0 ? t("Off") : `${weight}×`, share: weight / BEND_WEIGHT_MAX, line: weight === 0 ? t("Bends cost nothing extra.") : t("Each second lost slowing counts as {n}.", { n: weight }) };
+}
+
 function waits(weight: number): Factor {
   return { id: "waits", name: t("Waiting at lights and stops"), value: `${weight}×`, share: weight / WAIT_WEIGHT_MAX, line: weight === 1 ? t("No extra weight.") : t("Each minute counts as {n}.", { n: weight }) };
 }
@@ -107,7 +111,7 @@ function waits(weight: number): Factor {
 export function rideFactors(preset: PresetId, dials: Dials): Factor[] {
   if (onFoot(preset)) return [];
   if (runs(preset)) return [{ id: "trails", name: t("Trails over streets"), value: `${Math.round((1 - RUN_TRAIL) * 100)}%`, share: 1 - RUN_TRAIL, line: t("Trail time counts this much less.") }, waits(RUN_WAIT)];
-  const all = [traffic(preset, dials.stress), hills(preset, dials.hills, dials.stress), surface(preset, dials), turns(preset, dials)];
+  const all = [traffic(preset, dials.stress), hills(preset, dials.hills, dials.stress), surface(preset, dials), turns(preset, dials), ...(offersBends(preset) ? [bends(fitBendWeight(preset, dials.bendWeight) ?? 0)] : [])];
   // Mass Ride's own search (road capacity) weighs no waits.
   return preset === "mass-ride" ? all : [...all, { ...waits(waitWeightOf(preset, dials)), graph: true }];
 }

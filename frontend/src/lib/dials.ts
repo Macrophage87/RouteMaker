@@ -69,6 +69,11 @@ export interface Dials {
    */
   turnSeconds?: number;
   /**
+   * "Sharp bends" (Stephen, 2027-01-01: "turning so sharply thst you can't go at speed"): how many seconds of riding each
+   * second lost slowing for a tight bend counts as, up to BEND_WEIGHT_MAX in half steps. Absent is off, on every ride type.
+   */
+  bendWeight?: number;
+  /**
    * An older link's "Sharp turns" (the owner, 2026-11-20: "I find sharp turns pretty fun, but I hate standing at lights"): how much a
    * sharp turn's or U-turn's extra and the time a turn loses braking from speed count when routes are compared, 0 to
    * SHARP_TURN_WEIGHT_MAX, below the ride type's own (`ownSharpTurnWeight`) too. Plan only; absent is the ride type's.
@@ -501,6 +506,20 @@ export function waitWeightOf(preset: PresetId, dials: Pick<Dials, "waitWeight">)
   return fitWaitWeight(preset, dials.waitWeight) ?? ownWaitWeight(preset);
 }
 
+/** The most a rider may weigh sharp bends (core/presets.py MAX_BEND_WEIGHT). */
+export const BEND_WEIGHT_MAX = 5;
+
+/** Whether the ride type takes Sharp bends: as waits and turns, but not Mass Ride, whose roads are its own search's. */
+export function offersBends(preset: PresetId): boolean {
+  return offersStopsAndTurns(preset) && preset !== "mass-ride";
+}
+
+/** The rider's weight for sharp bends where it is on and the ride type takes it, else undefined. */
+export function fitBendWeight(preset: PresetId, weight: unknown): number | undefined {
+  if (!offersBends(preset) || typeof weight !== "number" || !Number.isFinite(weight)) return undefined;
+  return Math.max(0, Math.min(BEND_WEIGHT_MAX, toStep(weight))) || undefined;
+}
+
 /** A ride type's own sharp-turn weight (core/presets.py SHARP_TURN_WEIGHTS): Road Bike 3, Tandem and Cargo Bike 2, every other 1. */
 const SHARP_TURN_WEIGHTS: Partial<Record<PresetId, number>> = { "road-bike": 3, tandem: 2, cargo: 2 };
 /** The most a rider may weigh sharp turns (core/presets.py MAX_SHARP_TURN_WEIGHT). */
@@ -677,6 +696,7 @@ export function fitDials(preset: PresetId, dials: Partial<Dials>): Dials {
     // Fewer turns and the rider's wait weight (2026-11-20), on a ride type that takes them.
     ...(offersStopsAndTurns(preset) && dials.fewerTurns === true && typeof dials.turnSeconds !== "number" ? { fewerTurns: true } : {}),
     ...(fitTurnSeconds(preset, dials.turnSeconds) !== undefined ? { turnSeconds: fitTurnSeconds(preset, dials.turnSeconds) } : {}),
+    ...(fitBendWeight(preset, dials.bendWeight) !== undefined ? { bendWeight: fitBendWeight(preset, dials.bendWeight) } : {}),
     ...(fitWaitWeight(preset, dials.waitWeight) !== undefined ? { waitWeight: fitWaitWeight(preset, dials.waitWeight) } : {}),
     ...(fitSharpTurnWeight(preset, dials.sharpTurnWeight) !== undefined ? { sharpTurnWeight: fitSharpTurnWeight(preset, dials.sharpTurnWeight) } : {}),
     ...(fitTarget(dials.targetDistanceM) !== undefined ? { targetDistanceM: fitTarget(dials.targetDistanceM) } : {}),
@@ -710,6 +730,7 @@ export function dialFields(dials: Dials): Record<string, string | number | boole
   if (dials.trailsOff) fields.trails_off = true;
   if (dials.fewerTurns) fields.fewer_turns = true;
   if (typeof dials.turnSeconds === "number") fields.turn_cost_s = dials.turnSeconds;
+  if (dials.bendWeight) fields.bend_weight = dials.bendWeight;
   if (dials.paved) fields.paved = true;
   // The rider's wait weight, only above the ride type's own (the API takes 1 to 10 and counts at most 5).
   if (typeof dials.waitWeight === "number" && Number.isFinite(dials.waitWeight) && dials.waitWeight > 1) {

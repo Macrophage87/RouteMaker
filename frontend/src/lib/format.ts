@@ -310,6 +310,11 @@ export function formatFeet(metres: number): string {
   return both(`${feet.toLocaleString("en-US")} ft`, `${Math.round(metres)} m`);
 }
 
+/** A length under a bar, in the rider's first units alone: "30 ft" or "9 m". */
+export function formatShortFeet(feet: number): string {
+  return metricFirst() ? `${Math.round(feet / FEET_PER_METRE)} m` : `${feet} ft`;
+}
+
 /** A tide's height to a tenth: "-1.3 ft (-0.4 m)" (the beach path's low tides, lib/beaches.ts). */
 export function formatTideFeet(feet: number): string {
   return both(`${feet.toFixed(1)} ft`, `${(feet / FEET_PER_METRE).toFixed(1)} m`);

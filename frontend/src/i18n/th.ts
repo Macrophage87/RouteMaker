@@ -2464,6 +2464,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   // ---- Go's Ride settings popup, Map tools and Saved routes (the 2026-12-02 review, A3) ----
   "{weight}x": "{weight}x",
   "Waiting at lights and stops": "การรอไฟแดงและป้ายหยุด",
+  "Sharp bends": "โค้งแคบ",
+  "sharp bends": "โค้งแคบ",
+  "Each second lost slowing for a bend counts as this many riding.": "ทุกวินาทีที่เสียไปเพราะชะลอเข้าโค้ง นับเป็นการปั่นเท่านี้วินาที",
+  "For bends too tight to ride at speed. Sweeping curves are free. Higher looks for a way round, but traffic still comes first. How fast a bend can be ridden is our estimate, not measured.": "สำหรับโค้งที่แคบเกินกว่าจะปั่นเร็วได้ โค้งกว้างไม่นับ ยิ่งสูงยิ่งหาทางเลี่ยง แต่ยังดูการจราจรก่อน ความเร็วในโค้งเป็นค่าประมาณของเรา ไม่ได้วัดจริง",
+  "sharp bends count {weight}x": "โค้งแคบนับ {weight}x",
   "Turns at junctions": "การเลี้ยวที่ทางแยก",
   "turns at junctions": "การเลี้ยวที่ทางแยก",
   "A turn counts as this much more riding.": "เลี้ยวหนึ่งครั้งนับเป็นการปั่นเพิ่มเท่านี้",

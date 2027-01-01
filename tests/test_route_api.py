@@ -131,6 +131,7 @@ CONTRACT_KEYS = {
     "red_crossings",
     # Additive, hunt 4 P4-1 (2026-11-09): Group Ride's and Fast's winding-trail round.
     "winding",
+    "bends",
     # Additive, route-fitness review 2026-12-10: the fit round (`core.fit_round`).
     "fit_round",
     # Additive, residual review 2026-12-10: the steep round, Novice's round past a busy

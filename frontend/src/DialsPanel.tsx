@@ -20,7 +20,7 @@ import { createContext, useContext, useEffect, useId, useRef, useState, type Rea
 import { onFoot, rideIdOf, runs, type PresetId } from "./lib/presets.ts";
 import { AvoidStairsSwitch } from "./AvoidStairsSwitch.tsx";
 import { RunPaceSelect } from "./RunPaceSelect.tsx";
-import { RIDE_SIZE_DEFAULT, WHENS, fitRideSize, fitSharpTurnWeight, fitWaitWeight, offersAtvTrails, rideSizeOf, fitTurnSeconds, turnSecondsOf, waitWeightOf, type Dials, type When } from "./lib/dials.ts";
+import { RIDE_SIZE_DEFAULT, WHENS, fitRideSize, fitSharpTurnWeight, fitWaitWeight, offersAtvTrails, rideSizeOf, fitTurnSeconds, fitBendWeight, turnSecondsOf, waitWeightOf, type Dials, type When } from "./lib/dials.ts";
 import {
   MTB_LEVEL_OPTIONS,
   MTB_PREFERRED_LEGEND,
@@ -30,7 +30,7 @@ import {
   mtbPreferredOf,
   withMtbPreferred,
 } from "./lib/mtbMode.ts";
-import { HARDEST_TRAIL_ABOUT, HARDEST_TRAIL_LABEL, hardestTrailView, ATV_TRAILS_ABOUT, ATV_TRAILS_INFO, ATV_TRAILS_LABEL, ATV_TRAILS_WAIT, RIDE_SIZE_LABEL, TURNS_LABEL, WAITS_LABEL, panelView, parseRunTarget, parseTarget, runHillsView, type SliderView, type SurfaceView, type TargetView } from "./lib/dialsPanel.ts";
+import { HARDEST_TRAIL_ABOUT, HARDEST_TRAIL_LABEL, hardestTrailView, ATV_TRAILS_ABOUT, ATV_TRAILS_INFO, ATV_TRAILS_LABEL, ATV_TRAILS_WAIT, RIDE_SIZE_LABEL, TURNS_LABEL, BENDS_LABEL, WAITS_LABEL, panelView, parseRunTarget, parseTarget, runHillsView, type SliderView, type SurfaceView, type TargetView } from "./lib/dialsPanel.ts";
 import { useAtvTrailsWait } from "./lib/atvTrails.ts";
 import { Debounce, KEY_SETTLE_MS } from "./lib/settle.ts";
 import { RideSettingsOpen } from "./lib/sidebarParts.ts";
@@ -318,6 +318,13 @@ export function withTurnSeconds(dials: Dials, preset: PresetId, seconds: number)
   return fitted === undefined ? next : { ...next, turnSeconds: fitted };
 }
 
+/** The dials with sharp bends weighed, off the object at 0. */
+export function withBendWeight(dials: Dials, preset: PresetId, weight: number): Dials {
+  const { bendWeight: _b, ...next } = dials;
+  const fitted = fitBendWeight(preset, weight);
+  return fitted === undefined ? next : { ...next, bendWeight: fitted };
+}
+
 /** The dials with ATV trails on, or taken off the object when off (absent is off). */
 function withAtvTrails(dials: Dials, on: boolean): Dials {
   const next: Dials = { ...dials };
@@ -480,7 +487,7 @@ export const DialsPanel = planScoped(function DialsPanel({ preset, dials, onComm
   useEffect(() => () => keys.current.cancel(), []);
   const commitDraft = () => {
     const { draft: now, dials: was, onCommit: commit } = latest.current;
-    if (now.stress !== was.stress || now.hills !== was.hills || now.rideSize !== was.rideSize || now.waitWeight !== was.waitWeight || now.turnSeconds !== was.turnSeconds || now.fewerTurns !== was.fewerTurns || now.sharpTurnWeight !== was.sharpTurnWeight) commit(now);
+    if (now.stress !== was.stress || now.hills !== was.hills || now.rideSize !== was.rideSize || now.waitWeight !== was.waitWeight || now.turnSeconds !== was.turnSeconds || now.bendWeight !== was.bendWeight || now.fewerTurns !== was.fewerTurns || now.sharpTurnWeight !== was.sharpTurnWeight) commit(now);
   };
   const release = (settle: boolean) => {
     if (settle) keys.current.later(commitDraft);
@@ -515,6 +522,7 @@ export const DialsPanel = planScoped(function DialsPanel({ preset, dials, onComm
     fitSharpTurnWeight(preset, dials.sharpTurnWeight) !== undefined ||
     dials.fewerTurns === true ||
     fitTurnSeconds(preset, dials.turnSeconds) !== undefined ||
+    fitBendWeight(preset, dials.bendWeight) !== undefined ||
     (view.trailsOff.checked && !view.trailsOff.locked) ||
     (ridingSpeed?.mph ?? null) !== null;
   // Once open, React never closes it: a setting put back to the ride type's own (Keep to roads unticked, waits back to
@@ -772,6 +780,17 @@ export const DialsPanel = planScoped(function DialsPanel({ preset, dials, onComm
           view={view.turns}
           value={turnSecondsOf(preset, draft)}
           onDraft={(seconds) => setDraft(withTurnSeconds(draft, preset, seconds))}
+          onRelease={release}
+        />
+      )}
+      {stopsAndTurns && view.bends && (
+        <Slider
+          label={BENDS_LABEL()}
+          dial="bends"
+          about="sharp bends"
+          view={view.bends}
+          value={draft.bendWeight ?? 0}
+          onDraft={(weight) => setDraft(withBendWeight(draft, preset, weight))}
           onRelease={release}
         />
       )}

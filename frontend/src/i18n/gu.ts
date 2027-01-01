@@ -2463,6 +2463,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   // ---- Go's Ride settings popup, Map tools and Saved routes (the 2026-12-02 review, A3) ----
   "{weight}x": "{weight}x",
   "Waiting at lights and stops": "સિગ્નલ અને સ્ટોપ પર રાહ",
+  "Sharp bends": "તીવ્ર વાંક",
+  "sharp bends": "તીવ્ર વાંક",
+  "Each second lost slowing for a bend counts as this many riding.": "વાંક પર ધીમા પડવામાં ગુમાવેલી દરેક સેકન્ડ આટલી સેકન્ડની સવારી ગણાય છે.",
+  "For bends too tight to ride at speed. Sweeping curves are free. Higher looks for a way round, but traffic still comes first. How fast a bend can be ridden is our estimate, not measured.": "ઝડપથી પસાર ન થઈ શકાય એટલા સાંકડા વાંક માટે. પહોળા વાંક ગણાતા નથી. વધારે એટલે બીજો રસ્તો શોધવો, પણ ટ્રાફિક હજી પહેલાં આવે છે. વાંક પરની ઝડપ અમારો અંદાજ છે, માપેલી નથી.",
+  "sharp bends count {weight}x": "તીવ્ર વાંક {weight}x ગણાય છે",
   "Turns at junctions": "જંકશન પર વળાંક",
   "turns at junctions": "જંકશન પર વળાંક",
   "A turn counts as this much more riding.": "એક વળાંક આટલી વધારાની સવારી જેટલો ગણાય છે.",

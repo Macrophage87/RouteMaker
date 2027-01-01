@@ -115,6 +115,7 @@ from dataclasses import dataclass, field
 
 from routemaker import avoid_junctions as avoid_model
 from routemaker import (
+    bends,
     calm,
     climbs,
     effort,
@@ -432,6 +433,9 @@ class Context:
     # None, and how many times the ride type's own that is (`presets.turn_scale`).
     turn_cost_s: float | None = None
     turn_scale: float = 1.0
+    # The rider's "Sharp bends" (`routing.Dials.bend_weight`, 0 to 5): how many seconds of riding
+    # each second lost slowing for a bend counts as (`weigh_bends`). 0: none are read.
+    bend_weight: float = 0.0
     # A ride type that is "as close to real time as possible" (`presets.time_first`, Fast):
     # a crossing round may add only so much door-to-door time (`crossing_round_refused`).
     time_first: bool = False
@@ -776,6 +780,10 @@ class Analysis:
     # The sharp turns' and U-turns' extras, in turns (`TurnReading.sharp`), weighed by the
     # rider's sharp-turn weight (`turn_m`).
     turn_sharp: float = 0.0
+    # The seconds its bends lose to slowing (`weigh_bends`), read where `Context.bend_weight` is
+    # over 0. The router knows nothing of them, so the score counts them too (`bend_s`).
+    bend_lost_s: float = 0.0
+    bends: list[Bend] = field(default_factory=list)
     # The router's own time, seconds, and what its opened park walks and its paths with a
     # walker load add to it at their caps (`routemaker.walk_shared.shared_s`; also in `cost_s`,
     # as quiet riding).
@@ -900,6 +908,7 @@ class Analysis:
             # The crossings along a side path, at the same price on every ride type and slider
             # position: a hook does not depend on the traffic the rider tolerates.
             + QUIET_COST_FACTOR * self.sidepath_crossing_s
+            + QUIET_COST_FACTOR * bend_s(self, ctx)
             # Each stretch of real LTS 4 ridden, entered at Avoid's entry charge, on a ride that
             # prices it as Avoid (Novice and Nervous; `presets.EXPOSURE_NOVICE`).
             + (presets.AVOID_ENTRY_PENALTY_S * self.lts4_entries if lts4_as_avoid(ctx) else 0.0)
@@ -1224,6 +1233,7 @@ def level3(read: Analysis, ctx: Context) -> float:
         - ctx.hills_seek_weight * effort
         + delay_m(read, ctx)
         + turn_m(read, ctx)
+        + (QUIET_COST_FACTOR * bend_s(read, ctx) / ctx.quiet_cost if ctx.quiet_cost > 0 else 0.0)
     )
 
 
@@ -1278,30 +1288,20 @@ JOG_TURN_EXTRA = 1.0
 # own seconds for the turn that starts it and a short one reads slow; a turn with no speed read
 # keeps its extras and loses nothing on that side. Braking and pick-up are the junction
 # model's (`junction_delay.YIELD_DELAY_S`); the path radius by Valhalla's turn type and the
-# comfortable lean are our defaults, not measured.
+# comfortable lean (`routemaker.bends`) are our defaults, not measured.
 TURN_RADIUS_M = {9: 30.0, 16: 30.0, 10: 10.0, 15: 10.0, 11: 5.0, 14: 5.0, 12: 2.5, 13: 2.5}
-TURN_LEAN_TAN = math.tan(math.radians(15.0))
-GRAVITY_MS2 = 9.81
-TURN_BRAKE_MS2 = 1.5
-TURN_SPEED_UP_MS2 = 0.8
 TURN_SPEED_MIN_M = JOG_M
 
 
 def corner_speed_ms(kind: int) -> float:
     """The speed a turn of Valhalla type `kind` is ridden at (`TURN_RADIUS_M`)."""
-    return math.sqrt(GRAVITY_MS2 * TURN_RADIUS_M[kind] * TURN_LEAN_TAN)
+    return bends.corner_ms(TURN_RADIUS_M[kind])
 
 
 def turn_lost_s(kind: int, in_ms: float | None, out_ms: float | None) -> float:
     """The seconds a turn loses against riding straight on: braking from `in_ms` to its
     cornering speed and speeding up again to `out_ms` (0 for a speed not known)."""
-    corner = corner_speed_ms(kind)
-    lost = 0.0
-    if in_ms and in_ms > corner:
-        lost += (in_ms - corner) ** 2 / (2.0 * TURN_BRAKE_MS2 * in_ms)
-    if out_ms and out_ms > corner:
-        lost += (out_ms - corner) ** 2 / (2.0 * TURN_SPEED_UP_MS2 * out_ms)
-    return lost
+    return bends.slowing_s(corner_speed_ms(kind), in_ms, out_ms)
 
 
 @dataclass(frozen=True)
@@ -1370,6 +1370,77 @@ def weigh_turns(trip: dict, waits: Sequence[tuple[float, float]] = ()) -> TurnRe
             if since_m is not None:
                 since_m += float(maneuver.get("length") or 0.0) * to_metres
     return TurnReading(load=load, sharp=sharp, lost_s=lost)
+
+
+@dataclass(frozen=True)
+class Bend:
+    """A bend the ride slows for: where, and the seconds it loses taken by itself."""
+
+    lon: float
+    lat: float
+    lost_s: float
+
+
+def weigh_bends(
+    trip: dict, flat_ms: float, waits: Sequence[tuple[float, float]] = ()
+) -> tuple[float, list[Bend]]:
+    """The seconds the trip loses slowing for bends (`routemaker.bends`), and the bends it
+    slows for. Each stretch of the directions is read at the router's own speed over it
+    (`_speed_ms`), so a climb's switchback costs little and the same bend on a descent a lot;
+    `flat_ms` where a stretch gives none. A bend within `junction_delay.MERGE_M` of a turn or of
+    a wait (`waits`, lon and lat) is left to them: the slowing there is priced already."""
+    to_metres = 1609.344 if trip.get("units") == "miles" else 1000.0
+    reach = junction_delay.MERGE_M
+    total = 0.0
+    found: list[Bend] = []
+    for leg in trip.get("legs") or []:
+        shape = [p[:2] for p in routing.decode_polyline6(leg["shape"])] if leg.get("shape") else []
+        if len(shape) < 3:
+            continue
+        per_lon = 111_320.0 * math.cos(math.radians(shape[0][1]))
+        plane = [(lon * per_lon, lat * 110_540.0) for lon, lat in shape]
+        last = len(shape) - 1
+        stretches: list[tuple[int, int, float]] = []
+        # The turns and waits that price a bend beside them.
+        priced = [(lon * per_lon, lat * 110_540.0) for lon, lat in waits]
+        for maneuver in leg.get("maneuvers") or []:
+            begin, end = maneuver.get("begin_shape_index"), maneuver.get("end_shape_index")
+            if begin is None or end is None or not 0 <= begin <= end <= last:
+                continue
+            if maneuver.get("type") in TURN_MANEUVERS:
+                priced.append(plane[begin])
+            if end > begin:
+                stretches.append((begin, end, _speed_ms(maneuver, to_metres) or flat_ms))
+        stretches = stretches or [(0, last, flat_ms)]
+        kept: list[int] = []
+        for begin, end, _ms in stretches:
+            kept += [i for i in bends.simplify(plane, begin, end) if not kept or i > kept[-1]]
+        corners = bends.corners(plane, kept)
+        fastest = max(ms for _b, _e, ms in stretches)
+        for at, corner in list(corners.items()):
+            x, y = plane[kept[at]]
+            if corner >= fastest or any(
+                abs(px - x) <= reach and math.hypot(px - x, py - y) <= reach for px, py in priced
+            ):
+                del corners[at]
+        for begin, end, ms in stretches:
+            low, high = bisect.bisect_left(kept, begin), bisect.bisect_right(kept, end)
+            here = {at - low: v for at, v in corners.items() if low <= at < high and v < ms}
+            if not here:
+                continue
+            total += bends.lost_s([plane[i] for i in kept[low:high]], here, ms)
+            found += [
+                Bend(*shape[kept[low + at]], bends.slowing_s(v, ms, ms))
+                for at, v in here.items()
+                # One where two stretches meet is the later's.
+                if low + at < high - 1 or end == last
+            ]
+    return total, found
+
+
+def bend_s(read: Analysis, ctx: Context) -> float:
+    """The route's sharp bends as seconds of quiet riding, at the rider's weight."""
+    return ctx.bend_weight * read.bend_lost_s
 
 
 def turn_load(trip: dict) -> float:
@@ -2482,6 +2553,11 @@ def analyse(
         beside=road_beside,
     )
     turns_read = weigh_turns(trip, [(w.lon, w.lat) for w in found_waits])
+    bend_lost_s, slowed_for = 0.0, []
+    if ctx.bend_weight > 0:
+        bend_lost_s, slowed_for = weigh_bends(
+            trip, flat_speed_ms(ctx.costing), [(w.lon, w.lat) for w in found_waits]
+        )
     # The crossings along a side path the junction model did not price, by the rated classes.
     crossed = routing.sidepath_crossings_of(raws, pieces, real_classes, events, beside=road_beside)
     crossed_s = sum(c.price_s for c in crossed)
@@ -2579,6 +2655,8 @@ def analyse(
         turn_load=turns_read.load,
         turn_lost_s=turns_read.lost_s,
         turn_sharp=turns_read.sharp,
+        bend_lost_s=bend_lost_s,
+        bends=slowed_for,
         sidepath_crossings=len(crossed),
         sidepath_crossing_s=crossed_s,
         sidepath_crossing_m=crossed_s * flat_speed_ms(ctx.costing),
@@ -6606,6 +6684,8 @@ def combine(reads: list[Analysis]) -> Analysis:
         turn_load=sum(r.ranked_turns for r in reads),
         turn_lost_s=sum(r.turn_lost_s for r in reads),
         turn_sharp=sum(r.turn_sharp for r in reads),
+        bend_lost_s=sum(r.bend_lost_s for r in reads),
+        bends=[b for r in reads for b in r.bends],
         time_s=sum(r.time_s for r in reads),
         walk_shared_s=sum(r.walk_shared_s for r in reads),
         sidewalk_s=sum(r.sidewalk_s for r in reads),

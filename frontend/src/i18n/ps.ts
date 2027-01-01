@@ -2464,6 +2464,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   // ---- Go's Ride settings popup, Map tools and Saved routes (the 2026-12-02 review, A3) ----
   "{weight}x": "{weight}x",
   "Waiting at lights and stops": "په څراغونو او تمځایونو کې انتظار",
+  "Sharp bends": "تېز کږلېچونه",
+  "sharp bends": "تېز کږلېچونه",
+  "Each second lost slowing for a bend counts as this many riding.": "هره ثانیه چې په کږلېچ کې د ورو کېدو له امله ضایع کېږي، د سفر د دومره ثانیو په توګه شمېرل کېږي.",
+  "For bends too tight to ride at speed. Sweeping curves are free. Higher looks for a way round, but traffic still comes first. How fast a bend can be ridden is our estimate, not measured.": "د هغو کږلېچونو لپاره چې په چټکۍ پرې تلل ناشوني وي. پراخ کږلېچونه نه شمېرل کېږي. لوړ ارزښت بله لاره لټوي، خو ترافیک لا هم لومړی دی. په کږلېچ کې چټکتیا زموږ اټکل دی، اندازه شوې نه ده.",
+  "sharp bends count {weight}x": "تېز کږلېچونه {weight}x شمېرل کېږي",
   "Turns at junctions": "په څلورلارو کې تاوونه",
   "turns at junctions": "په څلورلارو کې تاوونه",
   "A turn counts as this much more riding.": "یو تاو د دومره اضافي سفر په توګه شمېرل کېږي.",

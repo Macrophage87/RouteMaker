@@ -2463,6 +2463,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   // ---- Go's Ride settings popup, Map tools and Saved routes (the 2026-12-02 review, A3) ----
   "{weight}x": "{weight} گنا",
   "Waiting at lights and stops": "سگنل اور اسٹاپ پر انتظار",
+  "Sharp bends": "تیز خم",
+  "sharp bends": "تیز خم",
+  "Each second lost slowing for a bend counts as this many riding.": "خم پر رفتار کم کرنے میں ضائع ہونے والا ہر سیکنڈ اتنے سیکنڈ کی سواری گنا جاتا ہے۔",
+  "For bends too tight to ride at speed. Sweeping curves are free. Higher looks for a way round, but traffic still comes first. How fast a bend can be ridden is our estimate, not measured.": "ان خموں کے لیے جو اتنے تنگ ہیں کہ رفتار سے نہیں گزرا جا سکتا۔ کھلے خم نہیں گنے جاتے۔ زیادہ کا مطلب متبادل راستہ ڈھونڈنا ہے، مگر ٹریفک پھر بھی پہلے ہے۔ خم پر رفتار ہمارا اندازہ ہے، پیمائش نہیں۔",
+  "sharp bends count {weight}x": "تیز خم {weight}x گنے جاتے ہیں",
   "Turns at junctions": "چوراہوں پر موڑ",
   "turns at junctions": "چوراہوں پر موڑ",
   "A turn counts as this much more riding.": "ایک موڑ اتنی اضافی سواری گنا جاتا ہے۔",

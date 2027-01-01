@@ -4,7 +4,7 @@
  * a tap, the pointer or the arrow keys choose a bar, and the sentence over the graph says it.
  */
 import { Fragment, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { Slider, withTurnSeconds, withWaitWeight } from "./DialsPanel.tsx";
+import { Slider, withBendWeight, withTurnSeconds, withWaitWeight } from "./DialsPanel.tsx";
 import { hillsGradePosition, seeksClimbs, turnSecondsOf, waitWeightOf, type Dials } from "./lib/dials.ts";
 import { panelView, type SliderView } from "./lib/dialsPanel.ts";
 import { formatRoughDistance, METRES_PER_MILE } from "./lib/format.ts";
@@ -56,7 +56,7 @@ function scale(most: number): { top: number; step: number } {
   return { top: Math.max(1, Math.ceil(most / step - 1e-9)) * step, step };
 }
 
-const valuesOf = (graph: GraphId, f: RideFigures) => (graph === "traffic" ? f.road : graph === "hills" ? f.climb : graph === "surface" ? f.surface : graph === "turns" ? f.turn : f.wait);
+const valuesOf = (graph: GraphId, f: RideFigures) => (graph === "traffic" ? f.road : graph === "hills" ? f.climb : graph === "surface" ? f.surface : graph === "turns" ? f.turn : graph === "bends" ? f.bend : f.wait);
 /** A steep climb's line runs off the top, rather than flatten the rest. */
 const CLIMB_TOP = 12;
 
@@ -116,7 +116,7 @@ const Chart = planScoped(function Chart({ graph, figures: f, name, grade, at, on
   const step = plotW / (names.length - (hills ? 1 : 0));
   const x0 = hills ? L - step / 2 : L;
   const middle = (i: number) => x0 + step * (i + 0.5);
-  const unit = graph === "turns" || graph === "waits" ? "s" : "×";
+  const unit = graph === "turns" || graph === "bends" || graph === "waits" ? "s" : "×";
   const ticks = ({ top, step: by }: { top: number; step: number }) => Array.from({ length: Math.round(top / by) + 1 }, (_, i) => i * by);
   const values = valuesOf(graph, f);
   const junctions = f.junction.map((value, i) => `${middle(i)},${y(inUnits(value), right.top)}`).join(" ");
@@ -186,7 +186,7 @@ const Chart = planScoped(function Chart({ graph, figures: f, name, grade, at, on
         </>
       )}
       {!traffic && <text x={6} y={14}>{hills ? t("Flat miles per mile") : graph === "surface" ? t("Paved miles per mile") : t("Seconds counted")}</text>}
-      {(traffic || hills) && <text x={L + plotW / 2} y={H - 6} textAnchor="middle">{traffic ? t("Traffic stress (LTS)") : t("Grade, over a half-mile climb")}</text>}
+      {(traffic || hills || graph === "bends") && <text x={L + plotW / 2} y={H - 6} textAnchor="middle">{traffic ? t("Traffic stress (LTS)") : graph === "bends" ? t("Radius of the bend") : t("Grade, over a half-mile climb")}</text>}
       {names.map((label, i) => (
         <rect key={label} className="ride-graph-hit" x={x0 + step * i} y={T - 6} width={step} height={plotH + 34} onPointerMove={() => i !== at && onPick(i)} onClick={() => onPick(i)} />
       ))}
@@ -274,7 +274,7 @@ export const GraphWait = planScoped(function GraphWait({ failed, onRetry }: { fa
 /** A setting whose graph has something to move: not Smooth pavement, nor a ride type's fixed turns and waits. */
 export function adjustable(graph: GraphId, preset: PresetId, dials: Dials): boolean {
   const view = panelView(preset, dials);
-  return graph === "traffic" || graph === "hills" || (graph === "turns" && view.turns !== null) || (graph === "waits" && view.waits !== null);
+  return graph === "traffic" || graph === "hills" || (graph === "turns" && view.turns !== null) || (graph === "bends" && view.bends !== null) || (graph === "waits" && view.waits !== null);
 }
 
 /** The last step of Mountain Goat's hills setting before it seeks climbs (lib/ridePriorities.ts hills). */
@@ -299,6 +299,7 @@ const Adjust = planScoped(function Adjust({ graph, preset, dials, onDials }: { g
       )}
       {graph === "hills" && slider(name, hills, dials.hills, (to) => ({ ...dials, hills: to }), value)}
       {graph === "waits" && view.waits && slider(name, view.waits, waitWeightOf(preset, dials), (weight) => withWaitWeight(dials, preset, weight), value)}
+      {graph === "bends" && view.bends && slider(name, view.bends, dials.bendWeight ?? 0, (weight) => withBendWeight(dials, preset, weight), value)}
       {graph === "turns" && view.turns && slider(name, view.turns, turnSecondsOf(preset, dials), (seconds) => withTurnSeconds(dials, preset, seconds), value)}
     </div>
   );

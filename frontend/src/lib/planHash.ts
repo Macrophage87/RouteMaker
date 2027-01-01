@@ -143,6 +143,8 @@ export function encodePlan(
     if (dials.fewerTurns) params.set("fewerturns", "1");
     // Turns (2027-01-01), in seconds: 0 included; absent is the ride type's own.
     if (typeof dials.turnSeconds === "number") params.set("turns", String(dials.turnSeconds));
+    // Sharp bends (2027-01-01); absent is off.
+    if (dials.bendWeight) params.set("bends", String(dials.bendWeight));
     if (typeof dials.waitWeight === "number" && dials.waitWeight > 1) params.set("waits", String(dials.waitWeight));
     // Sharp turns (2026-11-20): 0 included; absent is the ride type's own.
     if (typeof dials.sharpTurnWeight === "number") params.set("sharpturns", String(dials.sharpTurnWeight));
@@ -260,6 +262,7 @@ export function decodePlan(hash: string): Plan {
     paved: params.get("paved") === "1",
     fewerTurns: params.get("fewerturns") === "1",
     turnSeconds: numberOrUndefined(params.get("turns")),
+    bendWeight: numberOrUndefined(params.get("bends")),
     waitWeight: numberOrUndefined(params.get("waits")),
     sharpTurnWeight: numberOrUndefined(params.get("sharpturns")),
     noviceLegs: params.get("novice") === "1",

@@ -122,7 +122,7 @@ or searched leg by leg 50, and one that is both up to 90. A route already found 
 least 5 minutes and 10% is taken instead. Any added steepness, at your Hills price, comes off the time saved. It may add up
 to a quarter mile [400 m] of LTS 3, but no LTS 4, Avoid or red junctions, and no less LTS 1 (our defaults, unmeasured).
 Only with no stops, up to 19 mi [30 km] apart, Traffic at 80 or below, Hills at 6% or 8%, All paved off,
- and Turns at junctions not raised {c("rm_routing")}.</li>
+ and Turns at junctions and Sharp bends not raised {c("rm_routing")}.</li>
 <li><strong>Calmer route found.</strong> Where the search ran out of time, did not run on a trip that long, or the
 trip spans over 19 mi [30 km] (not a loop), the route shows at once and a later look carries on at the lowest
 priority, for up to 90 seconds, or 4 minutes on a long trip whose points are all typed or map-picked places (our
@@ -538,7 +538,10 @@ plain turn from 0 to 60 seconds, and everything else a turn counts moves in step
 again: a sharp turn costs about 3 seconds at 20 mph [32 km/h] and almost nothing at 11 mph [18 km/h]. Those seconds,
 and the extra count for a sharp turn or U-turn, are multiplied by a sharp-turn weight: 3 on Road Bike, 2 on Tandem
 and Cargo, 1 elsewhere (our defaults) {c("rm_presets")}. A bend with no junction, on a road or a trail, is not
-a turn. A turn where you already stop or wait loses no
+a turn: it counts only with Plan's <strong>Sharp bends</strong> slider, off on every ride type. That counts each second lost
+slowing for a bend too tight to ride at speed up to 5 times, and looks once for a way round the worst, with traffic
+still first. At 12 mph [19 km/h] a bend tighter than about 36 ft [11 m] in radius slows you, at 20 mph [32 km/h] about
+100 ft [30 m] (at a 15° lean, our default, unmeasured). A turn where you already stop or wait loses no
 extra time, and a switchback on a climb counts as one plain turn. On the 38 test trips of RouteMaker's route
 scorecard {c("rm_scorecard")}, counting 30 seconds cut turns by 4% at the Everyday setting with no more LTS 4, and by
 7% at 25 on the slider for 1.7 mi more LTS 4 in all (measured). The turns shown on the route are a plain count.</p></li>

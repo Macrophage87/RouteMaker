@@ -131,6 +131,41 @@ async function move(input: HTMLInputElement, to: string): Promise<void> {
   });
 }
 
+// Bends too tight to ride at speed (Stephen, 2027-01-01).
+test("Sharp bends starts off on every ride type, moves in half steps to 5, and plans again", async () => {
+  const { commits } = await section("road-bike", true);
+  const bends = slider("Sharp bends")!;
+  assert.deepEqual([bends.value, bends.min, bends.max, bends.step], ["0", "0", "5", "0.5"]);
+  await move(bends, "2.5");
+  assert.equal(commits.at(-1)?.bendWeight, 2.5);
+});
+
+test("Sharp bends put back to off is not kept", async () => {
+  const { commits, screen } = await section("default", true, { ...startDials("default"), bendWeight: 2.5 });
+  await click(screen.button(/Adjust$/));
+  await move(slider("Sharp bends")!, "0");
+  assert.equal("bendWeight" in commits.at(-1)!, false);
+});
+
+test("a Mass Ride has no Sharp bends; its settings fold says nothing of one", async () => {
+  await section("mass-ride", true);
+  assert.equal(slider("Sharp bends"), undefined);
+  assert.equal(fitDials("mass-ride", { ...startDials("mass-ride"), bendWeight: 3 }).bendWeight, undefined);
+});
+
+test("Sharp bends rides in the link, the request and the line's words, and through a change of ride type", () => {
+  const dials: Dials = { ...startDials("default"), bendWeight: 2.5 };
+  const link = encodePlan([[-77.03, 38.9], [-77.0, 38.9]], "default", dials);
+  assert.match(link, /&bends=2\.5/);
+  assert.equal(decodePlan(link).dials?.bendWeight, 2.5);
+  assert.equal(dialFields(dials).bend_weight, 2.5);
+  assert.equal("bend_weight" in dialFields(startDials("default")), false);
+  assert.match(settingsSummary("default", dials), /sharp bends count 2\.5x/);
+  assert.equal(choose("gravel", null, dials).bendWeight, 2.5);
+  assert.equal(choose("walk", null, dials).bendWeight, undefined);
+  assert.equal(fitDials("default", { ...dials, bendWeight: 9 }).bendWeight, 5);
+});
+
 // One slider for every turn (Stephen, 2027-01-01: "the turns slider should be for all turn tolerance").
 test("Turns at junctions runs from 0 to 60 seconds, starting at the ride type's own", async () => {
   await section("road-bike", true);

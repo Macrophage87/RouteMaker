@@ -5,14 +5,14 @@
  * QUOTED, which tests/test_ride_figures.py holds to the planner's.
  */
 import { dialFields, hillsGradePosition, rideStart, sharpTurnWeightOf, turnSecondsOf, waitWeightOf, type Dials } from "./dials.ts";
-import { FEET_PER_METRE, formatDistance, formatFeet, formatSpeed, KM_PER_MILE, METRES_PER_FOOT, METRES_PER_MILE, SEEK_MAX_SPAN_M, formatRoughDistance } from "./format.ts";
+import { FEET_PER_METRE, formatDistance, formatFeet, formatShortFeet, formatSpeed, KM_PER_MILE, METRES_PER_FOOT, METRES_PER_MILE, SEEK_MAX_SPAN_M, formatRoughDistance } from "./format.ts";
 import { t } from "./i18n.ts";
 import { rideIdOf, type PresetId } from "./presets.ts";
 import { SEEK_PER_PCT } from "./ridePriorities.ts";
 import { readSpeeds, speedFor, takesRiderSpeed, withSpeed } from "./ridingSpeed.ts";
 import { metricFirst } from "./units.ts";
 
-export type GraphId = "traffic" | "hills" | "surface" | "turns" | "waits";
+export type GraphId = "traffic" | "hills" | "surface" | "turns" | "bends" | "waits";
 
 /** core/ride_figures.py `figures`: `road` and `junction` by LEVELS, `climb` by whole percent, the rest in the order drawn. */
 export interface RideFigures {
@@ -28,11 +28,17 @@ export interface RideFigures {
   surface: number[];
   loose_gravel: boolean;
   turn: number[];
+  /** By BEND_FT: the seconds lost, and what they count as. */
+  bend_shown: number[];
+  bend: number[];
   wait_shown: number[];
   wait: number[];
 }
 
 export const LEVELS = [1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5] as const;
+
+/** The bends graphed, by radius in feet (core/ride_figures.py BEND_FT). */
+export const BEND_FT = [15, 30, 50, 100] as const;
 
 /** Planner figures the sentences below quote (tests/test_ride_figures.py). */
 export const QUOTED = {
@@ -47,6 +53,7 @@ export const QUOTED = {
   mostWeight: 5,
   climbFtPerMile: 79,
   slowestKmh: 8,
+  leanDeg: 15,
 };
 
 /** The figures at these settings, or null where they did not come. */
@@ -71,11 +78,12 @@ export function graphNames(graph: GraphId): string[] {
   if (graph === "hills") return Array.from({ length: 13 }, (_, grade) => `${grade}%`);
   if (graph === "surface") return [t("Paved"), t("Gravel"), t("Dirt"), t("Rough path")];
   if (graph === "turns") return [t("Turn"), t("2nd quick"), t("Sharp"), t("U-turn")];
+  if (graph === "bends") return BEND_FT.map(formatShortFeet);
   return [t("Stop sign"), t("City light"), t("Suburban light")];
 }
 
 /** Where each graph starts: what the setting is mostly about. */
-export const FIRST_PICK: Readonly<Record<GraphId, number>> = { traffic: 6, hills: 8, surface: 1, turns: 0, waits: 1 };
+export const FIRST_PICK: Readonly<Record<GraphId, number>> = { traffic: 6, hills: 8, surface: 1, turns: 0, bends: 1, waits: 1 };
 
 /** Three digits at most: "1.05", "4.3", "14". */
 export const short = (n: number) => String(n >= 10 ? Math.round(n) : n >= 2 ? Number(n.toFixed(1)) : Number(n.toFixed(2)));
@@ -111,6 +119,7 @@ export function lead(graph: GraphId, f: RideFigures, at: number): string {
     const metres = (f.turn[at] * f.mph * KM_PER_MILE) / 3.6;
     return t("{turn}: counts as {n} seconds of riding, about {distance}.", { turn: graphNames(graph)[at], n: strong(f.turn[at]), distance: feet(Math.round((metres * FEET_PER_METRE) / 10) * 10) });
   }
+  if (graph === "bends") return t("A bend of {radius} radius: {shown} seconds lost count as {n}.", { radius: feet(BEND_FT[at]), shown: short(f.bend_shown[at]), n: strong(short(f.bend[at])) });
   return t("{place}: a wait of {shown} seconds counts as {n}.", { place: graphNames(graph)[at], shown: f.wait_shown[at], n: strong(f.wait[at]) });
 }
 
@@ -223,6 +232,14 @@ export function sources(graph: GraphId, f: RideFigures, preset: PresetId, dials:
       from("default", t("Two quick turns"), t("The second, within {distance}, counts double.", { distance: feet(QUOTED.jogFt) })),
       from("default", t("Sharp and U-turns"), sharp === 1 || turnSecondsOf(preset, dials) === 0 ? t("Extra seconds.") : t("Extra seconds, times {n}.", { n: sharp })),
       from("default", t("Braking"), t("The time lost slowing down and speeding up.")),
+    ];
+  }
+  if (graph === "bends") {
+    return [
+      from("default", t("Bend speed"), t("What a comfortable {n}° lean allows. Not measured.", { n: QUOTED.leanDeg })),
+      from("default", t("Braking"), t("The time lost slowing down and speeding up.")),
+      from("default", t("Which bends"), t("Read from the map's lines, on roads and trails. Sweeping curves are free, and junctions are under Turns.")),
+      from("choice", t("Which way round"), t("Traffic still comes first.")),
     ];
   }
   const weight = waitWeightOf(preset, dials);
