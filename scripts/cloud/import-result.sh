@@ -535,10 +535,29 @@ if [ "$beta" = 1 ]; then
 		fi
 		return 1
 	}
+	# What `files` copies out of a bundle, from its "size name" lines on stdin and its MANIFEST.txt
+	# in $1: not db/, which is restored and never installed, nor the graphs where receive-data.sh
+	# links them (the bundle and DATA_ROOT/tiles on one mount of a disk that has hard links).
+	install_bytes() {
+		local to="$data_root/tiles" graphs="" probe="$incoming/$incoming_mark.link"
+		until [ -e "$to" ]; do to=$(dirname "$to"); done
+		rm -f "$probe" "$probe-2"
+		if [ "$(stat -c '%d %m' "$incoming")" = "$(stat -c '%d %m' "$to")" ] &&
+			: >"$probe" && ln "$probe" "$probe-2" 2>/dev/null; then
+			graphs=$(bundle_value tiles "$1")
+		fi
+		rm -f "$probe" "$probe-2"
+		GRAPHS=$graphs awk 'BEGIN { n = split(ENVIRON["GRAPHS"], g, " "); for (i = 1; i <= n; i++) { sub("=", "/", g[i]); g[i] = "tiles/" g[i] "/" } }
+			{ name = substr($0, index($0, " ") + 1) }
+			name == "MANIFEST.txt" || name == "SHA256SUMS" || index(name, "db/") == 1 { next }
+			{ for (i = 1; i <= n; i++) if (index(name, g[i]) == 1) next; s += $1 }
+			END { printf "%d", s }'
+	}
 	# Room for what is still to come, summed for each disk: the download, then the install's
-	# copy, the database's second copy (receive-data.sh asks 3 times the new map's tables) and its
-	# safety dump (about the bundle's own dump), and the box's extras.
-	beta_room() { # download-bytes bundle-dir dump-bytes extras-download-bytes extras-install-bytes
+	# copies, the database's second copy (receive-data.sh asks 3 times the new map's tables; the
+	# reloaded ratings fit in the third once the scratch copy is dropped) and its safety dump (about
+	# the bundle's own dump), and the box's extras.
+	beta_room() { # download-bytes bundle-dir install-bytes dump-bytes extras-download-bytes extras-install-bytes
 		local live
 		live=$(bundle_value live_bytes "$2")
 		# An older bundle does not say how large its tables are: the served ones' size, then.
@@ -546,11 +565,11 @@ if [ "$beta" = 1 ]; then
 		[[ "$live" =~ ^[0-9]+$ ]] || { note "WARNING: postgis did not say how large the live tables are; their copy is not counted"; live=0; }
 		room_need=() room_path=() room_what=()
 		room_add "$incoming" "$1" download
-		room_add "$incoming" "$4" "topo lines and place search"
-		room_add "$data_root" "$(bundle_value bytes "$2" | grep -E '^[0-9]+$' || echo 0)" install
-		room_add "$data_root" "$5" "their install"
+		room_add "$incoming" "$5" "topo lines and place search"
+		room_add "$data_root" "$3" install
+		room_add "$data_root" "$6" "their install"
 		room_add "$data_root/postgres" $((live * 3)) "database copy"
-		room_add "$data_root/backups" "$3" "safety dump"
+		room_add "$data_root/backups" "$4" "safety dump"
 	}
 	live_schema=$(env_value ROUTEMAKER_LIVE_SCHEMA); live_schema=${live_schema:-live}
 	case "$pguser$pgdb$live_schema" in *[!A-Za-z0-9_]*) die "odd database, user or schema name in $env_file" ;; esac
@@ -706,6 +725,7 @@ if [ "$beta" = 1 ]; then
 			name=${key#"$prefix"}
 			[ -n "$name" ] && [ "$name" != "$key" ] || continue
 			printf '%s\n' "$name" >>"$pre/names"
+			printf '%s %s\n' "$size" "$name" >>"$pre/sizes"
 			total=$((total + size))
 			[ "$name" != db/routemaker.dump ] || dump_bytes=$size
 			[ "$(stat -c %s "$incoming/$name" 2>/dev/null)" = "$size" ] || get=$((get + size))
@@ -725,13 +745,14 @@ if [ "$beta" = 1 ]; then
 		beta_areas warn "$pre"
 		sf_pass
 		sf_test "room for the download, the install and the database copy"
-		# What the bundle there now holds and this one does not goes first, so its room counts.
+		# What the bundle there now holds and this one does not goes first, so its room counts;
+		# not a graph's that is installed too (a second name for the same file frees nothing).
 		mkdir -p "$incoming"
 		touch "$incoming/$incoming_mark"
 		(cd "$incoming" && find . -type f ! -name "$incoming_mark" -printf '%P\n') | LC_ALL=C sort |
 			LC_ALL=C comm -23 - <(LC_ALL=C sort "$pre/names") >"$pre/stale"
 		room_freed=0 room_freed_dev=$(stat -c %d "$incoming")
-		while IFS= read -r name; do room_freed=$((room_freed + $(stat -c %s "$incoming/$name"))); done <"$pre/stale"
+		while IFS= read -r name; do room_freed=$((room_freed + $(stat -c '%h %s' "$incoming/$name" | awk '{ print $1 == 1 ? $2 : 0 }'))); done <"$pre/stale"
 		extras=0 extras_in=0
 		for f in contours.pmtiles photon.tar; do
 			size=$(aws_ s3 ls "$url/out/$f" 2>/dev/null | awk 'NR == 1 { print $3 }') || size=0
@@ -740,7 +761,7 @@ if [ "$beta" = 1 ]; then
 			# The index is unpacked beside the served one; photon_unpack asks twice the tar.
 			[ "$f" != photon.tar ] || extras_in=$((extras_in + ${size:-0}))
 		done
-		beta_room "$get" "$pre" "$dump_bytes" "$extras" "$extras_in"
+		beta_room "$get" "$pre" "$(install_bytes "$pre" <"$pre/sizes")" "$dump_bytes" "$extras" "$extras_in"
 		for dev in "${!room_need[@]}"; do note "${room_path[$dev]}: needs $(gb "${room_need[$dev]}") GB (${room_what[$dev]})"; done
 		room_check "$room_help. Nothing was downloaded or deleted"
 		sf_pass
@@ -826,13 +847,13 @@ if [ "$beta" = 1 ]; then
 		! near_backup || die "the nightly backup is near, and it would hold up the table rename: run this again from 30 minutes after it. Nothing was changed"
 		! grep -q '[p]redraw_stress_tiles' <<<"$("$bcompose" top worker </dev/null 2>/dev/null)" ||
 			die "a stress-tile pre-draw is running; run this again after it. Nothing was changed"
-		beta_room 0 "$incoming" "$(stat -c %s "$incoming/db/routemaker.dump" 2>/dev/null || echo 0)" 0 \
+		beta_room 0 "$incoming" "$(cd "$incoming" && find . -type f ! -name "$incoming_mark" -printf '%s %P\n' | install_bytes "$incoming")" "$(stat -c %s "$incoming/db/routemaker.dump" 2>/dev/null || echo 0)" 0 \
 			$(($(stat -c %s "$bx/contours.pmtiles" 2>/dev/null || echo 0) + $(stat -c %s "$bx/photon.tar" 2>/dev/null || echo 0) * 2))
 		room_check "$room_help. Nothing was changed"
 	fi
 	receive_ verify
 	# The staging swap (the owner, 2026-11-02): the slow restore runs beside the served tables
-	# first, while the beta serves; the tile links and the rename then follow within seconds.
+	# first, while the beta serves; the tile links and the swap then follow.
 	# The api and worker are never stopped.
 	# The night agent's ratings that this swap resets, kept as a record (the agent puts its own
 	# back the next night).
