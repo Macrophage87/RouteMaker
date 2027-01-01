@@ -735,6 +735,13 @@ dialog#sheet-ride:modal > .sheet-header,
   border-top: 1px solid var(--border);
 }
 
+/* Room to press each on a phone. */
+.ride-graph-sources a {
+  display: inline-block;
+  margin-right: 10px;
+  padding: 4px 0;
+}
+
 .ride-graph-tag {
   place-self: start;
   padding: 1px 9px;

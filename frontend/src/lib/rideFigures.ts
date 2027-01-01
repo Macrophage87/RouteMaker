@@ -122,8 +122,26 @@ export interface Source {
   tag: Tag;
   name: string;
   line: string;
+  /** The evidence the line rests on, opened in a new tab (Stephen, 2027-01-01). */
+  cites?: readonly Cite[];
 }
-const from = (tag: Tag, name: string, line: string): Source => ({ tag, name, line });
+export interface Cite {
+  name: string;
+  url: string;
+}
+const from = (tag: Tag, name: string, line: string, ...cites: Cite[]): Source => ({ tag, name, line, cites });
+
+/** What the lines cite, at the help pages' own addresses (docs/generator/sources.py; tests/test_ride_figures.py holds them to it). */
+const CITED = {
+  mekuria: { name: "Mekuria 2012", url: "https://transweb.sjsu.edu/sites/default/files/1005-low-stress-bicycling-network-connectivity.pdf" },
+  furth: { name: "Furth 2017", url: "https://peterfurth.sites.northeastern.edu/level-of-traffic-stress/" },
+  broach: { name: "Portland 2012", url: "https://ppms.trec.pdx.edu/media/1307553839HIVYEAW.pdf" },
+  zimmermann: { name: "Eugene 2017", url: "https://doi.org/10.1016/j.trc.2016.12.009" },
+  martin1998: { name: "Martin 1998", url: "https://doi.org/10.1123/jab.14.3.276" },
+  allen_coggan: { name: "Allen, Coggan 2019", url: "https://books.google.com/books?vid=ISBN9781948006101" },
+  skov: { name: "Skov-Petersen 2018", url: "https://repository.up.ac.za/bitstream/handle/2263/65159/SkovPetersen_How_2018.pdf?sequence=1" },
+  fajans: { name: "Fajans, Curry 2001", url: "https://www.accessmagazine.org/spring-2001/bicyclists-hate-stop-signs" },
+} satisfies Record<string, Cite>;
 
 const rideTime = () => from("default", t("Ride time"), t("Rush hour, nights and weekends change this. Not shown here."));
 
@@ -132,7 +150,7 @@ function trafficSources(f: RideFigures, dials: Dials): Source[] {
   const top = dials.stress === 100;
   const novice = f.entry_from < 5;
   return [
-    from("study", t("Levels"), t("Speed, lanes and traffic volume, from published tables (Mekuria 2012, Furth 2017), then rated road by road.")),
+    from("study", t("Levels"), t("Speed, lanes and traffic volume, from published tables, then rated road by road."), CITED.mekuria, CITED.furth),
     ...(novice ? [from("choice", t("One level busier"), t("Every road is priced as the next level up, and LTS 4 and up as Avoid."))] : []),
     ...(top
       ? [
@@ -143,8 +161,8 @@ function trafficSources(f: RideFigures, dials: Dials): Source[] {
     from("default", t("LTS 1.5 and 2"), f.road[2] < 1.5 ? t("Only break ties between similar routes.") : t("Count for more than the tiebreak other rides use.")),
     ...(top || novice ? [] : [from("choice", "LTS 4.5", t("{n} more per mile than LTS 4. Detours add at most 25%, or {distance} if that is more.", { n: QUOTED.lts45Mi, distance: formatDistance(QUOTED.lts45DetourMi * METRES_PER_MILE) }))]),
     from("default", novice ? t("Entering LTS 4 and up") : t("Entering Avoid"), t("{n} each time, on top of the road's own cost.", { n: calm(f.avoid_entry) })),
-    from("study", t("LTS 3 junction"), t("{n}: the top of what GPS studies of riders found (Portland 2012, Eugene 2017).", { n: calm(QUOTED.lts3JunctionMi) })),
-    from("choice", t("Harder junctions"), t("{a} at LTS 4 and {b} at Avoid. Portland riders: {c} to {d}.", { a: calm(QUOTED.lts4JunctionMi), b: calm(QUOTED.avoidJunctionMi), c: short(inUnits(0.32)), d: calm(0.62) })),
+    from("study", t("LTS 3 junction"), t("{n}: the top of what GPS studies of riders found.", { n: calm(QUOTED.lts3JunctionMi) }), CITED.broach, CITED.zimmermann),
+    from("choice", t("Harder junctions"), t("{a} at LTS 4 and {b} at Avoid. Portland riders: {c} to {d}.", { a: calm(QUOTED.lts4JunctionMi), b: calm(QUOTED.avoidJunctionMi), c: short(inUnits(0.32)), d: calm(0.62) }), CITED.broach),
     ...(top
       ? [from("default", t("At this setting"), t("Junctions count {a} times that at LTS 3, {b} times at LTS 4 and up, and LTS 4 at least {n} minutes.", { a: f.junction_times[0], b: f.junction_times[1], n: f.red_minutes }))]
       : [
@@ -179,9 +197,9 @@ export function sources(graph: GraphId, f: RideFigures, preset: PresetId, dials:
   if (graph === "hills") {
     const at = (hills: number) => `${hillsGradePosition(hills)}%`;
     return [
-      from("study", t("Time"), t("Cycling physics: weight, grade, rolling and air drag (Martin 1998).")),
+      from("study", t("Time"), t("Cycling physics: weight, grade, rolling and air drag."), CITED.martin1998),
       from("default", t("Slowest climb"), t("Never slower than {speed}. Steeper costs effort, not time.", { speed: formatSpeed(QUOTED.slowestKmh) })),
-      from("study", t("Comfortable grade"), t("The steepest you can climb and still talk, about 75% of your one-hour power (Coggan).")),
+      from("study", t("Comfortable grade"), t("The steepest you can climb and still talk, about 75% of your one-hour power."), CITED.allen_coggan),
       from("choice", t("Steeper"), t("Costs extra past your comfortable grade, rising fast.")),
       from("default", t("Too steep to ride"), t("Pushing counts {n} times its time.", { n: QUOTED.pushWeight })),
       from(preset === "default" ? "choice" : "default", t("This ride type"), started(at(start.hills), at(dials.hills))),
@@ -201,7 +219,7 @@ export function sources(graph: GraphId, f: RideFigures, preset: PresetId, dials:
   if (graph === "turns") {
     const sharp = sharpTurnWeightOf(preset, dials);
     return [
-      from("default", t("Each turn"), t("Copenhagen riders: {right} for a right, {left} for a left (2018). We charge more.", { right: feet(62), left: feet(154) })),
+      from("default", t("Each turn"), t("Copenhagen riders: {right} for a right, {left} for a left. We charge more.", { right: feet(62), left: feet(154) }), CITED.skov),
       from("default", t("Two quick turns"), t("The second, within {distance}, counts double.", { distance: feet(QUOTED.jogFt) })),
       from("default", t("Sharp and U-turns"), sharp === 1 ? t("Extra seconds.") : t("Extra seconds, times {n}.", { n: sharp })),
       from("default", t("Braking"), t("The time lost slowing down and speeding up.")),
@@ -209,8 +227,8 @@ export function sources(graph: GraphId, f: RideFigures, preset: PresetId, dials:
   }
   const weight = waitWeightOf(preset, dials);
   return [
-    from("default", t("Stop sign"), t("About 8 seconds at {speed}. A 2001 study suggests 9.5 (Fajans and Curry).", { speed: formatSpeed(18) })),
-    from("measured", t("City light"), t("The median red crossing a big road, from about 2,300 DC-area rides.")),
+    from("default", t("Stop sign"), t("About 8 seconds at {speed}. A 2001 study suggests 9.5.", { speed: formatSpeed(18) }), CITED.fajans),
+    from("measured", t("City light"), t("The median red crossing a big road, from about 2,300 DC-area rides."), { name: t("Our measurements"), url: "/about/routing.html#junction-time" }),
     from("choice", t("Suburban light"), t("On a big road, counted {n} times, or up to {most} with this setting.", { n: QUOTED.suburbanWeight, most: QUOTED.mostWeight })),
     from("default", t("This ride type"), started(`${waitWeightOf(preset, start)}×`, `${weight}×`)),
     rideTime(),

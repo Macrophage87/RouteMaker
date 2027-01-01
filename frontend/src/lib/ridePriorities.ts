@@ -4,7 +4,8 @@
  * number as a bar on its own scale ("graphical weights are also needed"), then what the ride type does besides. Read from the dials it starts at, so an own ride type's cards are its
  * own. The figures are core/presets.py's (tests/test_presets.py holds the ones written here to it).
  */
-import { LT1_GRADE_MAX_PCT, WAIT_WEIGHT_MAX, hillsGradePosition, offersStopsAndTurns, offersTargetDistance, seeksClimbs, sharpTurnWeightOf, showsFewerTurns, stressWords, trailsAreOff, waitWeightOf, type Dials } from "./dials.ts";
+import { TURNS_LABEL } from "./dialsPanel.ts";
+import { LT1_GRADE_MAX_PCT, WAIT_WEIGHT_MAX, hillsGradePosition, offersTargetDistance, seeksClimbs, sharpTurnWeightOf, TURN_SECONDS_MAX, turnSecondsOf, stressWords, trailsAreOff, waitWeightOf, type Dials } from "./dials.ts";
 import { t } from "./i18n.ts";
 import type { GraphId } from "./rideFigures.ts";
 import { onFoot, runs, type PresetId } from "./presets.ts";
@@ -29,10 +30,6 @@ export const SEEK_PER_PCT = 2;
 
 /** From this grade a ride type is "more climb tolerant than most" (Stephen, 2026-12-28, of 8%). */
 const TOLERANT_PCT = 8;
-
-/** The turn charges in seconds (core/presets.py CALM_MANEUVER_PENALTY_S and HIGH_MANEUVER_PENALTY_S). */
-const TURN_S = 15;
-const FEWER_TURNS_S = 30;
 
 /** Each ride type's `avoid_bad_surfaces`, where it is not Everyday's 0.25. */
 export const SURFACES: Partial<Record<PresetId, number>> = {
@@ -96,10 +93,10 @@ function surface(preset: PresetId, dials: Dials): Factor {
 }
 
 function turns(preset: PresetId, dials: Dials): Factor {
-  const seconds = dials.fewerTurns === true || (offersStopsAndTurns(preset) && !showsFewerTurns(preset)) ? FEWER_TURNS_S : TURN_S;
+  const seconds = turnSecondsOf(preset, dials);
   const sharp = sharpTurnWeightOf(preset, dials);
   const each = t("Each turn counts as this much more.");
-  return { id: "turns", graph: true, name: t("Fewer turns"), value: t("{n} sec", { n: seconds }), share: seconds / FEWER_TURNS_S, line: sharp === 1 ? each : `${each} ${t("Sharp turns: {n}× the extra.", { n: sharp })}` };
+  return { id: "turns", graph: true, name: TURNS_LABEL(), value: t("{n} sec", { n: seconds }), share: seconds / TURN_SECONDS_MAX, line: sharp === 1 ? each : `${each} ${t("Sharp turns: {n}× the extra.", { n: sharp })}` };
 }
 
 function waits(weight: number): Factor {

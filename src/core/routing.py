@@ -2449,6 +2449,9 @@ class Dials:
     # sharp turns pretty fun, but I hate standing at lights"): what a sharp turn's extra and the
     # seconds turns lose to braking count in the ranking, 0 to 5. None: the ride type's.
     sharp_turn_weight: float | None = None
+    # The rider's "Turns" (`presets.MAX_TURN_COST_S`): what a plain turn counts as, in seconds, 0
+    # to 60, in place of the ride type's own and of "Fewer turns". None: the ride type's.
+    turn_cost_s: float | None = None
     # "Keep to roads, not trails" (trails off): plan on the no-trail graph, whatever the ride type
     # (`presets.variant_for_ride`). Mass Ride is always on it.
     trails_off: bool = False
@@ -2579,6 +2582,12 @@ class Dials:
     # a turn around at a signal"): the signal ahead, (lon, lat), where the route may turn round
     # (`_turn_at_signal`). Set by `plan_onward` alone. Appended.
     turn_at: tuple[float, float] | None = None
+
+    @property
+    def turn_choice(self) -> bool | float:
+        """The rider's turn choice for `presets.with_rider_choices`: "Turns" in seconds where
+        set, else whether "Fewer turns" is on."""
+        return self.fewer_turns if self.turn_cost_s is None else float(self.turn_cost_s)
 
 
 def _same_pace(options: dict, request: dict) -> dict:
@@ -9934,7 +9943,7 @@ def ride_costing(
     2026-12-02, R2: Best order, Nearest, Reach and Loop shapes left out the last four)."""
     costing = presets.with_rider_choices(
         presets.costing(preset_name, stress_dial, hills_dial, assist=assist),
-        dials.fewer_turns,
+        dials.turn_choice,
         dials.paved,
     )
     if dials.mtb_done and preset_name == mtb.PRESET:
@@ -11403,7 +11412,7 @@ def _plan(
         middle_costing = _same_pace(
             presets.with_rider_choices(
                 presets.costing(preset_name, stress_dial, 0, assist=assist),
-                dials.fewer_turns,
+                dials.turn_choice,
                 dials.paved,
             ),
             request,
@@ -11643,7 +11652,7 @@ def _plan(
             request,
             variant,
             preset_name,
-            (stress_dial, assist, avoid_gravel, dials.fewer_turns, dials.paved),
+            (stress_dial, assist, avoid_gravel, dials.turn_choice, dials.paved),
             deadline,
             traces,
         )
@@ -11895,7 +11904,9 @@ def _plan(
                 points,
                 prices=lambda index: seek_price(place[id(kept[index])]),
                 flat_speed_ms=refine_flat_speed_ms(costing),
-                turn_s=max(
+                turn_s=dials.turn_cost_s
+                if dials.turn_cost_s is not None
+                else max(
                     presets.CALM_MANEUVER_PENALTY_S,
                     float((costing.get("bicycle") or {}).get("maneuver_penalty") or 0),
                 ),
@@ -12109,7 +12120,7 @@ def _plan(
         guarded = dirt_allowed_m is not None
     guard_args = (
         request, variant, preset_name,
-        (stress_dial, assist, avoid_gravel, dials.fewer_turns, dials.paved),
+        (stress_dial, assist, avoid_gravel, dials.turn_choice, dials.paved),
         deadline, traces, early_direct, dirt_allowed_m or 0.0,
     )  # fmt: skip
     # The guard reads every route its ladder keeps (`_worth_first`), the router's own first:
@@ -12138,7 +12149,7 @@ def _plan(
     if maxcalm and fitting:
         fit, past, fit_unfinished = _fit_target(
             trip, request, costing, trace_costing, target_m, preset_name, hills_dial, assist,
-            avoid_gravel, variant, deadline, (dials.fewer_turns, dials.paved),
+            avoid_gravel, variant, deadline, (dials.turn_choice, dials.paved),
         )  # fmt: skip
         if fit is not None:
             trip, request, costing, trace_costing, fitted_at = fit
@@ -12156,7 +12167,10 @@ def _plan(
         hills_dial,
         presets.wait_weight_for(preset_name, dials.wait_weight),
         ice_ride,
-        asked=dials.paved or dials.fewer_turns or (dials.sharp_turn_weight or 0) > 1,
+        asked=dials.paved
+        or dials.fewer_turns
+        or (dials.turn_cost_s or 0) > presets.own_turn_s(preset_name)
+        or (dials.sharp_turn_weight or 0) > 1,
     )
     refine_context = refine.Context(
         walkers_daytime=walkers_daytime,
@@ -12190,6 +12204,8 @@ def _plan(
         schema=validate_schema_name(settings.SEGMENT_SCHEMA_LIVE),
         avoid_gravel=avoid_gravel,
         fewer_turns=dials.fewer_turns,
+        turn_cost_s=dials.turn_cost_s,
+        turn_scale=presets.turn_scale(preset_name, dials.turn_cost_s),
         wait_weight=presets.wait_weight_for(preset_name, dials.wait_weight),
         sharp_weight=presets.sharp_turn_weight_for(preset_name, dials.sharp_turn_weight),
         road_bike_buttons=presets.road_bike_buttons_for(preset_name),
@@ -12270,7 +12286,7 @@ def _plan(
         own_first = (trip, request, costing, trace_costing, None)
         guard_fit, guard_past, _unfinished = _fit_target(
             trip, request, costing, trace_costing, direct_cap, preset_name, hills_dial,
-            assist, avoid_gravel, variant, deadline, (dials.fewer_turns, dials.paved),
+            assist, avoid_gravel, variant, deadline, (dials.turn_choice, dials.paved),
             stress_dial, guard_trace, True,
         )  # fmt: skip
         # The search ranks the router's alternatives of the route it starts from, and asks
@@ -12702,7 +12718,7 @@ def _plan(
                 # The route between the two, asked only where the direct one is refused.
                 return _novice_middle_route(
                     request, variant, preset_name, (stress_dial, hills_dial, assist),
-                    (dials.fewer_turns, dials.paved), detour_rules.NOTE_MAX_RATIO * direct_m, late,
+                    (dials.turn_choice, dials.paved), detour_rules.NOTE_MAX_RATIO * direct_m, late,
                     middle_said,
                 )  # fmt: skip
 
@@ -13400,7 +13416,7 @@ def _plan(
                 request,
                 variant,
                 preset_name,
-                dials=(stress_dial, assist, avoid_gravel, dials.fewer_turns, dials.paved),
+                dials=(stress_dial, assist, avoid_gravel, dials.turn_choice, dials.paved),
                 busy_m=stress["3"] + stress["4"] + stress["5"],
                 when=when,
                 deadline=deadline,
@@ -13568,6 +13584,7 @@ def _plan(
                 "assist": assist,
                 "avoid_gravel": avoid_gravel,
                 "fewer_turns": dials.fewer_turns,
+                "turn_cost_s": dials.turn_cost_s,
                 "paved": dials.paved,
                 # "ATV trails" (`atv_trails`): on only where asked, on Mountain Bike.
                 "atv_trails": _atv_trails.get(),

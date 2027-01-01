@@ -7,6 +7,7 @@ stretch, its legs, light and weather at the ride's time, and the rider's own sav
 from __future__ import annotations
 
 import importlib.util
+import re
 import sys
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -591,6 +592,12 @@ def test_fewer_turns_and_all_paved_are_sent_kept_and_said_missing_from_the_link(
     # ride in the link.
     assert "fewerturns=1" in out["link"] and "waits=4" in out["link"]
     assert not any("Fewer turns" in n or "waits" in n for n in out.get("notes") or [])
+    turns = tools.call("plan_route", {"points": [east(0), east(4)], "turn_cost_s": 0})
+    assert api.routes[-1]["turn_cost_s"] == 0
+    assert "&turns=0" in turns["link"]
+    plain = re.sub(r"/s/\w+#", "/#", turns["link"]).split("&route=")[0]
+    tools.call("open_link", {"link": plain})
+    assert api.routes[-1]["turn_cost_s"] == 0
     # Half steps ride in the link as they are (the owner, 2026-11-20: "maybe put some
     # fractional levels too, like half"); a weight between them opens rounded, and the notes
     # say so.

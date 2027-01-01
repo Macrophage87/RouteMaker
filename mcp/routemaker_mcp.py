@@ -1938,6 +1938,9 @@ def plan_fragment(
     # Fewer turns and the rider's wait weight (Plan's Ride settings, 2026-11-20; planHash.ts).
     if dials.get("fewer_turns") or sent.get("fewer_turns"):
         parts.append("fewerturns=1")
+    # "Turns at junctions" (2027-01-01; planHash.ts), in seconds, 0 included.
+    if sent.get("turn_cost_s") is not None:
+        parts.append(f"turns={turn_step(sent['turn_cost_s'])}")
     if sent.get("wait_weight") and half_step(sent["wait_weight"], 1) > 1:
         parts.append(f"waits={half_step(sent['wait_weight'], 1):g}")
     # The rider's sharp-turn weight (Plan's Ride settings, 2026-11-20), 0 included.
@@ -1969,6 +1972,11 @@ def plan_fragment(
     if sent.get("party"):
         parts.append(f"party={sent['party']}")
     return "#" + "&".join(parts)
+
+
+def turn_step(seconds) -> int:
+    """Seconds a turn as Plan's "Turns at junctions" slider holds them: steps of 5, 0 to 60."""
+    return max(0, min(60, math.floor(float(seconds) / 5 + 0.5) * 5))
 
 
 def half_step(weight, low: float) -> float:
@@ -2016,6 +2024,8 @@ def page_dials(dials: dict, sent: dict) -> dict:
         kept["mtbLevel"] = 0
     if sent.get("sharp_turn_weight") is not None:
         kept["sharpTurnWeight"] = half_step(sent["sharp_turn_weight"], 0)
+    if sent.get("turn_cost_s") is not None:
+        kept["turnSeconds"] = turn_step(sent["turn_cost_s"])
     return kept
 
 
@@ -2176,6 +2186,7 @@ def parse_fragment(fragment: str) -> tuple[list, list[int], str, dict]:
         "fewer_turns": one("fewerturns") == "1",
         "wait_weight": weight("waits", 1),
         "sharp_turn_weight": weight("sharpturns", 0),
+        "turn_cost_s": turn_step(number("turns")) if number("turns") is not None else None,
         "loop": one("loop") == "1",
         # Not on Run, as the page reads it (dials.ts fitDials).
         "out_and_back": one("outback") == "1" and preset != "run",
@@ -5548,6 +5559,7 @@ LOOP_SHAPE_FIELDS = (
     "mtb_level",
     "depart_at",
     "fewer_turns",
+    "turn_cost_s",
     "paved",
     "cycling_speed_kmh",
     "blocked_lines",
@@ -6115,6 +6127,19 @@ RIDE_OPTIONS = {
             " Compare summary.junction_waits before and after; the waits shown stay real."
         ),
     },
+    "turn_cost_s": {
+        "type": "integer",
+        "multipleOf": 5,
+        "minimum": 0,
+        "maximum": 60,
+        "description": (
+            'Bike ride types: Plan\'s "Turns at junctions", how many seconds of riding a turn'
+            " counts as when routes are compared, in place of the ride type's own (15; 30 on"
+            " road-bike, tandem, group-ride and mass-ride) and of fewer_turns. Sharp turns,"
+            " U-turns, quick double turns and braking move in step. 0: turns are free; higher:"
+            " fewer turns. Compare summary.turns before and after."
+        ),
+    },
     "sharp_turn_weight": {
         # Half steps, as Plan's slider and the link's sharpturns=N take them.
         "type": "number",
@@ -6301,6 +6326,7 @@ PASSED_OPTIONS = (
     "paved",
     "wait_weight",
     "sharp_turn_weight",
+    "turn_cost_s",
     "easy_mtb",
     "mtb_level",
     "mtb_preferred",
@@ -9536,6 +9562,9 @@ class Server:
         sharp = plan.sent.get("sharp_turn_weight")
         if sharp is not None and float(sharp) != half_step(sharp, 0):
             lost.append("the exact sharp-turn weight (the link rounds it)")
+        turn = plan.sent.get("turn_cost_s")
+        if turn is not None and float(turn) != turn_step(turn):
+            lost.append("the exact seconds a turn (the link rounds it)")
         try:
             route_id = secrets.token_hex(16)
             self.api.share(
@@ -10371,6 +10400,7 @@ class Server:
                 "paved",
                 "wait_weight",
                 "sharp_turn_weight",
+                "turn_cost_s",
                 "system_weight_kg",
             )
             if preset != "run":
