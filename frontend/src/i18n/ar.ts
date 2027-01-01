@@ -2464,6 +2464,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   // ---- Go's Ride settings popup, Map tools and Saved routes (the 2026-12-02 review, A3) ----
   "{weight}x": "{weight}x",
   "Waiting at lights and stops": "الانتظار عند الإشارات والتوقفات",
+  "Sharp bends": "المنحنيات الحادة",
+  "sharp bends": "المنحنيات الحادة",
+  "Each second lost slowing for a bend counts as this many riding.": "كل ثانية تضيع في التباطؤ عند منحنى تُحسب كهذا العدد من ثواني الركوب.",
+  "For bends too tight to ride at speed. Sweeping curves are free. Higher looks for a way round, but traffic still comes first. How fast a bend can be ridden is our estimate, not measured.": "للمنحنيات الأضيق من أن تُقطع بسرعة. المنحنيات الواسعة لا تُحسب. الأعلى يبحث عن طريق بديل، لكن حركة المرور تبقى أولًا. السرعة في المنحنى تقدير منا وليست قياسًا.",
+  "sharp bends count {weight}x": "المنحنيات الحادة تُحسب {weight}x",
   "Turns at junctions": "الانعطاف عند التقاطعات",
   "turns at junctions": "الانعطاف عند التقاطعات",
   "A turn counts as this much more riding.": "يُحسب كل انعطاف كهذا القدر من الركوب الإضافي.",

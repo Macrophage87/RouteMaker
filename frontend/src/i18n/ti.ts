@@ -2464,6 +2464,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   // ---- Go's Ride settings popup, Map tools and Saved routes (the 2026-12-02 review, A3) ----
   "{weight}x": "{weight}x",
   "Waiting at lights and stops": "ኣብ መብራህትን ደው መበሊ ቦታታትን ምጽባይ",
+  "Sharp bends": "ጸቢብ ቅናት",
+  "sharp bends": "ጸቢብ ቅናት",
+  "Each second lost slowing for a bend counts as this many riding.": "ንቅናት ፍጥነት ክትንክዩ ዝጠፍእ ነፍሲ ወከፍ ሰከንድ ከም ክንድዚ ሰከንድ ምዝዋር ይቑጸር።",
+  "For bends too tight to ride at speed. Sweeping curves are free. Higher looks for a way round, but traffic still comes first. How fast a bend can be ridden is our estimate, not measured.": "ብፍጥነት ንምሕላፍ ኣዝዩ ጸቢብ ንዝኾነ ቅናት። ገፊሕ ቅናት ኣይቑጸርን። ልዑል ማለት ካልእ መንገዲ ምድላይ እዩ፣ ትራፊክ ግን ሕጂ'ውን ይቕድም። ኣብ ቅናት ዘሎ ፍጥነት ግምትና እዩ፣ ዝተዓቀነ ኣይኮነን።",
+  "sharp bends count {weight}x": "ጸቢብ ቅናት {weight}x ይቑጸር",
   "Turns at junctions": "ምጥዋይ ኣብ መራኸቢ መንገዲ",
   "turns at junctions": "ምጥዋይ ኣብ መራኸቢ መንገዲ",
   "A turn counts as this much more riding.": "ሓደ ምጥዋይ ከም ክንድዚ ተወሳኺ ምዝዋር ይቑጸር።",

@@ -71,6 +71,7 @@ test("a tile's (i) opens what its ride type weighs, a card per factor; Back give
     ["Climb tolerance", "Up to 8%", "53%", "More than most riders."],
     ["Smooth pavement", "90 of 100", "90%", "Avoids gravel and dirt."],
     ["Turns at junctions", "30 sec", "50%", "Each turn counts as this much more. Sharp turns: 3× the extra."],
+    ["Sharp bends", "Off", "0%", "Bends cost nothing extra."],
     ["Waiting at lights and stops", "3×", "60%", "Each minute counts as 3."],
   ]);
   assert.match(screen.text(), /Avoids winding trails\./);
@@ -99,12 +100,12 @@ test("every ride type's (i) has its cards or, on foot, what it does; the rider's
     const { preset } = partsOf(id);
     const dials = rideStart(id);
     const factors = rideFactors(preset, dials);
-    assert.equal(factors.length, onFoot(preset) ? 0 : runs(preset) ? 2 : preset === "mass-ride" ? 4 : 5, id);
+    assert.equal(factors.length, onFoot(preset) ? 0 : runs(preset) ? 2 : preset === "mass-ride" ? 4 : /bikeshare|transit|rebalance/.test(preset) ? 5 : 6, id);
     assert.ok(factors.every(({ share }) => share >= 0 && share <= 1), id);
     assert.equal(rideWays(preset, dials).length > 0, !onFoot(preset), id);
   }
   const mine = rideFactors("default", { ...startDials("default"), stress: 100, paved: true, waitWeight: 2.5 });
-  assert.deepEqual(mine.map(({ value }) => value), ["100 of 100", "Up to 6%", "90 of 100", "15 sec", "2.5×"]);
+  assert.deepEqual(mine.map(({ value }) => value), ["100 of 100", "Up to 6%", "90 of 100", "15 sec", "Off", "2.5×"]);
   // A line the rider's dials make false is left out.
   const climbs = (stress: number) => rideFactors("mountain-goat", { ...startDials("mountain-goat"), stress })[1];
   assert.equal(climbs(40).line, "Will add up to 50% more distance to find the most climbing.");

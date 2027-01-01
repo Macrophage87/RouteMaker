@@ -2463,6 +2463,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   // ---- Go's Ride settings popup, Map tools and Saved routes (the 2026-12-02 review, A3) ----
   "{weight}x": "{weight}x",
   "Waiting at lights and stops": "बत्ती र स्टपमा पर्खाइ",
+  "Sharp bends": "तीखा घुम्ती",
+  "sharp bends": "तीखा घुम्ती",
+  "Each second lost slowing for a bend counts as this many riding.": "घुम्तीमा ढिलो हुँदा गुमेको हरेक सेकेन्ड यति सेकेन्ड साइकल चलाए बराबर गनिन्छ।",
+  "For bends too tight to ride at speed. Sweeping curves are free. Higher looks for a way round, but traffic still comes first. How fast a bend can be ridden is our estimate, not measured.": "गति कायम राख्न नसकिने साँघुरा घुम्तीका लागि। फराकिला घुम्ती गनिँदैनन्। बढी भनेको अर्को बाटो खोज्नु हो, तर ट्राफिक अझै पहिले आउँछ। घुम्तीमा गति हाम्रो अनुमान हो, नापिएको होइन।",
+  "sharp bends count {weight}x": "तीखा घुम्ती {weight}x गनिन्छ",
   "Turns at junctions": "चोकमा मोड",
   "turns at junctions": "चोकमा मोड",
   "A turn counts as this much more riding.": "एउटा मोड यति थप साइकल चलाए बराबर गनिन्छ।",

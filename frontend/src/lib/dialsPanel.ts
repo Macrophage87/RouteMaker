@@ -44,7 +44,10 @@ import {
   offersStopsAndTurns,
   TURN_SECONDS_MAX,
   TURN_SECONDS_STEP,
+  BEND_WEIGHT_MAX,
+  fitBendWeight,
   fitTurnSeconds,
+  offersBends,
   turnSecondsOf,
   fitWaitWeight,
   ownWaitWeight,
@@ -119,6 +122,8 @@ export interface PanelView {
   waits: SliderView | null;
   /** "Turns at junctions", on the same ride types; null on any other. */
   turns: SliderView | null;
+  /** "Sharp bends", on the same ride types but Mass Ride; null on any other. */
+  bends: SliderView | null;
   /** Where "Back to this ride type's settings" goes, or null when already there. */
   reset: Dials | null;
 }
@@ -136,6 +141,8 @@ export const TURNS_LABEL = (): string => t("Turns at junctions");
 export const TURNS_NOTE = (): string => t("A turn counts as this much more riding.");
 export const TURNS_HOW = (): string =>
   t("Higher means fewer turns, even if a little longer. Sharp turns and U-turns count more. At 0, turns are free. Starts at the ride type's own.");
+/** Bends too tight to ride at speed (Stephen, 2027-01-01), on roads and trails alike. API `bend_weight`, link `bends`. */
+export const BENDS_LABEL = (): string => t("Sharp bends");
 
 /** "2x": the weight as the slider says it. */
 export function waitsWords(weight: number): string {
@@ -170,6 +177,19 @@ export function turnsView(seconds: number): SliderView {
     disabled: false,
     note: TURNS_NOTE(),
     how: TURNS_HOW(),
+  };
+}
+
+export function bendsView(weight: number): SliderView {
+  return {
+    min: 0,
+    max: BEND_WEIGHT_MAX,
+    step: WEIGHT_STEP,
+    words: weight === 0 ? t("Off") : waitsWords(weight),
+    ends: [t("Off"), "", waitsWords(BEND_WEIGHT_MAX)],
+    disabled: false,
+    note: t("Each second lost slowing for a bend counts as this many riding."),
+    how: t("For bends too tight to ride at speed. Sweeping curves are free. Higher looks for a way round, but traffic still comes first. How fast a bend can be ridden is our estimate, not measured."),
   };
 }
 
@@ -418,13 +438,14 @@ export function panelView(preset: PresetId, dials: Dials, draft: Dials = dials):
   // (OWNER-DECISIONS 374): there it is no moved setting, and Reset keeps it.
   const hiddenLoop = preset === "mass-ride" && dials.loop === true;
   // Every other choice (the trails, the surface, Leave at, the party, how an e-bike ends) stays as the rider set it.
-  const { waitWeight: _w, sharpTurnWeight: _s, fewerTurns: _f, turnSeconds: _u, targetDistanceM: _t, rideSize: _r, loop: _l, outAndBack: _o, ...kept } = dials;
+  const { waitWeight: _w, sharpTurnWeight: _s, fewerTurns: _f, turnSeconds: _u, bendWeight: _b, targetDistanceM: _t, rideSize: _r, loop: _l, outAndBack: _o, ...kept } = dials;
   const start: Dials = { ...kept, stress: plain.stress, hills: plain.hills, ...(hiddenLoop ? { loop: true } : {}) };
   const moved =
     fitWaitWeight(preset, dials.waitWeight) !== undefined ||
     fitSharpTurnWeight(preset, dials.sharpTurnWeight) !== undefined ||
     (dials.fewerTurns === true && offersStopsAndTurns(preset)) ||
     fitTurnSeconds(preset, dials.turnSeconds) !== undefined ||
+    fitBendWeight(preset, dials.bendWeight) !== undefined ||
     dials.stress !== start.stress ||
     dials.hills !== start.hills ||
     dials.targetDistanceM !== undefined ||
@@ -487,6 +508,7 @@ export function panelView(preset: PresetId, dials: Dials, draft: Dials = dials):
     surface: surfaceView(preset, dials),
     waits: offersStopsAndTurns(preset) ? waitsView(preset, waitWeightOf(preset, draft)) : null,
     turns: offersStopsAndTurns(preset) ? turnsView(turnSecondsOf(preset, draft)) : null,
+    bends: offersBends(preset) ? bendsView(fitBendWeight(preset, draft.bendWeight) ?? 0) : null,
     reset: moved ? start : null,
   };
 }

@@ -10,7 +10,7 @@ route: the router's real cost also reads each road's speed limit and lanes."""
 from __future__ import annotations
 
 from pipeline.variants import PAVED_GRAPHS
-from routemaker import calm, hill_cost, intersections, junction_delay
+from routemaker import bends, calm, hill_cost, intersections, junction_delay
 
 from . import presets, refine, routing
 
@@ -82,6 +82,10 @@ def turn_s(
     return own_s * load + weight * (rank_s * sharp + refine.turn_lost_s(kind, ms, ms))
 
 
+# The bends graph: the radius of each bend, in feet.
+BEND_FT = (15, 30, 50, 100)
+
+
 def figures(preset: str, dials: routing.Dials) -> dict:
     """Every graph's figures for a ride type at `dials`."""
     ride = presets.PRESETS[preset]
@@ -119,6 +123,7 @@ def figures(preset: str, dials: routing.Dials) -> dict:
         sharp *= presets.turn_scale(preset, own_s)
         rank_s = refine.TURN_RANK_S
     wait = presets.wait_weight_for(preset, dials.wait_weight)
+    bend_s = [bends.slowing_s(bends.corner_ms(ft * calm.METRES_PER_FOOT), ms, ms) for ft in BEND_FT]
     stop_s = junction_delay.STOP_DELAY_S + junction_delay.stop_speed_extra_s(kmh)
     city_s = junction_delay.CITY_RED_S[True][0]
     suburb_s = junction_delay.SUBURBAN_BIG_SIGNAL_S
@@ -156,6 +161,8 @@ def figures(preset: str, dials: routing.Dials) -> dict:
                 (1.0, refine.U_TURN_EXTRA, 12),
             )
         ],
+        "bend_shown": [round(s, 1) for s in bend_s],
+        "bend": [round(dials.bend_weight * s, 1) for s in bend_s],
         "wait_shown": [round(stop_s), round(city_s), round(suburb_s)],
         "wait": [round(stop_s * wait), round(city_s * wait), round(suburb_s * suburb_weight)],
     }

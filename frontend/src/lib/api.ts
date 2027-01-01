@@ -1377,6 +1377,8 @@ export interface RouteResponse {
     fewer_turns?: boolean;
     /** "Turns", in seconds; null or absent is the ride type's own. */
     turn_cost_s?: number | null;
+    /** "Sharp bends"; 0 or absent is off. */
+    bend_weight?: number;
     wait_weight?: number;
     sharp_turn_weight?: number;
     paved?: boolean;

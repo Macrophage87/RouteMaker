@@ -73,6 +73,14 @@ More turn rules (2026-11-12 on):
   ranking and in the dodge pass, in place of the ride type's own 15 or 30 s; the sharp, U-turn and braking
   costs are scaled by the same ratio (`presets.turn_scale`). It took the sliders' place of "Fewer turns"
   and "Sharp turns", which older links still carry. The range is our default, not measured.
+- **"Sharp bends"** (2027-01-01, Stephen: "turning so sharply thst you can't go at speed"; `bend_weight` on
+  POST /api/route, `bends=N` in a link). The seconds lost braking for a bend away from a junction and speeding
+  up again, at the same lean, braking and pick-up as a turn (`routemaker/bends.py`), times 0 to 5
+  (`presets.MAX_BEND_WEIGHT`). 0 on every ride type, where nothing is read. The router has no price for a
+  bend, so `core.bend_round` asks once round the worst and takes that route only where it is no busier. On OpenStreetMap's lines at
+  16 mph: Capital Crescent Trail and Beach Drive 0 seconds a mile, Rock Creek Trail 3, Sligo Creek Trail 4.4.
+  The lean, the drawing tolerances, the 10 weighed seconds from which the router is asked and the range are our
+  defaults, not measured.
 - **The rider's "Fewer turns" and "All paved"** (`fewer_turns`, `paved` on POST /api/route, and the named
   options of POST /api/route/neighbours). Fewer turns charges 30 s a turn (`FEWER_TURNS_PENALTY_S`, Group
   Ride's, Mass Ride's, Road Bike's and Tandem's price) and ranks and de-dodges at that price; All paved raises `avoid_bad_surfaces`

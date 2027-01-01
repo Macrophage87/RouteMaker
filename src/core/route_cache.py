@@ -621,6 +621,8 @@ def keepable(body: dict, own_variant: str, failures: int) -> bool:
         (body.get("winding") or {}).get("limited"),
         # The fit round (`core.fit_round`, route-fitness review 2026-12-10).
         (body.get("fit_round") or {}).get("limited"),
+        # The round off sharp bends, where the rider weighs them (`core.bend_round`).
+        (body.get("bends") or {}).get("limited"),
         # The steep round and Novice's round past an unwalkable stretch (residual review).
         (body.get("steep_round") or {}).get("limited"),
         (body.get("novice_round") or {}).get("limited"),

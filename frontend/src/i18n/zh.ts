@@ -2464,6 +2464,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   // ---- Go's Ride settings popup, Map tools and Saved routes (the 2026-12-02 review, A3) ----
   "{weight}x": "{weight}x",
   "Waiting at lights and stops": "红绿灯和停车等待",
+  "Sharp bends": "急弯",
+  "sharp bends": "急弯",
+  "Each second lost slowing for a bend counts as this many riding.": "因弯道减速而损失的每一秒，按这么多秒的骑行计算。",
+  "For bends too tight to ride at speed. Sweeping curves are free. Higher looks for a way round, but traffic still comes first. How fast a bend can be ridden is our estimate, not measured.": "指弯度太急、无法保持速度的弯道。平缓的弯道不计。数值越高，越会寻找绕行路线，但仍以交通状况为先。过弯速度是我们的估计，并非实测。",
+  "sharp bends count {weight}x": "急弯按 {weight}x 计算",
   "Turns at junctions": "路口转弯",
   "turns at junctions": "路口转弯",
   "A turn counts as this much more riding.": "每次转弯按多骑这么久计算。",

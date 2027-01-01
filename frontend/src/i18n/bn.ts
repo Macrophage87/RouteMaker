@@ -2464,6 +2464,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   // ---- Go's Ride settings popup, Map tools and Saved routes (the 2026-12-02 review, A3) ----
   "{weight}x": "{weight}x",
   "Waiting at lights and stops": "বাতি ও থামার জায়গায় অপেক্ষা",
+  "Sharp bends": "তীক্ষ্ণ মোচড়",
+  "sharp bends": "তীক্ষ্ণ মোচড়",
+  "Each second lost slowing for a bend counts as this many riding.": "মোচড়ে গতি কমাতে হারানো প্রতিটি সেকেন্ড এত সেকেন্ড চালানো হিসেবে গোনা হয়।",
+  "For bends too tight to ride at speed. Sweeping curves are free. Higher looks for a way round, but traffic still comes first. How fast a bend can be ridden is our estimate, not measured.": "যেসব মোচড় গতি রেখে পার হওয়ার পক্ষে বেশি সরু, সেগুলোর জন্য। চওড়া মোচড় গোনা হয় না। বেশি মানে অন্য পথ খোঁজা, তবে যানবাহনের চাপ আগে দেখা হয়। মোচড়ের গতি আমাদের অনুমান, মাপা নয়।",
+  "sharp bends count {weight}x": "তীক্ষ্ণ মোচড় {weight}x গোনা হয়",
   "Turns at junctions": "মোড়ে বাঁক নেওয়া",
   "turns at junctions": "মোড়ে বাঁক নেওয়া",
   "A turn counts as this much more riding.": "একটি বাঁক এতটা বাড়তি চালানো হিসেবে গোনা হয়।",

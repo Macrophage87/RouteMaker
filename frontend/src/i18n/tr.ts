@@ -2464,6 +2464,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   // ---- Go's Ride settings popup, Map tools and Saved routes (the 2026-12-02 review, A3) ----
   "{weight}x": "{weight}x",
   "Waiting at lights and stops": "Işıklarda ve duraklarda bekleme",
+  "Sharp bends": "Keskin virajlar",
+  "sharp bends": "keskin virajlar",
+  "Each second lost slowing for a bend counts as this many riding.": "Viraj için yavaşlarken kaybedilen her saniye bu kadar saniye sürüş sayılır.",
+  "For bends too tight to ride at speed. Sweeping curves are free. Higher looks for a way round, but traffic still comes first. How fast a bend can be ridden is our estimate, not measured.": "Hızla geçilemeyecek kadar dar virajlar için. Geniş virajların maliyeti yoktur. Yüksek değer başka yol arar, ama trafik yine önce gelir. Viraj hızı ölçüm değil, bizim tahminimizdir.",
+  "sharp bends count {weight}x": "keskin virajlar {weight}x sayılır",
   "Turns at junctions": "Kavşaklarda dönüşler",
   "turns at junctions": "kavşaklarda dönüşler",
   "A turn counts as this much more riding.": "Bir dönüş bu kadar fazladan sürüş sayılır.",

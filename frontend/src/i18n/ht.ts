@@ -2464,6 +2464,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   // ---- Go's Ride settings popup, Map tools and Saved routes (the 2026-12-02 review, A3) ----
   "{weight}x": "{weight}x",
   "Waiting at lights and stops": "Tann nan limyè ak nan stòp",
+  "Sharp bends": "Koub sere",
+  "sharp bends": "koub sere",
+  "Each second lost slowing for a bend counts as this many riding.": "Chak segonn ou pèdi lè w ralanti pou yon koub konte pou kantite segonn woulib sa a.",
+  "For bends too tight to ride at speed. Sweeping curves are free. Higher looks for a way round, but traffic still comes first. How fast a bend can be ridden is our estimate, not measured.": "Pou koub ki twò sere pou w kenbe vitès ou. Gwo koub laj pa koute anyen. Pi wo chache yon lòt wout, men trafik toujou pase anvan. Vitès nan yon koub se estimasyon pa nou, li pa mezire.",
+  "sharp bends count {weight}x": "koub sere konte {weight}x",
   "Turns at junctions": "Vire nan kafou",
   "turns at junctions": "vire nan kafou",
   "A turn counts as this much more riding.": "Yon vire konte pou kantite woulib anplis sa a.",

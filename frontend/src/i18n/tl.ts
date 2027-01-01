@@ -2463,6 +2463,11 @@ export const CATALOG: Readonly<Record<string, string>> = {
   // ---- Go's Ride settings popup, Map tools and Saved routes (the 2026-12-02 review, A3) ----
   "{weight}x": "{weight}x",
   "Waiting at lights and stops": "Hintay sa mga stoplight at stop sign",
+  "Sharp bends": "Matatalim na kurba",
+  "sharp bends": "matatalim na kurba",
+  "Each second lost slowing for a bend counts as this many riding.": "Bawat segundong nawala sa pagbagal para sa kurba ay binibilang na ganito karaming segundo ng pagbibisikleta.",
+  "For bends too tight to ride at speed. Sweeping curves are free. Higher looks for a way round, but traffic still comes first. How fast a bend can be ridden is our estimate, not measured.": "Para sa mga kurbang masyadong masikip para takbuhin nang mabilis. Libre ang maluluwang na kurba. Kapag mas mataas, naghahanap ng ibang daan, pero una pa rin ang trapiko. Ang bilis sa kurba ay tantiya namin, hindi sinukat.",
+  "sharp bends count {weight}x": "matatalim na kurba binibilang nang {weight}x",
   "Turns at junctions": "Mga liko sa kanto",
   "turns at junctions": "mga liko sa kanto",
   "A turn counts as this much more riding.": "Ang isang liko ay katumbas ng ganito pang pag-bike.",

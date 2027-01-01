@@ -600,6 +600,10 @@ def test_fewer_turns_and_all_paved_are_sent_kept_and_said_missing_from_the_link(
     plain = re.sub(r"/s/\w+#", "/#", turns["link"]).split("&route=")[0]
     tools.call("open_link", {"link": plain})
     assert api.routes[-1]["turn_cost_s"] == 0
+    bends = tools.call("plan_route", {"points": [east(0), east(4)], "bend_weight": 2.5})
+    assert api.routes[-1]["bend_weight"] == 2.5 and "&bends=2.5" in bends["link"]
+    tools.call("open_link", {"link": re.sub(r"/s/\w+#", "/#", bends["link"]).split("&route=")[0]})
+    assert api.routes[-1]["bend_weight"] == 2.5
     # Half steps ride in the link as they are (the owner, 2026-11-20: "maybe put some
     # fractional levels too, like half"); a weight between them opens rounded, and the notes
     # say so.
