@@ -8,7 +8,7 @@
  */
 import { partsOf, runs, type PresetId, type RideId } from "./presets.ts";
 import { offersStartTime } from "./startTime.ts";
-import { carries, fitParty, fitSharpTurnWeight, fitTrailLevel, fitTurnSeconds, fitWaitWeight, offersEasyMtb, offersPaved, offersStopsAndTurns, startDials, type Carrying, type Dials } from "./dials.ts";
+import { carries, fitParty, fitSharpTurnWeight, fitTrailLevel, fitWaitWeight, offersEasyMtb, offersPaved, offersStopsAndTurns, ownTurnSeconds, startDials, type Carrying, type Dials } from "./dials.ts";
 
 /** A focusable element as the Tab trap sees it: a radio has a type, a group name and a state. */
 export type TabCandidate = { type?: string; name?: string; checked?: boolean };
@@ -63,9 +63,9 @@ export function tripKept(preset: PresetId, current: Dials): Partial<Dials> {
  * point after the start was placed as a loop's stop. Mass Ride has no loop
  * (loop.loopStops), so there the flag is kept unused, and the next ride type
  * brings the loop back. An e-bike type starts with its motor on, its regular one with it off; Cargo's Electric assist
- * stays between its two loads.
+ * stays between its two loads. `from` is the ride type left.
  */
-export function choose(id: RideId, carrying: Carrying | null, current: Dials): Dials {
+export function choose(id: RideId, carrying: Carrying | null, current: Dials, from: PresetId | null): Dials {
   const { preset, ebike } = partsOf(id);
   const assist = ebike || (carries(preset) && current.carrying !== null && current.assist);
   const start = startDials(preset, carrying, current.when, assist, ebike ? "ebike" : null);
@@ -82,7 +82,11 @@ export function choose(id: RideId, carrying: Carrying | null, current: Dials): D
     // Fewer turns and the rider's wait weight are the rider's, as Keep to roads is (2026-11-20): kept where the new
     // ride type takes them, the weight only where it is still above that ride type's own.
     ...(current.fewerTurns === true && offersStopsAndTurns(preset) ? { fewerTurns: true } : {}),
-    ...(fitTurnSeconds(preset, current.turnSeconds) !== undefined ? { turnSeconds: fitTurnSeconds(preset, current.turnSeconds) } : {}),
+    // The rider's seconds a turn, kept also where they are the new ride type's own, for the ride type after it. Where
+    // they are only the own of the ride type left (`from`), so not seen as a change, never fewer than the new one's own.
+    ...(offersStopsAndTurns(preset) && current.turnSeconds !== undefined && !(from && current.turnSeconds === ownTurnSeconds(from) && current.turnSeconds < ownTurnSeconds(preset))
+      ? { turnSeconds: current.turnSeconds }
+      : {}),
     ...(fitWaitWeight(preset, current.waitWeight) !== undefined ? { waitWeight: fitWaitWeight(preset, current.waitWeight) } : {}),
     // The rider's sharp-turn weight, kept where it still differs from the new ride type's own.
     ...(fitSharpTurnWeight(preset, current.sharpTurnWeight) !== undefined ? { sharpTurnWeight: fitSharpTurnWeight(preset, current.sharpTurnWeight) } : {}),

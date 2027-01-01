@@ -10,8 +10,10 @@ import copy
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -98,8 +100,8 @@ class Host:
         path.write_text(text)
         path.chmod(0o755)
 
-    def _run(self, name: str, *args: str) -> subprocess.CompletedProcess:
-        env = {
+    def env(self) -> dict[str, str]:
+        return {
             "PATH": os.environ["PATH"],
             "HOME": str(self.tmp),
             "T": str(self.tmp),
@@ -113,9 +115,11 @@ class Host:
             "RM_LIMIT_SMOKE_TRIES": "1",
             "RM_LIMIT_LOCK_WAIT_S": "0",
         }
+
+    def _run(self, name: str, *args: str) -> subprocess.CompletedProcess:
         return subprocess.run(
             [str(self.src / "scripts" / "beta" / name), *args],
-            env=env,
+            env=self.env(),
             capture_output=True,
             text=True,
             check=False,
@@ -224,6 +228,79 @@ def test_a_failed_install_puts_everything_back(host: Host, breaks: str) -> None:
     assert host.as_before()
 
 
+# Two routers that are up or down by a file each: the move into the slice takes both down, then does
+# @THEN@; any other `up` starts the ones it names.
+STUB_SWAP = """
+case "$*" in
+  compose*" ps "*"--status running"*) cd "$T/up" && ls; exit ;;
+  compose*" ps "*"--services"*) printf '%s\\n' valhalla-ebike valhalla-standard; exit ;;
+  compose*routers.yaml*" up "*)
+    rm -f "$T"/up/*
+    touch "$T/swapping"
+    @THEN@ ;;
+esac
+case "$*" in compose*" up "*)
+  for a in "$@"; do case "$a" in valhalla-*) touch "$T/up/$a" ;; esac; done ;;
+esac
+"""
+BOTH_UP = ["valhalla-ebike", "valhalla-standard"]
+
+
+def two_routers(host: Host, then: str) -> None:
+    (host.tmp / "up").mkdir()
+    for name in BOTH_UP:
+        (host.tmp / "up" / name).touch()
+    first = f"#!/bin/bash\nT={host.tmp}\n"
+    text = (host.tmp / "docker").read_text()
+    assert text.startswith(first)
+    swap = STUB_SWAP.replace("@THEN@", then)
+    (host.tmp / "docker").write_text(text.replace(first, first + swap, 1))
+
+
+def came_back(host: Host, out: str) -> None:
+    assert sorted(p.name for p in (host.tmp / "up").iterdir()) == BOTH_UP, out
+    assert "the routers have their own smaller caps again and the slice is gone" in out
+    assert "install: FAILED" in out
+    log = (host.tmp / "state" / "router-limit.log").read_text()
+    assert "smaller caps again" in log and "install: FAILED" in log
+    assert host.as_before()
+    assert not (host.tmp / "state" / "router-limit.running").exists()
+
+
+def test_a_swap_that_fails_half_way_starts_every_router_again(host: Host) -> None:
+    two_routers(host, then='touch "$T/up/valhalla-ebike"; exit 1')
+    done = host.limit("install")
+    assert done.returncode != 0
+    came_back(host, done.stdout + done.stderr)
+
+
+def test_ctrl_c_during_the_swap_starts_every_router_again_and_says_so(host: Host) -> None:
+    two_routers(host, then='ps -o sid= -p $$ > "$T/session"; sleep 2')
+    run = subprocess.Popen(
+        [str(host.src / "scripts" / "beta" / "router-limit.sh"), "install"],
+        env=host.env(),
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        start_new_session=True,
+    )
+    try:
+        for _ in range(300):
+            if (host.tmp / "swapping").exists():
+                break
+            time.sleep(0.1)
+        # Ctrl-C reaches everything in the terminal's foreground group: the log's tee as well.
+        os.killpg(run.pid, signal.SIGINT)
+        out, _ = run.communicate(timeout=60)
+    finally:
+        run.kill()
+    assert run.returncode == 130, out
+    # Compose stops on Ctrl-C even where it is ignored, so it must not be in that group at all.
+    assert int((host.tmp / "session").read_text()) != run.pid
+    came_back(host, out)
+
+
 def test_an_undo_that_cannot_move_the_routers_keeps_the_limit(host: Host) -> None:
     assert host.limit("install").returncode == 0
     (host.tmp / "up-fails").touch()
@@ -233,6 +310,16 @@ def test_an_undo_that_cannot_move_the_routers_keeps_the_limit(host: Host) -> Non
     assert (host.tmp / "units" / SLICE).exists()
     (host.tmp / "up-fails").unlink()
     assert host.limit("undo").returncode == 0 and host.as_before()
+
+
+def test_undo_starts_the_routers_an_install_left_stopped_before_it_wrote_the_slice(
+    host: Host,
+) -> None:
+    left = host.tmp / "state" / "router-limit.running"
+    left.write_text("valhalla-standard\n")
+    done = host.limit("undo")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "nothing to undo" not in done.stdout and host.as_before() and not left.exists()
 
 
 def test_undo_still_works_when_the_slice_file_was_removed_by_hand(host: Host) -> None:

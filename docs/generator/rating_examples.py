@@ -104,7 +104,8 @@ default.</p>
 <p><strong>How we use the trained models.</strong> They estimate {next_map("0.56.0", "junctions our raters have not reached, and streets too from the next map update.", "streets and junctions our raters have not reached.")} We also keep
 them as a check. The code is
 <a href="https://github.com/Macrophage87/RouteMaker/tree/main/scripts/rating_model">public</a>. It can list the roads where a model and
-the raters are a level or more apart, so those can get a second, more skeptical rating. We have not used it that way yet.</p>
+the raters are a level or more apart, so those can get a second, more skeptical rating. We have not used it that way yet.
+Each night, the model also picks which changed roads our raters read first.</p>
 </div></details>
 """
 

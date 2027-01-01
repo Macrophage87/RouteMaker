@@ -623,7 +623,8 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
 - **For the raters only** (the owner, 2026-12-25: "Use state road data without a license as research
   for rating not distribution"): those four states' records, and city, county and regional files, are
   set beside the roads to rate by `rating_records` (docs/OPERATIONS.md). They never reach a column of the data
-  release, which links them; a Why note may cite one.
+  release, which links them; a Why note may cite one. DVRPC's license asks for credit
+  (<https://catalog.dvrpc.org/dvrpc_data_license.html>, read 2027-01-01): Acknowledgements gives it.
 
 ## NOAA tide predictions (the beach path)
 

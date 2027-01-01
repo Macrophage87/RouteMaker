@@ -116,7 +116,7 @@ const CARRIERS: Record<string, (p: FullPlan) => Kept | null | Promise<Kept>> = {
     return flat({ points: opened.points, ...importedKinds(opened.pointNames, opened.points.length), details: new Map(opened.pointDetails), ...rideAfterImport(opened, { preset: "default", dials: startDials("default") }) });
   },
   "ride type's settings": (p) => ({ ...wanted(p), ...blank, ...panelView(p.preset, p.dials).reset }),
-  "new ride type": (p) => ({ ...wanted(p), ...blank, ...choose(NEXT[p.preset]!, null, p.dials) }),
+  "new ride type": (p) => ({ ...wanted(p), ...blank, ...choose(NEXT[p.preset]!, null, p.dials, null) }),
 };
 
 const sent = async (ask: (fetchImpl: (url: string, init: RequestInit) => Promise<Response>) => Promise<unknown>): Promise<string> => {

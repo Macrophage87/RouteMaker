@@ -405,6 +405,33 @@ if (mine(7)) for (const [width, text] of [[320, "100%"], [320, "200%"], [390, "1
   await p.close();
 }
 
+// ---- 1b2c. Large text on a phone: Target distance's field goes under its label, never over it, and Save's form
+// scrolls where it is taller than the screen ----
+if (mine(3)) {
+  for (const [width, text] of [[320, "200%"], [390, "200%"]]) {
+    const p = await newPage(b, { width, height: 800, mobile: true });
+    await mock(p, S_DEFAULT);
+    await p.s("Page.addScriptToEvaluateOnNewDocument", { source: "try { sessionStorage.setItem('routemaker.tab-mode', 'plan'); } catch {}" });
+    await p.s("Page.navigate", { url: `http://127.0.0.1:${PORT}/#preset=trailmaxxing&v=2` });
+    await p.waitFor("!!document.querySelector('.ride-type-settings .dial-head > input')", 40000);
+    await p.eval(`document.documentElement.style.fontSize = '${text}'; true`);
+    await sleep(600);
+    const row = await p.eval(`(() => { const head = document.querySelector('.ride-type-settings .dial-head:has(> input)'); const words = document.createRange(); words.selectNodeContents(head.querySelector('.dial-label'));
+      const a = words.getBoundingClientRect(), i = head.querySelector('input').getBoundingClientRect(), tip = head.querySelector('.info-tip').getBoundingClientRect();
+      return { over: a.right > i.left + 1 && i.right > a.left && a.bottom > i.top + 1 && i.bottom > a.top + 1, beside: tip.top < i.bottom && tip.bottom > i.top && tip.left >= i.right, wide: document.documentElement.scrollWidth <= innerWidth }; })()`);
+    check(`ride type settings (${width} px, text ${text}): Target distance's field is clear of its label, with its (i) beside it`, !row.over && row.beside && row.wide, JSON.stringify(row));
+    await p.close();
+  }
+  const p = await open({ width: 320, height: 800, mobile: true, ride: false, junctions: false, suggester: true });
+  await p.eval("document.documentElement.style.fontSize = '200%'; document.querySelector('.plan-map-bar .save-route-open').click(); true");
+  await sleep(500);
+  const form = await p.eval(`(() => { const f = document.querySelector('.plan-map-bar .save-route-form'); const r = f.getBoundingClientRect(); f.scrollTop = f.scrollHeight; const last = f.lastElementChild.getBoundingClientRect();
+    return { top: r.top, bottom: r.bottom, scrolled: f.scrollTop, last: last.bottom, sideways: f.scrollWidth > f.clientWidth }; })()`);
+  check("save route (320 px, text 200%): the form ends on the screen and scrolls to its last line",
+    form.top >= 0 && form.bottom <= 800 && form.scrolled > 0 && form.last <= form.bottom && !form.sideways, JSON.stringify(form));
+  await p.close();
+}
+
 // ---- 1b3. One Start at a time on a phone: a card open on the map takes the bar away, and the route card's own Start
 // (styles.css .bar-away) stands in for it. On a computer, the bar with Redo in it too is one row ----
 if (mine(2)) {
@@ -1778,15 +1805,17 @@ if (mine(5)) {
 }
 
 // ---- 18. Use my location (OWNER-DECISIONS 395) ----
-if (mine(25)) {
+if (mine(27)) {
   // "Use my location" (OWNER-DECISIONS 395): the CDP geolocation override and the permission, granted, denied and unavailable.
   const ORIGIN = `http://127.0.0.1:${PORT}`;
   const live = `(() => [...document.querySelectorAll('[role=status],[aria-live]')].map((e) => e.textContent.trim()).filter(Boolean))()`;
   const holders = (text) => `(() => [...document.querySelectorAll('[role=status],[aria-live]')].filter((e) => e.textContent.includes(${JSON.stringify(text)})).length)()`;
-  async function emptyPlan({ permission = "granted", at = { latitude: 38.8893, longitude: -77.0502, accuracy: 15 }, secure = true, hash = "", script = "" } = {}) {
-    const p = await newPage(b, { width: 1280, height: 900 });
+  async function emptyPlan({ phone = null, permission = "granted", at = { latitude: 38.8893, longitude: -77.0502, accuracy: 15 }, secure = true, hash = "", script = "" } = {}) {
+    const p = await newPage(b, phone ? { ...phone, mobile: true } : { width: 1280, height: 900 });
     await mock(p, S_DEFAULT);
     await media(p, { scheme: "light" });
+    // A phone opens in Go (the owner, 2026-10-19): this tab is in Plan.
+    if (phone) await p.s("Page.addScriptToEvaluateOnNewDocument", { source: "try { sessionStorage.setItem('routemaker.tab-mode', 'plan'); } catch {}" });
     await b.send("Browser.setPermission", { permission: { name: "geolocation" }, setting: permission, origin: ORIGIN, browserContextId: p.contextId });
     if (at) await p.s("Emulation.setGeolocationOverride", at);
     else await p.s("Emulation.setGeolocationOverride", {});
@@ -1794,7 +1823,7 @@ if (mine(25)) {
     if (script) await p.s("Page.addScriptToEvaluateOnNewDocument", { source: script });
     await p.s("Page.navigate", { url: `${ORIGIN}/${hash}` });
     // Plan's boxes (Plan streamline, 2026-10-17): Use my location sits on To; a fuller plan has Add a stop. An empty plan has
-    // Start at current location in Route's place (Stephen 2026-10-20), and From has Your location in its list.
+    // it beside its start box, and Start at current location in Route's place (Stephen 2026-10-20).
     if (!(await p.waitFor("!!document.querySelector('.start-here, .locate-button, #points-search .place-search input')", 30000))) throw new Error("no Use my location button");
     await sleep(500);
     return p;
@@ -1812,10 +1841,11 @@ if (mine(25)) {
 
   {
     const p = await emptyPlan();
-    // An empty plan: Start at current location in Route's place (Stephen 2026-10-20), and no second button on From.
-    const box = await p.eval(`(() => { const b = document.querySelector('.start-here'); const x = b?.getBoundingClientRect(); return { w: x?.width ?? 0, h: x?.height ?? 0, inPanel: !!b?.closest('section.plan-panel'), fromButton: !!document.querySelector('#points-search .locate-button') }; })()`);
+    // An empty plan: Start at current location in Route's place (Stephen 2026-10-20), and Use my location beside the start
+    // box, which a phone's sheet shows without a scroll ("locate: on a phone", below).
+    const box = await p.eval(`(() => { const b = document.querySelector('.start-here'); const x = b?.getBoundingClientRect(); return { w: x?.width ?? 0, h: x?.height ?? 0, inPanel: !!b?.closest('section.plan-panel'), fromButton: document.querySelector('#points-search .place-search-row .locate-button')?.textContent.trim() ?? '' }; })()`);
     const ax = await axNode(p, ".start-here");
-    check("locate: an empty plan has a button named Start at current location in the plan panel, Route's place, and From no second button", ax?.role === "button" && ax?.name === "Start at current location" && box.inPanel && !box.fromButton, JSON.stringify({ ax, box }));
+    check("locate: an empty plan has a button named Start at current location in the plan panel, Route's place, and Use my location beside its start box", ax?.role === "button" && ax?.name === "Start at current location" && box.inPanel && box.fromButton === "Use my location", JSON.stringify({ ax, box }));
     check("locate: the button is 44 px or more each way", box.w >= 44 && box.h >= 44, JSON.stringify(box));
     await p.eval("document.querySelector('.place-search input').focus(); true");
     await sleep(300);
@@ -1857,6 +1887,16 @@ if (mine(25)) {
     const stored = await p.eval("JSON.stringify([localStorage, sessionStorage]).includes('38.88') || JSON.stringify(Object.entries(localStorage)).includes('location')");
     check("locate: nothing about the position is in localStorage or sessionStorage", stored === false, String(stored));
     await p.shot(`${SHOTS}/locate_granted.png`);
+    await p.close();
+  }
+  for (const phone of [{ width: 390, height: 844 }, { width: 320, height: 800 }]) {
+    const p = await emptyPlan({ phone, hash: "#preset=trailmaxxing&v=2" });
+    // On screen before any scroll, and the button itself is what a finger there meets.
+    const at = await p.eval("(() => { const b = document.querySelector('#points-search .locate-button'); if (!b) return null; const r = b.getBoundingClientRect(); const hit = document.elementFromPoint(r.left + r.width / 2, r.bottom - 2); return { l: r.left, r: r.right, h: r.height, hit: hit === b, wide: document.documentElement.scrollWidth <= innerWidth }; })()");
+    await p.eval("document.querySelector('#points-search .locate-button')?.click(); true");
+    await p.waitFor("document.querySelectorAll('.points > li').length >= 1", 15000);
+    const rows = await p.eval("document.querySelectorAll('.points > li').length");
+    check(`locate: on a phone (${phone.width} px) an empty plan shows Use my location without a scroll, and it sets the start`, !!at && at.hit && at.l >= 0 && at.r <= phone.width && at.h >= 44 && at.wide && rows >= 1, JSON.stringify({ at, rows }));
     await p.close();
   }
   {

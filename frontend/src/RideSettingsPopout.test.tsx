@@ -117,10 +117,10 @@ test("the settings ride in the link, the request and the line's words, and stay 
   assert.equal(fitDials("default", { ...dials, waitWeight: 2.3 }).waitWeight, 2.5);
   assert.match(settingsSummary("default", { ...dials, waitWeight: 2.5 }), /waits count 2.5x/);
   assert.doesNotMatch(settingsSummary("fast", startDials("fast")), /waits/);
-  const fast = choose("fast", null, dials);
+  const fast = choose("fast", null, dials, null);
   assert.equal(fast.waitWeight, 4);
   assert.equal(fast.fewerTurns, true);
-  assert.equal(choose("walk", null, dials).waitWeight, undefined, "nothing to weigh on foot");
+  assert.equal(choose("walk", null, dials, null).waitWeight, undefined, "nothing to weigh on foot");
 });
 
 async function move(input: HTMLInputElement, to: string): Promise<void> {
@@ -162,8 +162,8 @@ test("Turns at junctions rides in the link, the request and the line's words; 0 
   assert.match(settingsSummary("road-bike", dials), /turns count 0 sec/);
   assert.equal(reopened({ ...dials, turnSeconds: 30 })?.turnSeconds, undefined, "Road Bike's own");
   assert.equal(fitDials("default", { ...dials, turnSeconds: 99 }).turnSeconds, 60);
-  assert.equal(choose("default", null, dials).turnSeconds, 0, "kept through a change of ride type");
-  assert.equal(choose("walk", null, dials).turnSeconds, undefined);
+  assert.equal(choose("default", null, dials, null).turnSeconds, 0, "kept through a change of ride type");
+  assert.equal(choose("walk", null, dials, null).turnSeconds, undefined);
 });
 
 test("a sharp-turn weight rides in the link, the request and the line's words; 0 included", () => {
@@ -179,8 +179,8 @@ test("a sharp-turn weight rides in the link, the request and the line's words; 0
   assert.equal(decodePlan(`#${encodePlan([[-77.03, 38.9], [-77.0, 38.9]], "road-bike", half)}`.replace("##", "#")).dials?.sharpTurnWeight, 0.5);
   assert.match(settingsSummary("road-bike", half), /sharp turns count 0.5x/);
   assert.doesNotMatch(settingsSummary("road-bike", startDials("road-bike")), /sharp turns/);
-  assert.equal(choose("default", null, dials).sharpTurnWeight, 0, "kept through a change of ride type");
-  assert.equal(choose("walk", null, dials).sharpTurnWeight, undefined, "nothing to weigh on foot");
+  assert.equal(choose("default", null, dials, null).sharpTurnWeight, 0, "kept through a change of ride type");
+  assert.equal(choose("walk", null, dials, null).sharpTurnWeight, undefined, "nothing to weigh on foot");
 });
 
 test("Go's Ride settings (no ride type button) open the same popup, Turns at junctions included", async () => {
