@@ -6,6 +6,7 @@ import { Point, type Map as MapLibreMap } from "maplibre-gl";
 import { act } from "react";
 import { render } from "../testSupport/render.ts";
 import { GHOST_BIKES_LAYER, GHOST_BIKES_MIN_ZOOM, GHOST_BIKES_SOURCE_ID, ghostBikesLayer, ghostSpotRows } from "../lib/ghostBikes.ts";
+import { COVERAGE_BBOX, setCoverageAreas, settleCoverage } from "../lib/geo.ts";
 import { PLACES_LAYER, PLACE_NAME_LAYER, PLACE_TAG_LAYER } from "../lib/placeSigns.ts";
 import type { SightPlace } from "../lib/places.ts";
 import { ROUTE_BOTTOM_LAYER } from "../lib/railLayer.ts";
@@ -17,10 +18,12 @@ import { attachWaterInteraction } from "../waterInteraction.ts";
 import { closeStopCard, stopCards } from "./mapOverlay.ts";
 import { PlacesOverlay } from "./PlacesOverlay.ts";
 import { WATER_LAYER } from "./signPress.ts";
-import { GhostBikes } from "./wildernessNear.ts";
+import { GhostBikes, ghostRowsNear } from "./wildernessNear.ts";
 
 const realFetch = globalThis.fetch;
+settleCoverage();
 afterEach(() => {
+  setCoverageAreas([COVERAGE_BBOX]);
   closeStopCard();
   globalThis.fetch = realFetch;
 });
@@ -174,19 +177,19 @@ test("a press on a sign with a restroom's just beside it opens the sign's card a
   }
 });
 
-test("the ghost bikes are asked for at zoom 14, once, and drawn just over the route's line", async () => {
+test("the ghost bikes are asked for at a ride's zoom, once, and drawn just over the route's line", async () => {
   let asked = 0;
   globalThis.fetch = (async () => ((asked += 1), new Response(JSON.stringify({ points: [{ id: "g", x: HOME[0], y: HOME[1], n: "Test Person" }, { id: "h", x: HOME[0] + 0.01, y: HOME[1] }] })))) as typeof fetch;
-  const stand = standInMap(13.9);
+  const stand = standInMap(15.9);
   await render(<GhostBikes getMap={() => stand.map} riding={false} />);
-  await stand.arrive(13.9);
+  await stand.arrive(15.9);
   assert.equal(asked, 0);
   assert.equal(ghostBikesLayer().minzoom, GHOST_BIKES_MIN_ZOOM);
   await stand.arrive(GHOST_BIKES_MIN_ZOOM);
   assert.equal(asked, 1);
   const order = stand.order();
   assert.equal(order[order.indexOf(ROUTE_LINE_LAYER) + 1], GHOST_BIKES_LAYER);
-  await stand.arrive(16);
+  await stand.arrive(17);
   assert.equal(asked, 1);
   await stand.press(200, 300);
   assert.match(stand.card() ?? "", /^Test PersonGhost bike memorial/);
@@ -229,6 +232,21 @@ test("where a ghost bike and a place overlap the ghost bike has the press; besid
   assert.match(stand.card() ?? "", /^Test Person/);
   await stand.press(195, 300);
   assert.match(stand.card() ?? "", /^Washington Monument/);
+});
+
+test("a ghost bike the map does not serve yet is neither drawn nor in a tapped spot's list; once served it is", async () => {
+  const QUEENS: [number, number] = [-73.84, 40.75];
+  const points = [{ id: "here", x: HOME[0], y: HOME[1], n: "Test Person" }, { id: "queens", x: QUEENS[0], y: QUEENS[1], n: "Other Person" }];
+  globalThis.fetch = (async () => new Response(JSON.stringify({ points }))) as typeof fetch;
+  const shown = async () => {
+    const stand = standInMap(17);
+    await render(<GhostBikes getMap={() => stand.map} riding={false} />);
+    await stand.arrive(17);
+    return { drawn: stand.drawn(GHOST_BIKES_SOURCE_ID).length, listed: (await ghostRowsNear(QUEENS)).map((r) => r.name) };
+  };
+  assert.deepEqual(await shown(), { drawn: 1, listed: [] });
+  setCoverageAreas([COVERAGE_BBOX, [-75, 40, -73, 42]]);
+  assert.deepEqual(await shown(), { drawn: 2, listed: ["Other Person"] });
 });
 
 test("a tapped spot's list has the nearest ghost bikes by name, as memorials, never a sight", () => {

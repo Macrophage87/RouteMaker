@@ -55,8 +55,8 @@ def roads(meta: dict, schema: str, columns) -> str:
         # A column newer than this table is read as empty.
         return f"s.{name}" if name in have else f"NULL::{type_}"
 
-    linked = _quoted(open_data.LINKED_ROAD_AGENCIES)
-    no_count = _quoted({open_data.MARYLAND, *open_data.LINKED_ROAD_AGENCIES})
+    counts = _quoted(open_data.OPEN_ROAD_AGENCIES)
+    speeds = _quoted({"", *open_data.OPEN_ROAD_AGENCIES, *open_data.NOT_AN_AGENCY} - {None})
     sources = col("attr_sources", "jsonb")
     fields = {
         "osm_way_id": "s.osm_way_id",
@@ -70,9 +70,9 @@ def roads(meta: dict, schema: str, columns) -> str:
         f"{_quoted(OPEN_REASONS)}), false)",
         "walk_bike": col("walk_bike", "boolean"),
         "mtb_only": col("mtb_only", "boolean"),
-        "speed_mph": f"CASE WHEN COALESCE({sources}->>'maxspeed', '') NOT IN ({linked})"
+        "speed_mph": f"CASE WHEN COALESCE({sources}->>'maxspeed', '') IN ({speeds})"
         f" THEN {col('road_speed_mph', 'integer')} END",
-        "aadt": f"CASE WHEN COALESCE({col('volume_source', 'text')}, '') NOT IN ({no_count})"
+        "aadt": f"CASE WHEN COALESCE({col('volume_source', 'text')}, '') IN ({counts})"
         f" THEN {col('volume_aadt', 'integer')} END",
         "sidepath_name": col("sidepath_name", "text"),
         "geom": "encode(ST_AsBinary(s.geometry), 'hex')",

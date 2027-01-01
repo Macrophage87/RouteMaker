@@ -64,12 +64,12 @@ const EBIKES: Record<EbikeId, { bike?: Bike; assist?: boolean }> = {
 test("each e-bike ride type asks for the regular one with its motor on, and a link brings it back; the regular one turns it off", () => {
   for (const [id, motor] of Object.entries(EBIKES) as [EbikeId, (typeof EBIKES)[EbikeId]][]) {
     const { preset } = partsOf(id);
-    const on = choose(id, null, startDials(preset));
+    const on = choose(id, null, startDials(preset), null);
     const sent = asked(preset, on);
     assert.deepEqual([sent.bike, sent.assist], [motor.bike, motor.assist], id);
     assert.equal(sent.hills, motor.assist ? startDials("ebike").hills : -20, `${id}: that bike's own hills`);
     assert.equal(rideIdOf(preset, sent.linked), id, "an old link too");
-    const off = choose(preset, null, on);
+    const off = choose(preset, null, on, null);
     assert.deepEqual(off, startDials(preset), `${preset}: the plan it always was`);
     assert.equal(rideIdOf(preset, off), preset);
     const plain = asked(preset, off);
@@ -78,8 +78,8 @@ test("each e-bike ride type asks for the regular one with its motor on, and a li
 });
 
 test("Own bike + transit starts with no motor, whatever ride type was in use", () => {
-  assert.deepEqual(choose("bike-transit", null, startDials("ebike")), startDials("bike-transit"));
-  assert.deepEqual(choose("bike-transit", null, startDials("cargo", "cargo", null, true)), startDials("bike-transit"));
+  assert.deepEqual(choose("bike-transit", null, startDials("ebike"), null), startDials("bike-transit"));
+  assert.deepEqual(choose("bike-transit", null, startDials("cargo", "cargo", null, true), null), startDials("bike-transit"));
 });
 
 test("a detour from a transit trip rides as E-bike on an own e-bike, else as Everyday", () => {

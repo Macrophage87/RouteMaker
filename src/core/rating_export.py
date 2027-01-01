@@ -63,7 +63,7 @@ TAGS = frozenset(
 )
 TAG_PREFIXES = ("cycleway", "shoulder", "parking", "lanes:", "sidewalk:", "maxspeed:")
 
-_COLUMNS = (
+FACT_COLUMNS = (
     "map_class", "is_trail_class", "is_unpaved", "facility", "facility_shown", "stress_assumed",
     "attr_sources", "stress_adjustment_id", "road_speed_mph", "road_default_speed_mph",
     "road_lanes", "road_lanes_fewer", "road_oneway", "road_urban", "volume_aadt",
@@ -99,7 +99,7 @@ def _pieces(schema: str, boxes: Sequence[coverage.Box]) -> Iterator[dict]:
     have = si.live_columns(schema)
     if not have:
         raise Refused(f"there is no {schema}.segment")
-    columns = ", ".join(c if c in have else f"NULL AS {c}" for c in _COLUMNS)
+    columns = ", ".join(c if c in have else f"NULL AS {c}" for c in FACT_COLUMNS)
     inside = " OR ".join(["geometry && ST_MakeEnvelope(%s, %s, %s, %s, 4326)"] * len(boxes))
     # A way's every piece, one that has left the areas too: where it starts says whose it is.
     sql = f"""
@@ -175,6 +175,17 @@ def facts(row: dict, tags: dict[str, str]) -> dict:
         "assumed": sorted(str(a) for a in si._json(row["stress_assumed"]) or []),
     }
     return {k: v for k, v in found.items() if v is not None and v != []}
+
+
+def one_street(row: dict, tags: dict[str, str]) -> dict:
+    """A way alone as a line of `groups-to-rate.jsonl.gz`, for the rating model
+    (`routemaker.street_model`)."""
+    group = _Group(str(row["osm_way_id"]), float(row["lon"]), float(row["lat"]))
+    estimate = si._json(row["volume_estimate"])
+    homes, jobs = _per_sq_mi(row, "setting_homes"), _per_sq_mi(row, "setting_jobs")
+    metres = float(row["length_m"] or 0.0)
+    group.add(int(row["osm_way_id"]), metres, row["volume_aadt"], estimate, homes, jobs)
+    return group.line("", facts(row, tags), tags)
 
 
 def _area(row: dict) -> str | None:

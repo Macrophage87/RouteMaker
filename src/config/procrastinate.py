@@ -193,10 +193,9 @@ BACKUP_EXCLUDED_TABLES = (
     "wahoo_link",
 )
 
-# How many dumps stay on the data volume. They never leave this machine - the
-# plan's S3 upload with SSE-KMS and 30-day remote retention is not built, and
-# the cloud rebuild sends a dump of its own without identities
-# (scripts/cloud/send-inputs.sh), never one of these - and they land on the
+# How many dumps stay on the data volume. This task sends them nowhere (on the beta
+# scripts/beta/backup-s3.sh copies each to S3, and can be set to delete the older ones here
+# once S3 has them), and they land on the
 # volume the rebuild's disk gate measures, so an unbounded series of them would
 # eventually refuse every rebuild with "grow the volume" as the only remedy.
 # Seven: a week of nightly dumps, so corruption noticed over a weekend still has

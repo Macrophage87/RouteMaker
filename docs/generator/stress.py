@@ -6,6 +6,13 @@ import agency_compare
 from common import FOLD_CSS, GLANCE_CSS, VERSION, Refs, fold, nav_items, next_link, next_map
 from figures import stress as fig
 
+# Out here because Python 3.11, which CI runs, takes no nested quotes in an f-string.
+PATH_CROSSINGS = next_map("0.56.0", """Until the next map
+    update, it also goes up half a level for every 20 points a mile of crossings along it, each street, driveway or
+    service road it crosses scoring that road's own level and a slip lane 2 more, and half a level more where it crosses
+    a slip lane, never past 4.5. After that, crossings along it are not counted, as junctions are rated on their
+    own.""", "Crossings along it are not counted, as junctions are rated on their own.")
+
 REFS = Refs([
     "cabi_trips",
     "moco_lts",
@@ -61,7 +68,7 @@ INTRO = f"""  <p class="lead">RouteMaker gives every road and path a traffic-str
 <ul>
 <li>Six levels of traffic stress, on the Level of Traffic Stress (LTS) scale: LTS 1, which suits children, to LTS 4 for the most traffic-tolerant riders, then 4.5 and
 Avoid for the worst roads, with half steps between.</li>
-<li>A road's level is set by our raters from all its data, riders' input included. Roads not yet rated are estimated from the LTS tables. Agencies' ratings are shown for comparison only.</li>
+<li>A road's level is set by our raters from all its data, riders' input included. Roads not yet rated are estimated{next_map("0.56.0", " from the LTS tables", " by a trained model or the LTS tables")}. Agencies' ratings are shown for comparison only.</li>
 <li>Every road in the region has been rated again from all the data RouteMaker holds;
 where a new level differed from an agency's, a second reviewer checked it (<a href="#review">The 2026 review</a>).</li>
 <li>The level colors the map and sets what a road costs a route. Hills, pavement and scenery never
@@ -188,7 +195,7 @@ RATING = f"""  <section>
     <h2 id="rating">How a road gets its rating</h2>
 <p>AI raters set each road's level by following our written guideline, which starts from the
 published LTS tables {c("furth")}. They weigh speed, lanes, bike lanes, traffic and road type. The road panel's
-Why line gives their reasons. Roads not yet rated are estimated from the same tables. <a href="/about/rating-examples.html">Rating examples</a> shows why we use raters.</p>    <p>The raters use all the data held for a road: OpenStreetMap, traffic counts, speeds, lanes, bike
+Why line gives their reasons. Roads not yet rated are estimated{next_map("0.56.0", " from the same tables", " by our trained model or from the same tables")}. <a href="/about/rating-examples.html">Rating examples</a> shows why we use raters.</p>    <p>The raters use all the data held for a road: OpenStreetMap, traffic counts, speeds, lanes, bike
     facilities and riders' input. They may depart from the published criteria, saying why; big departures get a
     second, skeptical review. Montgomery County's, the District Department of Transportation's (DDOT) and the
     Maryland State Highway Administration's (SHA) ratings are shown beside ours on the road panel, never used as
@@ -253,10 +260,10 @@ WHICH_RATING = f"""  <section>
       with the reasons in the road panel's Why line. This includes the
       <a href="#review">2026 review of every road</a>, roads rated again when their facts change or riders
       answer a survey spot on them, and corrections made by hand.</li>
-      <li><strong>An estimate from the LTS tables.</strong> Where no rater has rated a road yet, its level is
+      <li><strong>An estimate.</strong> Where no rater has rated a road yet, its level is
       estimated from OpenStreetMap {c("osm")} and
       street facts with the published tables the raters start from, described below, the same way on both
-      sides of every county and state line.</li>
+      sides of every county and state line.{next_map("0.56.0", " From the next map update, most streets and side paths take our trained model's estimate instead.", " Most streets and side paths take our trained model's estimate instead, and the road panel says so.")}</li>
     </ol>
     <p>Montgomery County Planning's Bicycle Level of Traffic
     Stress {c("moco_lts")}, DDOT's Bicycle Level of Traffic Stress in the
@@ -618,9 +625,7 @@ FORMULA = f"""  <section>
     side path beside it is LTS 3.5 from 12,000 vehicles a day and LTS 4 from 20,000.</p>
     <p>An unnamed path or protected lane mapped as its own way beside a named street,
     once a flat LTS 1, takes a level from that street (owner's choice: fine for experienced riders, but not LTS 1): LTS
-    1.5 beside a street at LTS 3 or 3.5, and LTS 2 beside one at LTS 4 or above. It goes up half a level for every
-    20 points a mile of crossings along it, each street, driveway or service road it crosses scoring that road's own
-    level and a slip lane 2 more, and half a level more where it crosses a slip lane, never past 4.5. A named trail
+    1.5 beside a street at LTS 3 or 3.5, and LTS 2 beside one at LTS 4 or above. {PATH_CROSSINGS} A named trail
     is left alone. These are our defaults, not measured. They set the stress on the map, in the road panel and in a
     route's figures; the planner does not yet weigh these paths by them.</p>
     <p>In Virginia, a street that no single VDOT count matches, because it bends or runs past several count
@@ -922,15 +927,16 @@ ROUTES = f"""  <section>
       <table>
         <caption>Calm miles per mile, at each ride type's starting slider</caption>
         <thead>
-          <tr><th scope="col">Ride type</th><th scope="col">LTS 3</th><th scope="col">LTS 4</th><th scope="col">Avoid</th></tr>
+          <tr><th scope="col">Ride type</th><th scope="col">LTS 3</th><th scope="col">LTS 4</th><th scope="col">LTS 4.5</th><th scope="col">Avoid</th></tr>
         </thead>
         <tbody>
-          <tr><th scope="row">Direct</th><td>1.2 to 1.4</td><td>2.1 to 2.3</td><td>LTS 4, plus entry charge</td></tr>
-          <tr><th scope="row">Group Ride, Road Bike, Mountain Goat</th><td>1.9 to 2.8</td><td>5.4 to 6.3</td><td>LTS 4, plus entry charge</td></tr>
-          <tr><th scope="row">Everyday, Gravel, E-bike, Cargo carrying cargo</th><td>2.9 to 5.8</td><td>13 to 16</td><td>LTS 4, plus entry charge</td></tr>
-          <tr><th scope="row">Cargo with passengers, Tandem</th><td>3.2 to 6.8</td><td>16 to 19</td><td>LTS 4, plus entry charge</td></tr>
-          <tr><th scope="row">Trailmaxxing, Calm</th><td>6</td><td>11, avoided before anything else</td><td>16, avoided before anything else</td></tr>
-          <tr><th scope="row">Mass Ride</th><td>1</td><td>1</td><td>1, plus entry charge</td></tr>
+          <tr><th scope="row">Direct</th><td>1.2 to 1.4</td><td>2.1 to 2.3</td><td>7.8 to 8.0</td><td>LTS 4.5, plus entry charge</td></tr>
+          <tr><th scope="row">Group Ride, Road Bike, Mountain Goat</th><td>1.9 to 2.8</td><td>5.4 to 6.3</td><td>11 to 12</td><td>LTS 4.5, plus entry charge</td></tr>
+          <tr><th scope="row">Everyday, Gravel, E-bike, Cargo carrying cargo</th><td>2.9 to 5.8</td><td>13 to 16</td><td>19 to 21</td><td>LTS 4.5, plus entry charge</td></tr>
+          <tr><th scope="row">Cargo with passengers, Tandem</th><td>3.2 to 6.8</td><td>16 to 19</td><td>21 to 25</td><td>LTS 4.5, plus entry charge</td></tr>
+          <tr><th scope="row">Trailmaxxing</th><td>6</td><td>11, avoided before anything else</td><td>15, avoided before anything else</td><td>16, avoided before anything else</td></tr>
+          <tr><th scope="row">Calm</th><td>11</td><td>16, as Avoid</td><td>16, as Avoid</td><td>16, plus entry charge, avoided before anything else</td></tr>
+          <tr><th scope="row">Mass Ride</th><td>1</td><td>1</td><td>1</td><td>1, plus entry charge</td></tr>
         </tbody>
       </table>
     </div>
@@ -946,8 +952,8 @@ ROUTES = f"""  <section>
       [8 km] added. LTS 4 and Avoid count for more.</li>
     </ul>
     <ul>
-      <li>Trailmaxxing, Cargo with passengers, Tandem and Calm never pick a
-      route with more LTS 4, Avoid and very high stress crossings, counted together,
+      <li>Trailmaxxing, Cargo with passengers, Tandem, Calm, Bikeshare, Rebalance Ride,
+      Bikeshare + transit and Mountain Bike never pick a route with more LTS 4, Avoid and very high stress crossings, counted together,
       than the router's own first route.</li>
       <li>On Trailmaxxing, Cargo with passengers and Tandem, a mile of LTS 2 also costs a
       quarter of what a mile of LTS 3 adds, so those routes lean toward LTS 1 streets.
@@ -1147,7 +1153,8 @@ JUNCTIONS = f"""  <section>
     Under its title it says how the junction is controlled (a traffic signal, an all-way stop, a stop or yield
     sign, a crosswalk with neither, or none), marked "estimated" where the map has none, and it names each
     movement by its road, such as "Across Rhode Island Ave NE". It lists each movement that can be made
-    there, with its level and, where our raters rated it, its wait. On a route's own marker the route's movement is in view, and the rest and what
+    there, with its level and, where our raters rated it, its wait. <strong>Street View</strong> shows it in Google,
+    in a new tab. On a route's own marker the route's movement is in view, and the rest and what
     the junction costs open under "Other moves and cost".</p>
     <p>The card also draws the junction: its roads at their real directions with their names, a compass rose,
     and a dot on each way in; ways in that meet close together share one dot. Tap a dot to see the movements from
@@ -1248,7 +1255,8 @@ MASS_RIDE = f"""  <section>
       roads are charged.</li>
       <li>Its map shows riders per minute each road can carry, in the District only, instead of stress levels.
       Avoid roads show the word "AVOID".</li>
-      <li>Its junction markers are orange for a crossing of an LTS 3 road and red for LTS 4 or Avoid.</li>
+      <li>Its junction markers are orange for a crossing of an LTS 2.5 or 3 road and red for
+      LTS 3.5 or higher, or Avoid.</li>
       <li>Above its elevation chart it shows riders per minute and the corker load (how many riders must hold
       cross traffic at the junctions ahead) instead of the stress chart {c("rm_flow_code")}.</li>
     </ul>
@@ -1263,7 +1271,7 @@ PLANNED = f"""  <section>
     <h2 id="planned">Half steps</h2><p>Some roads fall between two levels, so they get a half step: 1.5, 2.5, 3.5 or 4.5. A half step counts
     as halfway between its two levels. On the map it gets its own color when you zoom in close.</p>{fig.HALF_STEPS}
     <p>Each road's level is a number, 1 to 5 (5 is Avoid). A half step costs halfway between its two levels,
-    in routing and in the stress chart. 4.5 is never treated as Avoid. The idea follows Montgomery County's
+    in routing and in the stress chart, and 4.5 costs more than that. 4.5 is never treated as Avoid. The idea follows Montgomery County's
     2.5 {c("moco_appd")}; the published LTS scale has no half steps.</p>
     <p>On the map, a half step looks like the level below it until zoom 15. From zoom 15 a paved half step has
     colors of its own over the lower level's pattern: 1.5 a bright mint green, 2.5 a yellow green, 3.5 orange on

@@ -10,7 +10,7 @@
  * The same parts are shown joined with a middle dot and read joined with
  * commas (`rideSummarySpoken`), so a screen reader does not say "middle dot".
  */
-import { CARRYINGS, WHENS, easyMtbOn, fitSharpTurnWeight, fitTrailLevel, offersAtvTrails, offersPaved, fitTarget, fitWaitWeight, offersStopsAndTurns, waitWeightOf, hillsGradePosition, seeksClimbs, stressMax, trailsOffLocked, whenInSentence, type Dials } from "./dials.ts";
+import { CARRYINGS, WHENS, easyMtbOn, fitSharpTurnWeight, fitTrailLevel, offersAtvTrails, offersPaved, fitTarget, fitTurnSeconds, turnSecondsOf, fitWaitWeight, offersStopsAndTurns, waitWeightOf, hillsGradePosition, seeksClimbs, stressMax, trailsOffLocked, whenInSentence, type Dials } from "./dials.ts";
 import { formatDistance } from "./format.ts";
 import { onFoot, presetLabel, presetSaid, rideIdOf, runs, type PresetId, type RideId } from "./presets.ts";
 import { isCustom } from "./rideTypeDialog.ts";
@@ -34,7 +34,7 @@ export function trafficShort(stress: number): string {
  * Mountain Goat's right half, "some extra climbing" or "seeks hills".
  */
 export function hillsShort(hills: number, climbs: boolean): string {
-  if (climbs && hills > 10) return hills < 80 ? t("some extra climbing") : t("seeks hills");
+  if (climbs && hills > 0) return hills < 80 ? t("some extra climbing") : t("seeks hills");
   return t("hills up to {grade}%", { grade: hillsGradePosition(hills) });
 }
 
@@ -102,6 +102,7 @@ export function rideSummaryParts(preset: PresetId, dials: Dials, name: (id: Ride
     // Plan's Stops and turns (2026-11-20): said only where the rider changed them from the ride type's own.
     ...(fitWaitWeight(preset, dials.waitWeight) !== undefined ? [t("waits count {weight}x", { weight: waitWeightOf(preset, dials) })] : []),
     ...(dials.fewerTurns === true && offersStopsAndTurns(preset) ? [t("fewer turns")] : []),
+    ...(fitTurnSeconds(preset, dials.turnSeconds) !== undefined ? [t("turns count {n} sec", { n: turnSecondsOf(preset, dials) })] : []),
     ...(fitSharpTurnWeight(preset, dials.sharpTurnWeight) !== undefined
       ? [t("sharp turns count {weight}x", { weight: fitSharpTurnWeight(preset, dials.sharpTurnWeight) ?? 1 })]
       : []),
@@ -143,7 +144,7 @@ export function settingsShort(preset: PresetId, dials: Dials): string {
   const rest = rideSummaryParts(preset, { ...dials, loop: undefined })
     .slice(bare ? 1 : 2)
     .filter((part) => part !== when && part !== hills);
-  const said = [when, ...(bare ? [] : [seeksClimbs(preset) && dials.hills > 10 ? hills : t("hills {grade}%", { grade: hillsGradePosition(dials.hills) })])];
+  const said = [when, ...(bare ? [] : [seeksClimbs(preset) && dials.hills > 0 ? hills : t("hills {grade}%", { grade: hillsGradePosition(dials.hills) })])];
   const text = [...said, ...(rest.length > 0 ? [t("+{count} more", { count: rest.length })] : [])].join(", ");
   return text.slice(0, 1).toUpperCase() + text.slice(1);
 }

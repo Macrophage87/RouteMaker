@@ -1,0 +1,263 @@
+{
+ "source": "Bureau of Transportation Statistics, Bikeshare Docked Stations (public domain), as of 2026-08, by scripts/build_bikeshare_docks.py",
+ "stations": [
+  {
+   "station_id": "bts-137-200-orange-st",
+   "name": "200 Orange St",
+   "lon": -72.923399,
+   "lat": 41.307067
+  },
+  {
+   "station_id": "bts-137-bowen-field",
+   "name": "Bowen Field",
+   "lon": -72.940671,
+   "lat": 41.325247
+  },
+  {
+   "station_id": "bts-137-canal-and-munson",
+   "name": "Canal and Munson",
+   "lon": -72.929871,
+   "lat": 41.321669
+  },
+  {
+   "station_id": "bts-137-canal-dock-boathouse",
+   "name": "Canal Dock Boathouse",
+   "lon": -72.916374,
+   "lat": 41.296239
+  },
+  {
+   "station_id": "bts-137-canner-and-nicoll",
+   "name": "Canner and Nicoll",
+   "lon": -72.907485,
+   "lat": 41.321644
+  },
+  {
+   "station_id": "bts-137-cedar-and-congress",
+   "name": "Cedar and Congress",
+   "lon": -72.933417,
+   "lat": 41.30178
+  },
+  {
+   "station_id": "bts-137-cedar-and-york",
+   "name": "Cedar and York",
+   "lon": -72.934785,
+   "lat": 41.303993
+  },
+  {
+   "station_id": "bts-137-church-st-south-and-sargent-dr",
+   "name": "Church St South and Sargent Dr",
+   "lon": -72.922028,
+   "lat": 41.292458
+  },
+  {
+   "station_id": "bts-137-city-hall",
+   "name": "City Hall",
+   "lon": -72.924292,
+   "lat": 41.307966
+  },
+  {
+   "station_id": "bts-137-college-and-south-frontage",
+   "name": "College and South Frontage",
+   "lon": -72.931523,
+   "lat": 41.303819
+  },
+  {
+   "station_id": "bts-137-college-woods",
+   "name": "College Woods",
+   "lon": -72.909416,
+   "lat": 41.325343
+  },
+  {
+   "station_id": "bts-137-congress-and-york",
+   "name": "Congress and York",
+   "lon": -72.937478,
+   "lat": 41.300583
+  },
+  {
+   "station_id": "bts-137-elm-and-orange",
+   "name": "Elm and Orange",
+   "lon": -72.922436,
+   "lat": 41.30745
+  },
+  {
+   "station_id": "bts-137-elm-and-park",
+   "name": "Elm and Park",
+   "lon": -72.931768,
+   "lat": 41.311262
+  },
+  {
+   "station_id": "bts-137-family-academy-of-multilingual-exploration",
+   "name": "Family Academy of Multilingual Exploration",
+   "lon": -72.899283,
+   "lat": 41.308925
+  },
+  {
+   "station_id": "bts-137-fcht-phase-iv",
+   "name": "FCHT Phase IV",
+   "lon": -72.921352,
+   "lat": 41.310069
+  },
+  {
+   "station_id": "bts-137-front-st-park",
+   "name": "Front St Park",
+   "lon": -72.889557,
+   "lat": 41.308195
+  },
+  {
+   "station_id": "bts-137-grand-and-e-pearl",
+   "name": "Grand and E Pearl",
+   "lon": -72.891397,
+   "lat": 41.309296
+  },
+  {
+   "station_id": "bts-137-howard-park",
+   "name": "Howard Park",
+   "lon": -72.936941,
+   "lat": 41.304637
+  },
+  {
+   "station_id": "bts-137-howe-and-chapel",
+   "name": "Howe and Chapel",
+   "lon": -72.93545,
+   "lat": 41.309598
+  },
+  {
+   "station_id": "bts-137-ingalls-rink",
+   "name": "Ingalls Rink",
+   "lon": -72.924876,
+   "lat": 41.316337
+  },
+  {
+   "station_id": "bts-137-james-hillhouse-high-school",
+   "name": "James Hillhouse High School",
+   "lon": -72.939913,
+   "lat": 41.320622
+  },
+  {
+   "station_id": "bts-137-lawrence-st-dog-park",
+   "name": "Lawrence St Dog Park",
+   "lon": -72.908521,
+   "lat": 41.316641
+  },
+  {
+   "station_id": "bts-137-leitner-observatory",
+   "name": "Leitner Observatory",
+   "lon": -72.922115,
+   "lat": 41.321343
+  },
+  {
+   "station_id": "bts-137-lincoln-basset",
+   "name": "Lincoln Basset",
+   "lon": -72.931416,
+   "lat": 41.331692
+  },
+  {
+   "station_id": "bts-137-lombard-and-ferry",
+   "name": "Lombard and Ferry",
+   "lon": -72.896944,
+   "lat": 41.315291
+  },
+  {
+   "station_id": "bts-137-nhpa-george-st",
+   "name": "NHPA George St",
+   "lon": -72.92956,
+   "lat": 41.304694
+  },
+  {
+   "station_id": "bts-137-orange-and-linden",
+   "name": "Orange and Linden",
+   "lon": -72.91219,
+   "lat": 41.321202
+  },
+  {
+   "station_id": "bts-137-orange-and-pearl",
+   "name": "Orange and Pearl",
+   "lon": -72.917254,
+   "lat": 41.314997
+  },
+  {
+   "station_id": "bts-137-orchard-and-whalley",
+   "name": "Orchard and Whalley",
+   "lon": -72.93942,
+   "lat": 41.315448
+  },
+  {
+   "station_id": "bts-137-paul-russo-park",
+   "name": "Paul Russo Park",
+   "lon": -72.917822,
+   "lat": 41.303646
+  },
+  {
+   "station_id": "bts-137-payne-whitney-gym-yale",
+   "name": "Payne Whitney Gym (Yale)",
+   "lon": -72.930515,
+   "lat": 41.313627
+  },
+  {
+   "station_id": "bts-137-roberto-clemente-leadership-academy",
+   "name": "Roberto Clemente Leadership Academy",
+   "lon": -72.934377,
+   "lat": 41.298
+  },
+  {
+   "station_id": "bts-137-scsu-buley-library",
+   "name": "SCSU - Buley Library",
+   "lon": -72.947451,
+   "lat": 41.332993
+  },
+  {
+   "station_id": "bts-137-sherman-and-chapel",
+   "name": "Sherman and Chapel",
+   "lon": -72.944655,
+   "lat": 41.311468
+  },
+  {
+   "station_id": "bts-137-state-and-mechanic-lot",
+   "name": "State and Mechanic Lot",
+   "lon": -72.909384,
+   "lat": 41.315996
+  },
+  {
+   "station_id": "bts-137-state-pulaski-lot",
+   "name": "State-Pulaski Lot",
+   "lon": -72.915258,
+   "lat": 41.311967
+  },
+  {
+   "station_id": "bts-137-state-st-train-station",
+   "name": "State St Train Station",
+   "lon": -72.921878,
+   "lat": 41.305701
+  },
+  {
+   "station_id": "bts-137-stetson-library",
+   "name": "Stetson Library",
+   "lon": -72.933519,
+   "lat": 41.318092
+  },
+  {
+   "station_id": "bts-137-temple-plaza",
+   "name": "Temple Plaza",
+   "lon": -72.927618,
+   "lat": 41.305963
+  },
+  {
+   "station_id": "bts-137-the-district",
+   "name": "The District",
+   "lon": -72.904615,
+   "lat": 41.31598
+  },
+  {
+   "station_id": "bts-137-union-station",
+   "name": "Union Station",
+   "lon": -72.926674,
+   "lat": 41.297887
+  },
+  {
+   "station_id": "bts-137-westville-music-bowl",
+   "name": "Westville Music Bowl",
+   "lon": -72.958364,
+   "lat": 41.311801
+  }
+ ]
+}

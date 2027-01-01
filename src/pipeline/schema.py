@@ -517,7 +517,11 @@ ROAD_TRAIT_COLUMNS = ("road_speed_mph", "road_lanes", "road_oneway")
 # What the junction model prices an unposted road at, and whether the road lies in
 # a Census urban area (OWNER-DECISIONS 469, 469d-e); absent on a table built
 # before them, where `routemaker.intersections` falls back as it says.
-ROAD_COST_COLUMNS = ("road_default_speed_mph", "road_urban")
+ROAD_URBAN_COLUMN = "road_urban"
+ROAD_COST_COLUMNS = ("road_default_speed_mph", ROAD_URBAN_COLUMN)
+# The square miles the people and jobs near a way were counted over (`setting_people`,
+# `setting_jobs`; null where `setting.json` was not installed).
+SETTING_AREA_COLUMN = "setting_sq_mi"
 # The tier the junction model reads where AADT smoothing lowered the link's
 # (SEGMENT_DDL); absent on a table built before it.
 UNSMOOTHED_TIER_COLUMN = "stress_unsmoothed_tier"
@@ -906,6 +910,11 @@ CREATE TABLE {schema}.segment (
     -- road, a path, a service road and a ramp. No migration: the table is created whole on
     -- every rebuild, and every reader checks for the column.
     volume_estimate jsonb,
+    -- Where the level is the trained model's (`pipeline.street_estimates`), how far from a
+    -- rater's it is likely to be, in levels: the nightly agent reads the least sure first.
+    -- Null elsewhere. No migration: the table is created whole on every rebuild, and every
+    -- reader checks for the column.
+    estimate_miss   real,
     -- A trail's blaze color (TRAIL_BLAZE_COLUMN; BLAZE_COLORS), for its label and directions.
     -- Null elsewhere. No migration: the table is created whole on every rebuild, and the tiles
     -- carry it only where the live table has it.

@@ -119,7 +119,7 @@ export function findWatched(dock: WatchedDock, docks: readonly DockInfo[]): Dock
 export function dockCount(found: DockInfo | null, leg: DockLeg, bike: Bike): number | null {
   if (!found) return null;
   if (found.closed) return 0;
-  const n = leg === "dropoff" ? found.docks : bike === "ebike" ? found.ebikes : found.classic;
+  const n = leg === "dropoff" ? found.docks : (bike === "ebike" ? found.ebikes : found.classic) ?? found.bikes;
   return typeof n === "number" ? n : null;
 }
 

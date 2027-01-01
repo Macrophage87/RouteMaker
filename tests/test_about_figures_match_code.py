@@ -19,7 +19,7 @@ from pathlib import Path
 
 import pytest
 
-from core import presets, refine
+from core import presets, refine, ride_figures
 from core import routing as core_routing
 from routemaker import calm, flow, ice_spots, intersections, mass_route, winter_reports
 
@@ -110,7 +110,8 @@ STRESS_BARS = {  # stress.html fig-ride-costs: the top of each range only
         16,
     ),
     "Cargo with passengers, Tandem": ((("cargo", "people"), ("tandem", None)), 6.8, 19),
-    "Trailmaxxing, Calm": ((("trailmaxxing", None), ("novice", None)), 6, 11),
+    "Trailmaxxing": ((("trailmaxxing", None),), 6, 11),
+    "Calm": ((("novice", None),), 11, 16),
     "Mass Ride": ((("mass-ride", None),), 1, 1),
 }
 STRESS_TABLE = {  # stress.html #routes, the table "Calm miles per mile"
@@ -130,11 +131,8 @@ STRESS_TABLE = {  # stress.html #routes, the table "Calm miles per mile"
         (3.2, 6.8),
         (16, 19),
     ),
-    "Trailmaxxing, Calm": (
-        (("trailmaxxing", None), ("novice", None)),
-        (6, 6),
-        (11, 11),
-    ),
+    "Trailmaxxing": ((("trailmaxxing", None),), (6, 6), (11, 11)),
+    "Calm": ((("novice", None),), (11, 11), (16, 16)),
     "Mass Ride": ((("mass-ride", None),), (1, 1), (1, 1)),
 }
 # how-it-works.html fig-calm-miles: Default's LTS 4 calm miles a mile, and an LTS 4 crossing from
@@ -146,12 +144,13 @@ CALM_MILES = {"default_lts4": (13, 16), "stop_lts4": 0.76}
 def calm_range(name: str, carrying: str | None) -> tuple[tuple[float, float], tuple[float, float]]:
     """Calm miles a mile of LTS 3 and of LTS 4 at the ride type's starting slider, (low, high):
     the modeled added cost over a quiet meter's (`refine.QUIET_COST_FACTOR`); at the top of the
-    slider the worth rule's exchange (`refine.WORTH_DEFAULT`, `refine.WORTH_WEIGHTS`). Each pair's
+    slider the planner's own figures (`core.ride_figures`). Each pair's
     middle is the code's own `calm.added_cost`."""
     stress = presets.stress_start(name, carrying)
     if presets.maxcalm_for(stress):
-        w, k = refine.WORTH_WEIGHTS, refine.WORTH_DEFAULT
-        return (1 + k * w.lts3,) * 2, (1 + k * w.lts4,) * 2
+        # As the ride type ranks them: Calm reads each road a level up.
+        road = ride_figures.figures(name, core_routing.Dials(carrying=carrying))["road"]
+        return tuple((road[ride_figures.LEVELS.index(tier)],) * 2 for tier in (3.0, 4.0))
     u = presets.use_roads_for(stress)
     lts3, lts4 = MODELED[u]
     for pair, added in zip((lts3, lts4), calm.added_cost(u), strict=True):

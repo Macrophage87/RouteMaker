@@ -38,6 +38,7 @@ printf '# RouteMaker open data, 2026-12-22\\n\\nRatings for every road.\\n\\n' >
 printf '## Files\\n\\n- the gpkg\\n\\n## Layers\\n\\nlots\\n' >> "$d/README.md"
 for k in gpkg csv geojson; do echo "$k" > "$out/routemaker-data-2026-12-22-$k.zip"; done
 for k in ${STUB_MORE_ZIPS:-}; do echo "$k" > "$out/routemaker-data-2026-12-22-$k.zip"; done
+echo included > "$out/routemaker-data-2026-12-22-sources.csv"
 echo sums > "$out/routemaker-data-2026-12-22-SHA256SUMS"
 [ -n "${STUB_SWAP_DURING:-}" ] && ln -sfn "$STUB_SWAP_DURING" "$STUB_TILES/current"
 exit 0
@@ -171,6 +172,7 @@ def test_it_exports_makes_the_release_with_the_notes_and_uploads_the_five_files(
         "routemaker-data-2026-12-22-csv.zip",
         "routemaker-data-2026-12-22-geojson.zip",
         "routemaker-data-2026-12-22-gpkg.zip",
+        "routemaker-data-2026-12-22-sources.csv",
         "routemaker-rating-models-2026-12-18.zip",
     ]
     assert "`rating-models` zip" in text
@@ -202,6 +204,7 @@ def test_the_rating_models_go_out_as_they_are_in_the_checkout_with_their_checksu
                 "README.md",
                 "features.py",
                 "models/junctions.json.xz",
+                "models/paths.json.xz",
                 "models/streets.json.xz",
                 "rating_model.py",
             )
@@ -280,7 +283,7 @@ def test_a_release_left_part_way_has_its_files_replaced(box) -> None:
     deleted = [n for n, line in enumerate(lines) if "/releases/assets/99" in line]
     uploads = [n for n, line in enumerate(lines) if "/releases/7/assets?name=" in line]
     assert len(deleted) == 1 and "-X DELETE" in lines[deleted[0]]
-    assert len(uploads) == 5 and deleted[0] < uploads[0]
+    assert len(uploads) == 6 and deleted[0] < uploads[0]
     assert all(" -T " in lines[n] for n in uploads)  # streamed, never read into memory
 
 

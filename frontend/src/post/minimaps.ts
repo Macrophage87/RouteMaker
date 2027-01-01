@@ -2,8 +2,9 @@
  * When a Featured routes post's section minimaps are made and let go (postPage.tsx draws them). Kept apart from the
  * map code so it can be tested without a browser.
  */
+import { tEs } from "../lib/i18n.ts";
 
-export const MINIMAP_LABEL = "Map of this stretch of the route";
+export const MINIMAP_LABEL = tEs("Map of this stretch of the route");
 /** How near the screen a minimap is made, and how far past it is let go: a browser keeps only so many maps (about
  * 16 WebGL contexts in Chrome, the oldest dropped first, which would be the route's own map). */
 export const MINIMAP_NEAR = "400px 0px";

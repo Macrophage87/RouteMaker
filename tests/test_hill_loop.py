@@ -156,6 +156,33 @@ class TestSearch:
         assert hill_loop.solve(paper, 20 * MILE, 3, rng) == []
         assert hill_loop.solve(paper, 20 * MILE, 3, rng, [loop])
 
+    def test_a_loop_with_room_left_takes_a_climb_that_costs_a_little_more_than_it_earns(
+        self, monkeypatch
+    ) -> None:
+        # Two climbs a mile or so apart; the way on to the second has more turns than it earns.
+        paper = hill_loop.Paper(START, HILLS[:2])
+        for (a, b), metres in paper.straight.items():
+            turns = 25.0 if hill_loop.HOME not in (a, b) else 0.0
+            paper.known[a, b] = hill_loop.Stretch([], metres, 0.0, turns=turns)
+
+        def best(limit_m: float) -> set[int]:
+            return set(hill_loop.solve(paper, limit_m, 1, random.Random(1))[0])
+
+        assert best(20 * MILE) == {0, 1}
+        monkeypatch.setattr(hill_loop, "SHORT_COST", 0.0)
+        assert len(best(20 * MILE)) == 1
+
+    def test_a_ride_is_charged_for_the_length_it_leaves(self) -> None:
+        router = bike_loop.Router(routing.clock() + 30, Plain(), None)
+        for left in (3000.0, -500.0):
+            finder = hill_loop.Finder(router, START, 8000.0 + left, payload_of, [])
+            ride = finder.whole([at(0, 4000)])
+            assert ride.short_m == pytest.approx(max(left, 0.0), abs=50)
+            given_up = hill_loop.RETRACE_COST * ride.retrace_m
+            left_out = hill_loop.SHORT_COST * ride.short_m
+            assert ride.score == pytest.approx(ride.climb_m - given_up - left_out)
+            assert left < 0 or left_out > 50
+
     def test_no_climbs_and_a_router_that_answers_nothing_are_no_loops(self) -> None:
         assert find(Plain(), []) == []
 

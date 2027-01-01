@@ -33,8 +33,11 @@ class TestMultiplier:
         assert calm.multiplier(3, "none", DEFAULT) == pytest.approx((2.88 + 5.79) / 2, abs=0.01)
         assert calm.multiplier(4, "none", DEFAULT) == pytest.approx((12.85 + 15.83) / 2, abs=0.01)
 
-    def test_avoid_costs_lts_4_per_metre_below_the_top(self) -> None:
-        assert calm.multiplier(5, "none", DEFAULT) == calm.multiplier(4, "none", DEFAULT)
+    def test_avoid_costs_lts_4_and_the_4_5_extra_per_metre_below_the_top(self) -> None:
+        extra = presets.LTS45_EXTRA_QUIET_M
+        assert calm.multiplier(5, "none", DEFAULT) == pytest.approx(
+            calm.multiplier(4, "none", DEFAULT) + extra
+        )
 
     def test_fast_and_group_are_between_the_modelled_positions(self) -> None:
         fast = calm.Pricing(use_roads=presets.use_roads_for(10))
