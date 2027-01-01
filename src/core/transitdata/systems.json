@@ -3820,7 +3820,7 @@
       "words": "SEAT {route}",
       "idle_notes": false,
       "feed": {"file": "seat-gtfs.zip", "url": "https://gtfs.remix.com/seat_preston_ct_us.zip"},
-      "bike": {"station": "any", "vehicle": "all", "rule": "Use the front bike rack; no e-bikes.", "source": "https://www.southeastareatransitdistrict.com/rider-guide/", "ebike": {"rule": "No electric bikes.", "source": "https://www.southeastareatransitdistrict.com/rider-guide/"}},
+      "bike": {"station": "any", "vehicle": "all", "rule": "Use the front bike rack; no e-bikes.", "source": "https://www.southeastareatransitdistrict.com/rider-guide/", "ebike": {"rule": "No e-bikes.", "source": "https://www.southeastareatransitdistrict.com/rider-guide/"}},
       "credit": "SEAT GTFS (scheduled times)"
     },
     {
@@ -3885,7 +3885,7 @@
       "words": "NECTD {route}",
       "idle_notes": false,
       "feed": {"file": "northeastern-ct-transit-gtfs.zip", "url": "https://hosted-gtfs-feeds.s3.amazonaws.com/NECTD/gtfs.zip"},
-      "bike": {"station": "any", "vehicle": "all", "rule": "Use the front bike rack.", "source": "https://www.nectd.org/riders/bicycles.php", "ebike": {"rule": "No motor-driven bikes.", "source": "https://www.nectd.org/riders/bicycles.php"}},
+      "bike": {"station": "any", "vehicle": "all", "rule": "Use the front bike rack.", "source": "https://www.nectd.org/riders/bicycles.php", "ebike": {"rule": "No motorized bikes.", "source": "https://www.nectd.org/riders/bicycles.php"}},
       "credit": "Northeastern CT Transit GTFS (scheduled times)"
     },
     {
@@ -4163,7 +4163,7 @@
       "idle_notes": false,
       "feed": {"file": "tri-valley-transit-gtfs.zip", "url": "https://data.trilliumtransit.com/gtfs/trivalleytransit-vt-us/trivalleytransit-vt-us.zip"},
       "route_name": "long",
-      "bike": {"station": "any", "vehicle": "all", "rule": "Bike rack, or inside if there is room; no e-bikes.", "source": "https://www.trivalleytransit.org/riders-guide/", "ebike": {"rule": "No e-bikes, on the rack or inside.", "source": "https://www.trivalleytransit.org/riders-guide/"}},
+      "bike": {"station": "any", "vehicle": "all", "rule": "Bike rack, or inside if there is room; no e-bikes.", "source": "https://www.trivalleytransit.org/riders-guide/", "ebike": {"rule": "No e-bikes.", "source": "https://www.trivalleytransit.org/riders-guide/"}},
       "credit": "Tri-Valley Transit GTFS (scheduled times)"
     },
     {
@@ -4712,7 +4712,7 @@
       "idle_notes": false,
       "feed": {"file": "hornell-area-transit-gtfs.zip", "url": "https://s3.amazonaws.com/datatools-511ny/public/Hornell_Area_Transit.zip"},
       "route_name": "long",
-      "bike": {"station": "any", "vehicle": "all", "rule": "Use the bike rack; none inside.", "source": "https://www.hatrides.com/rider-guide", "ebike": {"rule": "E-bikes: call first to check it fits.", "source": "https://www.hatrides.com/rider-guide"}},
+      "bike": {"station": "any", "vehicle": "all", "rule": "Use the bike rack; none inside.", "source": "https://www.hatrides.com/rider-guide", "ebike": {"rule": "Call first about an e-bike.", "source": "https://www.hatrides.com/rider-guide"}},
       "credit": "Hornell Area Transit GTFS (scheduled times)"
     },
     {
