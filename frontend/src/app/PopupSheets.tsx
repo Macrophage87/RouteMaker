@@ -50,7 +50,15 @@ function SheetComing({ view, nav, failed, again }: { view: LaterView; nav: Sheet
         {failed ? t("The request did not get through. Check your connection and try again.") : t("Opening {name}.", { name: SHEET_TITLES[view] })}
       </p>
       {failed && (
-        <button type="button" className="secondary" onClick={() => again()}>
+        <button
+          type="button"
+          className="secondary"
+          onClick={() => {
+            // The button goes as it tries: the focus to the title, not behind the popup.
+            document.getElementById(`sheet-${view}-title`)?.focus();
+            again();
+          }}
+        >
           {t("Try again")}
         </button>
       )}
