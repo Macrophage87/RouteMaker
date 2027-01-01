@@ -3304,6 +3304,8 @@ if (mine(44)) {
     await sleep(150);
   }
   await p.s("Emulation.setGeolocationOverride", { latitude: lat0, longitude: lon0, accuracy: 5 });
+  // A loaded runner took up to 8 s to draw the close-in (2027-01-01).
+  await p.waitFor("[...document.querySelectorAll('.maplibregl-ctrl-scale')].some((e) => /^\\d+\\s*ft$/.test(e.textContent.trim()) && parseInt(e.textContent, 10) <= 300)", 20000);
   await sleep(800);
   await media(p, { scheme: "light" });
   const scale = await p.eval("[...document.querySelectorAll('.maplibregl-ctrl-scale')].map((e) => e.textContent.trim())");

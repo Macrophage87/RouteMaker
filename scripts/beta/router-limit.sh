@@ -314,6 +314,7 @@ cmd_install() {
 }
 
 # Routers an install that broke off may have left stopped.
+# shellcheck disable=SC1090
 unfinished() { (. "${RM_VARS:-$HOME/routemaker-beta-state/vars.sh}" && [ -s "$RM_STATE/router-limit.running" ]) 2>/dev/null; }
 
 cmd_undo() {
