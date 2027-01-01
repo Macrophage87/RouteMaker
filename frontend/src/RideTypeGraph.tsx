@@ -235,7 +235,7 @@ export const RideGraph = planScoped(function RideGraph({ graph, ride, figures, t
   return (
     <div>
       <p className={folded ? "ride-graph-said folded" : "ride-graph-said"}>{bold(lead(graph, figures, at))}</p>
-      <Chart graph={graph} figures={figures} name={`${factor.name}, ${ride.name}`} grade={hillsGradePosition(ride.dials.hills)} at={at} onPick={onPick} tops={tops} width={phone ? 340 : folded ? 410 : 500} />
+      <Chart graph={graph} figures={figures} name={t("Graph: {name}", { name: `${factor.name}, ${ride.name}` })} grade={hillsGradePosition(ride.dials.hills)} at={at} onPick={onPick} tops={tops} width={phone ? 340 : folded ? 410 : 500} />
       {folded ? (
         <details>
           <summary>{t("How we got these")}</summary>
@@ -282,6 +282,11 @@ const Adjust = planScoped(function Adjust({ graph, preset, dials, onDials }: { g
   return (
     <div className="dials ride-setting-dials">
       {graph === "traffic" && slider(name, view.traffic, dials.stress, (stress) => ({ ...dials, stress }), value)}
+      {graph === "traffic" && view.warning && (
+        <p className="notice traffic-tolerant" role="note">
+          {view.warning}
+        </p>
+      )}
       {graph === "hills" && slider(name, hills, dials.hills, (to) => ({ ...dials, hills: to }), value)}
       {graph === "waits" && view.waits && slider(name, view.waits, waitWeightOf(preset, dials), (weight) => withWaitWeight(dials, preset, weight), value)}
       {graph === "turns" && view.fewerTurns && (
@@ -314,11 +319,11 @@ export const RideSettingGraph = planScoped(function RideSettingGraph({ graph, ri
     <div className="ride-setting">
       {adjustable(graph, preset, dials) && <Adjust graph={graph} preset={preset} dials={dials} onDials={onDials} />}
       {shown ? (
-        <>
+        <div className="ride-graph-now" aria-busy={!figures}>
           <GraphKey graph={graph} />
           {/* The axis only grows, so going back and forth is seen in the graph and not in its axis. */}
           <RideGraph graph={graph} ride={ride} figures={shown} tops={topsOf(graph, seen)} at={at} onPick={setAt} />
-        </>
+        </div>
       ) : (
         <GraphWait failed={failed} onRetry={retry} />
       )}

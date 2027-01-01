@@ -132,6 +132,40 @@ test("a setting moved on the ride type in use is used; Back to the tiles drops i
   assert.deepEqual([chosen.length, chosen[0].dials.fewerTurns, chosen[0].dials.waitWeight], [1, true, undefined]);
 });
 
+test("offline after a move, the slider stays and Try again brings the graph; Change settings takes the move", async () => {
+  const { screen, chosen } = await card("Gravel");
+  await click(screen.button("About Avoiding traffic"));
+  online = false;
+  await type(range(screen), "0");
+  assert.match(screen.text(), /this route may use busy, fast roads/);
+  await rest();
+  assert.match(screen.text(), /It needs a connection\./);
+  assert.equal(range(screen).value, "0");
+  online = true;
+  await click(screen.button("Try again"));
+  assert.ok(screen.get("slider", /^Graph: Avoiding traffic, Gravel/));
+  await click(screen.button("Back to Gravel"));
+  await click(screen.button("Change settings"));
+  assert.deepEqual([chosen[0].preset, chosen[0].dials.stress], ["gravel", 0]);
+});
+
+test("passengers and the rider's own ride type keep their own moves", async () => {
+  const mine = saveOwn("Slow Sunday", "gravel", { ...startDials("gravel"), stress: 90 })!;
+  for (const name of ["Slow Sunday", /passengers/i]) {
+    const screen = await render(<RideTypePicker preset="default" dials={startDials("default")} onChoose={(p, d) => took.push({ preset: p, dials: d })} />);
+    await click(screen.button(/Change$/));
+    await click(screen.button("More rides"));
+    await click(screen.button(typeof name === "string" ? `About ${name}` : /^About .*passengers/i));
+    await click(screen.button("About Avoiding traffic"));
+    await type(range(screen), "35");
+    await click(screen.button("Use this"));
+    await screen.unmount();
+  }
+  assert.deepEqual(took.map(({ preset, dials }) => [preset, dials.stress, dials.carrying]), [["gravel", 35, null], ["cargo", 35, "people"]]);
+  removeOwn(mine.id);
+});
+const took: Array<{ preset: PresetId; dials: Dials }> = [];
+
 test("Mountain Goat's climb tolerance stops where seeking climbs starts; pavement and a share bike's waits have nothing to move", async () => {
   const goat = await card("Mountain Goat", "mountain-goat", { ...startDials("mountain-goat"), hills: -20 });
   await click(goat.screen.button("About Climb tolerance"));
