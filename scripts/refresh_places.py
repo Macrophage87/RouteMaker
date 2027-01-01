@@ -60,7 +60,11 @@ BARRIERS = REPO / "src" / "core" / "geodata" / "barriers.json"
 DOCKS = REPO / "src" / "core" / "geodata" / "docks-rva.json"
 # DC's no-parking zones, from its map service alone: fetched only when asked (`--zones`).
 ZONES = REPO / "src" / "core" / "geodata" / "no-parking-dc.json"
-BTS_DOCKS = tuple(p for p in sorted(DOCKS.parent.glob("docks-*.json")) if p != DOCKS)
+# Two are written by hand, from their operators' own sites (build_bikeshare_docks.py --points).
+HAND_DOCKS = {DOCKS.parent / f"docks-{name}.json" for name in ("ithaca", "valleybike")}
+BTS_DOCKS = tuple(
+    p for p in sorted(DOCKS.parent.glob("docks-*.json")) if p not in {DOCKS, *HAND_DOCKS}
+)
 
 # A refreshed file with fewer than this share of the items it had is called out at the top of the
 # report: a builder that read a truncated or wrong extract writes a small file, not an error. Our

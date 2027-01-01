@@ -20,6 +20,12 @@ public domain, fetched only when asked (network, no key):
     PYTHONPATH=src python3 scripts/build_bikeshare_docks.py --bts
 
 A system the list no longer has, or has under half the docks of, keeps its file and is said.
+
+Ithaca's and ValleyBike's, in neither, are the places their operators' own sites show on a map
+(docs/SOURCES.md), from a GeoJSON file of points; one with no name there is named by its streets
+in the Census Bureau's TIGERweb (public domain, no key):
+
+    PYTHONPATH=src python3 scripts/build_bikeshare_docks.py --points <points.geojson>
 """
 
 from __future__ import annotations
@@ -121,7 +127,7 @@ def off_line(point: tuple[float, float], a: tuple[float, float], b: tuple[float,
     return math.hypot(ax + along * dx, ay + along * dy)
 
 
-def named(point: tuple[float, float], ways: list[Way]) -> str | None:
+def named(point: tuple[float, float], ways: list[Way], street_m: float = STREET_M) -> str | None:
     """The dock's street and the nearest street that meets it ("W Broad St & N Lombardy St"); the
     street alone where none does near by; None where no named street is near."""
     near: dict[str, float] = {}
@@ -129,7 +135,7 @@ def named(point: tuple[float, float], ways: list[Way]) -> str | None:
     for name, path, nodes in ways:
         for a, b in zip(nodes, nodes[1:], strict=False):
             off = off_line(point, a[1:], b[1:])
-            if off < near.get(name, STREET_M):
+            if off < near.get(name, street_m):
                 near[name] = off
                 paths[name] = path
     if not near:
@@ -197,6 +203,17 @@ def read(source: Path) -> tuple[list[dict], list[Way]]:
     return docks, ways
 
 
+def tell_apart(stations: list[dict]) -> None:
+    """Docks of one name are given a number, west to east."""
+    same: dict[str, list[dict]] = defaultdict(list)
+    for station in stations:
+        same[station["name"]].append(station)
+    for name, them in same.items():
+        if len(them) > 1:
+            for number, station in enumerate(sorted(them, key=lambda s: s["lon"]), start=1):
+                station["name"] = f"{name} ({number})"
+
+
 def build(docks: list[dict], ways: list[Way]) -> dict:
     stations = []
     for dock in sorted(docks, key=lambda d: d["id"]):
@@ -209,14 +226,7 @@ def build(docks: list[dict], ways: list[Way]) -> dict:
         if dock["capacity"] is not None:
             station["capacity"] = dock["capacity"]
         stations.append(station)
-    # Two docks at one corner are told apart by a number, west to east.
-    same: dict[str, list[dict]] = defaultdict(list)
-    for station in stations:
-        same[station["name"]].append(station)
-    for name, them in same.items():
-        if len(them) > 1:
-            for number, station in enumerate(sorted(them, key=lambda s: s["lon"]), start=1):
-                station["name"] = f"{name} ({number})"
+    tell_apart(stations)
     return {
         "source": "OpenStreetMap contributors (ODbL), by scripts/build_bikeshare_docks.py",
         "stations": stations,
@@ -253,6 +263,12 @@ BTS: dict[str, Listed] = {
             for name in ("Oil Heritage", "Clarion", "Buhl Park", "Conneaut Lake", "Lake Wilhelm")
         },
     ),
+    "mover": Listed("169", "Project MOVER"),
+    "newhaven": Listed("137", "Ride New Haven"),
+    "minuteman": Listed("168", "Minuteman Bike Share"),
+    "port": Listed("190", "Port Bikeshare"),
+    "portland": Listed("177", "Portland Bikeshare"),
+    "cdphp": Listed("113", "CDPHP Cycle!"),
 }
 
 
@@ -290,7 +306,11 @@ def from_bts(listed: Listed, rows: list[dict]) -> dict:
     for row in rows:
         if row.get("system_id") != listed.system_id:
             continue
-        names = (str(row.get(key) or "").strip() for key in ("fac_name", "bike_id"))
+        # Some names end in a broken no-break space ("Geyser Park\u00c2").
+        names = (
+            " ".join(str(row.get(key) or "").replace("\u00c2", " ").split())
+            for key in ("fac_name", "bike_id")
+        )
         name = next((n for n in names if n not in ("", "-")), None)
         if name is None or name in listed.leave_out:
             continue
@@ -328,6 +348,75 @@ def write_bts(rows: list[dict], folder: Path) -> list[str]:
     return said
 
 
+# --- Places from an operator's own site -----------------------------------------------------------
+
+TIGER_URL = "https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Transportation/MapServer"
+# A road's number, used only where no road with a name is near: riders look for the name.
+ROUTE = re.compile(r"(Co|State|US) (Rd|Rte|Hwy|Hwy\.) ?\d", re.I)
+# A campus hub may be well off the street. Our default.
+HUB_STREET_M = 250.0
+TIGER_LAYERS = (2, 6, 8)  # primary, secondary and local roads
+# The points file's `system_id`s, by operator.
+HUBS = {"ithaca": "ny-ithaca-bikeshare", "valleybike": "ma-springfield-valleybike"}
+
+
+def tiger_ways(lon: float, lat: float) -> list[Way]:
+    """The named streets near the point. Lines that meet share a corner's coordinates, which stand
+    for its node."""
+    room = 0.004
+    ways: list[Way] = []
+    for layer in TIGER_LAYERS:
+        query = urllib.parse.urlencode(
+            {
+                "geometry": f"{lon - room},{lat - room},{lon + room},{lat + room}",
+                "geometryType": "esriGeometryEnvelope",
+                "inSR": "4326",
+                "outSR": "4326",
+                "outFields": "NAME",
+                "f": "geojson",
+            }
+        )
+        with urllib.request.urlopen(f"{TIGER_URL}/{layer}/query?{query}", timeout=60) as response:  # noqa: S310 - fixed https
+            found = json.load(response)
+        for feature in found["features"]:
+            name, shape = feature["properties"].get("NAME"), feature["geometry"]
+            if not name:
+                continue
+            lines = shape["coordinates"]
+            for line in [lines] if shape["type"] == "LineString" else lines:
+                at = [(round(x, 6), round(y, 6)) for x, y in line]
+                ways.append((name, bool(ROUTE.match(name)), [(hash(p), *p) for p in at]))
+    return ways
+
+
+def from_points(
+    operator: str, features: list[dict], streets: Callable[[float, float], list[Way]] = tiger_ways
+) -> dict:
+    """The operator's docks from the points file, each named as it is there or by its streets."""
+    stations = []
+    for feature in features:
+        if feature["properties"].get("system_id") != HUBS[operator]:
+            continue
+        lon, lat = (round(x, 5) for x in feature["geometry"]["coordinates"])
+        name = feature["properties"].get("name") or named(
+            (lon, lat), streets(lon, lat), HUB_STREET_M
+        )
+        stations.append(
+            {
+                "station_id": f"{operator}-{lon:.5f}-{lat:.5f}",
+                "name": name or "Bikeshare hub",
+                "lon": lon,
+                "lat": lat,
+            }
+        )
+    stations.sort(key=lambda s: s["station_id"])
+    tell_apart(stations)
+    return {
+        "source": "the operator's own site (docs/SOURCES.md), by scripts/build_bikeshare_docks.py",
+        "stations": stations,
+    }
+
+
 def main(argv: list[str] | None = None, fetch: Callable[[], list[dict]] = fetch_bts) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--pbf", type=Path, help="the map's extract, for Richmond's docks")
@@ -336,9 +425,21 @@ def main(argv: list[str] | None = None, fetch: Callable[[], list[dict]] = fetch_
         "--bts", action="store_true", help="fetch the Bureau's list for the others (network)"
     )
     parser.add_argument("--bts-out", type=Path, default=GEODATA, help=argparse.SUPPRESS)
+    parser.add_argument("--points", type=Path, help="Ithaca's and ValleyBike's places (network)")
     args = parser.parse_args(argv)
-    if not (args.pbf or args.bts):
-        parser.error("give --pbf, --bts or both")
+    if not (args.pbf or args.bts or args.points):
+        parser.error("give --pbf, --bts or --points")
+    if args.points:
+        features = json.loads(args.points.read_text("utf-8"))["features"]
+        for operator in HUBS:
+            doc = from_points(operator, features)
+            out = GEODATA / f"docks-{operator}.json"
+            had = len(json.loads(out.read_text("utf-8"))["stations"]) if out.is_file() else 0
+            if len(doc["stations"]) * 2 < max(had, 4):
+                print(f"docks: CHECK {operator}: {had} -> {len(doc['stations'])}; kept as it is")
+                continue
+            out.write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+            print(f"docks: {operator}: {len(doc['stations'])}")
     if args.bts:
         for line in write_bts(fetch(), args.bts_out):
             print(line)

@@ -180,6 +180,9 @@ COPY --chown=root:root lua ./lua
 # image with the data volume mounted, so it is run here.
 COPY --chown=root:root scripts ./scripts
 COPY --chown=root:root fixtures ./fixtures
+# The worker's command loads the whole app, whose search reads this list as it loads
+# (src/core/place_kinds.py); without it the container restarts for ever.
+COPY --chown=root:root frontend/src/lib/place-kinds.json ./frontend/src/lib/place-kinds.json
 
 ENV PYTHONPATH=/app/src
 

@@ -35,7 +35,7 @@ const LEGACY_STATUS_KEY = "routemaker.regionPack";
 const LEGACY_DB_KEY = "pack";
 const AREAS_KEY = "routemaker.regionPackAreas";
 
-// ---- Words (Settings > Riding; Go and Ride's 20 languages) ----------------------------------------------------------
+// ---- Words (Settings > Riding; in every language of Go and Ride) ----------------------------------------------------------
 
 export const PACK_LABEL = t("Fallback map");
 export const PACK_HELP = [

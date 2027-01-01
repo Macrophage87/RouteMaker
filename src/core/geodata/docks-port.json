@@ -1,0 +1,35 @@
+{
+ "source": "Bureau of Transportation Statistics, Bikeshare Docked Stations (public domain), as of 2026-08, by scripts/build_bikeshare_docks.py",
+ "stations": [
+  {
+   "station_id": "bts-190-american-yacht-club",
+   "name": "American Yacht Club",
+   "lon": -70.862458,
+   "lat": 42.81027
+  },
+  {
+   "station_id": "bts-190-march-s-hill",
+   "name": "March's Hill",
+   "lon": -70.863799,
+   "lat": 42.802789
+  },
+  {
+   "station_id": "bts-190-market-landing-park-east",
+   "name": "Market Landing Park East",
+   "lon": -70.869056,
+   "lat": 42.812584
+  },
+  {
+   "station_id": "bts-190-parker-street-mbta",
+   "name": "Parker Street / MBTA",
+   "lon": -70.879012,
+   "lat": 42.800234
+  },
+  {
+   "station_id": "bts-190-washington-street",
+   "name": "Washington Street",
+   "lon": -70.87706,
+   "lat": 42.81116
+  }
+ ]
+}

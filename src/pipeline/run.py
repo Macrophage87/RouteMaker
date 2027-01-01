@@ -125,6 +125,7 @@ from . import (
     spot_fixes,
     stage_timing,
     states,
+    street_estimates,
     tiles,
     traffic_estimates,
     trail_closures,
@@ -655,6 +656,9 @@ class ReferenceData:
     # Optional like `roadway.json`: without it the line says urban or rural alone.
     # Never read by the classifier.
     setting_by_way: dict[int, list] = field(default_factory=dict)
+    # Way id -> (highway, level) from the trained model's first pass over a new area
+    # (`street_estimates.load_first_pass`); empty where none is installed.
+    first_pass: dict[int, tuple[str, float]] = field(default_factory=dict)
     # The land managers' trail-use lines (`pipeline.trail_uses`), from `trail-uses.json`.
     # Optional like `roadway.json`: without it no trail is opened by a manager's record.
     trail_use_features: tuple[conflation.RoadFeature, ...] = ()
@@ -818,6 +822,7 @@ class ReferenceData:
                 )
             ),
             agency_signal_list=agency_signals.load(directory / agency_signals.FILE_NAME),
+            first_pass=street_estimates.load_first_pass(directory / street_estimates.FIRST_PASS),
             setting_by_way=(
                 setting_by_way
                 if setting_by_way is not None
@@ -1044,7 +1049,7 @@ class RebuildContext:
     code_roots: dict[str, Path] = field(
         default_factory=lambda: {
             name: Path(_setting("BASE_DIR")) / name
-            for name in ("src", "fixtures", "lua", "valhalla")
+            for name in ("src", "fixtures", "lua", "valhalla", "scripts/rating_model")
         }
     )
     # The inputs as they were when the extract was in place and nothing had been read:
@@ -1291,6 +1296,8 @@ class RebuildContext:
     # The ways an approved access override wrote a bicycle key on (APPLY_OVERRIDES):
     # inside a military area, only these reopen by evidence (OWNER-DECISIONS 330, 437).
     bicycle_override_ways: frozenset[int] = frozenset()
+    # The ways with an approved level of ours (APPLY_OVERRIDES), a floor already met included.
+    stress_override_ways: frozenset[int] = frozenset()
     # The streets behind a closed gate (`routemaker.gated`), closed but where an
     # override's bicycle key reopens one.
     behind_gate_ways: frozenset[int] = frozenset()
@@ -2573,13 +2580,11 @@ def assert_mass_capacity(
         raise ValidationFailed("; ".join(found))
 
 
-def apply_beside_busy_road(
-    stress_by_way: dict, side_streets: dict, crossings: dict | None = None
-) -> int:
+def apply_beside_busy_road(stress_by_way: dict, side_streets: dict) -> int:
     """Rate each side path or protected lane from the street it runs beside
     (`stress.beside_busy_road_step`): the busiest level among the street's ways that carry at
-    least `BESIDE_BUSY_ROAD_MIN_SHARE` of the path's length found beside it, and what it
-    crosses (`facility.side_path_crossings`). Returns how many ways the step moved."""
+    least `BESIDE_BUSY_ROAD_MIN_SHARE` of the path's length found beside it. Returns how many
+    ways the step moved."""
     from routemaker.stress import BESIDE_BUSY_ROAD_MIN_SHARE, beside_busy_road_step
 
     moved = 0
@@ -2596,13 +2601,7 @@ def apply_beside_busy_road(
             and total > 0
             and metres >= BESIDE_BUSY_ROAD_MIN_SHARE * total
         ]
-        crossed = (crossings or {}).get(path_id)
-        stepped = beside_busy_road_step(
-            current,
-            max(levels, default=None),
-            crossing_score=crossed.score_per_mile if crossed else None,
-            slip_lane=crossed.slip_lane if crossed else False,
-        )
+        stepped = beside_busy_road_step(current, max(levels, default=None))
         if stepped is not current:
             stress_by_way[path_id] = stepped
             moved += 1
@@ -2612,9 +2611,9 @@ def apply_beside_busy_road(
 def rate_side_paths(ways, stress_by_way: dict) -> tuple[dict, int]:
     """The side paths and protected lanes beside busy roads (`stress.BESIDE_BUSY_ROAD_RULE`;
     the owner, 2026-11-12): each unnamed bike way's named street alongside
-    (`facility.side_streets`), what the path crosses (`facility.side_path_crossings`), and the
-    level it takes from them (`apply_beside_busy_road`). Returns the streets found, kept for
-    the side-path names (`write_segments`), and how many ways the step moved.
+    (`facility.side_streets`) and the level it takes from it (`apply_beside_busy_road`). Returns
+    the streets found, kept for the side-path names (`write_segments`), and how many ways the
+    step moved.
 
     Run once every street's level is final: after the rows (a row on the street sets the
     level the path reads, a row on the path stands), after the circle parks', Capitol
@@ -2622,16 +2621,7 @@ def rate_side_paths(ways, stress_by_way: dict) -> tuple[dict, int]:
     `raise_ridden_sidewalks` (`classify_facilities`), so a road closed to cars for good,
     lowered to LTS 1 there, never lifts the path beside it."""
     side_streets = facility.side_streets([(way.osm_id, way.tags, way.coordinates) for way in ways])
-    crossings = facility.side_path_crossings(
-        [(way.osm_id, way.tags, getattr(way, "node_ids", ()), way.coordinates) for way in ways],
-        side_streets,
-        lambda osm_id: (
-            level_of(stress_by_way[osm_id])
-            if osm_id in stress_by_way and stress_by_way[osm_id].tier is not None
-            else None
-        ),
-    )
-    return side_streets, apply_beside_busy_road(stress_by_way, side_streets, crossings)
+    return side_streets, apply_beside_busy_road(stress_by_way, side_streets)
 
 
 def volume_check(osm_id: int, stress, context) -> str | None:
@@ -5045,6 +5035,17 @@ def build_handlers(
         try:
             access, access_missing, superseding = overrides.apply_access(context.ways, rows)
             stress, stress_missing = overrides.apply_stress(context.stress_by_way, rows)
+            # Before anything reads a street's level: the paths beside it, the graph, the map.
+            if context.reference is not None:
+                street_estimates.apply(
+                    context.ways,
+                    context.stress_by_way,
+                    context.class_tags_by_way,
+                    context.reference.urban_way_ids,
+                    context.reference.setting_by_way,
+                    pinned,
+                    context.reference.first_pass,
+                )
             jurisdiction, jurisdiction_missing = overrides.apply_jurisdiction(context.ways, rows)
             surfaces, surface_missing = overrides.apply_surface(context.ways_by_id, rows)
             # The circle parks' walkways, after the overrides so a reviewed bicycle
@@ -5101,6 +5102,7 @@ def build_handlers(
         }
         context.bicycle_override_directions = superseded
         context.bicycle_override_ways = frozenset(superseding)
+        context.stress_override_ways = frozenset(pinned)
         # The trails a land manager lists for biking (`pipeline.trail_uses`; the owner,
         # 2026-11-25), opened where OSM is silent, before the trail rules read the tags.
         # Kept apart from the override ways (it reopens no area closure and is no owner
@@ -5505,7 +5507,8 @@ def build_handlers(
         logger.info(
             "%s",
             restricted_areas.military_summary(
-                context.wilderness_ways, "federal wilderness (16 U.S.C. 1133(c))"
+                context.wilderness_ways,
+                "wilderness, federal (16 U.S.C. 1133(c)) and New York's (6 NYCRR 196.7)",
             ),
         )
         for unit, closed_n, closed_mi, open_n, open_mi in restricted_areas.nps_summary(
@@ -5523,7 +5526,7 @@ def build_handlers(
             context.wilderness_ways
         ):
             logger.info(
-                "federal wilderness %s: %d ways closed (%.1f mi), %d left open (%.1f mi)",
+                "wilderness %s: %d ways closed (%.1f mi), %d left open (%.1f mi)",
                 area,
                 closed_n,
                 closed_mi,
@@ -5606,6 +5609,7 @@ def build_handlers(
             atv=atv_closed,
             nps=nps_closed,
             wilderness=wilderness_closed,
+            state_wilderness=restricted_areas.state_wilderness_closed(context.wilderness_ways),
             behind_gates=gated_closed,
             beach_paths=context.beach_path_ids,
             business=business_sidewalks,
@@ -5852,6 +5856,25 @@ def build_handlers(
         # Last, once every street's level is final (`rate_side_paths`).
         context.side_streets, stepped = rate_side_paths(context.ways, context.stress_by_way)
         logger.info("side paths and protected lanes beside a busy road, rated from it: %d", stepped)
+        estimated, rated_paths = street_estimates.side_paths(
+            context.ways,
+            context.stress_by_way,
+            context.side_streets,
+            context.class_tags_by_way,
+            reference.urban_way_ids,
+            context.stress_override_ways,
+        )
+        logger.info(
+            "side paths no rater has read, given the trained model's level: %d; %d rated ones "
+            "listed for it to learn from",
+            estimated,
+            len(rated_paths),
+        )
+        write_reports(
+            context.work_dir,
+            {street_estimates.RATED_PATHS: "".join(f"{json.dumps(p)}\n" for p in rated_paths)},
+            "rated side paths",
+        )
         logger.info(
             "contraflow-only facilities shown on the map where the rider with the traffic "
             "has none: %s",
@@ -6713,6 +6736,14 @@ def build_handlers(
         except Exception:  # noqa: BLE001 - information for people, never a reason to fail
             logger.exception("traffic estimates: not made; uncounted roads say so alone")
             context.volume_estimates = {}
+        street_estimates.with_traffic(
+            context.ways,
+            context.stress_by_way,
+            context.class_tags_by_way,
+            reference.urban_way_ids,
+            reference.setting_by_way,
+            context.volume_estimates,
+        )
 
     def write_segments() -> None:
         """The segment rows from memory, then the steps that derive columns from the rows

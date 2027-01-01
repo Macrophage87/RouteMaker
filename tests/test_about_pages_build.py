@@ -153,3 +153,19 @@ def test_the_coverage_map_names_the_planned_pieces() -> None:
     drawn = json.loads((GENERATOR / "coverage-map.json").read_text("utf-8"))["us"]["names"]
     assert [p["number"] for p in plan["pieces"]] == list(range(1, len(drawn) + 1))
     assert [p["name"].replace("\u2013", " to ") for p in plan["pieces"]] == drawn
+
+
+def test_new_yorks_wilderness_waits_for_its_map() -> None:
+    """Neither the layer's list nor its credit says it is on the map while upstate is planned."""
+    sys.path.insert(0, str(GENERATOR))
+    try:
+        from coverage import AREAS
+    finally:
+        sys.path.remove(str(GENERATOR))
+    area = next(a for a in AREAS if a["key"] == "upstate-new-york")
+    using, credit = (
+        (ABOUT / f"{n}.html").read_text("utf-8") for n in ("using", "acknowledgements")
+    )
+    assert ("Catskill wilderness" in using) != bool(area.get("planned"))
+    waits = "wilderness in the Adirondacks and Catskills, once the map reaches" in credit
+    assert waits == bool(area.get("planned"))

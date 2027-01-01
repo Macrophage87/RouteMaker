@@ -93,7 +93,7 @@ test("the panel: the plan in words as its description, Route with Enter or Ctrl+
   assert.match(panel, /\{whySaid && \(\s*<p id=\{routeWhy\} className="visually-hidden plan-route-state">\s*\{stateSaid\}/);
   assert.equal(planRowShown({ routing: false, locate: false, unavailable: ROUTE_UP_TO_DATE }), false);
   assert.equal(planRowShown({ routing: false, locate: false, unavailable: null }), true);
-  assert.equal(planRowShown({ routing: true, locate: false, unavailable: ROUTE_UP_TO_DATE }), true);
+  assert.equal(planRowShown({ routing: true, locate: false, unavailable: null }), false);
   assert.equal(planRowShown({ routing: false, locate: true, unavailable: null }), true);
   assert.match(panel, /className="secondary plan-reset"/);
   assert.match(panel, /aria-keyshortcuts="Control\+Enter Meta\+Enter"/);

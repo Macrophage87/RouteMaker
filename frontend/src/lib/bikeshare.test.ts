@@ -22,7 +22,7 @@ import {
   walkFeatures,
 } from "./bikeshare.ts";
 import { announceRoute } from "./summary.ts";
-import { loadLanguage, setLanguageForTest } from "./i18n.ts";
+import { LANGUAGES, loadLanguage, setLanguageForTest } from "./i18n.ts";
 import { PRESETS } from "./presets.ts";
 import { BIKESHARE_HILLS, dialFields, fitDials, offersAssist, offersBike, startDials } from "./dials.ts";
 import { decodePlan, encodePlan } from "./planHash.ts";
@@ -164,8 +164,7 @@ test("a bikeshare + transit trip planned before each system was named still cred
 });
 
 test("the live map link's name has the words it shows, in every language", async () => {
-  const codes = ["am", "ar", "bn", "es", "fa", "fr", "hi", "ht", "id", "ja", "ko", "ps", "pt", "ru", "th", "ti", "tr", "vi", "yue", "zh"];
-  for (const code of codes) {
+  for (const code of LANGUAGES.filter((l) => l !== "en")) {
     const words = Object.values(await import(`../i18n/${code}.ts`)).find((v): v is Record<string, string> => !!v && typeof v === "object" && "Live map" in v)!;
     assert.ok(words["{service} Live map"].includes(words["Live map"]), code);
   }

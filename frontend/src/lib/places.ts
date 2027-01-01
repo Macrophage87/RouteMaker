@@ -17,7 +17,7 @@
 import { detourOf, projector, type RouteForDetour } from "./food.ts";
 import { formatDistance, formatExtra, milesFigure } from "./format.ts";
 import { haversineM, type LonLat } from "./geo.ts";
-import { t } from "./i18n.ts";
+import { t, tEs } from "./i18n.ts";
 import { hoursText } from "./openingHours.ts";
 
 export type PlaceCategory = "museum" | "historic" | "lighthouse" | "garden" | "viewpoint" | "market" | "zoo" | "nature" | "bridge" | "drink";
@@ -27,16 +27,16 @@ export type PlaceCategory = "museum" | "historic" | "lighthouse" | "garden" | "v
  * words (decorative: hidden from screen readers, as the words say it).
  */
 export const CATEGORIES: ReadonlyArray<{ id: PlaceCategory; label: string; one: string; emoji: string }> = [
-  { id: "museum", label: "Museums and galleries", one: t("Museum"), emoji: "🖼️" },
-  { id: "historic", label: "Historic sites and monuments", one: t("Historic site"), emoji: "🏛️" },
-  { id: "lighthouse", label: "Lighthouses", one: t("Lighthouse"), emoji: "🗼" },
-  { id: "garden", label: "Gardens and arboretums", one: t("Garden"), emoji: "🌷" },
-  { id: "viewpoint", label: "Viewpoints", one: t("Viewpoint"), emoji: "🔭" },
-  { id: "market", label: "Farmers markets and farm stands", one: t("Market"), emoji: "🍎" },
-  { id: "zoo", label: "Zoos, aquariums and nature centers", one: t("Zoo or nature center"), emoji: "🦁" },
-  { id: "nature", label: "Waterfalls and peaks", one: t("Waterfall"), emoji: "⛰️" },
-  { id: "bridge", label: "Covered and notable bridges", one: t("Bridge"), emoji: "🌉" },
-  { id: "drink", label: "Breweries, wineries and cideries", one: t("Brewery or winery"), emoji: "🍷" },
+  { id: "museum", label: tEs("Museums and galleries"), one: t("Museum"), emoji: "🖼️" },
+  { id: "historic", label: tEs("Historic sites and monuments"), one: t("Historic site"), emoji: "🏛️" },
+  { id: "lighthouse", label: tEs("Lighthouses"), one: t("Lighthouse"), emoji: "🗼" },
+  { id: "garden", label: tEs("Gardens and arboretums"), one: t("Garden"), emoji: "🌷" },
+  { id: "viewpoint", label: tEs("Viewpoints"), one: t("Viewpoint"), emoji: "🔭" },
+  { id: "market", label: tEs("Farmers markets and farm stands"), one: t("Market"), emoji: "🍎" },
+  { id: "zoo", label: tEs("Zoos, aquariums and nature centers"), one: t("Zoo or nature center"), emoji: "🦁" },
+  { id: "nature", label: tEs("Waterfalls and peaks"), one: t("Waterfall"), emoji: "⛰️" },
+  { id: "bridge", label: tEs("Covered and notable bridges"), one: t("Bridge"), emoji: "🌉" },
+  { id: "drink", label: tEs("Breweries, wineries and cideries"), one: t("Brewery or winery"), emoji: "🍷" },
 ];
 const BY_ID = new Map(CATEGORIES.map((c) => [c.id, c]));
 
@@ -172,11 +172,13 @@ export const categoryOf = (place: SightPlace) => BY_ID.get(place.category)!;
 /** What a place is: "Waterfall". */
 export const kindText = (place: SightPlace): string => KINDS[place.kind ?? ""] ?? categoryOf(place).one;
 
+const ON_ROUTE = tEs("On your route");
+
 /** How far, short, as Go shows it: "+0.4 mi (0.6 km)" off the route, "On your route", or "0.6 mi (1.0 km) away". */
 export function sightHowFar(result: SightResult): string {
   const d = result.detour;
-  if (!d) return `${formatDistance(result.metres)} away`;
-  if (d.extraM === 0 || milesFigure(d.extraM) === "0.0") return "On your route";
+  if (!d) return tEs("{distance} away", { distance: formatDistance(result.metres) });
+  if (d.extraM === 0 || milesFigure(d.extraM) === "0.0") return ON_ROUTE;
   return formatExtra(d.extraM);
 }
 
@@ -184,26 +186,26 @@ export function sightHowFar(result: SightResult): string {
 export function sightText(result: SightResult, at: Date = new Date()): string {
   const { place, detour } = result;
   const where = detour
-    ? sightHowFar(result) === "On your route"
-      ? `On your route at ${formatDistance(detour.alongM)}.`
-      : `${sightHowFar(result)} there and back, turning off at ${formatDistance(detour.alongM)} on your route.`
+    ? sightHowFar(result) === ON_ROUTE
+      ? tEs("On your route at {distance}.", { distance: formatDistance(detour.alongM) })
+      : tEs("{extra} there and back, turning off at {distance} on your route.", { extra: sightHowFar(result), distance: formatDistance(detour.alongM) })
     : `${sightHowFar(result)}.`;
   const parts = [`${place.name}. ${kindText(place)}.`, where];
   if (place.hours) parts.push(`${hoursText(place.hours, at)}.`);
   return parts.join(" ");
 }
 
-export const PLACES_NONE = "No places to see yet: they arrive with the next map data update.";
-export const PLACES_UNAVAILABLE = "Places to see are unavailable for now; try again shortly.";
-export const PLACES_NOTE = "Detours are estimates; check hours (OpenStreetMap).";
+export const PLACES_NONE = tEs("No places to see yet: they arrive with the next map data update.");
+export const PLACES_UNAVAILABLE = tEs("Places to see are unavailable for now; try again shortly.");
+export const PLACES_NOTE = tEs("Detours are estimates; check hours (OpenStreetMap).");
 
 /** The status line for Plan's list. */
 export function placesSaid(count: number, filter: PlaceFilter, alongRoute: boolean, fromRider = false): string {
-  const what = filter === "all" ? "places to see" : CATEGORIES.find((c) => c.id === filter)!.label.toLowerCase();
-  if (count === 0) return `No ${what} found.`;
+  const what = filter === "all" ? tEs("places to see") : CATEGORIES.find((c) => c.id === filter)!.label.toLowerCase();
+  if (count === 0) return tEs("No {what} found.", { what });
   const n = count.toLocaleString("en-US");
-  if (alongRoute) return `${n} ${what}, least detour off your route first.`;
-  return `${n} ${what}, nearest ${fromRider ? "you" : "the map's center"} first.`;
+  if (alongRoute) return tEs("{n} {what}, least detour off your route first.", { n, what });
+  return fromRider ? tEs("{n} {what}, nearest you first.", { n, what }) : tEs("{n} {what}, nearest the map's center first.", { n, what });
 }
 
 // --- The map's layer (one switch, off by default) -------------------------------------------

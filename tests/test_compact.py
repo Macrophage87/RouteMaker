@@ -9,7 +9,9 @@ from __future__ import annotations
 import dataclasses
 import json
 import math
+import os
 import random
+import tempfile
 from types import SimpleNamespace
 
 import pytest
@@ -142,6 +144,95 @@ def test_a_box_around_a_point_holds_everything_within_reach() -> None:
     assert east - west < 0.03 and north - south < 0.02
 
 
+# --- rows in a mapped file ------------------------------------------------------------------
+
+
+def _climbs() -> Rows:
+    climbs = tuple(
+        hillseek.Climb(name, "4", 1.5, -0.0, 1e-9, Line(PAIRS[k:]), k == 1, label)
+        for k, (name, label) in enumerate((("a", None), ("plumless", "Côte"), ("b", "")))
+    )
+    return Rows(climbs, (c.line.box for c in climbs), (c.id for c in climbs))
+
+
+def test_mapped_rows_are_the_rows() -> None:
+    plain, rows = _climbs(), _climbs().mapped()
+    assert type(rows._items) is compact._Mapped
+    assert rows == plain and repr(tuple(rows)) == repr(tuple(plain)), "types and signs too"
+    assert hash(rows[1]) == hash(plain[1]) and type(rows[1].line) is Line
+    assert (rows[-1], rows[1:], rows[::-1]) == (plain[-1], plain[1:], plain[::-1])
+    with pytest.raises(IndexError):
+        rows[3]
+    assert rows.by_id("plumless") == plain[1] and rows.by_id("none") is None
+    for box in ((-77.1, 38.9, -77.1, 38.9), (-77, 39, -76, 40), (0, 0, 1, 1)):
+        assert rows.near(box) == plain.near(box)
+
+
+def test_a_mapped_site_keeps_its_nested_lines() -> None:
+    site = restricted_sites.Site(
+        "s", "Base", ((Line(PAIRS), Line(PAIRS[1:])), (Line(PAIRS),)), (-77.1, 38.9, -76.8, 39.1),
+        ((-77.0, 39.0),), (),
+    )  # fmt: skip
+    (got,) = Rows((site,), (site.box,)).mapped()
+    assert got == site and repr(got) == repr(site)
+
+
+def test_no_rows_are_left_as_they_are() -> None:
+    rows = Rows((), ()).mapped()
+    assert len(rows) == 0 and rows.near(compact.WORLD) == []
+
+
+def test_rows_stay_in_memory_where_the_disk_is_full(monkeypatch, caplog) -> None:
+    # The file opens and the write fails, as on a full disk.
+    monkeypatch.setattr(tempfile, "TemporaryFile", lambda: open("/dev/full", "wb"))
+    rows = _climbs().mapped()
+    assert type(rows._items) is tuple and rows == _climbs()
+    assert rows.by_id("b").id == "b" and "held in memory" in caplog.text
+
+
+@pytest.mark.skipif(not hasattr(os, "fork"), reason="no fork")
+def test_a_mapped_file_has_no_name_and_a_fork_reads_it(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    rows = _climbs().mapped()
+    assert list(tmp_path.iterdir()) == []
+    pid = os.fork()
+    if pid == 0:
+        os._exit(0 if rows == _climbs() and rows.by_id("b") else 1)
+    assert os.waitpid(pid, 0)[1] == 0
+
+
+@pytest.mark.parametrize("module", [hillseek, intervals_near])
+def test_a_committed_file_mapped_is_the_file_parsed(module) -> None:
+    path = module.CLIMBS_FILE if module is hillseek else module.INTERVALS_FILE
+    plain, rows = module.parse(compact.read_json(path)), module.load()
+    assert type(rows._items) is compact._Mapped and rows == plain
+
+
+def test_the_committed_sites_and_barriers_mapped_are_the_files_parsed() -> None:
+    sites = restricted_sites.sites()
+    assert type(sites._items) is compact._Mapped
+    assert sites == restricted_sites.parse(compact.read_json(restricted_sites.SITES_FILE))
+    plain = barriers.index_of(json.loads(barriers.BARRIERS_PATH.read_text()))
+    index = barriers.snapshot()
+    assert type(index.barriers) is compact._Mapped and list(index.barriers) == plain.barriers
+    for name in ("step_barrier", "step_vertex"):
+        assert list(getattr(index, name)) == list(getattr(plain, name))
+    for name in ("nodes", "steps"):
+        one, two = getattr(index, name).found, getattr(plain, name).found
+        assert (list(one.keys), list(one.rows)) == (list(two.keys), list(two.rows))
+
+
+def test_a_route_s_box_loses_no_climb_it_rides() -> None:
+    climbs = hillseek.load()
+    for climb in climbs[:: len(climbs) // 20]:
+        # Ridden about 65 ft beside its own line: the route's own box need not touch it.
+        line = [(x + 2e-4, y + 1e-4) for x, y in climb.line]
+        ends = line[0], line[-1], climb.length_m * 1.2
+        every = hillseek.ridden(line, hillseek.candidates_for_naming(climbs, *ends))
+        boxed = hillseek.candidates_for_naming(climbs, *ends, hillseek.route_box(line))
+        assert climb in [r.climb for r in every] and hillseek.ridden(line, boxed) == every
+
+
 # --- the committed files --------------------------------------------------------------------
 
 
@@ -175,7 +266,8 @@ def test_sites_answer_as_when_every_one_is_read(spots) -> None:
     ]
     found = [restricted_sites.redirect(*p) for p in (*inside, *spots)]
     assert sum(f is not None for f in found) > 20
-    assert found == [restricted_sites.redirect(*p, tuple(sites)) for p in (*inside, *spots)]
+    every = tuple(sites)  # once: a mapped row is made each time it is asked for
+    assert found == [restricted_sites.redirect(*p, every) for p in (*inside, *spots)]
 
 
 def test_the_hill_seek_answers_as_when_every_climb_is_read(spots) -> None:

@@ -6,8 +6,12 @@ lib/deviceProfiles.ts, lib/offlineRoutes.ts, lib/savedRoutes.ts, lib/corridor.ts
 lib/rideDock.ts, lib/rideGroup.ts).
 """
 
-from common import Refs, next_map, page
+from common import Refs, area_map, next_map, page
 from figures import using as fig
+
+# Out here because Python 3.11, which CI runs, takes no nested quotes in an f-string.
+NEW_YORK_WILDERNESS = area_map("upstate-new-york", "", """ New
+York State bars them in its Adirondack and Catskill wilderness too.""")
 
 REFS = Refs([
     "rm_screens",
@@ -152,7 +156,7 @@ only these two, under Other routes), each with how much time or busy riding it s
 looked for when a route has 6 or more turns and shown only when it has at least 3 and a quarter fewer; All paved is
 shown only when it takes at least 0.1 mi [160 m] of unpaved riding off (both our defaults). Neither is offered on
 transit ride types, Bikeshare, Mass Ride, Rebalance Ride or Run, nor Fewer turns where turns already count 30
-seconds, nor All paved on Road Bike. Picking one keeps it for that ride's re-plans; the same two are also Ride settings (Fewer turns, and
+seconds, nor All paved on Road Bike. Picking one keeps it for that ride's re-plans; the same two can be set in Ride settings (Turns at junctions, and
 Surface's Paved only), kept in a link. Best order, the nearest places, Reach and loop shapes plan with them too. More direct is
 up to two notches more tolerant of traffic and is shown only when it saves at least a minute.
 Calmer is planned at the top of the traffic slider and is shown only when it takes at least
@@ -212,7 +216,7 @@ Bikeshare may add one that leaves the bike at your destination, outside a dock, 
 plan it. Walking being quicker, bike counts that may be out of date and a long walk are said above the options.</li>
 <li><strong>Ride types:</strong> <strong>Ride type</strong> in Go opens the everyday types and your starred ones on one
 screen; tap one to use it. <strong>More rides</strong> has the rest, search and the stars. <strong>Settings</strong> has the
-sliders and <strong>Go starts on</strong>. Plan opens on common planned rides, such as Road Bike and Gravel; <strong>More rides</strong> has the rest. In Plan, a tile's (i) shows what it rides on, its weights for traffic, hills, pavement, turns and waits, and what else it does, and <strong>Change settings</strong> adjusts them; <strong>What each does</strong> lists every type. An e-bike has tiles of its own: E-bike, Bikeshare e-bike and, with transit, My e-bike and Bikeshare e-bike; in Go, Rebalance e-bike is under More rides. Bikeshare and transit types show only when you start near bikeshare or transit.
+sliders and <strong>Go starts on</strong>. Plan opens on common planned rides, such as Road Bike and Gravel; <strong>More rides</strong> has the rest. In Plan, a tile's (i) shows what it rides on, its weights for traffic, hills, pavement, turns and waits, and what else it does, and <strong>Change settings</strong> adjusts them; the (i) on a weight graphs what it costs, lets you move most of them and see the graph change, and says where the numbers come from (this needs a connection); on Mountain Goat, Seeking climbs' (i) sets how much distance it may add; <strong>Use this</strong> keeps the change and, with a route planned, plans it again; <strong>Compare</strong>, on a computer, sets two ride types side by side; <strong>What each does</strong> lists every type. An e-bike has tiles of its own: E-bike, Bikeshare e-bike and, with transit, My e-bike and Bikeshare e-bike; in Go, Rebalance e-bike is under More rides. Bikeshare and transit types show only when you start near bikeshare or transit.
 The route's climb figure opens the ride settings at the Hills slider. After
 a change, a short line says what it did to the route, such as "Re-planned: flatter, 3 min less."</li>
 <li><strong>Shared places:</strong> a location shared from another app (a map pin or a link) opens in
@@ -315,8 +319,8 @@ points, or a button below it to change how it ends, the ride type or the setting
 screen, opens one big <strong>Using RouteMaker</strong> button to this page, whose menu leads to the other guides, then
 the app's version and the map's credits; a screen reader also hears where accessibility mode is. It starts closed. In Plan it also
 has the <strong>Accessibility mode</strong> switch, <strong>Keyboard shortcuts</strong> on a computer, and
-<strong>Tips</strong>, which opens short editing tips: taps and press-and-hold on a phone, the keys on a computer. With no points yet, <strong>Start at current location</strong> (in the
-<strong>Route</strong> button's place) sets your start where you are.</li>
+<strong>Tips</strong>, which opens short editing tips: taps and press-and-hold on a phone, the keys on a computer. With no points yet,
+<strong>Use my location</strong>, beside the start box, sets your start where you are.</li>
 <li>Type places into <strong>From</strong>, <strong>To</strong> and <strong>Add a stop</strong>, or tap
 the map: in Plan, the first tap or search is the start (on a loop, the start and finish), then the end; what later
 taps add is below. Up to 200 points in all (our default); on Walk, Walk + transit, both bike + transit types and Bikeshare, a start, up
@@ -366,7 +370,7 @@ finds none. This can take half a minute. The best is planned at once; pick anoth
 to plan that one. Undo goes back to the start alone. The planned loop is an ordinary route with via points, so
 it saves, shares and exports like any other. Plan only (owner's choice). The start, the distance and your
 settings are sent to plan it; the server keeps nothing, and this device remembers the last distance. Not on Mass
-Ride, Bikeshare, transit ride types or Run. While this box shows, Ride settings' Target distance is hidden.</li>
+Ride, Bikeshare, transit ride types or Run. While this box shows, Target distance is hidden.</li>
 <li>While you plan, bold lines with arrows join your points in the order you'll ride them. A loop also
 shows its way back to the start. Drag a line to add a via point in that leg, the same as on a planned
 route.</li>
@@ -388,15 +392,15 @@ router won't take; turning it on during a loop turns the loop off, and "Loop off
 <h3>How it rides</h3>
 <ul>
 <li><strong>Ride type</strong> and its <strong>traffic</strong> and <strong>hills</strong> sliders:
-<a href="/about/ride-types.html">Ride types</a>. In Plan, <strong>Adjust</strong> on the Ride settings line (on a phone with a route, the button such as "Now, hills 6%"), and in Go <strong>Settings</strong> under <strong>Ride type</strong>, open
+<a href="/about/ride-types.html">Ride types</a>. In Plan, a ride type's own settings, such as target distance or hardest trail, and <strong>Riding speed</strong> show under it; on a phone
+with a route, they are in Ride settings. In Plan, <strong>Adjust</strong> on the Ride settings line (on a phone with a route, the button such as "Now, hills 6%"), and in Go <strong>Settings</strong> under <strong>Ride type</strong>, open
 every ride setting on a screen of its own, titled with the ride type: on a computer a full-height panel beside the
 sidebar, with the map and Route still in reach; on a phone the whole screen. Traffic, Hills, Surface and When come
-first; Riding speed, Waiting at lights and stops, Sharp turns, Fewer turns, Keep to roads and Share ride settings are
+first; Riding speed, Waiting at lights and stops, Turns at junctions, Keep to roads and Share ride settings are
 under <strong>Advanced</strong>, which opens by itself when one of them is set away from the ride type's own. Done
 closes the screen, and in Go the Ride sheet behind it too, back to the route; in Plan on a phone, after a change, it is <strong>Update
 route</strong> and plans the route too. Escape closes the screen alone. When is a dropdown, and
-<strong>Riding speed</strong> a slider from the ride type's own speed to 30 mph [48 km/h], starting at 6 mph [10 km/h]
-for the slowest cargo bikes.</li>
+<strong>Riding speed</strong> a slider from 6 mph [10 km/h], for the slowest cargo bikes, to 30 mph [48 km/h].</li>
 <li><strong>My ride types</strong>: <strong>Save as my own ride type</strong> at the foot of Ride settings, once a
 slider is moved, keeps the ride type and every slider under a name you give; <strong>Create</strong>, under More rides, opens Ride settings with the name box first, its name selected to type over, and the settings under it;
 its one <strong>Save</strong> keeps it and goes back to the route. Your own are listed under Mine in More rides;
@@ -407,22 +411,22 @@ never a place or a route.</li>
 <li><strong>Go starts on</strong>, at the end of Plan's More rides and in Go's Ride settings, picks what Go starts on: Everyday, a ride
 type, or one of your own. The ride summary offers <strong>Make Go's default</strong> too, for the ride type you rode,
 where it is not Go's already. It is the same choice as Settings' Primary Go method.</li>
-<li><strong>Waiting at lights and stops</strong>, <strong>Sharp turns</strong> and <strong>Fewer turns</strong>, in the Ride settings, on every
+<li><strong>Waiting at lights and stops</strong> and <strong>Turns at junctions</strong>, in the Ride settings, on every
 ride type but those on foot, Run, the transit ride types and the share-bike types. Waiting at lights and stops is a slider shown as a multiple of the expected stop, from the ride type's own
 weight to 5x: each second waiting at a signal, a stop sign or a gap in
 traffic counts that many seconds of riding when routes are compared, so a route with fewer stops can win even if it
 is a little longer. It starts at the ride type's own weight (Road Bike 3x; Group Ride, Cargo, Tandem,
 Trailmaxxing, Gravel, Mountain Goat and Mountain Bike 2x; others 1x) and goes up to 5x (our default). The wait times shown stay the real ones.
-Sharp turns, from 0 to 5, sets how much a sharp turn or U-turn and the time lost braking for a turn count: it
-starts at 3 on Road Bike, 2 on Tandem and Cargo and 1 on others (our defaults), and at 0 a sharp turn counts as a plain one.
-Fewer turns counts each turn as 30 seconds of riding instead of 15 when routes are compared. It is not shown on
-Group Ride, Mass Ride, Road Bike and Tandem, which count 30 already. All three are kept in the plan's link and its GPX
+Turns at junctions sets how many seconds of riding each turn counts as when routes are compared, from 0 to 60 (our
+defaults), on roads and trails alike. It starts at 30 on Group Ride, Mass Ride, Road Bike and Tandem and 15 on others.
+Sharp turns, U-turns, quick double turns and braking count more, and move in step. A link or saved ride made with the
+older Fewer turns or Sharp turns settings keeps them until you move this slider. Both are kept in the plan's link and its GPX
 file, and Go plans with them too. See
 <a href="/about/routing.html#junction-time">time lost at junctions</a>.</li>
-<li><strong>Riding speed</strong>, under Advanced: <strong>Ride type's speed</strong> (the default) or your
-own pace on the flat, 6 to 30 mph [10 to 48 km/h]. Route times, the arrival time and the ride's times to go follow
-it; hills and junction waits still count. Not on Mass Ride or the share-bike types, which keep their own pace. Kept on
-this device, and with your account when you are signed in; never in a shared link (see
+<li><strong>Riding speed</strong>, under the ride type in Plan and under Advanced: your pace on the flat, 6 to 30 mph
+[10 to 48 km/h]. It starts at the ride type's own; move it back there to follow the ride type again. The faster you
+ride, the more each stop costs, so your route may have fewer. Times follow it too. Mass Ride and
+share bikes keep their own pace. Each ride type keeps its own speed, on this device and in your account when signed in; never in a shared link (see
 <a href="/about/routing.html#route-time">how a route's time is worked out</a>).</li>
 <li><strong>When:</strong> <strong>Now</strong>, the default, which names the time it is, such as "Now
 (Weekday rush)"; or Weekend, Weekday rush, Weekday off-hours, or Night, 9 PM to 7 AM. Rush
@@ -483,7 +487,7 @@ you to confirm before it is planned.</li>
 </ul>
 <h3>Reading the route</h3>
 <p>After a change to the plan, press <strong>Update route</strong> at the top of the map; until then the route card is
-dimmed, without GPX or Share.</p>
+dimmed, without GPX or Share. While Plan works, a popup shows each step, with <strong>Cancel</strong>.</p>
 <p><strong>Compare</strong>, beside GPX and Share, keeps the route on the map, dashed. Change the plan and route again, and a table
 sets the kept route beside the new one: time, distance, climb, busy roads, heavy traffic, stressful junctions,
 turns, waiting at lights, unpaved, and paths and protected lanes (a row that is zero on both is left out), with
@@ -494,7 +498,7 @@ on your device.</p>
 bar, and the route's <strong>Turns</strong>, its <strong>Waiting at
 lights and stops</strong> (part of the moving time) and its <strong>Surface</strong>: "All paved", or the paved,
 gravel and dirt miles, from 0.05 mi [80 m] of unpaved riding, and the miles whose surface isn't mapped where they are
-a tenth or more of the route (our defaults). These figures and Other routes' lines are in English for now.</p>
+a tenth or more of the route (our defaults).</p>
 <p>Under the route are its folds: <strong>Elevation and climbs</strong> (its key behind <strong>Key</strong>), <strong>Stress and
 facilities</strong>, <strong>Directions</strong> (one line a step, with <strong>Full detail</strong> for the full sentences, a copy or
 download as text, and the route's notices in one closed line before step 1, such as "8 alerts on this
@@ -512,7 +516,8 @@ about half an hour before sunrise and after sunset in the DC area.
 </p>
 <p>On a screen at least 1200 px wide, the route's results (its totals, GPX, Share, Compare and these folds)
 sit in their own card on the right of the map, and the planner on the left keeps the points, the ride type,
-its settings and the Route button. </p>
+its settings and the Route button. The card stays while Layers, Reports, Save &amp; load, Settings or a Find list
+is open.</p>
 <p>On the map, the route line carries the name of each street or path it follows, in Plan, Go and
 rides. A white dot marks every mile along it (every kilometer in metric), and every fifth is a larger dot with its
 number, counted as the turn list counts; the dots show as you zoom in, the numbered ones sooner. Small arrows show
@@ -543,7 +548,9 @@ and its summary with no place on it but the route's own name, if it has one, and
 <p id="winter"><strong>Snow and ice.</strong> On a day with possible ice or snow, the route steers round steep
 descents, bridges and riders' reports, and a card before Start says so: <strong>Route adjusted for possible ice or
 snow</strong>, how strongly (very light to strong) and up to three reasons, such as "Snow in the last 24
-hours: 0.4 in". <strong>Full</strong>, <strong>Reduced</strong> (half as strong) or <strong>Off</strong> plans again. On a saved route, a fixed route or an opened GPX file, the card says
+hours: 0.4 in". <strong>Full</strong>, <strong>Reduced</strong> (half as strong) or <strong>Off</strong> plans again. In Plan, if your
+points are about 10 miles (16 km) or more apart in all, a popup asks before planning: <strong>Adjust the route</strong>,
+<strong>Adjust less</strong> or <strong>Don't adjust</strong>. On a saved route, a fixed route, an opened GPX file, or a long route in Plan not adjusted, the card says
 <strong>Possible ice or snow: route not adjusted</strong>, with Off pressed. Full or Reduced plans it again through
 its own points, and Off brings back the route as loaded. Not on a shared group ride or during a ride. </p>
 <p>In Ride,
@@ -1011,13 +1018,14 @@ ratings</a>. Bike facilities are lines along both sides of the stress line: soli
 path, blocks for a protected lane and dots for a painted lane. Sharrows count as no facility.
 These edges start at zoom 13.5. Farther out, main paths are solid violet, protected lanes thinner solid blue-green,
 and the rest thin. High contrast shows the edges at every zoom.
-Zoomed out, a protected lane in the roadway shows with its street. At zoom 11 and further out, the stress map draws only the long trails, such as
+Zoomed out, a protected lane in the roadway shows with its street. At zoom 11 and further out, the stress map draws the long trails, such as
 the Capital Crescent, the Metropolitan Branch Trail and the W&amp;OD, and roads closed to cars at set
 times. They show from the map's widest zoom, drawn above its main roads. The
 busiest bike corridors and long calm streets show there too, the long trails are named from zoom 10,
-and the well-known corridors at zoom 10 and 11. Further out than zoom 10, only named trails, the busiest
+and the well-known corridors at zoom 10 and 11. In the country, long calm roads show from zoom 10
+and the rest, fire roads too, from zoom 11. Further out than zoom 10, only named trails, the busiest
 corridors and roads closed to cars at set times are drawn. A busier bikeshare street that is not a path, a protected lane,
-a named corridor or a road closed to cars at set times waits for zoom 12, so the opening view stays clear. From zoom 12 the other paths and roads join them, with busy roads drawn faint until zoom 14 (one with its bike way mapped beside it waits for zoom 15 and stays faint).
+a named corridor or a road closed to cars at set times waits for zoom 12, so the opening view stays clear. From zoom 12 all other paths and roads join them, with busy roads drawn faint until zoom 14 (one with its bike way mapped beside it waits for zoom 15 and stays faint).
 In a city the map builds up as a road map does for cars. Off-road paths, protected lanes, the busier
 <a href="/about/stress.html#popular">popular bike corridors</a> and long calm streets come first, at zoom 12.
 Painted lanes and the other corridors follow at zoom 13. Every other street and busy road waits for
@@ -1099,7 +1107,7 @@ delays", "Open, with delays" or "Fully closed"); an admin confirms a "Fully clos
 <li><strong>Closures</strong> in force now show on the map from zoom 12 even with no route (a route's own
 closures show at any zoom): red where a road or path is closed, orange where a bike lane is blocked or construction can be ridden past. Signs that would
 overlap join into one with a count, the most serious on top; tap it for the list, or zoom in to part them. Each leaves the map
-once it ends. A snowflake marks one closed only for winter; zoom in to see it. DDOT's (the District Department of Transportation's) permits and planned work by DDOT, DC Water and WSSC Water
+once it ends. A violet clock and dashed line, with the day and any hour given, mark one that starts later today or tomorrow. A snowflake marks one closed only for winter; zoom in to see it. DDOT's (the District Department of Transportation's) permits and planned work by DDOT, DC Water and WSSC Water
 (the Washington Suburban Sanitary Commission) {c("protrack")} show only with
 Potential closures on, as a dashed line marked by a barrier on a dashed ring with a question mark. More:
 <a href="/about/routing.html#closures">Closures</a>.</li>
@@ -1110,9 +1118,11 @@ communities are shaded warm brown from zoom 14, and a start, stop or end inside 
 moved to its gate. Every named green place is named on
 the map: big parks such as Rock Creek Park from further out, cemeteries, smaller parks and golf courses close in.</li>
 <li><strong>Wilderness areas</strong> are tinted green-gray with a dashed edge and named with "No bikes". Federal law
-bars bikes there, except on the few routes a national park opens, such as Old Ingraham Highway in the Everglades.{WILDERNESS_ROUTES}</li>
+bars bikes there, except on the few routes a national park opens, such as Old Ingraham Highway in the Everglades.{NEW_YORK_WILDERNESS}{WILDERNESS_ROUTES}</li>
 <li><strong>Ferries</strong> are dashed lines, marked "No bikes" where OpenStreetMap says so. Routes use only some.
-{next_map("0.54.0", "From the next map update, routes", "Routes")} may walk your bike along a dock's footpath. Check the schedule.</li>
+{next_map("0.54.0", "From the next map update, routes", "Routes")} may walk your bike along a dock's footpath. Tap one for its
+landings, its website and, where bikes may board, <strong>Add to route</strong> (<strong>Ride here</strong> with no route
+yet). Check the schedule.</li>
 <li><strong>Gray land</strong> has no routes.</li>
 <li><strong>Ghost bikes</strong>: white bikes, close in, where cyclists were killed. An outline means the bike may be
 gone. Tap for the name, a few words and any news; during a ride, only the name.</li>
@@ -1172,10 +1182,11 @@ mark for each fact from a record and a hollow one for each estimate (our default
 <li><strong>Details and sources</strong> has the rest: whether bikes are allowed, shoulder, bike lane width and parking beside the lane. Paths and
 trails have no facts.</li>
 <li><strong>Photo:</strong> the newest Mapillary one facing along the road, where there is one {c("mapillary_api")}.</li>
+<li><strong>Street View</strong> opens in a new tab; only then does Google get the spot. Also on junction cards.</li>
 <li><strong>More</strong> has the rest:
 <ul>
 <li><strong>Add note</strong> in Plan and, signed in, <strong>Save to Favorites</strong>. Home is set from the Home sheet.</li>
-<li><strong>Street View</strong>, and <strong>Edit in OSM</strong> to fix OpenStreetMap, the map itself {c("osm")}.</li>
+<li><strong>Edit in OSM</strong> to fix OpenStreetMap, the map itself {c("osm")}.</li>
 <li><strong>Suggest a change</strong> to a road's level, <strong>Suggest a junction change</strong>, or <strong>Mark a hazard</strong> on a Mass Ride.</li>
 <li><strong>Log for 311</strong>.</li>
 </ul></li>
@@ -1202,7 +1213,8 @@ route</strong> beside it once you've picked a line, if there is more than one (o
 signed in, Save, in Plan and in Go, keeps the route on this device, as Keep for offline does, and says so with
 <strong>Sign in to sync</strong> beside it. A route someone sent you by link can be saved the same way. Plan's Save form has an optional
 <strong>Tags</strong> field (commas between tags; up to 8 a route, of up to 30 characters each), which offers the tags you
-already use. Only Plan's Save has a <strong>Fixed route</strong> box, unticked unless you tick it (our default).
+already use. Under it, <strong>Save and</strong> saves and shares the link, or sends the route to Garmin, or to Wahoo
+once connected, in one press. Only Plan's Save has a <strong>Fixed route</strong> box, unticked unless you tick it (our default).
 A fixed route keeps its exact line unless you press Reroute: off it, Ride shows the way back, and only a closure on
 its line offers Update route. Each saved route records when it was last opened. </li>
 <li><strong>When My routes is full:</strong> at 200 routes a save first deletes the route archived
@@ -1322,12 +1334,13 @@ the link, the map opens near where you last were, rounded to about 0.6 mi [1 km]
 never sent; the first time, or with site data blocked, it opens on DC.</li>
 <li><strong>Riding</strong> and <strong>Display:</strong> cues, large text, rider and bike weight, high
 contrast and the rest, on <a href="/about/accessibility.html">Accessibility</a>.</li>
-<li><strong>Language</strong> (Display): <strong>Phone default</strong>, the default, or one of 21 languages, each named in its own words:
-English, Spanish (Español), and Amharic, Arabic, Bengali, Cantonese, Farsi, French, Haitian Creole, Hindi, Indonesian,
-Japanese, Korean, Mandarin, Pashto, Portuguese, Russian, Thai, Tigrinya, Turkish and Vietnamese. Kept on this device.
+<li><strong>Language</strong> (Display): <strong>Phone default</strong>, the default, or one of 27 languages, each named in its own words:
+English, Spanish (Español), and Amharic, Arabic, Bengali, Cantonese, Farsi, French, Gujarati, Haitian Creole, Hindi, Indonesian,
+Italian, Japanese, Korean, Mandarin, Nepali, Pashto, Polish, Portuguese, Russian, Tagalog, Thai, Tigrinya, Turkish, Urdu and
+Vietnamese. Kept on this device.
 With Phone default, a phone set to any of them opens Go and Ride in that language, drafts included; a language you
 choose here wins. Dates and times, such as when a route was saved, follow the app's language.
-Every language but English is a first draft, waiting for a native speaker's check. Arabic, Farsi and Pashto are
+Every language but English is a first draft, waiting for a native speaker's check. Arabic, Farsi, Pashto and Urdu are
 written right to left, and the page turns round for them.</li>
 <li><strong>Phone emoji on map signs</strong> (Display): off, note and stop signs show the app's Noto pictures
 (our default); on, your phone's own emoji. Kept on this device.</li>
@@ -1343,8 +1356,10 @@ and work-zone lines, steep grades, climbs, Calm walk-your-bike lines and Avoid-r
 notices. Street, trail and place names and agency notices stay as
 written, and miles stay first. Go, Ride, Roam, Settings, the place search, Plan and the route's summary (the elevation chart and
 its key, stress figures, junction lists and the directions' controls), Suggest, My routes and shared links are in
-Spanish. Ride type names and descriptions are in Spanish too; these guides are still in English. Choosing a different language reloads the page.</li>
-<li><strong>The other 19 languages</strong> cover Go, Ride, Roam and Settings; Plan stays in English. The route's
+Spanish. The road and junction cards, closures, error messages and cue
+sheets are in Spanish too, as are ride type names and descriptions. The reasons raters wrote for a road's level and
+these guides are still in English. Choosing a different language reloads the page.</li>
+<li><strong>The other 25 languages</strong> cover Go, Ride, Roam and Settings; Plan stays in English. The route's
 own sentences from the server, such as the Directions and the hazard, work zone and steep grade lines, come in the
 language too. Where the phone has no voice for the language (Amharic or Tigrinya on many phones), the cues are shown
 in the language and spoken in English. Spot a wrong word? The note under the language picker links to our Discord.</li>

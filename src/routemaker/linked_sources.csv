@@ -1,0 +1,78 @@
+state,publisher,name,use,license,link
+CT,City of Hartford,Parking space analysis (streets),speed humps,none stated,https://gis.hartford.gov/arcgis/rest/services/DDS_ParkingSpaceAnalysis/MapServer/11
+CT,City of Hartford,Sign Inventory,speeds,none stated,https://gis.hartford.gov/arcgis/rest/services/PublicWorks/Sign_Inventory/FeatureServer/0
+CT,Connecticut DOT (CTDOT),CTDOT Traffic Monitoring Data,counts,disclaimer only; see the layer's page,https://www.arcgis.com/home/item.html?id=cb9863234cf44956adf33daa5450d806
+CT,Connecticut DOT (CTDOT),Office of the State Traffic Administration speed limits,speeds,disclaimer only; see the layer's page,https://www.arcgis.com/home/item.html?id=4b53740f92e54974acf49c0c5f34123f
+CT,University of Connecticut,Local Road Speed Limits,speeds,none stated,https://services1.arcgis.com/6ItOFXGFmdtfeOZb/arcgis/rest/services/Local_Road_Speed_Limits/FeatureServer/0
+CT,Capitol Region Council of Governments,CRCOG existing bike infrastructure,bike lanes,none stated,https://services8.arcgis.com/3bloE123Alx3yLoC/arcgis/rest/services/CRCOG_Infra_Existing_Merge/FeatureServer/167
+MA,Central Massachusetts Regional Planning Commission,CMRPC Regional Traffic Flow Data,speeds,disclaimer only; see the layer's page,https://services3.arcgis.com/wid5AQd6BHjWWq1h/arcgis/rest/services/CMRPC_Traffic_Flow_/FeatureServer/0
+MA,City of Boston,Bicycle Level of Traffic Stress (2024),speeds,none stated,https://services.arcgis.com/sFnw0xNflSi8J0uh/arcgis/rest/services/BLTS_2024/FeatureServer/0
+MA,City of Boston,Boston Transportation Department assets,speed humps,none stated,https://gisportal.boston.gov/arcgis/rest/services/BTD/Cartegraph_BTD_readonly/FeatureServer/28
+MA,City of Boston,Boston Transportation Department assets,street widths,none stated,https://gisportal.boston.gov/arcgis/rest/services/BTD/Cartegraph_BTD_readonly/FeatureServer/19
+MA,City of Boston,Speed Hump Locations 11.2.26,speed humps,none stated,https://services.arcgis.com/sFnw0xNflSi8J0uh/arcgis/rest/services/Speed_Hump_Locations_2_view/FeatureServer/0
+MA,City of Boston,Streets Daily Bike Counts,counts,none stated,https://services.arcgis.com/sFnw0xNflSi8J0uh/arcgis/rest/services/Streets_Daily_Bike_Counts/FeatureServer/0
+MA,City of New Bedford,HIghway Engineering Map AGOL view,street widths,none stated,https://services2.arcgis.com/n2knWtl5p0fT9O6L/arcgis/rest/services/HIghway_Engineering_Map_AGOL_view/FeatureServer/5
+MA,"City of Newton, Massachusetts",Posted Speed,speeds,none stated,https://services2.arcgis.com/tzEm6xoZwL8UEMn8/arcgis/rest/services/Posted_Speed/FeatureServer/0
+MA,City of Pittsfield,Speed Regulations,speeds,none stated,https://services3.arcgis.com/FvqmbdgeOdN6wKrI/arcgis/rest/services/Speed_Regulations/FeatureServer/1
+MA,City of Worcester,Speed Hump Program,speed humps,disclaimer only; see the layer's page,https://services1.arcgis.com/j8dqo2DJE7mVUBU1/arcgis/rest/services/Seasonal_Speed_Hump_Program/FeatureServer/0
+MA,Northern Middlesex Council of Governments,Traffic Counting Locations and Data 2025,counts,none stated,https://services2.arcgis.com/8sfNXBvIUURUO8wz/arcgis/rest/services/Traffic_Counting_Locations_and_Data_2025/FeatureServer/0
+MA,Northern Middlesex Council of Governments,Traffic Counts 2021,counts,none stated,https://services2.arcgis.com/8sfNXBvIUURUO8wz/arcgis/rest/services/Traffic_Counts_2021/FeatureServer/2
+MA,Southeastern Regional Planning and Economic Development District,Traffic Counts in Southeastern Massachusetts,counts,disclaimer only; see the layer's page,https://services1.arcgis.com/ceiitspzDAHrdGO1/arcgis/rest/services/c2023ATR_andHistoric_2014to2023/FeatureServer/0
+MA,"Town of Arlington, Massachusetts",Arlington Roads,speeds,disclaimer only; see the layer's page,https://services2.arcgis.com/s1Sh73K7qtP9JdrG/arcgis/rest/services/Arlington_Roads/FeatureServer/0
+MA,City of Boston,Boston Bicycle Network 2024,bike lanes,disclaimer only; see the layer's page,https://services.arcgis.com/sFnw0xNflSi8J0uh/arcgis/rest/services/Boston_Bicycle_Network_2024/FeatureServer/0
+MA,"MassDOT, in a map by another account",Bike Inventory 2025,bike lanes,none stated,https://services1.arcgis.com/4oMMDQGZOv7y40Xb/arcgis/rest/services/Segment_Map_WFL1/FeatureServer/5
+ME,MaineDOT,MaineDOT public roads,"lanes, counts",none stated,https://gis.maine.gov/mapservices/rest/services/dot/MaineDOT_OpenData/MapServer/52
+ME,MaineDOT,MaineDOT speed limits,speeds,none stated,https://gis.maine.gov/mapservices/rest/services/dot/MaineDOT_OpenData/MapServer/34
+NH,"City of Concord, New Hampshire",Street Centerlines,speeds,none stated,https://services5.arcgis.com/bVZGKTWko0hqVR5Q/arcgis/rest/services/Street_Centerlines/FeatureServer/2
+NH,"City of Manchester, New Hampshire",HighwayInfrastructure,speeds,none stated,https://ags.manchesternh.gov/agsgis7/rest/services/DPW/HighwayInfrastructure/MapServer/12
+NH,Nashua Regional Planning Commission,TrafficCountsPublishing,counts,none stated,https://services6.arcgis.com/2ZriDy2NFXltCIFR/arcgis/rest/services/TrafficCountsPublishing/FeatureServer/0
+NH,New Hampshire DOT (NHDOT),NH public roads,"lanes, counts",none stated,https://nhgeodata.unh.edu/hosting/rest/services/Hosted/GV_BaseLayers/FeatureServer/18
+NH,Rockingham Planning Commission,Exeter Roads With Speed Limits,speeds,none stated,https://services3.arcgis.com/gsGDFl1P9pL76TRG/arcgis/rest/services/Exeter_Roads_With_Speed_Limits/FeatureServer/0
+NH,Southern New Hampshire Planning Commission,LTS: SNHPC,speeds,none stated,https://services9.arcgis.com/kWAoOMJRyyb8Bfdz/arcgis/rest/services/LTS_SNHPC_gdb/FeatureServer/0
+NJ,"Burlington County, New Jersey",911Offline view,speeds,none stated,https://services1.arcgis.com/X3dmaNvzWUnemDAc/arcgis/rest/services/911Offline_view/FeatureServer/2
+NJ,City of Jersey City,Traffic Calming Elements,speed humps,none stated,https://services2.arcgis.com/UXbywc7dSkfgdPp4/arcgis/rest/services/Traffic_Calming_Elements/FeatureServer/0
+NJ,New Jersey DOT (NJDOT),New Jersey Annual Average Daily Traffic,counts,disclaimer only; see the layer's page,https://www.arcgis.com/home/item.html?id=3380b1ffc18c4b50bf3b786f8a2f94d2
+NJ,North Jersey planning study (published by its consultant),MAP4S data (Meadowlands study),widths,not checked,https://services2.arcgis.com/d0NFID1O0ng4wccB/arcgis/rest/services/MAP4S_Data/FeatureServer/0
+NJ,Tewksbury Township,Township road list,widths,not checked,https://services7.arcgis.com/nhucVpWU9YfruBAu/arcgis/rest/services/Roadway_Records_Tewksbury/FeatureServer/0
+NY,City of New York,New York City street centerline,"speeds, lanes, widths, parking, truck routes","NYC Open Data terms, not checked",https://data.cityofnewyork.us/d/inkn-q76z
+NY,City of Syracuse,Syracuse Pavement Ratings (2023),street widths,for planning purposes only,https://services6.arcgis.com/bdPqSfflsdgFRVVM/arcgis/rest/services/Syracuse_Ratings_Open_Data_Copy_2023/FeatureServer/0
+NY,City of White Plains (published by Geocove),White Plains Street Centerlines,speeds,none stated,https://services1.arcgis.com/LUqvaC60LFeidJsA/arcgis/rest/services/White_Plains_Street_Centerlines/FeatureServer/0
+NY,City of Yonkers,Streets,speeds,none stated,https://services1.arcgis.com/gBhxGcfCoIWU5257/arcgis/rest/services/Streets/FeatureServer/0
+NY,New York City DOT,Automated Traffic Volume Counts,counts,"NYC Open Data terms, not checked",https://data.cityofnewyork.us/d/7ym2-wayt
+NY,New York City DOT,New York City Bike Routes,bike lanes,"NYC Open Data terms, not checked",https://data.cityofnewyork.us/d/mzxg-pwib
+NY,New York City DOT,VZV Speed Limits,speeds,"NYC Open Data terms, not checked",https://data.cityofnewyork.us/d/5mad-ntua
+NY,New York City DOT,VZV Speed Humps,speed humps,"NYC Open Data terms, not checked",https://data.cityofnewyork.us/d/jknp-skuy
+NY,New York City DOT,Bus Lanes - Local Streets,bus lanes,"NYC Open Data terms, not checked",https://data.cityofnewyork.us/d/ycrg-ses3
+NY,New York State DOT (NYSDOT),"Roadway inventory (speeds, lanes, counts)","speeds, lanes, counts",NYS Terms of Use (restrictive),https://gis.dot.ny.gov/hostingny/rest/services/Roadways/RoadwayData/MapServer/0
+NY,Syracuse Metropolitan Transportation Council,SMTC Count Program Review Map Files,counts,none stated,https://services.arcgis.com/VKsXnNFZWqZPADvR/arcgis/rest/services/SMTC_Count_Program_Review_Map_Files/FeatureServer/0
+NY,Syracuse speed limit study,Syracuse 85th Speeds UDPATE 20261111,speeds,none stated,https://services1.arcgis.com/NbEF7l0gBsrypoec/arcgis/rest/services/Syracuse_85th_Speeds_UDPATE_20261111/FeatureServer/6
+NY,Syracuse speed limit study,Syracuse Speed Limits UPDATE,speeds,none stated,https://services1.arcgis.com/NbEF7l0gBsrypoec/arcgis/rest/services/Syracuse_Speed_Limits_UPDATE/FeatureServer/5
+NY,Village of Hempstead (published by its contractor),Village pavement inventory,widths,not checked,https://services6.arcgis.com/4rLKnK666kgOhEj4/arcgis/rest/services/Hempstead_NY_WebGIS/FeatureServer/1
+NY,Capital Region Transportation Council,Bike lanes and signed shoulders,bike lanes,disclaimer only; see the layer's page,https://services2.arcgis.com/A3lMfLhXIUtyxP6p/arcgis/rest/services/Bike_LanesandSigned_Shoulders/FeatureServer/0
+NY,Greater Buffalo-Niagara Regional Transportation Council,Existing on-road bike facilities,bike lanes,none stated,https://services6.arcgis.com/9XyqfVdLev2tuM3Q/arcgis/rest/services/RegionalBikeNetwork_fixed/FeatureServer/8
+NY,Syracuse Metropolitan Transportation Council,Syracuse Pavement Ratings 2026,street widths,none stated,https://services.arcgis.com/VKsXnNFZWqZPADvR/arcgis/rest/services/Syracuse_Pavement_Ratings_2026/FeatureServer/0
+PA,"Berks County, Pennsylvania",Berks County centerlines,speeds,none stated,https://services3.arcgis.com/dGYe1jDYrTw1wwpc/arcgis/rest/services/Berks_County_Centerline_New/FeatureServer/1
+PA,"Centre County, Pennsylvania",Streets,speeds,disclaimer only; see the layer's page,https://services3.arcgis.com/HDjl48g0Y109Q9wX/arcgis/rest/services/Road_Centerlines/FeatureServer/3
+PA,City of Allentown,Traffic Signs Viewer,speeds,none stated,https://geoservices1.allentownpa.gov/server/rest/services/Traffic_Signs_Viewer/FeatureServer/0
+PA,City of Philadelphia,traffic calming devices,speed humps,disclaimer only; see the layer's page,https://services.arcgis.com/fLeGjb7u4uXqeF9q/arcgis/rest/services/traffic_calming_devices/FeatureServer/0
+PA,City of Pittsburgh,Pittsburgh Street Centerline,"speeds, street widths",disclaimer only; see the layer's page,https://services1.arcgis.com/YZCmUqbcsUpOKfj7/arcgis/rest/services/PavementPublic/FeatureServer/0
+PA,City of Pittsburgh,Speed Humps,speed humps,none stated,https://services1.arcgis.com/YZCmUqbcsUpOKfj7/arcgis/rest/services/Speed_Humps/FeatureServer/0
+PA,"Cumberland County, Pennsylvania",Road Centerlines,speeds,none stated,https://services1.arcgis.com/1Cfo0re3un0w6a30/arcgis/rest/services/Road_Centerlines/FeatureServer/0
+PA,Delaware Valley Regional Planning Commission,Speed Limits,speeds,disclaimer only; see the layer's page,https://services1.arcgis.com/LWtWv6q6BJyKidj8/arcgis/rest/services/Speed_Limits/FeatureServer/0
+PA,Delaware Valley Regional Planning Commission,Traffic Count Locations,counts,see https://catalog.dvrpc.org/dvrpc_data_license.html,https://arcgis.dvrpc.org/portal/rest/services/transportation/trafficcounts/FeatureServer/0
+PA,"Franklin County, Pennsylvania",Reference layers (roads),speeds,none stated,https://fcgis.franklincountypa.gov/fcgishosting/rest/services/FranklinGIS/ReferenceLayers/MapServer/4
+PA,"Huntingdon County, Pennsylvania",Big Boy (street centerlines),speeds,none stated,https://services3.arcgis.com/liWtJPxLI3mlx8pH/arcgis/rest/services/Big_Boy/FeatureServer/4
+PA,"Lancaster County, Pennsylvania",Road Centerlines,speeds,disclaimer only; see the layer's page,https://services1.arcgis.com/I6XnrlnguPDoEObn/arcgis/rest/services/Road_Centerlines/FeatureServer/0
+PA,Southwestern Pennsylvania Commission,Speed Limit Signs,speeds,none stated,https://services3.arcgis.com/MV5wh5WkCMqlwISp/arcgis/rest/services/Speed_Limit_Signs/FeatureServer/27
+PA,State College Borough,"Street list (speeds, widths)","speeds, widths",none stated,https://services8.arcgis.com/5EsWsFkU1FzqtfTb/arcgis/rest/services/BoroughStreets/FeatureServer/6
+PA,York County Planning Commission,Traffic Counts,counts,none stated,https://arcweb1.ycpc.org/server/rest/services/OPEN_DATA/Traffic_Counts/MapServer/0
+RI,City of Providence,DPW Roads (View Layer),street widths,none stated,https://services6.arcgis.com/wv9mHoqblhTsnqdG/arcgis/rest/services/DPW_Roads_(View_Layer)_2025_27_8/FeatureServer/0
+VA,City of Charlottesville,OpenData 1,speeds,none stated,https://gisweb.charlottesville.org/arcgis/rest/services/OpenData_1/MapServer/29
+VA,City of Harrisonburg,Basemap,speeds,disclaimer only; see the layer's page,https://gis.harrisonburgva.gov/arcgis/rest/services/CityServices/Basemap/FeatureServer/161
+VA,City of Newport News,Road Speed Limit,speeds,none stated,https://maps.nnva.gov/gis/rest/services/Operational/Road_Speed_Limit/FeatureServer/0
+VA,City of Richmond,Centerlines,speeds,none stated,https://services1.arcgis.com/k3vhq11XkBNeeOfM/arcgis/rest/services/Centerlines/FeatureServer/32
+VA,City of Richmond,Traffic calming2,speed humps,none stated,https://services1.arcgis.com/k3vhq11XkBNeeOfM/arcgis/rest/services/Traffic_calming2/FeatureServer/0
+VT,"Chittenden County RPC, hosted by City of Burlington",CCRPC Traffic Data WFL1,counts,none stated,https://services1.arcgis.com/1bO0c7PxQdsGidPK/arcgis/rest/services/CCRPC_Traffic_Data_WFL1/FeatureServer/0
+VT,Vermont Agency of Transportation (VTrans),VTrans speed limits,speeds,none stated,https://maps.vtrans.vermont.gov/arcgis/rest/services/Master/VTrans2/FeatureServer/32
+VT,Vermont Agency of Transportation (VTrans),VTrans traffic counts,counts,none stated,https://maps.vtrans.vermont.gov/arcgis/rest/services/Layers/AADT/FeatureServer
+VT,Vermont Agency of Transportation (VTrans),Count locations with daily traffic,counts,none stated,https://services1.arcgis.com/NXmBVyW5TaiCXqFs/arcgis/rest/services/CountLocations_AADT/FeatureServer/1

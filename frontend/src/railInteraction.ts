@@ -32,6 +32,7 @@ import {
   type Station,
   type StationRole,
 } from "./lib/railStations.ts";
+import { tEs } from "./lib/i18n.ts";
 
 export interface RailInteractionOptions {
   station(id: string): Station | undefined;
@@ -71,9 +72,9 @@ export interface RailInteractionOptions {
 }
 
 const ROLE_TEXT: Record<StationRole, string> = {
-  start: "Start here",
-  end: "End here",
-  via: "Add as stop",
+  start: tEs("Start here"),
+  end: tEs("End here"),
+  via: tEs("Add as stop"),
 };
 /** Pixels around a tap that still count as on the station. */
 const TAP_SLOP = 6;
@@ -124,7 +125,7 @@ function summary(station: Station, options: RailInteractionOptions, elevatorTapp
   name.className = "station-name";
   // "Camden Station, closed: no MARC weekend service", in words (railClosures.ts).
   const closed = options.closedReason?.(station) ?? null;
-  name.textContent = closed ? `${station.name}, closed: ${closed}` : station.name;
+  name.textContent = closed ? tEs("{station}, closed: {reason}", { station: station.name, reason: closed }) : station.name;
   root.append(name);
   if (closed) root.classList.add("station-closed");
   const lines = visibleLines(station, options.visibility());
@@ -151,7 +152,7 @@ function summary(station: Station, options: RailInteractionOptions, elevatorTapp
   const entrance = document.createElement("p");
   entrance.className = "station-entrance";
   entrance.textContent = elevatorTapped
-    ? "Elevator: a way in with a bike."
+    ? tEs("Elevator: a way in with a bike.")
     : entranceNote(stationEntrance(station, options.onFoot?.() === true).kind);
   root.append(entrance);
   return root;
@@ -211,7 +212,7 @@ export function attachRailInteraction(map: MapLibreMap, options: RailInteraction
         // The route runs over this station: a press that drags takes the line.
         const hint = document.createElement("p");
         hint.className = "station-line-hint";
-        hint.textContent = "Click for the station; drag to reshape the route.";
+        hint.textContent = tEs("Click for the station; drag to reshape the route.");
         content.append(hint);
       }
       hover
@@ -307,7 +308,7 @@ export function attachRailInteraction(map: MapLibreMap, options: RailInteraction
         const closed = closedNow(station);
         isClosed = closed !== null;
         const name = content.querySelector<HTMLElement>(".station-name");
-        if (name) name.textContent = closed ? `${station.name}, closed: ${closed}` : station.name;
+        if (name) name.textContent = closed ? tEs("{station}, closed: {reason}", { station: station.name, reason: closed }) : station.name;
         content.classList.toggle("station-closed", closed !== null);
         if (times) times.hidden = closed !== null || times.childElementCount === 0;
         if (timetable) timetable.hidden = closed !== null;

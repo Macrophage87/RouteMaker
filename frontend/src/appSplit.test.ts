@@ -11,7 +11,8 @@ const app = read("./App.tsx");
 const RENDERED = {
   "./app/Planner.tsx": ["PointsSection", "RideSection"],
   "./app/RoutePanel.tsx": ["RouteSection"],
-  "./app/Sheets.tsx": ["LayersSheet", "GpxSheet", "SettingsSheet"],
+  "./app/Sheets.tsx": ["LayersSheet", "SettingsSheet"],
+  "./app/PopupSheets.tsx": ["GpxSheet"],
 };
 
 test("App renders each split component once, passing its own names through", () => {

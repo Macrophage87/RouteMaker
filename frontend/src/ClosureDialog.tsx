@@ -12,7 +12,7 @@ import { useEffect, useId, useRef } from "react";
 import { closedName, type ClosureNotice } from "./lib/closureMap.ts";
 import { CANCEL_LABEL, anywayLabel, closureHeading, parkNoticesSummary, rerouteLabel, type CheckFor, type Closure } from "./lib/closureCheck.ts";
 import { formatMileRange } from "./lib/format.ts";
-import { t } from "./lib/i18n.ts";
+import { language, t } from "./lib/i18n.ts";
 
 export interface ClosureAsk {
   why: CheckFor;
@@ -67,7 +67,7 @@ export function ClosureDialog({ ask, onReroute, onAnyway, onCancel }: { ask: Clo
                   {c.title && c.when_text ? (
                     <>
                       <p>
-                        <strong>{closedName(c.title) || c.when_text}</strong>
+                        <strong lang={(closedName(c.title) && c.title_lang) || undefined}>{closedName(c.title) || c.when_text}</strong>
                       </p>
                       {closedName(c.title) && <p>{c.when_text}</p>}
                       <p>{t("{range} along the route", { range: formatMileRange(c.from_m, c.to_m) })}</p>
@@ -99,7 +99,7 @@ export function ClosureDialog({ ask, onReroute, onAnyway, onCancel }: { ask: Clo
                     <li key={n.id}>
                       <p>
                         {n.area_name ? `${n.area_name}: ` : ""}
-                        {n.title}
+                        <span lang={language() === "es" ? "en" : undefined}>{n.title}</span>
                       </p>
                       {n.when_text && <p>{n.when_text}</p>}
                       <p>
