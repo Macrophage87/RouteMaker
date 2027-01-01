@@ -182,11 +182,9 @@ def test_no_rows_are_left_as_they_are() -> None:
     assert len(rows) == 0 and rows.near(compact.WORLD) == []
 
 
-def test_rows_stay_in_memory_where_no_file_can_be_written(monkeypatch, caplog) -> None:
-    def full(*_args, **_kwargs):
-        raise OSError(28, "No space left on device")
-
-    monkeypatch.setattr(tempfile, "TemporaryFile", full)
+def test_rows_stay_in_memory_where_the_disk_is_full(monkeypatch, caplog) -> None:
+    # The file opens and the write fails, as on a full disk.
+    monkeypatch.setattr(tempfile, "TemporaryFile", lambda: open("/dev/full", "wb"))
     rows = _climbs().mapped()
     assert type(rows._items) is tuple and rows == _climbs()
     assert rows.by_id("b").id == "b" and "held in memory" in caplog.text

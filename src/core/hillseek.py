@@ -908,15 +908,18 @@ def seek_legs(
         out.limited = "no_climbs"
         return out
     per_leg: list[list[tuple[int, tuple[Climb, ...]]]] = []
+    seen: dict[str, Climb] = {}  # every leg's corridor, each climb once
     for leg in legs:
         near = in_corridor(climbs, leg.start, leg.end, leg.budget_m, avoid_gravel, leg.circuity)
-        out.near.extend(c for c in near if all(c.id != n.id for n in out.near))
+        for c in near:
+            seen.setdefault(c.id, c)
         taken = {r.climb.id for line in leg.already for r in ridden(line, near)}
         fresh = [c for c in near if c.id not in taken]
         for why, count in unasked(fresh, leg.start, leg.end, leg.budget_m, leg.circuity).items():
             out.drop(why, count)
         proposals = propose(fresh, leg.start, leg.end, leg.budget_m, limit, leg.circuity)
         per_leg.append([(leg.index, p) for p in proposals])
+    out.near = list(seen.values())
     # Best first, the legs in turn.
     asks: list[tuple[int, tuple[Climb, ...]]] = []
     for rank in range(max((len(p) for p in per_leg), default=0)):
