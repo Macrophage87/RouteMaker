@@ -331,8 +331,8 @@ or searched leg by leg 50, and one that is both up to 90. A route already found 
 <li><strong>Much faster route.</strong> On Everyday, where junctions cost 5 minutes or more, a route that saves at
 least 5 minutes and 10% is taken instead. Any added steepness, at your Hills price, comes off the time saved. It may add up
 to a quarter mile [400 m] of LTS 3, but no LTS 4, Avoid or red junctions, and no less LTS 1 (our defaults, unmeasured).
-Only with no stops, up to 19 mi [30 km] apart, Traffic at 80 or below, Hills at 6% or 8%, All paved and Fewer turns
- off, and Sharp turns not raised <span class="cite">(<a href="#ref-39" aria-label="Source 39">39</a>)</span>.</li>
+Only with no stops, up to 19 mi [30 km] apart, Traffic at 80 or below, Hills at 6% or 8%, All paved off,
+ and Turns at junctions not raised <span class="cite">(<a href="#ref-39" aria-label="Source 39">39</a>)</span>.</li>
 <li><strong>Calmer route found.</strong> Where the search ran out of time, did not run on a trip that long, or the
 trip spans over 19 mi [30 km] (not a loop), the route shows at once and a later look carries on at the lowest
 priority, for up to 90 seconds, or 4 minutes on a long trip whose points are all typed or map-picked places (our
@@ -740,7 +740,7 @@ pavement <span class="cite">(<a href="#ref-4" aria-label="Source 4">4</a>)</span
 <caption>What a turn counts when routes are compared</caption>
 <thead><tr><th scope="col">Turn</th><th scope="col">Counts</th><th scope="col">Corner speed</th></tr></thead>
 <tbody>
-<tr><th scope="row">Plain turn (a change of street)</th><td>15 s; 30 s on Group Ride, Mass Ride, Road Bike, Tandem or with Fewer turns</td><td>11.5 mph [18.5 km/h]</td></tr>
+<tr><th scope="row">Plain turn (a change of street)</th><td>15 s; 30 s on Group Ride, Mass Ride, Road Bike, Tandem or with the Fewer turns option</td><td>11.5 mph [18.5 km/h]</td></tr>
 <tr><th scope="row">Slight bend</th><td>none</td><td>20 mph [32 km/h]</td></tr>
 <tr><th scope="row">Sharp turn</th><td>counts as 2 turns</td><td>8 mph [13 km/h]</td></tr>
 <tr><th scope="row">U-turn</th><td>counts as 3 turns</td><td>5.7 mph [9.2 km/h]</td></tr>
@@ -749,12 +749,12 @@ pavement <span class="cite">(<a href="#ref-4" aria-label="Source 4">4</a>)</span
 </table>
 </div>
 <p>The counts and corner speeds are our defaults, unmeasured; which ride types count 30 seconds, and that sharp turns
-count apart from waits, are the owner's choice. <strong>Fewer turns</strong> is a switch in the Ride settings, hidden
-on the four ride types that already count 30. Arriving faster than a turn's corner speed, you brake and speed up
+count apart from waits, are the owner's choice. Plan's <strong>Turns at junctions</strong> slider sets a
+plain turn from 0 to 60 seconds, and everything else a turn counts moves in step; at 0 turns cost nothing. Arriving faster than a turn's corner speed, you brake and speed up
 again: a sharp turn costs about 3 seconds at 20 mph [32 km/h] and almost nothing at 11 mph [18 km/h]. Those seconds,
 and the extra count for a sharp turn or U-turn, are multiplied by a sharp-turn weight: 3 on Road Bike, 2 on Tandem
-and Cargo, 1 elsewhere (our defaults) <span class="cite">(<a href="#ref-3" aria-label="Source 3">3</a>)</span>. Plan's <strong>Sharp turns</strong> slider sets it from 0 to 5;
-at 0 a sharp turn counts as a plain turn and braking costs nothing. A turn where you already stop or wait loses no
+and Cargo, 1 elsewhere (our defaults) <span class="cite">(<a href="#ref-3" aria-label="Source 3">3</a>)</span>. A bend with no junction, on a road or a trail, is not
+a turn. A turn where you already stop or wait loses no
 extra time, and a switchback on a climb counts as one plain turn. On the 38 test trips of RouteMaker's route
 scorecard <span class="cite">(<a href="#ref-48" aria-label="Source 48">48</a>)</span>, counting 30 seconds cut turns by 4% at the Everyday setting with no more LTS 4, and by
 7% at 25 on the slider for 1.7 mi more LTS 4 in all (measured). The turns shown on the route are a plain count.</p></li>

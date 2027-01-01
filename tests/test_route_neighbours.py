@@ -234,6 +234,12 @@ class TestFewerTurnsAndAllPaved:
         options = ["fewer_turns", "paved"]
         answer = post(client, body_for(stress=70, options=options, fewer_turns=True)).json()
         assert [o["kind"] for o in answer["options"]] == ["paved"]
+        # Nor where the rider's Turns are at that price; below it, the option is in their place.
+        asked = body_for(stress=70, options=["fewer_turns"], turn_cost_s=30)
+        assert post(client, asked).json()["options"] == []
+        answer = post(client, {**asked, "turn_cost_s": 0}).json()
+        dials = answer["options"][0]["route"]["dials"]
+        assert (dials["fewer_turns"], dials["turn_cost_s"]) == (True, None)
         # Road Bike: never paved (it is), and it already charges a turn Fewer turns' price.
         answer = post(client, body_for("road-bike", options=options)).json()
         assert answer["options"] == []

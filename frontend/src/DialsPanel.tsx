@@ -20,7 +20,7 @@ import { createContext, useContext, useEffect, useId, useRef, useState, type Rea
 import { onFoot, rideIdOf, runs, type PresetId } from "./lib/presets.ts";
 import { AvoidStairsSwitch } from "./AvoidStairsSwitch.tsx";
 import { RunPaceSelect } from "./RunPaceSelect.tsx";
-import { RIDE_SIZE_DEFAULT, WHENS, fitRideSize, fitSharpTurnWeight, fitWaitWeight, offersAtvTrails, rideSizeOf, sharpTurnWeightOf, waitWeightOf, type Dials, type When } from "./lib/dials.ts";
+import { RIDE_SIZE_DEFAULT, WHENS, fitRideSize, fitSharpTurnWeight, fitWaitWeight, offersAtvTrails, rideSizeOf, fitTurnSeconds, turnSecondsOf, waitWeightOf, type Dials, type When } from "./lib/dials.ts";
 import {
   MTB_LEVEL_OPTIONS,
   MTB_PREFERRED_LEGEND,
@@ -30,7 +30,7 @@ import {
   mtbPreferredOf,
   withMtbPreferred,
 } from "./lib/mtbMode.ts";
-import { HARDEST_TRAIL_ABOUT, HARDEST_TRAIL_LABEL, hardestTrailView, ATV_TRAILS_ABOUT, ATV_TRAILS_INFO, ATV_TRAILS_LABEL, ATV_TRAILS_WAIT, RIDE_SIZE_LABEL, SHARP_TURNS_LABEL, WAITS_LABEL, panelView, parseRunTarget, parseTarget, runHillsView, type SliderView, type SurfaceView, type TargetView } from "./lib/dialsPanel.ts";
+import { HARDEST_TRAIL_ABOUT, HARDEST_TRAIL_LABEL, hardestTrailView, ATV_TRAILS_ABOUT, ATV_TRAILS_INFO, ATV_TRAILS_LABEL, ATV_TRAILS_WAIT, RIDE_SIZE_LABEL, TURNS_LABEL, WAITS_LABEL, panelView, parseRunTarget, parseTarget, runHillsView, type SliderView, type SurfaceView, type TargetView } from "./lib/dialsPanel.ts";
 import { useAtvTrailsWait } from "./lib/atvTrails.ts";
 import { Debounce, KEY_SETTLE_MS } from "./lib/settle.ts";
 import { RideSettingsOpen } from "./lib/sidebarParts.ts";
@@ -55,7 +55,7 @@ interface Props {
   hideTarget?: boolean;
   /** Offer Leave at, a day and start time (lib/startTime.ts): Plan only (the owner, 2026-11-13), not the docks' ride types. */
   startTime?: boolean;  /**
-   * Offer Waiting at lights and stops and Fewer turns (the owner, 2026-11-20): Plan's Ride settings popout only, so Go
+   * Offer Waiting at lights and stops and Turns at junctions (the owner, 2026-11-20): Plan's Ride settings popout only, so Go
    * keeps one control per feature.
    */
   stopsAndTurns?: boolean;
@@ -311,21 +311,11 @@ export function withWaitWeight(dials: Dials, preset: PresetId, weight: number): 
   return next;
 }
 
-/** The dials with the rider's sharp-turn weight, taken off the object at the ride type's own (so the link stays as it was). */
-export function withSharpTurnWeight(dials: Dials, preset: PresetId, weight: number): Dials {
-  const next: Dials = { ...dials };
-  const fitted = fitSharpTurnWeight(preset, weight);
-  if (fitted === undefined) delete next.sharpTurnWeight;
-  else next.sharpTurnWeight = fitted;
-  return next;
-}
-
-/** The dials with Fewer turns on, or taken off the object when off. */
-export function withFewerTurns(dials: Dials, on: boolean): Dials {
-  const next: Dials = { ...dials };
-  if (on) next.fewerTurns = true;
-  else delete next.fewerTurns;
-  return next;
+/** The dials with a turn counted as `seconds`, in place of an older link's Fewer turns and Sharp turns. */
+export function withTurnSeconds(dials: Dials, preset: PresetId, seconds: number): Dials {
+  const { fewerTurns: _f, sharpTurnWeight: _s, turnSeconds: _t, ...next } = dials;
+  const fitted = fitTurnSeconds(preset, seconds);
+  return fitted === undefined ? next : { ...next, turnSeconds: fitted };
 }
 
 /** The dials with ATV trails on, or taken off the object when off (absent is off). */
@@ -490,7 +480,7 @@ export const DialsPanel = planScoped(function DialsPanel({ preset, dials, onComm
   useEffect(() => () => keys.current.cancel(), []);
   const commitDraft = () => {
     const { draft: now, dials: was, onCommit: commit } = latest.current;
-    if (now.stress !== was.stress || now.hills !== was.hills || now.rideSize !== was.rideSize || now.waitWeight !== was.waitWeight || now.sharpTurnWeight !== was.sharpTurnWeight) commit(now);
+    if (now.stress !== was.stress || now.hills !== was.hills || now.rideSize !== was.rideSize || now.waitWeight !== was.waitWeight || now.turnSeconds !== was.turnSeconds || now.fewerTurns !== was.fewerTurns || now.sharpTurnWeight !== was.sharpTurnWeight) commit(now);
   };
   const release = (settle: boolean) => {
     if (settle) keys.current.later(commitDraft);
@@ -510,9 +500,6 @@ export const DialsPanel = planScoped(function DialsPanel({ preset, dials, onComm
   const [startDraft, setStartDraft] = useState<string | undefined>(undefined);
   const startHintId = useId();
   const [trailsOffInfo, setTrailsOffInfo] = useState(false);
-  const fewerTurnsHintId = useId();
-  const fewerTurnsInfoId = useId();
-  const [fewerTurnsInfo, setFewerTurnsInfo] = useState(false);
   const atvInfoId = useId();
   const [atvInfo, setAtvInfo] = useState(false);
   // Mountain Bike's trails are in use: not with no trails (Surface's Gravel or Paved only) or Keep to roads on.
@@ -527,6 +514,7 @@ export const DialsPanel = planScoped(function DialsPanel({ preset, dials, onComm
     fitWaitWeight(preset, dials.waitWeight) !== undefined ||
     fitSharpTurnWeight(preset, dials.sharpTurnWeight) !== undefined ||
     dials.fewerTurns === true ||
+    fitTurnSeconds(preset, dials.turnSeconds) !== undefined ||
     (view.trailsOff.checked && !view.trailsOff.locked) ||
     (ridingSpeed?.mph ?? null) !== null;
   // Once open, React never closes it: a setting put back to the ride type's own (Keep to roads unticked, waits back to
@@ -764,7 +752,7 @@ export const DialsPanel = planScoped(function DialsPanel({ preset, dials, onComm
           defaults would like to be able to override the speed as an advanced feature", "next to hill speed or max
           grade"). Not on a ride type that keeps its own pace (Mass Ride, a share bike). */}
       {ridingSpeed && takesRiderSpeed(preset) && <SpeedSlider key={rideIdOf(preset, dials)} speed={ridingSpeed} own={ownSpeedMph(preset, dials.assist)} />}
-      {/* Stops and turns (the owner, 2026-11-20), in the Ride settings popup (Plan and Go): how much a wait counts, then Fewer turns. */}
+      {/* Stops and turns (the owner, 2026-11-20), in the Ride settings popup (Plan and Go): how much a wait counts, then a turn. */}
       {stopsAndTurns && view.waits && (
         <Slider
           label={WAITS_LABEL()}
@@ -776,38 +764,16 @@ export const DialsPanel = planScoped(function DialsPanel({ preset, dials, onComm
           onRelease={release}
         />
       )}
-      {stopsAndTurns && view.sharpTurns && (
+      {stopsAndTurns && view.turns && (
         <Slider
-          label={SHARP_TURNS_LABEL()}
-          dial="sharp-turns"
-          about="sharp turns"
-          view={view.sharpTurns}
-          value={sharpTurnWeightOf(preset, draft)}
-          onDraft={(weight) => setDraft(withSharpTurnWeight(draft, preset, weight))}
+          label={TURNS_LABEL()}
+          dial="turns"
+          about="turns at junctions"
+          view={view.turns}
+          value={turnSecondsOf(preset, draft)}
+          onDraft={(seconds) => setDraft(withTurnSeconds(draft, preset, seconds))}
           onRelease={release}
         />
-      )}
-      {stopsAndTurns && view.fewerTurns && (
-        <div className="dial fewer-turns">
-          <div className="dial-head">
-            <label className="toggle">
-              <input
-                type="checkbox"
-                checked={view.fewerTurns.checked}
-                aria-describedby={fewerTurnsHintId}
-                onChange={(event) => onCommit(withFewerTurns(dials, event.target.checked))}
-              />
-              {view.fewerTurns.label}
-            </label>
-            <InfoButton open={fewerTurnsInfo} onToggle={() => setFewerTurnsInfo(!fewerTurnsInfo)} controls={fewerTurnsInfoId} about={view.fewerTurns.howAbout} />
-          </div>
-          <p className="hint" id={fewerTurnsHintId}>
-            {view.fewerTurns.hint}
-          </p>
-          <DialInfo id={fewerTurnsInfoId} open={fewerTurnsInfo}>
-            <Bullets text={view.fewerTurns.how} />
-          </DialInfo>
-        </div>
       )}
       {/* The rider and bike weight is in Settings (the owner, 2026-10-18: "somewhere hidden, and probably belongs in settings"). */}
       {/* Roads, not trails: a riding choice, which a walk does not take. */}

@@ -3,10 +3,10 @@
  * stress should show a graph that has the LTS on the X axis. There are 2 Y axes"). One stop for the keyboard, a slider:
  * a tap, the pointer or the arrow keys choose a bar, and the sentence over the graph says it.
  */
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { Slider, withFewerTurns, withSharpTurnWeight, withWaitWeight } from "./DialsPanel.tsx";
-import { hillsGradePosition, seeksClimbs, sharpTurnWeightOf, waitWeightOf, type Dials } from "./lib/dials.ts";
-import { panelView, SHARP_TURNS_LABEL, type SliderView } from "./lib/dialsPanel.ts";
+import { Fragment, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { Slider, withTurnSeconds, withWaitWeight } from "./DialsPanel.tsx";
+import { hillsGradePosition, seeksClimbs, turnSecondsOf, waitWeightOf, type Dials } from "./lib/dials.ts";
+import { panelView, type SliderView } from "./lib/dialsPanel.ts";
 import { formatRoughDistance, METRES_PER_MILE } from "./lib/format.ts";
 import { t } from "./lib/i18n.ts";
 import { planScoped } from "./lib/planScope.ts";
@@ -210,11 +210,20 @@ export const GraphKey = planScoped(function GraphKey({ graph }: { graph: GraphId
 const Sources = planScoped(function Sources({ list }: { list: readonly Source[] }) {
   return (
     <ul role="list" className="ride-graph-sources">
-      {list.map(({ tag, name, line }) => (
+      {list.map(({ tag, name, line, cites }) => (
         <li key={name}>
           <span className={`ride-graph-tag ${tag}`}>{tagName(tag)}</span>
           <span>
             <strong>{name}.</strong> {line}
+            {cites?.map((cite) => (
+              <Fragment key={cite.url}>
+                {" "}
+                <a href={cite.url} target="_blank" rel="noopener noreferrer">
+                  {cite.name}
+                  <span className="visually-hidden"> {t("(opens in a new tab)")}</span>
+                </a>
+              </Fragment>
+            ))}
           </span>
         </li>
       ))}
@@ -265,7 +274,7 @@ export const GraphWait = planScoped(function GraphWait({ failed, onRetry }: { fa
 /** A setting whose graph has something to move: not Smooth pavement, nor a ride type's fixed turns and waits. */
 export function adjustable(graph: GraphId, preset: PresetId, dials: Dials): boolean {
   const view = panelView(preset, dials);
-  return graph === "traffic" || graph === "hills" || (graph === "turns" && view.sharpTurns !== null) || (graph === "waits" && view.waits !== null);
+  return graph === "traffic" || graph === "hills" || (graph === "turns" && view.turns !== null) || (graph === "waits" && view.waits !== null);
 }
 
 /** The last step of Mountain Goat's hills setting before it seeks climbs (lib/ridePriorities.ts hills). */
@@ -290,13 +299,7 @@ const Adjust = planScoped(function Adjust({ graph, preset, dials, onDials }: { g
       )}
       {graph === "hills" && slider(name, hills, dials.hills, (to) => ({ ...dials, hills: to }), value)}
       {graph === "waits" && view.waits && slider(name, view.waits, waitWeightOf(preset, dials), (weight) => withWaitWeight(dials, preset, weight), value)}
-      {graph === "turns" && view.fewerTurns && (
-        <label className="toggle">
-          <input type="checkbox" checked={view.fewerTurns.checked} onChange={(event) => onDials(withFewerTurns(dials, event.target.checked))} />
-          {view.fewerTurns.label}
-        </label>
-      )}
-      {graph === "turns" && view.sharpTurns && slider(SHARP_TURNS_LABEL(), view.sharpTurns, sharpTurnWeightOf(preset, dials), (weight) => withSharpTurnWeight(dials, preset, weight))}
+      {graph === "turns" && view.turns && slider(name, view.turns, turnSecondsOf(preset, dials), (seconds) => withTurnSeconds(dials, preset, seconds), value)}
     </div>
   );
 });

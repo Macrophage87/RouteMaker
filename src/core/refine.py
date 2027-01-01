@@ -428,6 +428,10 @@ class Context:
     # (`presets.sharp_turn_weight_for`: 1; 3 on Road Bike, 2 on Tandem and Cargo Bike; the
     # rider's "Sharp turns", 0 to 5).
     sharp_weight: float = 1.0
+    # The rider's "Turns" (`routing.Dials.turn_cost_s`): the seconds a plain turn counts as, or
+    # None, and how many times the ride type's own that is (`presets.turn_scale`).
+    turn_cost_s: float | None = None
+    turn_scale: float = 1.0
     # A ride type that is "as close to real time as possible" (`presets.time_first`, Fast):
     # a crossing round may add only so much door-to-door time (`crossing_round_refused`).
     time_first: bool = False
@@ -1397,10 +1401,15 @@ def turn_m(read: Analysis, ctx: Context) -> float:
     turns are counted as `turn_load` weighs them (`Analysis.ranked_turns`): a sharp turn, a
     U-turn or a jog counts for more than one; and the seconds they lose to braking and speeding
     up again (`Analysis.turn_lost_s`) are added. The sharp turns' extras and the lost seconds
-    are weighed by the rider's sharp-turn weight (`Context.sharp_weight`)."""
+    are weighed by the rider's sharp-turn weight (`Context.sharp_weight`). The rider's "Turns"
+    (`Context.turn_cost_s`) is a plain turn's price, and scales the rest with it."""
     if ctx.quiet_cost <= 0:
         return 0.0
     turns = read.ranked_turns
+    if ctx.turn_cost_s is not None:
+        rest = TURN_RANK_S * read.turn_sharp + read.turn_lost_s
+        seconds = ctx.turn_cost_s * turns + ctx.turn_scale * ctx.sharp_weight * rest
+        return QUIET_COST_FACTOR * seconds / ctx.quiet_cost
     if ctx.fewer_turns:
         per_turn_s = presets.FEWER_TURNS_PENALTY_S
     elif not presets.TURN_CHARGE_EVERY_SETTING and not ctx.maxcalm and ctx.rate <= 0:

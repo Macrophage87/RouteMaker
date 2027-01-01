@@ -10,7 +10,7 @@
  * The same parts are shown joined with a middle dot and read joined with
  * commas (`rideSummarySpoken`), so a screen reader does not say "middle dot".
  */
-import { CARRYINGS, WHENS, easyMtbOn, fitSharpTurnWeight, fitTrailLevel, offersAtvTrails, offersPaved, fitTarget, fitWaitWeight, offersStopsAndTurns, waitWeightOf, hillsGradePosition, seeksClimbs, stressMax, trailsOffLocked, whenInSentence, type Dials } from "./dials.ts";
+import { CARRYINGS, WHENS, easyMtbOn, fitSharpTurnWeight, fitTrailLevel, offersAtvTrails, offersPaved, fitTarget, fitTurnSeconds, turnSecondsOf, fitWaitWeight, offersStopsAndTurns, waitWeightOf, hillsGradePosition, seeksClimbs, stressMax, trailsOffLocked, whenInSentence, type Dials } from "./dials.ts";
 import { formatDistance } from "./format.ts";
 import { onFoot, presetLabel, presetSaid, rideIdOf, runs, type PresetId, type RideId } from "./presets.ts";
 import { isCustom } from "./rideTypeDialog.ts";
@@ -102,6 +102,7 @@ export function rideSummaryParts(preset: PresetId, dials: Dials, name: (id: Ride
     // Plan's Stops and turns (2026-11-20): said only where the rider changed them from the ride type's own.
     ...(fitWaitWeight(preset, dials.waitWeight) !== undefined ? [t("waits count {weight}x", { weight: waitWeightOf(preset, dials) })] : []),
     ...(dials.fewerTurns === true && offersStopsAndTurns(preset) ? [t("fewer turns")] : []),
+    ...(fitTurnSeconds(preset, dials.turnSeconds) !== undefined ? [t("turns count {n} sec", { n: turnSecondsOf(preset, dials) })] : []),
     ...(fitSharpTurnWeight(preset, dials.sharpTurnWeight) !== undefined
       ? [t("sharp turns count {weight}x", { weight: fitSharpTurnWeight(preset, dials.sharpTurnWeight) ?? 1 })]
       : []),

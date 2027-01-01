@@ -313,16 +313,16 @@ export const SaveRoute = planScoped(function SaveRoute({ label = SAVE_ROUTE(), d
           {onSave && saveAnd && (
             <div className="save-route-and" role="group" aria-labelledby={`${formId}-and`}>
               <span id={`${formId}-and`}>{t("Save and:")}</span>
-              <button type="button" className="secondary" aria-disabled={busy} aria-describedby={saveAnd.shareNote ? `${formId}-note` : undefined} onClick={() => save("share")}>
+              <button type="button" className="save-and-share" aria-disabled={busy} aria-describedby={saveAnd.shareNote ? `${formId}-note` : undefined} onClick={() => save("share")}>
                 {t("Share")}
               </button>
               {canSendToGarmin() && (
-                <button type="button" className="secondary" aria-disabled={busy} aria-label={t("Send to Garmin")} onClick={() => save("garmin")}>
+                <button type="button" className="save-and-garmin" aria-disabled={busy} aria-label={t("Send to Garmin")} onClick={() => save("garmin")}>
                   {GARMIN_LABEL}
                 </button>
               )}
               {wahooOn && (
-                <button type="button" className="secondary" aria-disabled={busy} aria-label={t("Send to Wahoo")} onClick={() => save("wahoo")}>
+                <button type="button" className="save-and-wahoo" aria-disabled={busy} aria-label={t("Send to Wahoo")} onClick={() => save("wahoo")}>
                   {WAHOO_LABEL}
                 </button>
               )}

@@ -903,8 +903,18 @@ def test_the_ride_type_cards_surfaces_are_the_apis() -> None:
         if name in presets.ON_FOOT_PRESETS or name == presets.RUN:
             continue
         assert float(rows.get(name, 0.25)) == preset.costing_options["avoid_bad_surfaces"], name
-    assert presets.CALM_MANEUVER_PENALTY_S == int(re.search(r"const TURN_S = (\d+)", text)[1])
-    assert presets.HIGH_MANEUVER_PENALTY_S == int(re.search(r"FEWER_TURNS_S = (\d+)", text)[1])
+    # The seconds a turn counts as, and the "Turns at junctions" slider's top (dials.ts).
+    dials = DIALS_TS.read_text()
+    plain, more, top = (
+        int(re.search(rf"const {name} = (\d+)", dials)[1])
+        for name in ("TURN_SECONDS", "FEWER_TURNS_SECONDS", "TURN_SECONDS_MAX")
+    )
+    counted_more = set(
+        re.findall(r'"([a-z-]+)"', re.search(r"FEWER_TURNS_ALREADY.*= \[(.*)\]", dials)[1])
+    )
+    for name in set(presets.PRESETS) - presets.ON_FOOT_PRESETS - {presets.RUN}:
+        assert presets.own_turn_s(name) == (more if name in counted_more else plain), name
+    assert (top, more) == (presets.MAX_TURN_COST_S, presets.FEWER_TURNS_PENALTY_S)
     heavy = set(re.findall(r'"([a-z-]+)"', re.search(r"HEAVY_8.*= \[(.*)\]", text)[1]))
     riding = set(presets.PRESETS) - presets.ON_FOOT_PRESETS - {presets.RUN, presets.NOVICE}
     assert heavy == {name for name in riding if presets.exposure_for(name).lts4 == 8}

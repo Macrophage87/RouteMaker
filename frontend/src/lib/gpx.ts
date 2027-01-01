@@ -100,6 +100,8 @@ export interface ExportDials {
   outAndBack?: boolean;
   /** Fewer turns, as the link carries it (fewerturns=1). */
   fewerTurns?: boolean;
+  /** The seconds a turn counts as, as the link carries it (turns=N, 0 included). */
+  turnSeconds?: number;
   /** The rider's wait weight, above the ride type's own, as the link carries it (waits=N). */
   waitWeight?: number;
   /** The rider's sharp-turn weight, as the link carries it (sharpturns=N, 0 included). */
@@ -120,6 +122,7 @@ export function dialsComment(dials: ExportDials): string {
   if (dials.atvTrails) parts.push("atv=1");
   if (dials.outAndBack) parts.push("outback=1");
   if (dials.fewerTurns) parts.push("fewerturns=1");
+  if (typeof dials.turnSeconds === "number") parts.push(`turns=${dials.turnSeconds}`);
   if (dials.waitWeight) parts.push(`waits=${dials.waitWeight}`);
   if (typeof dials.sharpTurnWeight === "number") parts.push(`sharpturns=${dials.sharpTurnWeight}`);
   return PLAN_DIALS_PREFIX + parts.join(";");

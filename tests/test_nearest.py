@@ -118,6 +118,8 @@ class TestNearest:
         bicycle = fake.calls[-1][1]["costing_options"]["bicycle"]
         assert bicycle["avoid_bad_surfaces"] == presets.PAVED_SURFACE_AVOIDANCE
         assert bicycle["maneuver_penalty"] == presets.FEWER_TURNS_PENALTY_S
+        assert post(client, {**body, "turn_cost_s": 45}).status_code == 200
+        assert fake.calls[-1][1]["costing_options"]["bicycle"]["maneuver_penalty"] == 45
 
     def test_trails_off_measures_on_the_no_trail_graph(self, client, router) -> None:
         # Review api-1: the switch was accepted and dropped, so a place by trail looked near.
