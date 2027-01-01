@@ -77,7 +77,7 @@ More turn rules (2026-11-12 on):
   POST /api/route, `bends=N` in a link). The seconds lost braking for a bend away from a junction and speeding
   up again, at the same lean, braking and pick-up as a turn (`routemaker/bends.py`), times 0 to 5
   (`presets.MAX_BEND_WEIGHT`). 0 on every ride type, where nothing is read. The router has no price for a
-  bend, so the ranking counts it and `core.bend_round` asks once round the worst. On OpenStreetMap's lines at
+  bend, so `core.bend_round` asks once round the worst and takes that route only where it is no busier. On OpenStreetMap's lines at
   16 mph: Capital Crescent Trail and Beach Drive 0 seconds a mile, Rock Creek Trail 3, Sligo Creek Trail 4.4.
   The lean, the drawing tolerances, the 10 weighed seconds from which the router is asked and the range are our
   defaults, not measured.

@@ -781,7 +781,8 @@ class Analysis:
     # rider's sharp-turn weight (`turn_m`).
     turn_sharp: float = 0.0
     # The seconds its bends lose to slowing (`weigh_bends`), read where `Context.bend_weight` is
-    # over 0. The router knows nothing of them, so the score counts them too (`bend_s`).
+    # over 0. Not in `score`, where they would trade against traffic: `level3` counts them among
+    # equally calm routes, and `core.bend_round` behind its traffic guard.
     bend_lost_s: float = 0.0
     bends: list[Bend] = field(default_factory=list)
     # The router's own time, seconds, and what its opened park walks and its paths with a
@@ -908,7 +909,6 @@ class Analysis:
             # The crossings along a side path, at the same price on every ride type and slider
             # position: a hook does not depend on the traffic the rider tolerates.
             + QUIET_COST_FACTOR * self.sidepath_crossing_s
-            + QUIET_COST_FACTOR * bend_s(self, ctx)
             # Each stretch of real LTS 4 ridden, entered at Avoid's entry charge, on a ride that
             # prices it as Avoid (Novice and Nervous; `presets.EXPOSURE_NOVICE`).
             + (presets.AVOID_ENTRY_PENALTY_S * self.lts4_entries if lts4_as_avoid(ctx) else 0.0)

@@ -146,12 +146,12 @@ class TestTheRanking:
         assert bent.score(ctx) == straight.score(ctx)
         assert refine.level3(bent, ctx) == refine.level3(straight, ctx)
 
-    def test_each_second_counts_as_the_riders_weight_of_riding(self) -> None:
+    def test_bends_rank_equally_calm_routes_and_never_trade_against_traffic(self) -> None:
         ctx = dataclasses.replace(context(), bend_weight=3.0)
         straight = read_of([(STRAIGHT, "1")] * 10, 1000.0)
         bent = bendy(straight, 40.0)
         extra = refine.QUIET_COST_FACTOR * 3.0 * 40.0
-        assert bent.score(ctx) - straight.score(ctx) == pytest.approx(extra)
+        assert bent.score(ctx) == straight.score(ctx), "the score weighs traffic"
         assert refine.level3(bent, ctx) - refine.level3(straight, ctx) == pytest.approx(
             extra / ctx.quiet_cost
         )

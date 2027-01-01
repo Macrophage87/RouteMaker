@@ -40,7 +40,10 @@ def exclusion_points(found: list[refine.Bend], points: list) -> list[tuple[float
 
 def refusal(found: refine.Analysis, read: refine.Analysis, ctx: refine.Context) -> str | None:
     """Why the way round does not replace the plan's route, or None where it does."""
-    if found.score(ctx) >= read.score(ctx) - refine.IMPROVEMENT_EPS_S:
+    # The bends are priced here, not in `score`: only behind the traffic tests below.
+    gain = read.score(ctx) - found.score(ctx)
+    gain += refine.QUIET_COST_FACTOR * (refine.bend_s(read, ctx) - refine.bend_s(found, ctx))
+    if gain <= refine.IMPROVEMENT_EPS_S:
         return "score"
     # Real LTS 4, 4.5 and Avoid, to a trace's rounding: none is taken on for a bend.
     if found.real_lts4_m > read.real_lts4_m + refine.LTS4_SLACK_M:
