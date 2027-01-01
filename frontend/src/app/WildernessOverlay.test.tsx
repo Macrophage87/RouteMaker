@@ -6,19 +6,25 @@ import { readFileSync } from "node:fs";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { act } from "react";
 import { render } from "../testSupport/render.ts";
+import { COVERAGE_BBOX, setCoverageAreas, settleCoverage, type Box } from "../lib/geo.ts";
 import { ROUTE_LINE_LAYER } from "../lib/routeTrailLayers.ts";
 import { BASEMAP_SOURCE_ID } from "../lib/mapStyle.ts";
 import { featureFilter } from "@maplibre/maplibre-gl-style-spec";
 import { PARK_NAME_LAYER_ID, parkNameLayer, setAccessibility, setDarkMap } from "../stressStyle.js";
 import { NEAR_ZOOM, WILDERNESS_BOXES, Wilderness } from "./wildernessNear.ts";
-import { WILDERNESS_EDGE_LAYER, WILDERNESS_LABEL_LAYER, WILDERNESS_MIN_ZOOM, WILDERNESS_TINT_LAYER, wildernessLayers } from "./WildernessOverlay.ts";
+import { WILDERNESS_EDGE_LAYER, WILDERNESS_LABEL_LAYER, WILDERNESS_MIN_ZOOM, WILDERNESS_SOURCE_ID, WILDERNESS_TINT_LAYER, wildernessLayers } from "./WildernessOverlay.ts";
 
 const DATA = JSON.parse(readFileSync(new URL("../amenity-data/wilderness.json", import.meta.url), "utf8")) as { features: Array<{ properties: { name: string }; geometry: { coordinates: unknown } }> };
 const SHENANDOAH = [-78.4, 38.5];
 const DC = [-77.03, 38.9];
+const CATSKILLS = [-74.3, 42.1];
+const VIRGINIA: Box = [-79.9, 37.5, -77, 39.2];
+const NEW_YORK: Box = [-79.8, 40.5, -71.8, 45.1];
+settleCoverage();
 const realFetch = globalThis.fetch;
 afterEach(() => {
   globalThis.fetch = realFetch;
+  setCoverageAreas([COVERAGE_BBOX]);
   setDarkMap(false);
   setAccessibility(false);
 });
@@ -77,6 +83,7 @@ function standInMap(at: number[], zoom: number) {
   return {
     map: map as unknown as MapLibreMap,
     layers,
+    named: () => ((sources.get(WILDERNESS_SOURCE_ID) as { data: typeof DATA } | undefined)?.data.features ?? []).map((f) => f.properties.name),
     order: () => layers.map((l) => l.id),
     /** Moves the map; the areas' code and file come after. */
     go: async (to: number[], z: number) => {
@@ -106,6 +113,19 @@ test("nothing is fetched in a DC view, nor zoomed far out; near Shenandoah the a
   await stand.go(DC, 11);
   await stand.go(SHENANDOAH, 12);
   assert.equal(asked(), 1, "kept for the visit");
+});
+
+test("an area the map does not serve yet is not drawn, though the map pans to it; once served it is", async () => {
+  serve(DATA);
+  setCoverageAreas([VIRGINIA]);
+  const today = standInMap(CATSKILLS, 10);
+  await show(today);
+  assert.ok(today.named().includes("Shenandoah Wilderness"));
+  assert.ok(!today.named().includes("Slide Mountain Wilderness"));
+  setCoverageAreas([VIRGINIA, NEW_YORK]);
+  const next = standInMap(CATSKILLS, 10);
+  await show(next);
+  for (const name of ["Shenandoah Wilderness", "Slide Mountain Wilderness", "High Peaks Wilderness"]) assert.ok(next.named().includes(name), name);
 });
 
 test("the tint and edge are under the roads, stress lines and route; the name gives way to the streets' names", async () => {

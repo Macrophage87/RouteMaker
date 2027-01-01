@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { act } from "react";
 import { click, render, type as typeIn, type Screen } from "./testSupport/render.ts";
 import { RideTypePopup, COMMUTE_RIDES, FUN_RIDES, GROUP_RIDES, type RideTypePopupProps } from "./RideTypePopup.tsx";
-import { RideTypeButton } from "./app/Sheets.tsx";
+import { RideTypeButton } from "./app/PopupSheets.tsx";
 import { rideStart, startDials } from "./lib/dials.ts";
 import { reloadFavorites } from "./lib/favoriteRides.ts";
 import { OWN_KEY, ownPlan, reloadOwn } from "./lib/ownRideTypes.ts";

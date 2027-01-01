@@ -8,7 +8,7 @@
  * and its words in text; none depends on colour.
  */
 import { Fragment, createContext, createElement as h, useEffect, useId, useRef, useState, type ReactElement, type ReactNode } from "react";
-import { t } from "./i18n.ts";
+import { t, tEs } from "./i18n.ts";
 import { UPDATE_ROUTE } from "./savedRoutes.ts";
 import { RIDE_ACTION_SPOKEN, RIDE_SETTINGS_LABEL, foldTitle, rideActionLabel } from "./sidebar.ts";
 import { SEVERITY_COLOURS, warningIconSvg, type Severity } from "./intersectionMarkers.ts";
@@ -172,7 +172,7 @@ export const RideSettings = planScoped(function RideSettings({
     };
     return h(
       "section",
-      ask ? { className: "ride-settings-away" } : { className: "ride-settings", "aria-label": "Ride" },
+      ask ? { className: "ride-settings-away" } : { className: "ride-settings", "aria-label": tEs("Ride") },
       typeCard ?? null,
       ask ? null : h(
         "h2",
@@ -238,7 +238,7 @@ export const RideSettings = planScoped(function RideSettings({
   }
   return h(
     "section",
-    { className: "ride-settings", "aria-label": "Ride" },
+    { className: "ride-settings", "aria-label": tEs("Ride") },
     typeCard ?? null,
     h(
       "h2",

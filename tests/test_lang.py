@@ -136,7 +136,7 @@ WAY_KEYS = {
 @pytest.mark.parametrize("code", [c for c in lang.LANGUAGES if c not in ("en", "es")])
 def test_every_language_words_the_route(code):
     """The route's warnings in the rider's language (backlog 2026-11-12, languages item 6):
-    each of the 19 has every phrase the code passes, and none it no longer does."""
+    each of the drafts has every phrase the code passes, and none it no longer does."""
     needed = literal_keys() | built_keys() | WAY_KEYS
     have = set(lang.catalog(code))
     assert not needed - have, f"{code}: no translation for {sorted(needed - have)[:5]}"
@@ -271,10 +271,12 @@ class TestWorkZones:
             assert wz.citation(zone).startswith("Fuente: Maryland DOT SHA work zones")
             assert wz.citation(zone).endswith(", hasta el 30 de nov.")
 
-    def test_the_cards_dates_stay_english(self):
-        # Only the citation is worded in Spanish; the closure cards' when-words are not.
+    def test_the_cards_dates(self):
+        # In Spanish since 2026-12-31 (the owner), and in no other language.
         wz, zone = self.zone()
         with lang.speaking("es"):
+            assert wz.date_text(zone.end) == "30 de nov"
+        with lang.speaking("fr"):
             assert wz.date_text(zone.end) == "Nov 30"
 
     def test_the_unread_feeds(self):
@@ -283,7 +285,8 @@ class TestWorkZones:
         with lang.speaking("es"):
             said = workzones.unchecked_text({"md": workzones.UNAVAILABLE})
         assert said == (
-            "No se pudieron revisar las zonas de obras de esta ruta: Maryland's feed no disponible."
+            "No se pudieron revisar las zonas de obras de esta ruta: la fuente de Maryland no"
+            " disponible."
         )
 
 
@@ -431,7 +434,7 @@ class TestTransitAndBikeshareSteps:
             classic = 5
             docks = 1
 
-            def bikes_of(self, bike):
+            def said_of(self, bike):
                 return self.classic
 
         start = bikeshare.Pick("dock", "4th & E St NW", 0.0, 0.0, status=Status())

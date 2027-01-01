@@ -280,13 +280,36 @@ BUS_KEYS = ("bus", "psv")
 BUS_OPEN_VALUES = frozenset({"yes", "designated"})
 
 
-def open_to_buses(tags: Mapping[str, str]) -> bool:
-    """Whether a way's own tags put buses on it (`bus` or `psv` `yes` or
-    `designated`); a list (`designated;yes`) only where every part is one."""
-    for key in BUS_KEYS:
-        value = most_restrictive(tags.get(key))
-        if value is not None and all(part.strip() in BUS_OPEN_VALUES for part in value.split(";")):
-            return True
+# So are trucks, coaches and taxis (the owner, 2026-12-30: "Truck 219 is listed as closed
+# to traffic. It obviously isn't"). US 219 Truck at Ridgway PA is `motor_vehicle=no` +
+# `hgv=designated`, OSM's way of writing a truck-only road: the more specific key wins.
+COMMERCIAL_KEYS = (*BUS_KEYS, "coach", "tourist_bus", "hgv", "goods", "taxi")
+
+
+def _every_part_in(value: str | None, values: frozenset[str]) -> bool:
+    """Whether a tag is there and every part of its `;` list is one of `values`."""
+    return value is not None and all(part.strip() in values for part in value.split(";"))
+
+
+def open_to_commercial_traffic(tags: Mapping[str, str]) -> bool:
+    """Whether a way's own tags put buses, trucks or taxis on it (a `COMMERCIAL_KEYS` key
+    `yes` or `designated`); a list (`designated;yes`) only where every part is one."""
+    return any(_every_part_in(tags.get(key), BUS_OPEN_VALUES) for key in COMMERCIAL_KEYS)
+
+
+# `motorcar`, `motor_vehicle` or `vehicle` values that let the public drive a road
+# whose broader tag is `no`. Not `official`: authorized vehicles only.
+CAR_OPEN_VALUES = frozenset({"yes", "designated", "permissive"})
+
+
+def open_to_cars(tags: Mapping[str, str]) -> bool:
+    """Whether a way's own tags open it to cars by name: `motorcar`, else `motor_vehicle`,
+    else `vehicle`, the most specific key winning. `access=no` + `motor_vehicle=yes` +
+    `bicycle=yes` (US 60 in Huntington WV) is an ordinary road that only its walkers and
+    horses are kept off."""
+    for key in ("motorcar", "motor_vehicle", "vehicle"):
+        if key in tags:
+            return _every_part_in(tags[key], CAR_OPEN_VALUES)
     return False
 
 

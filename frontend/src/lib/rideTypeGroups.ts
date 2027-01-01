@@ -7,7 +7,7 @@
  * Go's More ride types (the Ride sheet) and Plan's ride type dialog both use it
  * (RideTypeSearch, below); nothing else is added to either.
  */
-import { t } from "./i18n.ts";
+import { t, tEs } from "./i18n.ts";
 import { createElement as h, type ChangeEvent, type ReactElement } from "react";
 import { RIDES, presetDescription, presetSummary, type PresetOption, type RideId } from "./presets.ts";
 import { planScoped } from "../lib/planScope.ts";
@@ -145,7 +145,7 @@ export const NO_RIDE_TYPES_MATCH = t("No ride types match.");
 export function rideTypeCountSaid(count: number, query: string): string {
   if (query.trim() === "") return "";
   if (count === 0) return NO_RIDE_TYPES_MATCH;
-  return count === 1 ? "1 ride type matches." : `${count} ride types match.`;
+  return count === 1 ? tEs("1 ride type matches.") : tEs("{count} ride types match.", { count });
 }
 
 /**

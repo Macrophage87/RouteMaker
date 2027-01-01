@@ -13,7 +13,7 @@
  */
 import { MAX_POINTS, addPoint, haversineM, insideCoverage, knownOutside, type LonLat } from "./geo.ts";
 import { formatDistance } from "./format.ts";
-import { t } from "./i18n.ts";
+import { t, tEs } from "./i18n.ts";
 import { ASK_TIME_LIMIT_MS, notOurs, parseRetryAfter, withTimeLimit } from "./api.ts";
 import { OUT, answerOrOut } from "./plannerOut.ts";
 import { pointName } from "./summary.ts";
@@ -955,11 +955,11 @@ export function choicesFor(count: number, full: boolean, loop = false): PlaceCho
 export type PlaceEffect = "start" | "replace-start" | "end" | "replace-end" | "via";
 
 const EFFECT_HINT: Record<PlaceEffect, string> = {
-  start: "The place you pick becomes the start.",
-  "replace-start": "The place you pick becomes the new start.",
-  end: "The place you pick becomes the destination.",
-  "replace-end": "The place you pick becomes the new destination.",
-  via: "The place you pick is added as a stop along the way.",
+  start: tEs("The place you pick becomes the start."),
+  "replace-start": tEs("The place you pick becomes the new start."),
+  end: tEs("The place you pick becomes the destination."),
+  "replace-end": tEs("The place you pick becomes the new destination."),
+  via: tEs("The place you pick is added as a stop along the way."),
 };
 
 /**
@@ -967,8 +967,8 @@ const EFFECT_HINT: Record<PlaceEffect, string> = {
  * the start is also the finish, so a new start is the new start and finish.
  */
 export function placeEffectHint(effect: PlaceEffect, loop = false): string {
-  if (loop && effect === "start") return "The place you pick becomes the start and finish.";
-  if (loop && effect === "replace-start") return "The place you pick becomes the new start and finish.";
+  if (loop && effect === "start") return tEs("The place you pick becomes the start and finish.");
+  if (loop && effect === "replace-start") return tEs("The place you pick becomes the new start and finish.");
   return EFFECT_HINT[effect];
 }
 

@@ -35,6 +35,11 @@
 # Everything else (ps, logs, exec, run, build, pull, stop, restart, config, down) passes
 # through. As a backstop, compose.beta.yaml also caps caddy and rebuild tiny.
 #
+# The routers' shared limit: compose.beta.routers.yaml (larger router caps inside one 5 GiB limit) is
+# added only while router-limit.sh beside this script finds that limit in force on this host. Any
+# other answer, or no answer, is compose.beta.yaml alone: each router on its own smaller cap. `up`
+# and `create` say so when the limit was set up and is not in force.
+#
 # Compose itself runs under `env -i` with PATH, HOME, DOCKER_HOST and DOCKER_CONFIG only: the
 # same four variables scripts/check_beta_compose.py --env-file renders with, so what the gate
 # checked is what `up` gets. A shell variable beats .env in compose's substitution, so without
@@ -46,6 +51,9 @@
 # somebody set on purpose is reported rather than silently ignored.) A docker context chosen
 # with `docker context use` still applies (it lives in DOCKER_CONFIG / HOME); DOCKER_CONTEXT,
 # DOCKER_TLS_VERIFY and DOCKER_CERT_PATH in the environment are refused (above), not dropped.
+#
+# One shared store for the routers' graphs: compose.beta.shared-graphs.yaml is added only with
+# BETA_SHARED_GRAPHS=1 in .env (docs/OPERATIONS.md, "One shared store for the routing graphs").
 #
 # BETA_ENV_FILE names the env file [<repo>/.env]; DOCKER is the docker binary [docker]
 # (tests point it at a stub).
@@ -212,15 +220,34 @@ for arg in "$@"; do
 done
 [ -n "$sub" ] || die "no compose command given"
 
+# The routers' graphs from one shared store (the header). The last such line counts, as in compose.
+shared_graphs=$(env_values BETA_SHARED_GRAPHS | tail -n 1)
+case "$shared_graphs" in
+	1) set -- -f compose.beta.shared-graphs.yaml "$@" ;;
+	'' | 0) ;;
+	*) die "$env_file sets BETA_SHARED_GRAPHS to something other than 1 or 0" ;;
+esac
+
 case "$sub" in
 	up | create)
 		[ -n "$names" ] || die "name the services to start; a bare '$sub' is refused (see docs/BETA-RUNBOOK.md for the order)"
 		;;
 esac
 
+# One memory limit for the routers together, only where it is really enforced (the header).
+limit=""
+if [ -r compose.beta.routers.yaml ] && limit=$("$here/router-limit.sh" check 2>/dev/null); then
+	set -- -f compose.beta.routers.yaml --env-file "$env_file" "$@"
+else
+	case "$sub:$limit" in
+		*:*"not set up"*) ;; # the usual host: nothing to say
+		up:?* | create:?*) echo "beta-compose: $limit; each router gets its own smaller cap" >&2 ;;
+	esac
+	set -- --env-file "$env_file" "$@"
+fi
 # A clean environment for compose (see the header): only these four variables, the ones the
 # checker's gate renders with.
-set -- "${DOCKER:-docker}" compose -f compose.yaml -f compose.beta.yaml --env-file "$env_file" "$@"
+set -- "${DOCKER:-docker}" compose -f compose.yaml -f compose.beta.yaml "$@"
 [ -z "${DOCKER_CONFIG+set}" ] || set -- "DOCKER_CONFIG=$DOCKER_CONFIG" "$@"
 [ -z "${DOCKER_HOST+set}" ] || set -- "DOCKER_HOST=$DOCKER_HOST" "$@"
 exec env -i "PATH=$PATH" "HOME=${HOME:-/}" "$@"

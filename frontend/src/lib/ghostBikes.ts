@@ -1,8 +1,8 @@
 /**
  * Ghost bikes: white bikes where a cyclist was killed (the owner, 2026-12-26: "Don't drop the ghost bikes, but they
  * should be something other than siteseeing", then "Put the person's name if known. Many riders know the person"). A
- * small white bike on the map from zoom 14, the person's name beside it from 16, in every mode, with no switch, as the
- * map's other signs of that kind. Never a place to see, in its lists or its counts.
+ * small white bike on the map, the person's name beside it, in close only (GHOST_BIKES_MIN_ZOOM), in every mode, with no
+ * switch, as the map's other signs of that kind. Never a place to see, in its lists or its counts.
  *
  * The file is amenity-data/ghost-bikes.json, from OpenStreetMap and our
  * hand list (amenity-data/README.md). Loaded with its first use (app/GhostBikesOverlay.ts).
@@ -117,8 +117,8 @@ export function ghostSpotRows(bikes: readonly GhostBike[], from: LonLat): SpotRo
 
 export const GHOST_BIKES_SOURCE_ID = "ghost-bikes";
 export const GHOST_BIKES_LAYER = "ghost-bikes";
-export const GHOST_BIKES_MIN_ZOOM = 14;
-export const GHOST_NAME_MIN_ZOOM = 16;
+/** With their names, at a ride's own zoom (MapView.tsx FOLLOW_ZOOM). Stephen, 2026-12-31: "They are overpowering the map in many cases. Have them only show at the levels you'd see them labeled, like you would on a ride." */
+export const GHOST_BIKES_MIN_ZOOM = 16;
 /** The sign's size, in CSS px. */
 export const GHOST_BIKE_PX = { width: 32, height: 24 };
 /** How far a press `dx`, `dy` px from a ghost bike's point is outside its sign, not its name; 0 on it. */
@@ -174,7 +174,7 @@ export function ghostBikesLayer(dark = darkMapOn(), strong = accessibilityOn()) 
       "icon-image": ["case", ["has", "gone"], ghostImage(strong, true), ghostImage(strong)],
       "icon-allow-overlap": true,
       "icon-padding": 0,
-      "text-field": ["step", ["zoom"], "", GHOST_NAME_MIN_ZOOM, ["coalesce", ["get", "name"], ""]],
+      "text-field": ["coalesce", ["get", "name"], ""],
       "text-font": [MAP_LABEL_FONT],
       "text-size": size,
       "text-max-width": 9,

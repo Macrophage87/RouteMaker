@@ -128,7 +128,7 @@ USE_PLAN = """<figure id="fig-use-plan" class="has-narrow">
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 760 222" role="img" aria-labelledby="fig-use-plan-t fig-use-plan-d" focusable="false" style="min-width:547px">
 <title id="fig-use-plan-t">Plan&#x27;s points and choices</title>
-<desc id="fig-use-plan-d">Plan lists the points: From, any stops, and To, with Add a stop and Best order under them. A stop&#x27;s grip drags it to a new place in the order. Then choose the ride type and its two sliders, When (now, weekend, weekday rush, weekday off-hours or night), Loop, which most ride types start with on until you set an end, and Undo or Redo for any change to the points.</desc>
+<desc id="fig-use-plan-d">Plan lists the points: From, any stops, and To, with Add a stop and Best order under them. A stop&#x27;s grip drags it to a new place in the order. Then choose the ride type, its settings and your riding speed, When (now, weekend, weekday rush, weekday off-hours or night), Loop, which most ride types start with on until you set an end, and Undo or Redo for any change to the points.</desc>
 <defs><marker id="ah-use-plan" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <rect class="bxa" x="10" y="14" width="150" height="32" rx="6"/>
 <text class="tb" x="85.0" y="34.5" text-anchor="middle">From</text>
@@ -148,7 +148,7 @@ USE_PLAN = """<figure id="fig-use-plan" class="has-narrow">
 <text class="tb" x="400" y="22" text-anchor="start">Then choose</text>
 <rect class="bx" x="400" y="34" width="350" height="38" rx="6"/>
 <text class="tb" x="575.0" y="49.5" text-anchor="middle">Ride type</text>
-<text class="ts" x="575.0" y="65.5" text-anchor="middle">and its two sliders</text>
+<text class="ts" x="575.0" y="65.5" text-anchor="middle">its settings and riding speed</text>
 <rect class="bx" x="400" y="80" width="350" height="38" rx="6"/>
 <text class="tb" x="575.0" y="95.5" text-anchor="middle">When</text>
 <text class="ts" x="575.0" y="111.5" text-anchor="middle">Now, weekend, rush, off-hours, night</text>
@@ -163,7 +163,7 @@ USE_PLAN = """<figure id="fig-use-plan" class="has-narrow">
 <div class="fig-narrow">
 <svg viewBox="0 0 320 514" role="img" aria-labelledby="fig-use-plan-n-t fig-use-plan-n-d" focusable="false">
 <title id="fig-use-plan-n-t">Plan&#x27;s points and choices</title>
-<desc id="fig-use-plan-n-d">Plan lists the points: From, any stops, and To, with Add a stop and Best order under them. A stop&#x27;s grip drags it to a new place in the order. Then choose the ride type and its two sliders, When (now, weekend, weekday rush, weekday off-hours or night), Loop, which most ride types start with on until you set an end, and Undo or Redo for any change to the points.</desc>
+<desc id="fig-use-plan-n-d">Plan lists the points: From, any stops, and To, with Add a stop and Best order under them. A stop&#x27;s grip drags it to a new place in the order. Then choose the ride type, its settings and your riding speed, When (now, weekend, weekday rush, weekday off-hours or night), Loop, which most ride types start with on until you set an end, and Undo or Redo for any change to the points.</desc>
 <defs><marker id="ah-use-plan-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <rect class="bxa" x="10" y="8" width="110" height="36" rx="6"/>
 <text class="tb" x="65.0" y="31.5" text-anchor="middle">From</text>
@@ -183,7 +183,7 @@ USE_PLAN = """<figure id="fig-use-plan" class="has-narrow">
 <text class="tb" x="10" y="254" text-anchor="start">Then choose</text>
 <rect class="bx" x="10" y="266" width="300" height="54" rx="6"/>
 <text class="tb" x="160.0" y="288.5" text-anchor="middle">Ride type</text>
-<text class="ts" x="160.0" y="308.5" text-anchor="middle">and its two sliders</text>
+<text class="ts" x="160.0" y="308.5" text-anchor="middle">its settings and riding speed</text>
 <rect class="bx" x="10" y="328" width="300" height="54" rx="6"/>
 <text class="tb" x="160.0" y="350.5" text-anchor="middle">When</text>
 <text class="ts" x="160.0" y="370.5" text-anchor="middle">Now, weekend, rush, off-hours, night</text>
@@ -491,7 +491,7 @@ USE_SETTINGS = """<figure id="fig-use-settings" class="has-narrow">
 <text class="ts" x="130.0" y="118.5" text-anchor="middle">avoid stairs on walks</text>
 <rect class="bx" x="260" y="10" width="240" height="128" rx="6"/>
 <text class="tb" x="380.0" y="38.5" text-anchor="middle">Display</text>
-<text class="ts" x="380.0" y="54.5" text-anchor="middle">Language (21)</text>
+<text class="ts" x="380.0" y="54.5" text-anchor="middle">Language (27)</text>
 <text class="ts" x="380.0" y="70.5" text-anchor="middle">Units</text>
 <text class="ts" x="380.0" y="86.5" text-anchor="middle">Colors, high contrast</text>
 <text class="ts" x="380.0" y="102.5" text-anchor="middle">map sign pictures</text>
@@ -519,7 +519,7 @@ USE_SETTINGS = """<figure id="fig-use-settings" class="has-narrow">
 <text class="ts" x="160.0" y="130.5" text-anchor="middle">avoid stairs on walks</text>
 <rect class="bx" x="10" y="152" width="300" height="138" rx="6"/>
 <text class="tb" x="160.0" y="176.5" text-anchor="middle">Display</text>
-<text class="ts" x="160.0" y="196.5" text-anchor="middle">Language (21)</text>
+<text class="ts" x="160.0" y="196.5" text-anchor="middle">Language (27)</text>
 <text class="ts" x="160.0" y="216.5" text-anchor="middle">Units</text>
 <text class="ts" x="160.0" y="236.5" text-anchor="middle">Colors, high contrast</text>
 <text class="ts" x="160.0" y="256.5" text-anchor="middle">map sign pictures</text>

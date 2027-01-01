@@ -47,6 +47,7 @@ from html.parser import HTMLParser
 from urllib.parse import urlencode, urljoin, urlsplit
 from xml.etree import ElementTree
 
+from . import lang
 from . import workzones as wz
 from .ridetime import ZONE
 
@@ -249,26 +250,26 @@ def notices_along(
 
 def notice_when_text(notice: Notice, now: datetime | None, future: bool) -> str:
     if notice.start is not None and notice.end is not None:
-        if _local(notice.start).date() == _local(notice.end).date():
-            return (
-                f"{wz.day_text(notice.start, now)} {wz.clock_text(notice.start)} to "
-                f"{wz.clock_text(notice.end)}"
-            )
         # A whole day ("All day Sat, Nov 14"), or a night ("today 6:45 pm to tomorrow 4 am").
         start, end = _local(notice.start), _local(notice.end)
         if start.time() == end.time() == time(0) and end.date() - start.date() == timedelta(days=1):
-            return f"All day {wz.day_text(notice.start, now)}"
-        if (notice.end - notice.start) < timedelta(hours=36):
-            return (
-                f"{wz.day_text(notice.start, now)} {wz.clock_text(notice.start)} to "
-                f"{wz.day_text(notice.end, now)} {wz.clock_text(notice.end)}"
-            )
-        return f"{wz.date_text(notice.start, now)} to {wz.date_text(notice.end, now)}"
+            return lang.es("All day {day}", day=wz.day_text(notice.start, now))
+        if start.date() == end.date() or (notice.end - notice.start) < timedelta(hours=36):
+            return wz.hours_text(notice.start, notice.end, now)
+        return lang.es(
+            "{date} to {last}",
+            date=wz.date_text(notice.start, now),
+            last=wz.date_text(notice.end, now),
+        )
     # With the year where it is not this one (P11): a notice posted in 2023 does not read as new.
     posted = (
-        f"Posted {wz.date_text(notice.published, now)}" if notice.published else "No dates given"
+        lang.es("Posted {date}", date=wz.date_text(notice.published, now))
+        if notice.published
+        else lang.es("No dates given")
     )
-    return f"{posted}; may still apply on your ride day" if future else posted
+    return (
+        lang.es("{posted}; may still apply on your ride day", posted=posted) if future else posted
+    )
 
 
 # --- DDOT's TOPS occupancy permits --------------------------------------------------
