@@ -309,7 +309,8 @@ COVERAGE_AREA_LABELS = {
 # of 38.2 Virginia's west edge is -79.49, and West Virginia inside that rectangle joins the
 # western Maryland area. 2026-12-22: the rest of Virginia (its own area, as Virginia is served
 # already), West Virginia and the rest of Maryland with Delaware; see docs/OPERATIONS.md. Then
-# Pennsylvania to Maine (the owner, 2026-12-24), turned on in the order listed.
+# Pennsylvania to Maine (the owner, 2026-12-24): the last four go on together, in one build
+# (2026-12-31). The order listed is the order their outlines were cut in.
 JOINED_AREAS_DIR = BASE_DIR / "src" / "config" / "areas"
 KNOWN_JOINED_AREAS = (
     "virginia",

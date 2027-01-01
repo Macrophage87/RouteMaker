@@ -819,7 +819,9 @@ if [ "$update_data" = 1 ]; then
 		# retired tables, with some over for the restores' WAL.
 		live_bytes=0
 		if [[ " ${to_stage[*]} " == *" $staged "* ]]; then
-			live_bytes=$(psql_q "select coalesce(sum(pg_total_relation_size(c.oid)), 0) from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = '$live_schema' and c.relkind in ('r', 'm')")
+			# The new map's tables, as measured where the bundle was made; an older bundle does not say, so the served ones'.
+			live_bytes=$(manifest_value live_bytes)
+			[[ "$live_bytes" =~ ^[0-9]+$ ]] || live_bytes=$(psql_q "select coalesce(sum(pg_total_relation_size(c.oid)), 0) from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = '$live_schema' and c.relkind in ('r', 'm')")
 		fi
 		# About 640 bytes a rated node, the three tables and their indexes (measured, made-up rows).
 		if [[ " ${to_stage[*]} " == *" junction_next "* ]]; then live_bytes=$((live_bytes + rated * 650)); fi

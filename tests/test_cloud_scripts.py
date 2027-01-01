@@ -3877,6 +3877,19 @@ def test_on_the_beta_it_downloads_and_verifies_and_installs_nothing(fake, beta) 
     assert len(asked) == 1 and "pg_total_relation_size" in asked[0]
 
 
+def test_on_the_beta_the_room_is_for_the_new_maps_tables_not_the_served_ones(fake, beta) -> None:
+    """The bundle says how large its tables are (ship-data.sh); the served map may be smaller."""
+    manifest = fake.in_bucket("beta") / "MANIFEST.txt"
+    manifest.write_text(manifest.read_text() + f"live_bytes={10**15}\n")
+
+    done = beta.run()
+
+    assert done.returncode != 0
+    assert f"database copy {3 * 10**15 // 2**30} GB" in done.stderr, done.stderr
+    assert "Nothing was downloaded or deleted" in done.stderr
+    assert " s3 sync " not in fake.calls()
+
+
 def test_on_the_beta_the_download_keeps_nothing_from_an_earlier_bundle(fake, beta) -> None:
     # 2026-12-19: an earlier bundle's db/row-counts.tsv, the same name and size, was kept by a
     # plain sync, and verify failed. Home's bundle (ship-data.sh) shares the folder too.

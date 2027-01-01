@@ -1,10 +1,12 @@
 // The federal Wilderness areas on the map (the owner, 2026-12-24: "Adding in which areas are protected wilderness on
 // the map would be a good addition too"): part of the map, as parks are, with no switch and no card. Bikes are not
-// allowed in them (16 U.S.C. 1133(c)). The file is amenity-data/wilderness.json, by scripts/build_wilderness.py;
+// allowed in them (16 U.S.C. 1133(c)), nor in New York's own in the Adirondacks and Catskills (6 NYCRR 196.7). The file is amenity-data/wilderness.json, by scripts/build_wilderness.py,
+// for every area served yet or not; those that reach onto this map are drawn.
 // app/wildernessNear.ts mounts this once the view reaches one, and the service worker keeps the file from then.
 import { useEffect, useState } from "react";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import wildernessUrl from "../amenity-data/wilderness.json?url&no-inline";
+import { insideCoverage, untilAreasKnown, type LonLat } from "../lib/geo.ts";
 import { t } from "../lib/i18n.ts";
 import { MAP_LABEL_FONT } from "../lib/mapGlyphs.ts";
 import { firstBaseLabel } from "../lib/mapStyle.ts";
@@ -70,11 +72,19 @@ export function wildernessLayers(dark = darkMapOn(), strong = accessibilityOn())
   ];
 }
 
+interface Area {
+  geometry: { type: "Polygon"; coordinates: LonLat[][] } | { type: "MultiPolygon"; coordinates: LonLat[][][] };
+}
+/** Whether any corner of the area is on this map: one over its edge is drawn whole. */
+const onMap = ({ geometry: g }: Area) => (g.type === "Polygon" ? [g.coordinates] : g.coordinates).some((rings) => rings[0].some(insideCoverage));
+
 async function loadWilderness(): Promise<object | null> {
   try {
     const response = await fetch(wildernessUrl);
     const data = response.ok ? await response.json() : null;
-    return Array.isArray(data?.features) ? data : null;
+    if (!Array.isArray(data?.features)) return null;
+    await untilAreasKnown();
+    return { ...data, features: (data.features as Area[]).filter(onMap) };
   } catch {
     return null;
   }

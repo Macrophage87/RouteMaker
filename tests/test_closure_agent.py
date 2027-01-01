@@ -1526,6 +1526,10 @@ def test_every_nps_unit_in_our_areas_is_a_source() -> None:
         "west-virginia",
         "maryland-delaware",
         "pennsylvania-south-jersey",
+        "northern-pennsylvania",
+        "new-york-city",
+        "new-england",
+        "upstate-new-york",
     }
     # The parks the DC notices cover keep their pages; every other unit is read by its alerts.
     assert set(agent.dc_closures.NPS_PARKS) <= set(nps_units.BY_CODE)
@@ -1868,6 +1872,96 @@ def test_pennsylvania_and_south_jerseys_pages_wait_for_their_area(settings) -> N
     # Valley Forge's conditions page is read with its alerts.
     vafo = agent.BY_KEY["vafo"]
     assert not vafo.alerts_only and vafo.page.endswith("/vafo/planyourvisit/conditions.htm")
+
+
+# The next map (2027-01-01): as above, by area in the order they go on.
+NEXT_MAP = {
+    "northern-pennsylvania": {
+        "stea": (-75.67, 41.41),
+        "upde": (-75.05, 41.60),
+        "dewa": (-74.95, 41.15),
+        "lowermac": (-75.57, 40.53),
+        "allentwn": (-75.47, 40.60),
+        "loyalsck": (-76.55, 41.45),
+        "tiogasf": (-77.45, 41.65),
+        "sproul": (-77.75, 41.35),
+    },
+    "new-york-city": {
+        "gate": (-73.89, 40.59),
+        "fiis": (-73.10, 40.65),
+        "gois": (-74.02, 40.69),
+        "morr": (-74.53, 40.77),
+        "pagr": (-74.18, 40.92),
+        "njpalis": (-73.94, 40.88),
+        "westchpk": (-73.77, 41.03),
+        "franktwp": (-74.55, 40.48),
+        "hudrivpk": (-74.01, 40.73),
+    },
+    "new-england": {
+        "acad": (-68.21, 44.39),
+        "caco": (-70.00, 41.90),
+        "boha": (-70.97, 42.30),
+        "bost": (-71.06, 42.37),
+        "lowe": (-71.31, 42.65),
+        "mima": (-71.30, 42.45),
+        "blrv": (-71.49, 41.88),
+        "kaww": (-68.65, 45.90),
+        "mabi": (-72.52, 43.63),
+        "saga": (-72.37, 43.50),
+        "nebe": (-70.92, 41.64),
+        "wefa": (-73.45, 41.26),
+        "hofr": (-73.94, 41.77),
+        "vama": (-73.94, 41.80),
+        "elro": (-73.90, 41.76),
+        "neen": (-72.68, 41.60),
+        "sama": (-70.89, 42.52),
+        "sair": (-71.01, 42.47),
+        "rowi": (-71.41, 41.83),
+        "colt": (-72.66, 41.75),
+        "lexingtn": (-71.22, 42.45),
+        "northamp": (-72.64, 42.33),
+        "concord": (-71.35, 42.46),
+        "malden": (-71.06, 42.43),
+        "amherst": (-72.50, 42.36),
+        "yarmouth": (-70.20, 41.66),
+        "pittsfld": (-73.26, 42.44),
+        "barharbr": (-68.21, 44.39),
+        "simsbury": (-72.81, 41.88),
+        "ridot": (-71.42, 41.79),
+    },
+    "upstate-new-york": {
+        "sara": (-73.63, 43.01),
+        "fost": (-75.46, 43.21),
+        "canals": (-75.47, 43.22),
+        "empiretr": (-73.75, 42.65),
+        "essexny": (-73.79, 44.26),
+        "cattco": (-78.87, 42.34),
+        "chemung": (-76.80, 42.05),
+    },
+}
+
+
+def test_the_next_maps_pages_wait_for_their_area(settings) -> None:
+    from config import settings as config_settings
+
+    on = [*TODAY, *NEXT, "pennsylvania-south-jersey"]
+    for area, places in NEXT_MAP.items():
+        here = {key for key, s in agent.BY_KEY.items() if s.map_area == area}
+        assert here == set(places), area
+        boxes = config_settings._joined_area(area)["boxes"]
+        _next_build_areas(settings, on)
+        for key, (lon, lat) in places.items():
+            assert any(coverage.in_box(box, lon, lat) for box in boxes), key
+            assert not agent.served(agent.BY_KEY[key]), key
+        on.append(area)
+        _next_build_areas(settings, on)
+        for key in places:
+            assert agent.served(agent.BY_KEY[key]), key
+    # These two parks' conditions pages are read with their alerts.
+    for code in ("dewa", "caco"):
+        source = agent.BY_KEY[code]
+        assert not source.alerts_only, code
+        assert source.page.endswith(f"/{code}/planyourvisit/conditions.htm"), code
 
 
 @db

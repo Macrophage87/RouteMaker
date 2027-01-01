@@ -83,8 +83,9 @@ AREAS = [
         "also": "Closures from some park and city pages, Maryland's and Delaware's work zones, and Maryland's Road Closure Reporter." + _LIVE_TOO,
         "gaps": "Junctions are estimated." + next_release("0.53.0", "", " No live times for DART buses."),
     },
-    # Pennsylvania to Maine in this order (the owner, 2026-12-24); each goes on at level 2.
-    # The first says so once v0.53.0's map is in service (common.MAP_RELEASE).
+    # Pennsylvania to Maine; each goes on at level 2. The first says so once v0.53.0's map is in
+    # service (common.MAP_RELEASE). The other four go on together (the owner, 2026-12-31): planned
+    # until their map is.
     {
         "key": "pennsylvania-south-jersey", "level": next_map("0.53.0", 0, 2),
         "name": "Philadelphia, the rest of southern and western Pennsylvania, and South Jersey",

@@ -4843,8 +4843,10 @@ Huntington).
 
 ## Joined areas: Pennsylvania to Maine
 
-Five areas (the owner, 2026-12-24), each off until its first map is built, turned on in this
-order, each with every one before it. The second and third share a build (the owner, 2026-12-27):
+Five areas (the owner, 2026-12-24), each off until its first map is built. The first is on
+(v0.53.0). **The other four go on together, in one build** (the owner, 2026-12-31: "Enable all of
+the areas, the plan is to do it all"). The numbers are the order their outlines were cut in; the
+preflight refuses an area without every one before it:
 
 1. `pennsylvania-south-jersey` (PA, NJ): Pennsylvania but Pittsburgh's nine counties and the
    next area's, and South Jersey.
@@ -4854,17 +4856,59 @@ order, each with every one before it. The second and third share a build (the ow
 4. `new-england` (CT, RI, MA, VT, NH, ME, NY): with Orange, Dutchess and Columbia Counties NY.
 5. `upstate-new-york` (NY): the rest of New York.
 
-They follow the three areas above, by name:
-`RM_COVERAGE_AREAS=dc-baltimore,virginia,western-md-pittsburgh,virginia-rest,west-virginia,maryland-delaware,pennsylvania-south-jersey`
-and so on. Each is whole counties, by `docs/chunked-build/pieces.json`; together with today's areas
+Each is whole counties, by `docs/chunked-build/pieces.json`; together with today's areas
 they leave no county out from the North Carolina line to Maine. The outlines are drawn by
 `scripts/areas/draw_north_outlines.py`, which stops them at the Canadian line. The boxes' corners
 still show Canada on the base map, with no roads to ride.
 
 Each has its 311 sites and trail land managers; docs/SOURCES.md lists the 311 pages to open by hand
-first. `pennsylvania-south-jersey` has its closure pages and ghost bikes too (v0.53.0): allow the pages'
+first. `pennsylvania-south-jersey` has its closure pages and ghost bikes too (v0.53.0), and
+so do the other four (v0.56.0): allow the pages'
 hosts for the worker (docs/BETA-RUNBOOK.md, "Outbound hosts"). The closure agent's first day there
-may hold some closures over `NEW_PER_DAY` (12) to the next, and alert that it did. Still needed before the first goes on: its agency road layers and counts (below), and its place files.
+may hold some closures over `NEW_PER_DAY` (12) to the next, and alert that it did.
+
+#### The build that adds the last four
+
+**The areas,** for the build (`--areas`) and, once its map is in, for `RM_COVERAGE_AREAS`:
+
+```
+dc-baltimore,virginia,western-md-pittsburgh,virginia-rest,west-virginia,maryland-delaware,pennsylvania-south-jersey,northern-pennsylvania,new-york-city,new-england,upstate-new-york,southwest-florida
+```
+
+**The app ships first.** A release that knows the four shows, routes and searches nothing in them while
+`RM_COVERAGE_AREAS` leaves them out (the ghost bikes, wilderness and ferries in the app's own files are
+held to the areas served). Don't add them to any `.env` by hand before their map is in. On
+the beta the swap writes them itself, and `rollback-map` takes them back ("A map with a new area",
+under "The beta server from the same run"). At home, set them just before `import-result.sh --swap`.
+
+Before the build:
+
+1. Road layers, counts and signals of all nine states ("Road data, Virginia to Maine", below).
+2. Urban areas, with `docker compose exec -T -e RM_COVERAGE_AREAS=<the areas above> rebuild ...`, so
+   `.env` stays as it is ("Install the urban areas once, and again whenever the coverage grows").
+3. Transit and bikeshare, ghost bikes, 311 sites, and New York's wilderness (above): each has its
+   steps under "When the map grows to a new area".
+
+The build: "A map too large for this PC", with the areas above as `--areas`, and `--rate-areas
+northern-pennsylvania,new-york-city,new-england,upstate-new-york`. Add `--beta --basemap --contours`, and,
+each only after the owner's yes to its download, `--photon` and `--census`. The beta refuses the map
+while it has no base map of the new areas. The topo lines took over 3 hours for the older areas; the export waits 6
+(`CLOUD_EXTRAS_WAIT_S`) and then goes on without them.
+
+After the build:
+
+1. Commit its after-build files (places, climbs, intervals, water, food) with the map's data pull request.
+2. Swap on the beta. Allow the new timetables' and pages' hosts (docs/BETA-RUNBOOK.md, "Outbound
+   hosts"), then run `refresh_transit_schedule`.
+3. Only then, in the next release: raise `MAP_RELEASE`, give the four their level in `AREAS`
+   (`docs/generator/coverage.py`; "planned" until then), and reword `COVERS_LINE`, `CITIES_OUTSIDE` and the
+   other places that say what the map covers ("When the map grows to a new area"). These words are
+   in the release, not read from the server, so they must never ship ahead of the map.
+
+**Speeds in New York, Connecticut and Vermont.** Their law sets no lower figure for a town street,
+so one with no posted limit reads our default, not law: 25 residential, 30 minor, 35 major
+(`state_law.NO_TOWN_LAW_URBAN_MPH`; New York City reads its own 25). It was the coordinator's
+choice, 2026-12-24, not the owner's.
 
 **SEPTA comes on with `pennsylvania-south-jersey`** (v0.53.0; "Transit schedule", above). Allow
 `www3.septa.org` for the api and the worker, turn the area on, then run
@@ -4876,11 +4920,9 @@ files the owner has saved on the server ("Files saved by hand", above): put them
 The refresh then prints `njt-rail`, `njt-atlantic-city-line` and `njt-river-line`, and `njt-bus` once
 the bus file is there. The live times of its trains and buses, not the River LINE, need the owner's account (`NJTRANSIT_USERNAME`, `NJTRANSIT_PASSWORD`; v0.54.0).
 
-**New York's own wilderness is not closed yet.** The state bars bikes in the Adirondacks' wilderness
-areas (6 NYCRR 196.7(b)) and manages the Catskills' the same way; `wilderness.geojson` holds only
-the federal ones. DEC's layer of both ("NYS DEC Lands", `CLASS = 'WILDERNESS'`) says "Secondary
-Distribution of the data is not allowed", so it can't be committed here without DEC's permission.
-Settle this before `upstate-new-york` goes on.
+**New York's own wilderness closes with the first map built from v0.56.0.** The Adirondacks' (6 NYCRR
+196.7) and the Catskills' are in `wilderness.geojson` from the USGS's PAD-US 4.1, which is public
+domain (docs/SOURCES.md, "New York's own wilderness"); "Federal wilderness" below has the rule.
 
 ### Road data, Virginia to Maine
 
@@ -5110,7 +5152,7 @@ fails is a rule that still has only the older areas in mind.
 Check that each state's traffic count file reaches the new area ("Traffic counts must cover the
 whole map").
 
-When the area goes on, take its cities out of `CITIES_OUTSIDE` in `frontend/src/lib/geocode.ts` and
+Once the area's map is in, and not before, take its cities out of `CITIES_OUTSIDE` in `frontend/src/lib/geocode.ts` and
 reword `COVERS_LINE` beside it, or a search there says the map doesn't reach them. The same words are
 in `docs/generator/`, README.md, `mcp/`, `frontend/index.html`, the web manifest, `app/Planner.tsx`,
 `core/share_preview.py` and the share card (`scripts/make_share_images.py`).
@@ -7898,7 +7940,7 @@ is more useful", then "Should we expand further than just those 3 agencies? ther
 - **NPS alerts** (v0.44.0, `closure_agent.nps_alerts`): each NPS park's page is followed by its
   Park Closure, Danger and Caution alerts from `developer.nps.gov` (`NPS_API_KEY`, header). Without
   the key: page only, and the run line says so.
-- **All NPS units in our areas** (v0.44.0, `routemaker.nps_units`, 83): the rest are read by
+- **All NPS units in our areas** (v0.44.0, `routemaker.nps_units`, 113): the rest are read by
   alerts alone, one API call a run. A failed call changes nothing. Add a unit to `UNITS`.
 - **Pausing one page** (`closure_agent.PAUSED`): a key in it is not asked for, nor alerted on. Its
   closures in force are neither extended nor ended, so an undated one lapses by the next day's end and
@@ -10681,6 +10723,15 @@ Travilah quarry pit off Shady Grove Rd over nine ways tagged only `highway=track
   nothing; it refuses to drop an area without `--allow-fewer`), then commit both files it writes.
   The file records the boxes it was built over (`boxes`): `manage.py rebuild_preflight` refuses a
   build with a map area outside them, and `tests/test_build_wilderness.py` a commit that adds one.
+- **New York's wilderness: 6 NYCRR 196.7 and the two parks' State Land Master Plans, state law.** From
+  the v0.56.0 rebuild the same rule, file and report close every trail and track in the Adirondacks'
+  and Catskills' wilderness, under their own reason (`rm:no_bicycle=state_wilderness`). In the
+  Adirondacks' primitive areas and St. Regis Canoe Area (`trails_only`) bicycles may use public roads
+  and the roads DEC opens to them, so tracks and service roads there are left to the other rules, a
+  trail tagged `bicycle=designated` stays open, and so do the two truck trails DEC's St. Regis plan opens
+  (`STATE_OPENED_WAYS`, by way id); the map does not draw these areas. Essex Chain
+  Lakes Primitive Area is left out: its former roads are open to bicycles. The Catskills' four
+  Primitive Bicycle Corridors are gaps in the shapes, so their trails stay open.
 - **Pennsylvania's business-district sidewalks: 75 Pa.C.S. 3508(b), state law.** From the v0.50.0
   rebuild a sidewalk with no bicycle tag closes (`rm:no_bicycle=business_sidewalk`) when half or
   more of its length has 300 ft or more of business frontage, both sides of the street added, in
