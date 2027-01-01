@@ -3878,7 +3878,7 @@ def test_on_the_beta_it_downloads_and_verifies_and_installs_nothing(fake, beta) 
 
 
 def test_on_the_beta_the_room_is_for_the_new_maps_tables_not_the_served_ones(fake, beta) -> None:
-    """The bundle says how large its tables are (ship-data.sh); the served map may be far smaller."""
+    """The bundle says how large its tables are (ship-data.sh); the served map may be smaller."""
     manifest = fake.in_bucket("beta") / "MANIFEST.txt"
     manifest.write_text(manifest.read_text() + f"live_bytes={10**15}\n")
 

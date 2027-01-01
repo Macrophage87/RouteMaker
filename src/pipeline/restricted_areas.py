@@ -2690,10 +2690,11 @@ def wilderness_closures(
 
     The law outranks the way's own `bicycle=yes` or `designated`. Open: an owner's override
     (`reopened`), what the park itself opens (`park_opened`, `wilderness_park_opened`) and what
-    New York's own plan does (`STATE_OPENED_WAYS`). A way whose own tags already close it (`track_closed_by_tags`) is the tag rules' and is not
-    listed; `skip` are the ways the rules before this one judged, or in a park closed. In a
-    `trails_only` area a track or service road is not judged, and a trail tagged
-    `bicycle=designated` is taken as one the department allows."""
+    New York's own plan does (`STATE_OPENED_WAYS`). A way whose own tags already close it
+    (`track_closed_by_tags`) is the tag rules' and is not listed; `skip` are the ways the rules
+    before this one judged, or in a park closed. In a `trails_only` area a track or service road
+    is not judged, and a trail tagged `bicycle=designated` is taken as one the department
+    allows."""
     if not areas:
         return []
     shapes = _Shapes(areas)

@@ -463,7 +463,7 @@ def test_not_enough_room_to_stage_is_refused_and_changes_nothing(beta, tmp_path:
 
 
 def test_the_room_asked_for_is_the_new_maps_not_the_served_ones(beta, tmp_path: Path) -> None:
-    """The bundle says how large its tables are (ship-data.sh); the served map may be far smaller."""
+    """The bundle says how large its tables are (ship-data.sh); the served map may be smaller."""
     manifest = tmp_path / "incoming" / "MANIFEST.txt"
     manifest.write_text(manifest.read_text() + f"live_bytes={10**15}\n")
 
