@@ -922,3 +922,22 @@ def test_the_ride_type_cards_surfaces_are_the_apis() -> None:
     assert presets.wait_weight_for(presets.RUN) == int(re.search(r"RUN_WAIT = (\d+)", text)[1])
     assert run_plan.TRAIL_WEIGHT == float(re.search(r"RUN_TRAIL = ([\d.]+)", text)[1])
     assert presets.PAVED_SURFACE_AVOIDANCE == float(re.search(r"const PAVED = ([\d.]+)", text)[1])
+
+
+def test_the_riding_speed_slider_starts_at_the_planners_own_pace():
+    """`OWN_KMH` and `ASSIST_KMH` in frontend/src/lib/ridingSpeed.ts, where Plan's Riding speed
+    stands until the rider moves it, for every ride type that takes a rider's speed."""
+    source = (Path(__file__).parent.parent / "frontend/src/lib/ridingSpeed.ts").read_text()
+
+    def table(name):
+        block = re.search(rf"const {name}\b.*?= \{{(.*?)\}};", source).group(1)
+        return {k: float(n) for k, n in re.findall(r'"?([\w-]+)"?: ([\d.]+)', block)}
+
+    own, assisted = table("OWN_KMH"), table("ASSIST_KMH")
+    takes = {name for name in presets.PRESETS if presets.rider_speed(name, 20) is not None}
+    for name in takes:
+        planned = presets.planning_speed_kmh(presets.costing(name))
+        assert own.get(name, 18.0) == planned, name
+        with_assist = presets.planning_speed_kmh(presets.costing(name, assist=True))
+        assert assisted.get(name, own.get(name, 18.0)) == with_assist, name
+    assert own.keys() <= takes and assisted.keys() <= takes

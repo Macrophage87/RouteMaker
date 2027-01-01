@@ -2,7 +2,7 @@
 // would like to be able to override the speed as an advanced feature"): kept, sent, synced, never linked.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { SPEED_MAX_MPH, SPEED_MIN_MPH, SPEED_OWN, SPEED_STORAGE_KEY, readSpeed, speedKmh, speedOf, speedOptions, speedSetting, takesRiderSpeed, withSpeed, writeSpeed } from "./ridingSpeed.ts";
+import { SPEED_MAX_MPH, SPEED_MIN_MPH, SPEED_OWN, SPEED_STORAGE_KEY, readSpeed, ownSpeedMph, speedKmh, speedOf, speedSetting, speedSliderView, takesRiderSpeed, withSpeed, writeSpeed } from "./ridingSpeed.ts";
 import { dialFields, type Dials } from "./dials.ts";
 import { applyToDevice, deviceSettings, parseSettings, planSetting } from "./accountSettings.ts";
 
@@ -41,11 +41,15 @@ test("never in the plan setting (nor so a link)", () => {
   assert.doesNotMatch(planSetting("default", withSpeed(DIALS, 20)), /32|speed/i);
 });
 
-test("the picker offers the ride type's own first, then mph with km/h", () => {
-  const options = speedOptions();
-  assert.equal(options[0][0], "");
-  assert.equal(options.length, SPEED_MAX_MPH - SPEED_MIN_MPH + 2);
-  assert.deepEqual(options.find(([value]) => value === "20"), ["20", "20 mph (32 km/h)"]);
+test("the slider says the speed in force and names the ride type's own", () => {
+  const own = ownSpeedMph("road-bike", false);
+  assert.equal(speedSliderView(null, own).words, "16 mph (26 km/h)");
+  assert.equal(speedSliderView(20, own).words, "20 mph (32 km/h)");
+  assert.deepEqual(speedSliderView(20, own).ends, ["6 mph", "Ride type's: 16 mph", "30 mph"]);
+});
+
+test("electric assist moves the ride type's own speed", () => {
+  assert.deepEqual([ownSpeedMph("cargo", false), ownSpeedMph("cargo", true), ownSpeedMph("default", true)], [9, 11, 11]);
 });
 
 test("signed in it syncs, a set-back included", () => {

@@ -15,7 +15,7 @@
  * description.
  */
 import { InfoButton, SettingRow, SettingSelect } from "./SettingRow.tsx";
-import { SPEED_LABEL, SPEED_OWN_POSITION, speedSliderView, takesRiderSpeed, type RidingSpeedControl } from "./lib/ridingSpeed.ts";
+import { SPEED_LABEL, ownSpeedMph, speedSliderView, takesRiderSpeed, type RidingSpeedControl } from "./lib/ridingSpeed.ts";
 import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { onFoot, runs, type PresetId } from "./lib/presets.ts";
 import { AvoidStairsSwitch } from "./AvoidStairsSwitch.tsx";
@@ -115,7 +115,7 @@ export const Slider = planScoped(function Slider(props: {
         step={view.step ?? 5}
         value={view.scale ? view.scale.toSlider(props.value) : props.value}
         aria-labelledby={nameId}
-        aria-valuetext={view.words}
+        aria-valuetext={view.spoken ?? view.words}
         aria-describedby={view.noteSaid ? saidId : view.note ? noteId : undefined}
         disabled={view.disabled}
         onChange={(event) => {
@@ -149,10 +149,10 @@ export const Slider = planScoped(function Slider(props: {
 });
 
 /**
- * Riding speed as a slider (the owner, 2026-11-21: "Maybe put speed on a slider too"), from the ride type's own speed
- * at its left end, then 6 to 30 mph. It moves freely while held and is set when let go, as the other sliders plan.
+ * Riding speed as a slider (the owner, 2026-11-21: "Maybe put speed on a slider too"), 6 to 30 mph, standing at the ride
+ * type's own speed (`own`) until moved. It moves freely while held and is set when let go, as the other sliders plan.
  */
-const SpeedSlider = planScoped(function SpeedSlider({ speed }: { speed: RidingSpeedControl }) {
+const SpeedSlider = planScoped(function SpeedSlider({ speed, own }: { speed: RidingSpeedControl; own: number }) {
   const [draft, setDraft] = useState<number | null>(speed.mph);
   useEffect(() => setDraft(speed.mph), [speed.mph]);
   const settle = useRef<Debounce | null>(null);
@@ -164,9 +164,9 @@ const SpeedSlider = planScoped(function SpeedSlider({ speed }: { speed: RidingSp
       label={SPEED_LABEL()}
       dial="speed"
       about="riding speed"
-      view={speedSliderView(draft)}
-      value={draft ?? SPEED_OWN_POSITION}
-      onDraft={(position) => setDraft(position <= SPEED_OWN_POSITION ? null : position)}
+      view={speedSliderView(draft, own)}
+      value={draft ?? own}
+      onDraft={(position) => setDraft(position === own ? null : position)}
       onRelease={(keys) => {
         if (!keys) return commit(draft);
         settle.current ??= new Debounce(KEY_SETTLE_MS);
@@ -395,10 +395,11 @@ const SurfaceRow = planScoped(function SurfaceRow({ preset, dials, view, onCommi
 /**
  * The ride type's own settings, under its button on Plan's main page (the owner, 2027-01-01: "like for trailmaxxing
  * where there's a distance target, or mountain bike where there's a max riding level, include that in the main page"):
- * Target distance, Mountain Bike's hardest trail (Surface's trail choices), Mass Ride's size, Cargo's electric assist. The settings
- * every ride type has stay behind Adjust, whose screen still holds these too. Nothing for a ride type with none.
+ * Target distance, Mountain Bike's hardest trail (Surface's trail choices), Mass Ride's size, Cargo's electric assist, and
+ * last the riding speed (the owner, the same day: "add an anticipated riding speed to the planner interface"). The other
+ * settings stay behind Adjust, whose screen still holds these too. Nothing for a ride type with none.
  */
-export const RideTypeSettings = planScoped(function RideTypeSettings({ preset, dials, onCommit, hideTarget }: Pick<Props, "preset" | "dials" | "onCommit" | "hideTarget">) {
+export const RideTypeSettings = planScoped(function RideTypeSettings({ preset, dials, onCommit, hideTarget, ridingSpeed }: Pick<Props, "preset" | "dials" | "onCommit" | "hideTarget" | "ridingSpeed">) {
   const [riders, setRiders] = useState(rideSizeOf(dials));
   useEffect(() => setRiders(rideSizeOf(dials)), [dials]);
   const latest = useRef({ riders, dials, onCommit });
@@ -414,7 +415,8 @@ export const RideTypeSettings = planScoped(function RideTypeSettings({ preset, d
   const target = hideTarget ? null : view.target;
   // With Keep to roads on there is no trail to choose; the Ride settings line says "roads only".
   const mtb = isMtb(preset) && !dials.trailsOff;
-  if (!target && !mtb && !view.rideSize && !view.assistToggle) return null;
+  const speed = ridingSpeed && takesRiderSpeed(preset) ? ridingSpeed : null;
+  if (!target && !mtb && !view.rideSize && !view.assistToggle && !speed) return null;
   return (
     <Compact.Provider value>
       <div className="dials ride-type-settings">
@@ -436,6 +438,7 @@ export const RideTypeSettings = planScoped(function RideTypeSettings({ preset, d
           />
         )}
         {target && <TargetDial preset={preset} dials={dials} view={target} onCommit={onCommit} line />}
+        {speed && <SpeedSlider speed={speed} own={ownSpeedMph(preset, dials.assist)} />}
       </div>
     </Compact.Provider>
   );
@@ -748,7 +751,7 @@ export const DialsPanel = planScoped(function DialsPanel({ preset, dials, onComm
       {/* The rider's own speed, under Hills (the owner, 2026-10-27: "Some people who ride much faster than the
           defaults would like to be able to override the speed as an advanced feature", "next to hill speed or max
           grade"). Not on a ride type that keeps its own pace (Mass Ride, a share bike). */}
-      {ridingSpeed && takesRiderSpeed(preset) && <SpeedSlider speed={ridingSpeed} />}
+      {ridingSpeed && takesRiderSpeed(preset) && <SpeedSlider speed={ridingSpeed} own={ownSpeedMph(preset, dials.assist)} />}
       {/* Stops and turns (the owner, 2026-11-20), in the Ride settings popup (Plan and Go): how much a wait counts, then a turn. */}
       {stopsAndTurns && view.waits && (
         <Slider
@@ -810,7 +813,7 @@ export const DialsPanel = planScoped(function DialsPanel({ preset, dials, onComm
       {/* The rider's own speed, under Hills (the owner, 2026-10-27: "Some people who ride much faster than the
           defaults would like to be able to override the speed as an advanced feature", "next to hill speed or max
           grade"). Not on a ride type that keeps its own pace (Mass Ride, a share bike). */}
-      {ridingSpeed && takesRiderSpeed(preset) && <SpeedSlider speed={ridingSpeed} />}
+      {ridingSpeed && takesRiderSpeed(preset) && <SpeedSlider speed={ridingSpeed} own={ownSpeedMph(preset, dials.assist)} />}
       {/* The rider and bike weight is in Settings (the owner, 2026-10-18: "somewhere hidden, and probably belongs in settings"). */}
       {/* Roads, not trails: a riding choice, which a walk does not take. */}
       {!onFoot(preset) && !runs(preset) && (

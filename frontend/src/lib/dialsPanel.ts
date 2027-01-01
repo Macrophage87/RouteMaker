@@ -79,6 +79,8 @@ export interface SliderView {
    */
   scale?: { toSlider: (value: number) => number; fromSlider: (position: number) => number };
   words: string;
+  /** What a screen reader hears for the value, where `words` leaves something only the eye sees. */
+  spoken?: string;
   ends: [string, string, string];
   disabled: boolean;
   /** Its description, under it: kept short (DESCRIPTION_MAX_CHARS) where it can be. */

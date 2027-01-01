@@ -614,7 +614,7 @@ export const RideSection = planScoped(function RideSection(props: RideSectionPro
   const typePart = (
     <>
       {presetsSection}
-      {upFront && <RideTypeSettings preset={preset} dials={dials} onCommit={commitDials} hideTarget={hideTarget} />}
+      {upFront && <RideTypeSettings preset={preset} dials={dials} onCommit={commitDials} hideTarget={hideTarget} ridingSpeed={ridingSpeed} />}
     </>
   );
   return (
