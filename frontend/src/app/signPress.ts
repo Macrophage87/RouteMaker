@@ -2,7 +2,7 @@
 // sign, or just beside this one and on the route or another sign, is theirs. A ghost bike is over the places to see:
 // where the two overlap it has the press, and its name beside it is no part of its sign. Loaded with the overlays that
 // use it.
-import type { Map as MapLibreMap, MapMouseEvent } from "maplibre-gl";
+import type { MapGeoJSONFeature, Map as MapLibreMap, MapMouseEvent } from "maplibre-gl";
 import { GHOST_BIKES_LAYER, offGhostBike } from "../lib/ghostBikes.ts";
 import { PLACES_LAYER, PLACE_TAG_LAYER } from "../lib/placeSigns.ts";
 import { RAIL_LAYERS, STOP_LAYERS } from "../lib/railLayer.ts";
@@ -64,6 +64,26 @@ export function signAt(map: MapLibreMap, { x, y }: At, sign: PressedSign): strin
   if (best?.off === 0) return ghost || !ghostAt(0) ? id : null;
   if (ghost ? hit(PLACES, 0).length > 0 : ghostAt(sign.slop)) return null;
   return hit([...rivals, ...LINES], sign.slop).length === 0 ? id : null;
+}
+
+/** Px either side of a line with a card of its own (the ferries) that still count, for a finger. */
+export const LINE_SLOP = 12;
+
+/**
+ * The features of a line layer a press at `point` is for, nearest first: none where the press is another sign's, the route's, or
+ * right on a road (a bridge, or the street at a dock).
+ */
+export function linesAt(map: MapLibreMap, { x, y }: At, layer: string, label: string): MapGeoJSONFeature[] {
+  const there = (ids: readonly string[]) => ids.filter((id) => map.getLayer(id) && map.getLayoutProperty(id, "visibility") !== "none");
+  const hit = (ids: readonly string[], pad: number) => (ids.length > 0 ? map.queryRenderedFeatures([[x - pad, y - pad], [x + pad, y + pad]], { layers: [...ids] }) : []);
+  const own = there([layer, label]);
+  // Wider each time, so the nearest come first.
+  const found = new Map<unknown, MapGeoJSONFeature>();
+  for (const pad of [0, 4, 8, LINE_SLOP]) for (const f of hit(own, pad)) if (!found.has(f.properties.id)) found.set(f.properties.id, f);
+  if (found.size === 0) return [];
+  const signs = there([...RIVALS, ...PLACES, GHOST_BIKES_LAYER, ...stopLayers]);
+  const roads = map.getLayersOrder().filter((id) => id.startsWith("roads_") && !id.includes("label"));
+  return hit([...signs, ...there(LINES)], 6).length > 0 || hit(there(roads), 1).length > 0 ? [] : [...found.values()];
 }
 
 /** Runs `run` with the sign a press is for, and keeps that press from the map (MapView's main click, stopCards). */

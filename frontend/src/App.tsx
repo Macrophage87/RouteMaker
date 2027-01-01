@@ -272,9 +272,10 @@ import { loadRepair, nearestRepair, repairFoundSaid, repairTitle, REPAIR_NO_ORIG
 import { loadPlaces, placesSaid, placesToSee, readPlacesLayer, savePlacesLayer, sightsForGo, PLACES_NONE, PLACES_PAGE, PLACES_UNAVAILABLE, type PlaceFilter, type SightPlace, type SightResult } from "./lib/places.ts";
 import { CAMPSITES_UNAVAILABLE, readCampsitesLayer, saveCampsitesLayer } from "./lib/campsitesPref.ts";
 import { FoodOverlay, PlacesSheet, RepairSheet, RepairStandsOverlay } from "./app/PlacesSheets.tsx";
+import type { Crossing, FerryActionFor } from "./lib/ferries.ts";
 import { BoundaryStones, Ferries, GhostBikes, ghostRowsNear, PlanetWalk, Wilderness } from "./app/wildernessNear.ts";
 import { closeStopCard, openStopCard, setStopCardFrame } from "./app/mapOverlay.ts";
-import { ADD_AS_STOP, ROUTE_HERE, type StopActionFor, type StopCardWords } from "./lib/stopCard.ts";
+import { ADD_AS_STOP, ADD_TO_ROUTE, ROUTE_HERE, type StopActionFor, type StopCardWords } from "./lib/stopCard.ts";
 import { foodWords, nearbyWords, repairWords, sightWords } from "./lib/stopWords.ts";
 import { foodSpotPlaces, metroSpotPlaces, rackSpotRows, repairSpotPlaces, sightSpotPlaces, SPOT_NEAR_M, spotFarLine, spotNearby, waterSpotPlaces, type SpotRow } from "./lib/spotNearby.ts";
 import { useSpotPins } from "./app/spotPins.ts";
@@ -7353,6 +7354,53 @@ export function App() {
     };
   };
   const stopActionFor = useCallback<StopActionFor>((point, name) => stopActionNow.current(point, name), []);
+  // A ferry's card (lib/ferries.ts, loaded with the card): its crossing put in the route, as two stops and a via on
+  // the ferry's own line between them; with no route yet, a ride from here over it. One edit, as a stop is.
+  const ferryOn = useRef<LonLat | null>(null);
+  const ferryActionNow = useRef<FerryActionFor>(() => null);
+  ferryActionNow.current = (ferry) => {
+    const { cross } = ferry.properties;
+    if (!cross || onBike || twoPointsOnly(preset) || isMassRide(preset) || !insideCoverage(cross[0]) || !insideCoverage(cross[2])) return null;
+    const mark = ([a, on, b]: Crossing): LonLat[] => [VIA_MARKS.picked(VIA_MARKS.named([...a], t("Ferry dock"))), VIA_MARKS.via([...on]), VIA_MARKS.picked(VIA_MARKS.named([...b], t("Ferry dock")))];
+    const add = async () => {
+      const { addCrossing, ferryName } = await import("./lib/ferries.ts");
+      const name = ferryName(ferry);
+      const current = pointsRef.current;
+      const ride = rideRef.current;
+      if (current.length + 3 > maxPointsFor(ride.preset)) {
+        setNotice(maxPointsNotice(maxPointsFor(ride.preset)));
+        return;
+      }
+      ferryOn.current = cross[1];
+      const fix = current.length === 0 ? lastHere() : null;
+      const loop = loopStops(ride.preset, ride.dials.loop);
+      const added = addCrossing(fix ? [fix] : current, cross, loop, mark);
+      if (mode === "go") {
+        showPlanner(true);
+        if (current.length < 2) {
+          const [dock, on, landing] = added.points.slice(-3);
+          void goTo(landing, name, false, [dock, on]);
+          return;
+        }
+      }
+      setNotice(null);
+      // A ride over it from here or from a start alone ends across the water, so it is no loop.
+      commit(added.points, current.length < 2 && ride.dials.loop ? { ...ride, dials: { ...ride.dials, loop: false } } : undefined);
+      if (fix) setFromHere((prior) => [...prior, fix]);
+      announce(current.length < 2 ? t("Planning a route to {place}.", { place: name }) : stopAddedSaid(added.points, added.index, VIA_MARKS.isVia, loop, name));
+    };
+    return { text: pointsRef.current.length < 2 ? ROUTE_HERE : ADD_TO_ROUTE, run: () => void add() };
+  };
+  const ferryActionFor = useCallback<FerryActionFor>((ferry) => ferryActionNow.current(ferry), []);
+  // A dock that no street on our map reaches: the router goes round by land, which the rider is told.
+  useEffect(() => {
+    const on = ferryOn.current;
+    if (!route || !on || !routedPoints?.some((p) => p[0] === on[0] && p[1] === on[1])) return;
+    ferryOn.current = null;
+    void import("./lib/ferries.ts").then(({ takesFerry }) => {
+      if (!takesFerry(route.geometry.coordinates, on)) setNotice(t("Our map has no way onto this ferry yet, so the route goes by land."));
+    });
+  }, [route, routedPoints]);
   // A card's action is for the state it opened in: a ride starting or Go and Plan swapping closes it.
   useEffect(() => closeStopCard(), [onBike, mode]);
   /** The lettered place at `index`, as its card shows it. */
@@ -8793,7 +8841,7 @@ export function App() {
         <CampsitesOverlay getMap={getMap} url={campsitesUrl} on={campsitesOn} pixelRatio={Math.min(2, Math.max(1, Math.round(window.devicePixelRatio || 1)))} actionFor={stopActionFor} onMissing={setCampsitesMissing} />
       </Once>
       <Wilderness getMap={getMap} />
-      <Ferries getMap={getMap} />
+      <Ferries getMap={getMap} riding={onBike} actionFor={ferryActionFor} />
       <GhostBikes getMap={getMap} riding={onBike} />
       <PlanetWalk getMap={getMap} riding={onBike} actionFor={stopActionFor} />
       <BoundaryStones getMap={getMap} riding={onBike} actionFor={stopActionFor} />
