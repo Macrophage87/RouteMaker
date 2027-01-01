@@ -5,7 +5,7 @@
 # Python 3.12, a version newer than the api's image: these numpy and pandas releases need it.
 # To move the base: `docker pull python:3.12-slim-bookworm`, then `docker image inspect -f
 # '{{index .RepoDigests 0}}' python:3.12-slim-bookworm`.
-FROM docker.io/library/python:3.12-slim-bookworm@sha256:632b142d1919e68b62ff253ce73cec78dc0ea7ae7809f096f50e36311ac3d0b2
+FROM docker.io/library/python:3.15-slim-bookworm@sha256:d774b04182cb28e408cc2857045ca7de23fcd4e813e901ea7c7038c0f43c8017
 
 COPY docker/requirements-calm-routes.txt /tmp/requirements-calm-routes.txt
 # Wheels alone and nothing unlisted: no compiler is here, and `pip check` fails the build when a
