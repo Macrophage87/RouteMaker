@@ -210,7 +210,7 @@ class TestPage:
             "Some voices run online",  # rideOutput.ts: the browser's speechSynthesis
             "up to 5 while it looks for a calmer route",  # calmer_later.KEEP_TYPED_S
             "in memory for 2 minutes",  # route_cache
-            "for up to 30 minutes, in memory only",  # router_memo.TYPED_TTL_S
+            "stay in memory for up to 30 minutes",  # router_memo.TYPED_TTL_S
             "shown to everyone on the Mass Ride map",  # mass_hazards.approved_layer
             "posts what you type to the project's Discord",  # core.feedback
             # live_readers: septa-rail asks by station

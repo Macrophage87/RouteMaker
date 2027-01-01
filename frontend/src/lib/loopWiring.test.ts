@@ -73,7 +73,7 @@ test("App: every way of adding, setting or removing a point is handed the toggle
   assert.match(app, /const loopOff = loopVias && role === "end";[\s\S]{0,120}commit\(edit\.next, loopOff \? \{ \.\.\.ride, dials: withLoop\(ride\.dials, false\) \} : undefined\)/);
   assert.match(app, /commit\(placed\.next, placed\.loopOff \? \{ \.\.\.ride, dials: withLoop\(ride\.dials, false\) \} : undefined\)/);
   assert.match(app, /kindSaid\(current, index, VIA_MARKS\.isVia, loopVias, "removed"\)/);
-  assert.match(app, /insertIntoRide\(routed, leg, VIA_MARKS\.via\(point\), loopVias\)/);
+  assert.match(app, /insertIntoRide\(routed, leg, VIA_MARKS\.picked\(VIA_MARKS\.via\(point\)\), loopVias\)/);
   assert.match(app, /announce\(insertedSaid\(leg, next\.length, loopVias, VIA_POINT_NAME\)\)/);
   assert.match(app, /pickIntoPlan\(found, choice, \{[^}]*\bloop: loopVias,/);
   // place, insertOnLine, placeStation and removeFromMap are rebuilt when it flips.
