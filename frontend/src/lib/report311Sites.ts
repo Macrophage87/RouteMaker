@@ -243,7 +243,7 @@ export const JURISDICTIONS = {
   "toms-river": { name: "Toms River", site: "Service Request", url: "https://www.sdlportal.com/towns/nj/ocean/Tomsriver/requests/complaint", note: null },
   "lakewood-nj": { name: "Lakewood", site: "Report an Issue", url: "https://www.lakewoodnj.gov/contact", note: null },
   clifton: { name: "Clifton", site: "Request Tracker", url: "https://www.cliftonnj.org/requesttracker.aspx", note: null },
-  hoboken: { name: "Hoboken", site: "Service Request", url: "https://www.hobokennj.gov/", note: "Needs a free account." },
+  hoboken: { name: "Hoboken", site: "City website", url: "https://www.hobokennj.gov/", note: null },
   "hempstead-town": { name: "Town of Hempstead", site: "Helpline", url: "https://www.hempsteadny.gov/FormCenter/Constituent-Affairs-15/Helpline-75", note: null },
   islip: { name: "Town of Islip", site: "Contact Us", url: "https://www.islipny.gov/contact-us", note: null },
   "oyster-bay": { name: "Town of Oyster Bay", site: "Highway Department", url: "https://oysterbaytown.com/departments/highway/", note: BY_PHONE },

@@ -162,7 +162,7 @@ Latest refresh (2026-12-27, `scripts/refresh_places.py` run on the cloud box by 
 | water-restrooms.json | 7,746 | 513,601 | `56365b81a52e54cf533e202f991e62053bc8265ea330ac1b2a84ff7ff6b448f0` |
 | food.json | 48,889 | 7,012,475 | `17c3b4dfbe5a50938db79a47ae4d7b4826bbc5a88a15e4af4b4a0cef304487c9` |
 | places.json (2026-12-27, less a DC boundary stone) | 7,737 | 1,196,355 | `95459409906030b098942d7f9e7863e90beaf73b1647101cf954dd488de4a232` |
-| ghost-bikes.json (2027-01-01, Overpass) | 303 | 104,882 | `efe20cf9e867fcaf228858f790b7a6df092f082eb41e583cfe2403aa34541c2c` |
+| ghost-bikes.json (2027-01-01, Overpass) | 303 | 104,866 | `da16fb39c303bd2d5ce097a63fd5e647e89e203af601650211bae164124efaa6` |
 | trail-miles.json | 305 markers | 118,932 | `0a907f267f37bf495f0a3b2f9663251e95bff14b522f3b90c75b6f624fe2af4b` |
 | bike-parking.json | 10,169 | 540,026 | `13575271727f9d7df7407f01651b12f6c33b54caf10570ea8256b0fc67e1c942` |
 | campsites.json | 814 | 122,561 | `0d10439b9538dd1d53e4659db348750a19c9e72006069a32535c88274eeeff62` |
