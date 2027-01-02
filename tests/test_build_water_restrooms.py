@@ -322,7 +322,8 @@ def test_bundled_file_is_well_formed(monkeypatch):
     monkeypatch.setenv(
         "RM_COVERAGE_AREAS",
         "dc-baltimore,virginia,western-md-pittsburgh,southwest-florida,"
-        "virginia-rest,west-virginia,maryland-delaware,pennsylvania-south-jersey",
+        "virginia-rest,west-virginia,maryland-delaware,pennsylvania-south-jersey,"
+        "northern-pennsylvania,new-york-city,new-england,upstate-new-york",
     )
     doc = json.loads(mod.OUT.read_text())
     assert doc["source"] == "OpenStreetMap contributors, ODbL 1.0"
@@ -820,7 +821,10 @@ def test_the_bundled_file_has_every_open_unit():
     doc = json.loads(mod.OUT.read_text())
     throne = [p for p in doc["points"] if p.get("op") == "Throne"]
     open_units = [u for u in mod.load_throne(mod.THRONE_LIST) if u["status"] == "open"]
-    assert len(throne) == len(open_units)
+    # The list is DC's, Maryland's and Virginia's; farther north a Throne comes only from OSM.
+    north = [p for p in throne if p["y"] > 39.72]
+    assert len(throne) - len(north) == len(open_units)
+    assert all(p["id"][0] in "nw" and p["id"][1:].isdigit() and "tu" not in p for p in north)
     shut = {u["id"] for u in mod.load_throne(mod.THRONE_LIST) if u["status"] != "open"}
     assert not shut & {p["id"] for p in doc["points"]}
 

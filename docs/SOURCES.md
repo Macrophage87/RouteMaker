@@ -1684,6 +1684,19 @@ sample pages (`tests/data/closures`), and docs/OPERATIONS.md, "DC closures", has
 - The facts of a notice (which block, which days) are used with a link to the page; no notice
   text is republished.
 
+### Posted trail hours (v0.57.0)
+
+- Credit: `Posted trail hours`
+- Pages, read by a person 2027-01-02: Smithsonian's National Zoo and Conservation Biology
+  Institute, "Parking and Directions" (<https://nationalzoo.si.edu/visit/parking-directions>, the
+  Zoo Loop Trail's hours) and "Hours" (<https://nationalzoo.si.edu/visit/hours>, the grounds'
+  seasons). The hours are kept in `src/core/geodata/trail-hours.json`, the line OpenStreetMap's
+  (ODbL).
+- Use: the trail is a closure outside its hours, every year (`routemaker.trail_hours`), and its
+  road card gives the day's hours.
+- The facts (which hours, which days) are used with a link to the page; no page text is
+  republished.
+
 ### Fairfax County bike map, for survey spots (v0.32.0)
 
 - Named in a survey spot's reason ("Fairfax County's bike map shows a bike lane here"), not a map

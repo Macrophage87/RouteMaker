@@ -436,6 +436,9 @@ test("a reviewer's closure gets one marker on its middle piece with no route, an
   assert.equal(markerItems(blocks).length, 1);
   // And a Fairfax park alert's (v0.22.0).
   assert.equal(markerItems(parks).length, 1);
+  // And a trail's opening hours (v0.57.0).
+  const shut = [0, 1].map((i) => item({ id: `trail_hours-zoo-loop-202612260${i}`, source: "trail_hours", effect: "none", can_bypass: false }));
+  assert.equal(markerItems(shut).length, 1);
   const onRoute = pieces.map((p) => ({ ...p, effect: "routed_round" as const, can_bypass: true }));
   assert.equal(markerItems(onRoute).length, 5);
 });

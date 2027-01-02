@@ -102,7 +102,8 @@ def test_committed_file_is_ddot_and_in_the_box(monkeypatch):
     monkeypatch.setenv(
         "RM_COVERAGE_AREAS",
         "dc-baltimore,virginia,western-md-pittsburgh,southwest-florida,"
-        "virginia-rest,west-virginia,maryland-delaware,pennsylvania-south-jersey",
+        "virginia-rest,west-virginia,maryland-delaware,pennsylvania-south-jersey,"
+        "northern-pennsylvania,new-york-city,new-england,upstate-new-york",
     )
     data = json.loads(mod.OUT.read_text())
     assert "CC BY 4.0" in data["source"]

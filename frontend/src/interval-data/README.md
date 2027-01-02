@@ -14,6 +14,12 @@ again is in docs/OPERATIONS.md, "The Intervals layer".
 
 ## Status
 
+Written on the cloud box on 2027-01-02 by `manage.py build_intervals` (add38b90), from map build 20270101T111657Z (cloud run cloud-20270101-full2; areas dc-baltimore, maryland-delaware, new-england, new-york-city, northern-pennsylvania, pennsylvania-south-jersey, southwest-florida, upstate-new-york, virginia, virginia-rest, west-virginia and western-md-pittsburgh) and that build's own extract, and taken from the run's `after-build.tar`: 184,644 stretches. Less the 6 below it holds **184,638 stretches** (9,222 both ways, 175,416 one way), 64,536,296 bytes, sha256 `8fbf4b4efc5ed623cc191999d4775ee89672fedfacb477663cd64e4699e9bab3`. It goes with that map: ship it with the swap, not before.
+
+The build ran before two rules changed. 6 stretches named for a New York state parkway now closed to bikes (#2269) were taken out by hand on 2027-01-02 (`dc64f96020`, `24ca6005c1` and `d1f3129ce1` on Bay Parkway, `1603a18c34` and `d3c27c6718` on Heckscher State Parkway, `1f51d407b8` on the Niagara Scenic Parkway Spur). Any on the Pine Barrens' sand roads that #2267 opened are missing until the next build.
+
+## Earlier file (2026-12-27)
+
 Written on the cloud box on 2026-12-27 by `manage.py build_intervals` (release/v0.53.0, 4136380a), from map build 20261227T015857Z (cloud run cloud-20261226-pasj; areas dc-baltimore, maryland-delaware, pennsylvania-south-jersey, southwest-florida, virginia, virginia-rest, west-virginia and western-md-pittsburgh) and that build's own extract, and taken from the run's `after-build.tar`: **80,964 stretches**. 29,998,407 bytes, sha256 `3c20a697c55267cf36d4ac4bea9b30be721f834481782de892d7a81514256fd0`. It goes with that map: ship it with the swap, not before.
 
 ## Earlier file (2026-12-25)

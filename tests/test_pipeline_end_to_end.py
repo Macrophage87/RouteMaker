@@ -84,6 +84,7 @@ from rebuild_fixtures import (
     TOWPATH_BELOW_ID,
     TRACK_GRADE1_ID,
     TRACK_NO_SURFACE_ID,
+    TUNNEL_WALK_ID,
     WEEKEND_CLOSED_ID,
     WORKS_OUTSIDE_ID,
     FakeBinaries,
@@ -773,6 +774,31 @@ def test_a_roadless_sidewalk_is_ridden_as_a_link_but_not_on_mass_rides(
         expected = None if unridden else "connector"
         assert tags[SUBURBAN_SIDEWALK_ID].get("rm:sidewalk") == expected, variant.value
     assert Variant.STANDARD in seen
+
+
+def test_a_long_tunnel_walk_is_kept_at_a_sidewalks_price(tmp_path, segment_schemas, states) -> None:
+    """Stephen, 2027-01-02, of the sidewalk beside Beach Drive under the Zoo: "too narrow for
+    through traffic". It is walked, and takes a sidewalk's price, so a way to ride round it
+    wins."""
+    from pipeline.extract import read_ways
+
+    context, _stored = run_dials_extract(tmp_path)
+    assert TUNNEL_WALK_ID in context.walk_bike and TUNNEL_WALK_ID not in context.no_bicycle
+    with connection.cursor() as cursor:
+        cursor.execute(
+            f"SELECT DISTINCT walk_bike, map_class FROM {context.staging_schema}.segment "
+            "WHERE osm_way_id = %s",
+            [TUNNEL_WALK_ID],
+        )
+        assert cursor.fetchall() == [(True, "road")]
+    for variant in Variant:
+        tags = {w.osm_id: w.tags for w in read_ways(context.variant_pbf(variant))}
+        if variant is Variant.STANDARD:
+            assert TUNNEL_WALK_ID in tags
+        if TUNNEL_WALK_ID in tags:
+            assert tags[TUNNEL_WALK_ID]["bicycle"] == "dismount", variant.value
+            assert tags[TUNNEL_WALK_ID]["footway"] == "sidewalk", variant.value
+            assert "rm:no_bicycle" not in tags[TUNNEL_WALK_ID], variant.value
 
 
 def test_a_downtown_sidewalk_is_barred_to_bicycles_in_every_graph(

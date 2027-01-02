@@ -34,7 +34,8 @@ What counts, from the OSM wiki's tag definitions
   opening_hours says "Hours vary by season" (frontend/src/lib/food.ts).
 - named only: a place with no `name` (nor `brand`) is dropped; a rider cannot
   find or check an unnamed place. `brand` stands in for a missing name (a
-  chain's outlet mapped with its brand alone).
+  chain's outlet mapped with its brand alone). A name that is an email address
+  is a mapping slip, and no name.
 - open to the public: an `access` tag other than yes, public, permissive,
   designated or customers (a staff cafeteria is access=private) leaves it out;
   disused=yes and abandoned=yes too (lifecycle keys such as
@@ -75,6 +76,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from collections import Counter
 from dataclasses import dataclass
@@ -106,6 +108,7 @@ OPEN_ACCESS = frozenset({"yes", "public", "permissive", "designated", "customers
 MAX_CUISINES = 6
 MAX_URL = 200
 SAME_PLACE_M = 60.0  # about 200 ft
+EMAIL = re.compile(r"[^\s@]+@[^\s@]+\.[a-z]{2,}", re.I)
 
 
 @dataclass(frozen=True)
@@ -154,7 +157,8 @@ def classify(osm: str, tags: dict[str, str], lon: float, lat: float) -> Place | 
     kind = kind_of(tags)
     if kind is None or not is_open_to_public(tags):
         return None
-    name = water._text(tags.get("name")) or water._text(tags.get("brand"))
+    names = (water._text(tags.get(k)) for k in ("name", "brand"))
+    name = next((n for n in names if n and not EMAIL.fullmatch(n)), None)
     if not name:
         return None
     if not water.in_coverage(lon, lat):

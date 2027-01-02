@@ -75,6 +75,8 @@ test("the credits are short source names, exactly these, OpenStreetMap first (OW
       "Montgomery County DOT road closures",
       // v0.26.0: NOVA Parks, NPS C&O Canal and Anne Arundel's trail alerts, read by hand (routemaker.park_alerts).
       "Park agency trail alerts",
+      // v0.57.0: the trails' opening hours, read by hand (routemaker.trail_hours).
+      "Posted trail hours",
     ],
   );
   for (const credit of DATA) {
