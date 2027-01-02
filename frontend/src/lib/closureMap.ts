@@ -211,9 +211,10 @@ export function mergeClosures(route: readonly ClosureItem[], area: readonly Clos
  * A DDOT project advisory's closure (v0.12.4) is one zone per line too ("ddot_advisory-<closure>-<line>"), and so
  * is a Purple Line update's (v0.13.0, "purple_line-<closure>-<line>") and a Fairfax park alert's (v0.22.0, "fcpa-<closure>-<line>"), and planned work's (v0.17.0, a ProTrack+
  * project's or a WSSC water main's lines: "protrack-<id>-<line>", "wssc-<id>-<line>"), as is a closure from Maryland's
- * Road Closure Reporter (v0.17.0, "sha-<closure>-<n>") or Montgomery County's copy of it (v0.26.0, "moco-<closure>-<n>").
+ * Road Closure Reporter (v0.17.0, "sha-<closure>-<n>") or Montgomery County's copy of it (v0.26.0, "moco-<closure>-<n>"),
+ * and a trail's opening hours (v0.57.0, "trail_hours-<trail>-<n>").
  */
-const PIECE = /^((?:reviewer-\d+)|(?:(?:ddot_advisory|purple_line|fcpa|park_alert|protrack|wssc|sha|moco)-[a-z0-9-]+))-(\d+)$/;
+const PIECE = /^((?:reviewer-\d+)|(?:(?:ddot_advisory|purple_line|fcpa|park_alert|trail_hours|protrack|wssc|sha|moco)-[a-z0-9-]+))-(\d+)$/;
 
 export function markerItems(items: readonly ClosureItem[]): ClosureItem[] {
   const groups = new Map<string, ClosureItem[]>();

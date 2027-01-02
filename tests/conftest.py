@@ -378,6 +378,12 @@ def _no_ddot_advisories(monkeypatch):
     real_pa = park_alerts.zones
     monkeypatch.setattr(park_alerts, "zones", lambda now, closures=None: [])
     monkeypatch.setattr(park_alerts, "real_zones", real_pa, raising=False)
+    # The trails' opening hours (`routemaker.trail_hours`, v0.57.0) likewise.
+    from routemaker import trail_hours
+
+    real_th = trail_hours.zones
+    monkeypatch.setattr(trail_hours, "zones", lambda now, trails=None: [])
+    monkeypatch.setattr(trail_hours, "real_zones", real_th, raising=False)
 
 
 @pytest.fixture(autouse=True)

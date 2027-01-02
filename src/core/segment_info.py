@@ -25,6 +25,7 @@ import json
 import re
 import threading
 import time
+from datetime import UTC, datetime
 
 from django.conf import settings
 from django.core.signals import request_finished, request_started
@@ -47,6 +48,7 @@ from routemaker import (
     singletrack,
     state_parkways,
     trail_facts,
+    trail_hours,
 )
 from routemaker.facility import SHARED_PREFIXES
 from routemaker.stress import (
@@ -2006,6 +2008,9 @@ def _summary_rows(row: dict, router: dict, open_: bool | None) -> list[dict]:
         add("surface_penalty", "Surface penalty", penalty)
     if row.get("walk_bike"):
         add("walk", "Walk your bike", "A short stretch")
+    hours = trail_hours.hours_words(row.get("osm_way_id"), datetime.now(UTC))
+    if hours:
+        add("hours", "Hours", hours)
     reason = row.get("bike_access_reason")
     if open_ is not True and is_mtb_trail(row):
         for line in mtb_lines(row, router.get("name") or row.get("trail_name")):

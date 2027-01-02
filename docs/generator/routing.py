@@ -36,6 +36,7 @@ REFS = Refs([
     ("protrack", "dcwater", "wssc"),
     "mdclosures",
     "purpleline",
+    ("zoo_loop", "zoo_hours"),
     "deer_nps",
     "deer_mcp",
     "namacomp",
@@ -1180,6 +1181,12 @@ only, and the Purple Line's builders post its street closures only as updates an
 reviewer reads them, and what a closure shuts to bikes is routed around and drawn red on the map, from the start
 of its first day to the end of its last, then drops out by itself. The first is Bonifant Street in Silver
 Spring, Ramsey Avenue to Georgia Avenue.</li>
+<li><strong>Posted trail hours</strong> {c("zoo_loop")}: a trail its agency shuts at set hours is a closure outside
+them, on foot too. Routes go round it if it is shut when you would get there: your start time plus 1.3 times the
+straight line to it, at 10 mph [16 km/h] (both our defaults, unmeasured). It is red on the map only while shut, with
+the violet clock sign in its last hour. The first is the Zoo Loop Trail in Rock Creek Park, open 7 am to 5 pm from
+September 15 to March 14 and 7 am to 7 pm the rest of the year. The Zoo's page does not say it opens on December 25,
+so it is closed then.</li>
 <li><strong>Fairfax County Park Authority park alerts</strong> {c("fcpa_alerts")}: the Park
 Authority posts its trail and bridge closures, such as those on the Cross County Trail, only as words on its park
 alerts page. The scheduled agent described next reads them every hour too.</li>

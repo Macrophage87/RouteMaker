@@ -7,4 +7,5 @@
  */
 export const EXCLUDED_CLIMB_IDS: ReadonlySet<string> = new Set([
   "bd93dd04dc", // Travilah quarry haul road (landuse=quarry), owner report 2026-10-12
+  "b55e1a8c57", // Niagara Scenic Parkway, closed to bicycles by state rule (#2269)
 ]);

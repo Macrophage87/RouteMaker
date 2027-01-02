@@ -49,6 +49,8 @@ CLOSED, UNKNOWN, PENALTY = "closed", "unknown", "penalty"
 # source"): a warning on the route, never a closure, no penalty.
 LANE = "lane"
 KINDS = (CLOSED, UNKNOWN, PENALTY, LANE)
+# A trail shut at set hours every day (v0.57.0; `routemaker.trail_hours`).
+TRAIL_HOURS = "trail_hours"
 
 SHOULDER_PENALTY_S = 60.0
 LANE_PENALTY_S = 120.0
@@ -85,6 +87,8 @@ SOURCES = {
     "fcpa": "Fairfax County Park Authority park alert",
     # The park agencies' trail alerts, read by hand (v0.26.0; `routemaker.park_alerts`).
     "park_alert": "Park agency trail alert",
+    # A trail's posted opening hours, read by hand (v0.57.0; `routemaker.trail_hours`).
+    TRAIL_HOURS: "Posted trail hours",
     # Planned work that may close a road some day in its window (v0.17.0; Plan's Potential
     # closures layer only; `routemaker.planned_work`).
     "protrack": "DDOT capital projects (ProTrack+, CC BY 4.0)",
@@ -521,6 +525,21 @@ def active(zone: Zone, at: datetime) -> bool:
     if first < last:
         return first <= now_min < last
     return now_min >= first or now_min < last
+
+
+# When a rider gets to a trail with opening hours: the straight line there times this, at this
+# speed. Our defaults, unmeasured.
+ARRIVAL_DETOUR = 1.3
+ARRIVAL_MPH = 10.0
+
+
+def reached(zone: Zone, at: datetime, start: Sequence[float]) -> datetime:
+    """The moment a ride leaving `start` at `at` is judged to meet the zone: for a trail's opening
+    hours, about when it is ridden through, as they open and shut daily; for any other, `at`."""
+    if zone.source != TRAIL_HOURS or not zone.line:
+        return at
+    metres = _stops_distance(zone, [start]) * ARRIVAL_DETOUR + line_m(zone.line)
+    return at + timedelta(hours=metres / 1609.344 / ARRIVAL_MPH)
 
 
 def soon(zone: Zone, now: datetime) -> str | None:
@@ -1640,6 +1659,8 @@ def for_plan(
     crosses it (`crossing_cuts`), where the strip is cut (`core.workzones.crossings`; none
     without it).
 
+    A trail with opening hours is judged at about the time the ride gets there (`reached`).
+
     The zones looked at lie within `BOX_MARGIN_M` of the box round `points`, or within
     `reach_m` where the plan can go further from them than that (a loop sized to a target,
     a climb search, Reach's rings: audit 2026-11-05).
@@ -1665,7 +1686,7 @@ def for_plan(
     box = _box(points, max(BOX_MARGIN_M, float(reach_m)))
     closures = []
     for zone in zones:
-        if not active(zone, at) or not _in_box(zone, box):
+        if not _in_box(zone, box) or not active(zone, reached(zone, at, points[0])):
             continue
         if possible(zone):
             if not now_only:
@@ -1789,10 +1810,11 @@ def heads_up(zone: Zone) -> str:
 
 
 def source_name(zone: Zone) -> str:
-    """The zone's source as riders read it. A reviewer's closure that links the agency's page
-    is the agency's word: its website ("aacounty.org"), not "a RouteMaker reviewer" (Stephen
-    2026-11-28: "AA County is actually a better source than some phantom reviewer")."""
-    if zone.source == "reviewer" and zone.url:
+    """The zone's source as riders read it. A reviewer's closure that links the agency's page, as
+    a trail's opening hours do, is the agency's word: its website ("aacounty.org"), not "a
+    RouteMaker reviewer" (Stephen 2026-11-28: "AA County is actually a better source than
+    some phantom reviewer")."""
+    if zone.source in ("reviewer", TRAIL_HOURS) and zone.url:
         from urllib.parse import urlsplit
 
         host = (urlsplit(zone.url).hostname or "").removeprefix("www.")
@@ -1808,6 +1830,8 @@ def citation(zone: Zone) -> str:
     source = source_name(zone)
     if zone.end is None:
         return t("Source: {source}.", source=source)
+    if zone.source == TRAIL_HOURS and zone.daily is not None:
+        return t("Source: {source}.", source=source)  # it opens each morning, not on a date
     last = last_day(zone.source, zone.end)
     if last is not None and zone.open_ended:
         return t("Source: {source}, at least through {date}.", source=source, date=cited_date(last))
@@ -1829,7 +1853,7 @@ def split_words(zone: Zone | None) -> str:
 DC_SOURCES = frozenset({"dc", "mpd", "alertdc", "ddot_advisory"})
 # The sources whose closed zones are said as a road closed, not a work zone: DC's, the
 # closures a reviewer confirmed, the Purple Line's (v0.13.0) and Fairfax's park alerts (v0.22.0).
-CLOSURE_SOURCES = DC_SOURCES | {"reviewer", "purple_line", "fcpa", "park_alert"}
+CLOSURE_SOURCES = DC_SOURCES | {"reviewer", "purple_line", "fcpa", "park_alert", TRAIL_HOURS}
 
 
 # --- The card's words (v0.7.0, "Closures on the map") ------------------------------
@@ -1858,6 +1882,16 @@ def clock_text(moment: datetime) -> str:
     return f"{hour}:{local.minute:02d} {half}" if local.minute else f"{hour} {half}"
 
 
+def daily_clocks(zone: Zone) -> tuple[str, str]:
+    """A daily closure's start and end, as `clock_text` says them."""
+    from .ridetime import ZONE
+
+    return tuple(
+        clock_text(datetime(2000, 1, 1, hour, minute, tzinfo=ZONE))
+        for hour, minute in (zone.daily[:2], zone.daily[2:])
+    )
+
+
 def date_text(moment: datetime, now: datetime | None = None) -> str:
     """'Oct 20', in the region's time; 'Aug 31, 2027' when that is not `now`'s year, so a
     closure through next summer, or a notice posted years ago, does not read as this
@@ -1880,7 +1914,7 @@ def cited_date(moment: datetime) -> str:
 # (`routemaker.ddot_advisories`), a Purple Line update's (`routemaker.purple_line`) and a
 # Fairfax park alert's (`routemaker.fcpa`).
 WHOLE_DAY_SOURCES = frozenset(
-    {"reviewer", "ddot_advisory", "purple_line", "fcpa", "park_alert", "dcwater"}
+    {"reviewer", "ddot_advisory", "purple_line", "fcpa", "park_alert", "dcwater", TRAIL_HOURS}
 )
 
 
@@ -1931,17 +1965,17 @@ def when_text(zone: Zone, now: datetime | None, future: bool, possible: bool = F
     if zone.daily is not None and start is not None and end is not None:
         # Each day's hours, then the days (hunt K6): "Closed 9 pm to 5 am each day, Nov 14 to
         # Nov 22".
-        from .ridetime import ZONE
-
-        first = datetime(2000, 1, 1, zone.daily[0], zone.daily[1], tzinfo=ZONE)
-        last = datetime(2000, 1, 1, zone.daily[2], zone.daily[3], tzinfo=ZONE)
+        first, last = daily_clocks(zone)
+        if zone.source == TRAIL_HOURS:
+            # Every day of the year: its season's dates read like a passing closure's.
+            return f"{verb} {lang.es('{opens} to {closes} each day', opens=first, closes=last)}"
         # A nightly window's last night starts the day before its end.
-        final = end - timedelta(days=1) if last <= first else end
+        final = end - timedelta(days=1) if zone.daily[2:] <= zone.daily[:2] else end
         return lang.es(
             "{verb} {opens} to {closes} each day, {date} to {last}",
             verb=verb,
-            opens=clock_text(first),
-            closes=clock_text(last),
+            opens=first,
+            closes=last,
             date=date_text(start, now),
             last=date_text(final, now),
         )
@@ -2080,6 +2114,8 @@ def effect_text(zone: Zone, effect: str, delay_s: float | None, on_foot: bool = 
                 "On your route: closed to traffic; the source does not say whether people on"
                 " foot can pass."
             )
+        if zone.source == TRAIL_HOURS and zone.on_foot:
+            return lang.es("On your route: no way round found.")  # shut to walkers too
         return lang.es("On your route: no way round found. Walk through or choose another way.")
     return lang.es("No effect on your route")
 
