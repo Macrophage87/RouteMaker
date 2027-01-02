@@ -1,4 +1,4 @@
-"""The zoomed-out stress tiles (z7-11) drawn in the background, from a small copy of their ways.
+"""The zoomed-out stress tiles (z2-11) drawn in the background, from a small copy of their ways.
 
 The live table is read once, a piece at a time, into a temporary table of only the ways and columns
 these tiles draw, and every tile is drawn from that with the same query (`stress_tiles.tile_sql`).
@@ -62,7 +62,7 @@ def _levels() -> list[stress_tiles.Level]:
 
 
 def copy_ways(state: State) -> None:
-    """Fill TABLE with every way a z7-11 tile of the live table can draw."""
+    """Fill TABLE with every way a z2-11 tile of the live table can draw."""
     _oid, optional, _generation = state
     started = time.monotonic()
     wheres = [stress_tiles.drawn_where(level, optional) for level in _levels()]
@@ -104,7 +104,7 @@ def copy_ways(state: State) -> None:
 
 
 def redraw(deadline: float) -> tile_cache.Predrawn:
-    """Draw every z7-11 tile over the coverage that is missing or older than an edit, until
+    """Draw every z2-11 tile over the coverage that is missing or older than an edit, until
     `deadline` (time.monotonic). Raises NotDrawn when none could be."""
     with connection.cursor() as cursor:
         cursor.execute("SELECT pg_try_advisory_lock(%s)", [LOCK_KEY])

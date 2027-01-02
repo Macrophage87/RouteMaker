@@ -223,7 +223,7 @@ export function climbShown(
 }
 
 /**
- * The farthest out a summit shows: HC at the map's widest zoom (MapView's MIN_ZOOM), and each smaller category one zoom
+ * The farthest out a summit shows: HC from zoom 7, and each smaller category one zoom
  * further in, so Category 5 at 12 (the owner, 2026-12-26: "people would take a vacation for an HC climb in some cases,
  * so have that shown at max, then progressively down"). The one-zoom steps are our default: on the map of 2026-12-25 the
  * most crowded phone view draws at most about 90 summits as a category starts (estimated from their overlaps), where

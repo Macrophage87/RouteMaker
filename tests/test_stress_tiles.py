@@ -357,7 +357,7 @@ class TestContract:
             ]
             assert abs(feature.lines[0][0][1] - want_y * layer.extent) <= 2
 
-    @pytest.mark.parametrize("z", [stress_tiles.MIN_ZOOM - 1, stress_tiles.MAX_ZOOM + 1, 3])
+    @pytest.mark.parametrize("z", [stress_tiles.MIN_ZOOM - 1, stress_tiles.MAX_ZOOM + 1])
     def test_outside_the_zooms_served_the_tile_is_empty_not_missing(self, client, live, z) -> None:
         response = client.get(url(*tile_of(*CENTRE, z)))
         assert response.status_code == 200
@@ -529,7 +529,8 @@ class TestLevels:
 
     def test_each_zoom_has_one_level(self) -> None:
         levels = [stress_tiles.level_for(z) for z in range(stress_tiles.MIN_ZOOM, 17)]
-        assert levels[0] is stress_tiles.TRAILS
+        assert levels[0] is stress_tiles.SPINES
+        assert stress_tiles.level_for(stress_tiles.TRAILS_MIN_ZOOM) is stress_tiles.TRAILS
         assert levels[-1] is stress_tiles.FULL
         assert [lv.min_zoom for lv in dict.fromkeys(levels)] == sorted(
             lv.min_zoom for lv in stress_tiles.LEVELS
@@ -551,7 +552,8 @@ class TestLevels:
         assert block, "mapStyle.ts no longer declares STRESS_ZOOMS"
         zooms = {k: int(v) for k, v in re.findall(r"(\w+):\s*(\d+)", block.group(1))}
         assert zooms == {
-            "min": stress_tiles.MIN_ZOOM,
+            "spines": stress_tiles.MIN_ZOOM,
+            "min": stress_tiles.TRAILS_MIN_ZOOM,
             "quiet": stress_tiles.QUIET_STREETS_MIN_ZOOM,
             "max": tile_cache.PREDRAW_MAX_ZOOM,
         }

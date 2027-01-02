@@ -1023,7 +1023,8 @@ These edges start at zoom 13.5. Farther out, main paths are solid violet, protec
 and the rest thin. High contrast shows the edges at every zoom.
 Zoomed out, a protected lane in the roadway shows with its street. At zoom 11 and further out, the stress map draws the long trails, such as
 the Capital Crescent, the Metropolitan Branch Trail and the W&amp;OD, and roads closed to cars at set
-times. They show from the map's widest zoom, drawn above its main roads. The
+times. They show from zoom 7, drawn above the main roads; further out, only the national bike routes do
+(the East Coast Greenway and the US Bicycle Routes). The
 busiest bike corridors and long calm streets show there too, the long trails are named from zoom 10,
 and the well-known corridors at zoom 10 and 11. In the country, long calm roads show from zoom 10
 and the rest, fire roads too, from zoom 11. Further out than zoom 10, only named trails, the busiest

@@ -34,6 +34,8 @@ import {
   FACILITIES,
   facilityLayers,
   farLayers,
+  fadeOverlayLayer,
+  spineLayers,
   CASING_EXTRA_PX,
   relativeLuminance,
   contrastRatio,
@@ -261,7 +263,7 @@ test("the overlay is added casings first: every casing under every tier", () => 
   // The zoomed-out look (2026-12-27), over the lines it stands in for: edges, lines, protected lanes, then the main paths on top.
   const far = farLayers("s").map((l) => l.id);
   assert.deepEqual(far, ["stress-casing-far", "stress-far", "facility-protected-far", "facility-path-far"]);
-  assert.deepEqual(ids.slice(ids.indexOf(far[0]), ids.indexOf("trail-name")), far);
+  assert.deepEqual(ids.slice(ids.indexOf(far[0]), ids.indexOf("trail-name")), [...far, "facility-spines"]);
   assert.deepEqual(unknown, ["stress-unknown-casing", "stress-unknown"], "the surface-unknown trail's edge, then its line (OWNER-DECISIONS 376)");
   assert.deepEqual(gaps, ["stress-gap-2", "stress-gap-3", "stress-gap-4", "stress-gap-5"], "LTS 2's own gap colour (OWNER-DECISIONS 356), and what fills a busy road's ring of an edge (2026-12-24)");
   const rings = [...ringLayers("s"), ...halfRingLayers("s")].map((l) => l.id);
@@ -294,7 +296,7 @@ test("the overlay is added casings first: every casing under every tier", () => 
   assert.deepEqual(ids.slice(-mass.length - 4, -mass.length - 3), trailNames);
   const overview = mtbOverviewLayers("s").map((l) => l.id);
   assert.deepEqual(ids.slice(mtb.length, mtb.length + 1), overview, "Mountain Bike's zoomed-out line (2026-10-28), over the trail layer's and under every routable line");
-  assert.deepEqual([...ids].sort(), [...mtb, ...overview, ...rings, ...rails, ...tiers, ...casings, ...gaps, ...unknown, ...marks, ...halves, ...far, ...trailNames, ...areas, ...signs, ...names, ...mass].sort(), "each layer once");
+  assert.deepEqual([...ids].sort(), [...mtb, ...overview, ...rings, ...rails, ...tiers, ...casings, ...gaps, ...unknown, ...marks, ...halves, ...far, "facility-spines", ...trailNames, ...areas, ...signs, ...names, ...mass].sort(), "each layer once");
   // A half step's outline under its dash, both over every tier line (458).
   for (let tier = 1; tier <= 4; tier++) assert.ok(ids.indexOf(`stress-half-outline-${tier}`) < ids.indexOf(`stress-half-${tier}`));
   // The mountain-bike layer under everything, so every routable line draws over it.
@@ -900,4 +902,14 @@ test("a half step's ring is never drawn on an unpaved way, in every palette, the
   }
   assert.ok(ringed >= 4, "the default's 3.5 and 4.5 rings are drawn on paved ways, the switch off and on");
   assert.ok(unpavedDrawn > 0, "the ring layers reach unpaved half steps, so their colour is what keeps the ring off");
+});
+
+test("past zoom 7 the national bike routes draw in the overlay, and stop where the trails start", () => {
+  const [spines] = spineLayers("s");
+  assert.equal(spines["source-layer"], "spines");
+  assert.equal(spines.maxzoom, 7);
+  assert.ok(stressOverlayLayers("s").some((l) => l.id === spines.id));
+  const everyRowFaded = { levels: [], surfaces: ["paved"], facilities: ["none", "path"], mtb: [] };
+  assert.equal(fadeOverlayLayer(spines, everyRowFaded), spines, "no row of the key fades them");
+  assert.ok(spines.paint["line-width"].at(-1) < spineLayers("s", [{ strong: true }])[0].paint["line-width"].at(-1), "wider with the accessibility switch");
 });

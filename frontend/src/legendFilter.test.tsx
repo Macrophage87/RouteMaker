@@ -124,6 +124,16 @@ test("Go's key: a level whose half step alone is faded (in Plan) shows as faded,
   assert.equal(pressed(screen.button("Fine for most adults")), "true");
 });
 
+test("Go's key names the national bike routes only where the map draws them alone, past zoom 7", async () => {
+  for (const [zoom, shown] of [[4, true], [6.9, true], [7, false], [null, false]] as const) {
+    const screen = await render(<GoMapKey stations={false} stationColours={[]} zoom={zoom} />);
+    assert.equal(screen.container.textContent?.includes("National bike route"), shown, `zoom ${zoom}`);
+    assert.equal(screen.container.textContent?.includes("Off-road path"), !shown, `zoom ${zoom}: in place of the paths and lanes`);
+    assert.equal(screen.container.textContent?.includes("Best avoided"), !shown, `zoom ${zoom}: and of the levels`);
+    await screen.unmount();
+  }
+});
+
 /** A row's swatch lines: each one's color, width, ends and dash. */
 const swatchLines = (row: Element | null | undefined) =>
   [...(row?.querySelectorAll("svg line") ?? [])].map((l) => ({ stroke: l.getAttribute("stroke"), width: Number(l.getAttribute("stroke-width")), x1: Number(l.getAttribute("x1")), x2: Number(l.getAttribute("x2")), dash: l.getAttribute("stroke-dasharray") }));

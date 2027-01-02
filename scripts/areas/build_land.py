@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Draws the land the map is laid over, src/core/geodata/land.geojson: what is not land is open
+"""Draws the land the map is laid over, src/core/geodata/land.geojson, and the rest of the
+hemisphere's for the widest zooms, land-world.geojson: what is not land is open
 water, which the map shows as water beyond the areas' edges too (routemaker.coverage.land_beyond).
 
 Inputs, each unzipped into a folder of its own name under one folder, all public domain:
@@ -10,6 +11,9 @@ Inputs, each unzipped into a folder of its own name under one folder, all public
   https://naturalearth.s3.amazonaws.com/10m_physical/ne_10m_land.zip
   https://naturalearth.s3.amazonaws.com/10m_physical/ne_10m_lakes.zip
   https://naturalearth.s3.amazonaws.com/10m_cultural/ne_10m_admin_0_countries.zip
+- the hemisphere (Natural Earth 1:110m land and lakes):
+  https://naturalearth.s3.amazonaws.com/110m_physical/ne_110m_land.zip
+  https://naturalearth.s3.amazonaws.com/110m_physical/ne_110m_lakes.zip
 
     python3 scripts/areas/build_land.py /path/to/folder
 
@@ -27,6 +31,8 @@ from pathlib import Path
 from draw_outlines import AREAS, HOME_BOX, ROOT, boxes_of, load
 
 OUT = ROOT / "src/core/geodata/land.geojson"
+WORLD_OUT = ROOT / "src/core/geodata/land-world.geojson"
+WORLD_VIEW = (-180.0, -35.0, 20.0, 84.0)
 FLORIDA_BOX = (-82.75, 25.65, -80.70, 27.45)
 # routemaker.coverage LAND_FAR and LAND_NEAR.
 MARGIN = 8.0
@@ -42,19 +48,42 @@ SOURCE = (
     "US Census Bureau, 2023 cartographic boundary file cb_2023_us_state_500k; Natural Earth 1:10m "
     "land, lakes and countries outside the United States (both public domain)"
 )
+WORLD_SOURCE = "Natural Earth 1:110m land and lakes (public domain)"
+
+
+def write(out: Path, land, view, grid: float, source: str) -> None:
+    import shapely
+    from shapely.geometry import MultiPolygon, mapping
+
+    # On the grid it is written in, so what is read back is valid.
+    land = shapely.set_precision(land, grid)
+    kept = MultiPolygon([p for p in polygons(land) if p.area > SMALLEST])
+    feature = {
+        "type": "Feature",
+        "properties": {"source": source, "box": [round(v, 3) for v in view]},
+        "geometry": json.loads(json.dumps(mapping(kept)), parse_float=lambda s: round(float(s), 3)),
+    }
+    out.write_text(json.dumps(feature, separators=(",", ":")) + "\n")
+    print(f"{len(kept.geoms)} pieces of land, {out.stat().st_size:,} bytes, valid: {kept.is_valid}")
 
 
 def main() -> None:
-    import shapely
-    from shapely.geometry import MultiPolygon, box, mapping
+    from shapely.geometry import box
     from shapely.ops import unary_union
 
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("inputs", type=Path, help="the folder holding cb_2023_us_state_500k/")
+    parser.add_argument("--world-only", action="store_true", help="only land-world.geojson")
     args = parser.parse_args()
 
     def read(name: str, key) -> dict:
         return load(args.inputs / name / f"{name}.shp", key)
+
+    hemisphere = read("ne_110m_land", lambda r: "land")["land"].intersection(box(*WORLD_VIEW))
+    hemisphere = hemisphere.difference(read("ne_110m_lakes", lambda r: "lakes")["lakes"])
+    write(WORLD_OUT, hemisphere, WORLD_VIEW, 0.01, WORLD_SOURCE)
+    if args.world_only:
+        return
 
     known = [boxes_of(AREAS, path.stem) for path in sorted(AREAS.glob("*.json"))]
     west, south, east, north = unary_union([box(*HOME_BOX), box(*FLORIDA_BOX), *known]).bounds
@@ -74,16 +103,7 @@ def main() -> None:
     near = box(west - NEAR, south - NEAR, east + NEAR, north + NEAR)
     far = land.difference(near.buffer(-0.05, join_style="mitre")).simplify(FAR_SIMPLIFY)
     land = unary_union([land.intersection(near).simplify(SIMPLIFY), far])
-    # On the grid it is written in, so what is read back is valid.
-    land = shapely.set_precision(land, GRID)
-    kept = MultiPolygon([p for p in polygons(land) if p.area > SMALLEST])
-    feature = {
-        "type": "Feature",
-        "properties": {"source": SOURCE, "box": [round(v, 3) for v in view.bounds]},
-        "geometry": json.loads(json.dumps(mapping(kept)), parse_float=lambda s: round(float(s), 3)),
-    }
-    OUT.write_text(json.dumps(feature, separators=(",", ":")) + "\n")
-    print(f"{len(kept.geoms)} pieces of land, {OUT.stat().st_size:,} bytes, valid: {kept.is_valid}")
+    write(OUT, land, view.bounds, GRID, SOURCE)
 
 
 def polygons(geometry) -> list:

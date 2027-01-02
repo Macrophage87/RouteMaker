@@ -47,6 +47,7 @@ import {
   mtbLevelPaint,
   legendWidths,
   LONG_TRAILS_MAX_ZOOM,
+  SPINE_WIDTHS,
   MTB_UNRATED_KEY,
   setShown,
   showAllIn,
@@ -132,7 +133,7 @@ export const CAR_FREE_NOTE = tEs(
 /** The notice for the zoom the map is at, when the overlay is shown; null when there is none. */
 export function stressZoomNotice(zoom: number | null, shown: boolean): string | null {
   if (zoom === null || !shown) return null;
-  if (zoom < STRESS_ZOOMS.min) return tEs("Zoom in to see traffic-free paths, trails and traffic stress.");
+  if (zoom < STRESS_ZOOMS.min) return tEs("Zoom in for trails and traffic stress.");
   if (zoom < STRESS_ZOOMS.quiet) return `${tEs("Zoom in for more trails, and traffic stress on every road.")} ${ZOOMED_OUT}`;
   return null;
 }
@@ -165,7 +166,7 @@ export function stressZoomHint(zoom: number | null): string {
     accessibilityOn() ? "" : tEs("Bike lane edges and surface marks: from zoom {zoom}.", { zoom: FAR_MAX_ZOOM }),
     tEs("Not marked: expressways and other roads closed to bikes, and streets with no stress rating."),
     tEs("Not drawn: most roads inside cemeteries, parking lots, military bases, airports, secure sites and gated communities."),
-    tEs("Below zoom {zoom}: nothing.", { zoom: min }),
+    tEs("Below zoom {zoom}: only national bike routes.", { zoom: min }),
     zoom === null ? "" : tEs("The map is at zoom {zoom}.", { zoom: Math.floor(zoom) }),
   ];
   return parts.filter(Boolean).join(" ");
@@ -840,6 +841,7 @@ export const GO_KEY_WORDS: Readonly<Record<number, string>> = {
 };
 /** The edges the map draws beside a line (2026-12-24, the newcomer review): rows to read, not to press, so Layers stays short. */
 const GO_KEY_FACILITIES: Readonly<Record<string, string>> = { path: t("Off-road path"), protected: t("Protected bike lane"), lane: t("Painted bike lane") };
+export const GO_KEY_SPINES = t("National bike route");
 export const GO_KEY_STATION = t("Metro station: its color is the line");
 
 export function GoMapKey({ stations, stationColours, levels = true, zoom = null }: { stations: boolean; stationColours: readonly string[]; levels?: boolean; zoom?: number | null }): ReactElement | null {
@@ -847,6 +849,8 @@ export function GoMapKey({ stations, stationColours, levels = true, zoom = null 
   const faded = useMapLevelFilter();
   const id = useId();
   if (!levels && !stations) return null;
+  // Below it the map draws only the national routes, so the key has no levels to show or fade.
+  const national = zoom !== null && zoom < STRESS_ZOOMS.min;
   const tiers = levels ? currentTiers().filter((tier) => tier.tier in GO_KEY_WORDS) : [];
   const all = currentTiers();
   const widths = legendWidths(all);
@@ -856,7 +860,7 @@ export function GoMapKey({ stations, stationColours, levels = true, zoom = null 
     h("h3", { id: "go-map-key-title" }, GO_KEY_TITLE),
     // Each level is a toggle (stressStyle.js mapLevelFilter): tap to fade it on the map, half step and all.
     // Hold it (Shift+Enter) to show only it.
-    levels
+    levels && !national
       ? h(
           "ul",
           { className: "legend go-key" },
@@ -874,12 +878,16 @@ export function GoMapKey({ stations, stationColours, levels = true, zoom = null 
         )
       : null,
     // Its Show all clears the surface and bike facility fades too: Plan's, shared, and Go has no toggles for them.
-    levels ? h(LegendFilterBar, { id, hint: GO_KEY_HINT, keys: GO_KEY_KEYS, groups: ["levels", "surfaces", "facilities"], name: GO_KEY_TITLE, showAll: GO_KEY_SHOW_ALL }) : null,
+    levels && !national ? h(LegendFilterBar, { id, hint: GO_KEY_HINT, keys: GO_KEY_KEYS, groups: ["levels", "surfaces", "facilities"], name: GO_KEY_TITLE, showAll: GO_KEY_SHOW_ALL }) : null,
     // Under the hint, which is of the rows above it: these have nothing to press.
     h(
       "ul",
       { className: "legend go-key" },
-      ...(levels ? FACILITIES : []).map((facility) => {
+      // All the map draws that far out (stressStyle.js spineLayers), so in place of the paths and lanes.
+      levels && national
+        ? row("spines", h("svg", { width: SVG_WIDTH, height: 14, "aria-hidden": "true" }, line(7, facilityColour(FACILITIES[0]), SPINE_WIDTHS.at(-1)!)), GO_KEY_SPINES, GO_KEY_SPINES)
+        : null,
+      ...(levels && !national ? FACILITIES : []).map((facility) => {
         const words = GO_KEY_FACILITIES[facility.facility];
         return row(facility.facility, h(GoFacilitySwatch, { facility, tier: all[0], widths, zoom }), words, words);
       }),

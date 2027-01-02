@@ -150,7 +150,7 @@ export function stressSource(origin: string) {
   return {
     type: "vector" as const,
     tiles: [stressTileTemplate(origin)],
-    minzoom: STRESS_ZOOMS.min,
+    minzoom: STRESS_ZOOMS.spines,
     maxzoom: STRESS_ZOOMS.max,
   };
 }
@@ -177,15 +177,15 @@ export function massSource(origin: string) {
  * streets." (OWNER-DECISIONS 73); on 2026-10-05, of 12 and 13: "I'm more
  * concerned with the places to ride than the places not to." (391); and on
  * 2026-10-17: "Show traffic stress a couple more zoom levels up", then, of the
- * busy roads and every street, "Both from 12". Below `min` nothing is drawn;
+ * busy roads and every street, "Both from 12". Below `min`, from `spines`, only the national bike routes are drawn;
  * from `min` only the long traffic-free paths and trails; from `quiet` every
  * segment: the busy roads at LTS 3 and above, the quiet streets, and the rest
  * (QUIET_STREETS_MIN_ZOOM in core/stress_tiles.py). `max` is the source's
  * maxzoom: the deepest tile the map asks for, all of them drawn ahead after
  * each rebuild (core/tile_cache.py), and z15-16 are drawn from the z14 tile.
  */
-// `min` 7 (the map's widest, MapView's minZoom; was 10): the long trails as far out as the base map's major roads (the
+// `min` 7 (the map's widest until 2027-01-02, lib/widestZoom.ts; was 10): the long trails as far out as the base map's major roads (the
 // owner, 2026-10-21: "Long trails as far out as roads").
-export const STRESS_ZOOMS = { min: 7, quiet: 12, max: 14 } as const;
+export const STRESS_ZOOMS = { spines: 2, min: 7, quiet: 12, max: 14 } as const;
 /** The Mass Ride capacity tiles' widest zoom (core/mass_tiles.py MIN_ZOOM): z10, where the stress tiles began before. */
 export const MASS_MIN_ZOOM = 10;

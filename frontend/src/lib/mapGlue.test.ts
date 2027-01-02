@@ -721,7 +721,7 @@ test("a coverage ring needs four positions, first and last the same; three is no
 
 test("the ride time changes the overlay's filters, the rails' widths and the drawing priority, and nothing else", async () => {
   const { setStressWhen } = await import("./mapGlue.ts");
-  const { stressFilters, facilityWidthAt, stressLayers, stressCasingLayers, farLayers, FACILITIES: F } = await import("../stressStyle.js");
+  const { stressFilters, facilityWidthAt, stressLayers, stressCasingLayers, farLayers, spineLayers, FACILITIES: F } = await import("../stressStyle.js");
   const ids = stressOverlayLayers(STRESS_SOURCE_ID).map((l: { id: string }) => l.id);
   const filters: Record<string, unknown> = {};
   const paints: Record<string, unknown> = {};
@@ -755,6 +755,8 @@ test("the ride time changes the overlay's filters, the rails' widths and the dra
     Object.fromEntries([
       ...lines.map((l) => [`${l.id}.line-width`, (busy.get(l.id) ?? l).paint["line-width"]]),
       ...far.flatMap((l) => ["line-width", "line-color"].map((name) => [`${l.id}.${name}`, l.paint[name]])),
+      // The national routes, past the trails (2027-01-02).
+      ...spineLayers("s").flatMap((l: { id: string; paint: Record<string, unknown> }) => ["line-width", "line-color"].map((name) => [`${l.id}.${name}`, l.paint[name]])),
       // Each rail's colour is set again too, the same (the light or dark map's, facilityColour).
       ...F.flatMap((f: { facility: string; color: string }) => [
         [`facility-${f.facility}.line-width`, facilityWidthAt(f, "weekend")],

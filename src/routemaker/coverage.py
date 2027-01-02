@@ -223,9 +223,10 @@ def one_area(points: Iterable[Sequence[float]]) -> str | None:
 
 def box_meeting(west: float, south: float, east: float, north: float) -> Box | None:
     """The rectangle of the area (`areas`) whose boxes the rectangle reaches into, or None
-    when it reaches none. The areas are far apart, so a tile or a map view reaches at most
-    one; the rectangle, not the box, so a tile across two boxes of one area is not cut at
-    the seam between them."""
+    when it reaches none. The areas are far apart, so a tile or a map view from zoom 7 in
+    reaches at most one (wider tiles are not cut to it: `core.stress_tiles.SPINES`); the
+    rectangle, not the box, so a tile across two boxes of one area is not cut at the seam
+    between them."""
     for name, boxes_of in area_boxes().items():
         for b_west, b_south, b_east, b_north in boxes_of:
             if not (east < b_west or west > b_east or north < b_south or south > b_north):
@@ -283,8 +284,10 @@ def area_rings() -> list[list[list[float]]]:
 
 # The land the areas are laid over, by scripts/areas/build_land.py (public domain).
 LAND = Path(__file__).resolve().parents[1] / "core" / "geodata" / "land.geojson"
-# How far past the areas' rectangle land is given, degrees: half a 2,560 px screen at the map's
-# widest zoom, since its edge pans to the middle; past LAND_NEAR a coarser shore will do.
+# The rest of the hemisphere's, coarse, for the widest zooms (the same script).
+LAND_WORLD = LAND.with_name("land-world.geojson")
+# How far past the areas' rectangle each shore is given, degrees: past LAND_NEAR a coarser one will
+# do, and past LAND_FAR, seen only from far out, LAND_WORLD's.
 LAND_FAR, LAND_NEAR = 8.0, 1.0
 LAND_FAR_SIMPLIFY = 0.03
 
@@ -309,7 +312,9 @@ def _land_beyond(rings: str, around: Box) -> dict[str, list]:
     land = GEOSGeometry(json.dumps(outline_geometry(LAND))).intersection(view(LAND_FAR))
     # The two overlap a little and are joined, so no line shows where the coarser shore starts.
     far = land.difference(view(LAND_NEAR - 0.05)).simplify(LAND_FAR_SIMPLIFY, True)
-    land = land.intersection(view(LAND_NEAR)).union(far)
+    world = GEOSGeometry(json.dumps(outline_geometry(LAND_WORLD)))
+    world = world.difference(view(LAND_FAR - 0.05))
+    land = land.intersection(view(LAND_NEAR)).union(far).union(world)
     beyond, edge = land, []
     for ring in json.loads(rings):
         ground = Polygon(ring)

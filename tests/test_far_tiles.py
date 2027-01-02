@@ -33,7 +33,10 @@ def live(segment_schemas):
     live, _staging = segment_schemas
     with connection.cursor() as cursor:
         # On a long route, which every zoomed-out tile keeps.
-        cursor.execute(f"ALTER TABLE {live}.segment ALTER COLUMN trail_route SET DEFAULT 3")
+        cursor.execute(
+            f"ALTER TABLE {live}.segment ALTER COLUMN trail_route SET DEFAULT 3, "
+            "ALTER COLUMN scenic SET DEFAULT 'USBR 1'"
+        )
     insert(live, CLASSES)
     return live
 
@@ -66,7 +69,8 @@ def test_a_tile_drawn_from_the_copy_holds_what_the_live_table_draws(live, monkey
         _oid, direct = stress_tiles.render(*tile, stress_tiles.live_state()[1])
         assert current and features(body) == features(direct)
         drawn += bool(direct)
-    assert drawn == len(FAR), "the comparison is of tiles with ways in them"
+    # The widest few may hold none: the ways are shorter than one tile unit there.
+    assert drawn >= len([z for z, _x, _y in FAR if z >= stress_tiles.TRAILS_MIN_ZOOM])
     assert redraw() == (0, len(FAR), 0, 0), "nothing is due"
 
 
@@ -76,7 +80,7 @@ def test_the_copy_holds_the_trails_only_the_closer_zooms_keep(segment_schemas) -
     insert_trail(live, unpaved=False, run_mi=3)  # long enough for z11, not for z7-10
     redraw()
     bodies = [tile_cache.get(tag(), *tile)[0] for tile in FAR]
-    assert [bool(body) for body in bodies] == [False, False, False, False, True]
+    assert [tile[0] for tile, body in zip(FAR, bodies, strict=True) if body] == [11]
 
 
 @db
@@ -124,7 +128,7 @@ def edit(live) -> None:
 @db
 def test_an_edit_leaves_the_zoomed_out_tiles_up_until_they_are_drawn_again(client, live) -> None:
     redraw()
-    far, near = FAR[2], tile_of(*CENTRE, 12)
+    far, near = tile_of(*CENTRE, 9), tile_of(*CENTRE, 12)
     before = client.get(url(*far))
     client.get(url(*near))
     edit(live)
@@ -206,7 +210,7 @@ def test_the_hourly_run_says_what_it_drew_and_fails_when_it_drew_none(live, monk
 
     redraw_far_tiles(0)
     run = ScheduledRun.objects.latest("started_at")
-    assert run.succeeded and "5 drawn, 0 already there" in run.detail
+    assert run.succeeded and f"{len(FAR)} drawn, 0 already there" in run.detail
 
     edit(live)
 
@@ -216,7 +220,7 @@ def test_the_hourly_run_says_what_it_drew_and_fails_when_it_drew_none(live, monk
     monkeypatch.setattr(stress_tiles, "render", times_out)
     redraw_far_tiles(0)  # no failed job, which would alert at once
     run = ScheduledRun.objects.latest("started_at")
-    assert run.succeeded is False and "5 timed out" in run.detail
+    assert run.succeeded is False and f"{len(FAR)} timed out" in run.detail
 
 
 @db
@@ -232,3 +236,39 @@ def test_a_table_put_in_place_without_a_column_starts_the_redraw_again(live, mon
 
     monkeypatch.setattr(far_tiles, "copy_ways", dropped_once)
     assert redraw() == (len(FAR), 0, 0, 0)
+
+
+@db
+@override_settings(
+    COVERAGE_BBOX=(-77.1, 38.8, -76.9, 39.0),
+    COVERAGE_AREAS={"florida": (-82.0, 26.0, -81.0, 27.0)},
+)
+def test_the_widest_zooms_draw_the_national_routes_as_one_line_in_every_area(
+    segment_schemas,
+) -> None:
+    """Stephen, 2027-01-02: "the spines of the Nationwide routes at the highest level"."""
+    live, _staging = segment_schemas
+    ways = [  # the way's scenic words, its level, and where it starts
+        ("East Coast Greenway", 1, -77.0, 38.9),
+        ("Rustic Road (Montgomery County) · USBR 50", 4, -76.96, 38.9),
+        ("Mount Vernon Scenic Byway", 1, -77.0, 38.85),
+        (None, 1, -77.0, 38.95),
+        ("East Coast Greenway", 2, -81.5, 26.5),
+    ]
+    with connection.cursor() as cursor:
+        for i, (scenic, tier, lon, lat) in enumerate(ways):
+            cursor.execute(
+                f"INSERT INTO {live}.segment (osm_way_id, ordinal, geometry, stress_tier, "
+                "stress_rule, scenic) VALUES (%s, 0, ST_MakeLine(ST_MakePoint(%s, %s), "
+                "ST_MakePoint(%s, %s)), %s, 'x', %s)",
+                [i + 1, lon, lat, lon + 0.04, lat, tier, scenic],
+            )
+    optional = stress_tiles.live_state()[1]
+    for z in range(stress_tiles.MIN_ZOOM, stress_tiles.TRAILS_MIN_ZOOM):
+        lines = []
+        for tile in {tile_of(-77.0, 38.9, z), tile_of(-81.5, 26.5, z)}:
+            layers = decode(stress_tiles.render(*tile, optional)[1])
+            assert set(layers) == {"spines"}
+            lines += [line for f in layers["spines"].features for line in f.lines]
+        # The two that touch are one line, whatever their levels; Florida's is its own.
+        assert len(lines) == 2, z

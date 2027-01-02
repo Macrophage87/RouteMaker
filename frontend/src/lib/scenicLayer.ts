@@ -83,7 +83,7 @@ export const SCENIC_VIEWPOINT_LAYER = "scenic-viewpoints";
 export const SCENIC_BRIDGE_LAYER = "scenic-bridges";
 export const SCENIC_BRIDGE_LABEL_LAYER = "scenic-bridge-labels";
 export const SCENIC_POINT_LAYERS = [SCENIC_VIEWPOINT_LAYER, SCENIC_BRIDGE_LAYER, SCENIC_BRIDGE_LABEL_LAYER] as const;
-/** From the map's widest zoom, as Places to see (the owner, 2026-10-17: "as wide as possible"); a bridge's name from 11. */
+/** From the widest zoom that draws trails, as Places to see (the owner, 2026-10-17: "as wide as possible"); a bridge's name from 11. */
 export const SCENIC_POINTS_MIN_ZOOM = 7;
 export const SCENIC_LABEL_MIN_ZOOM = 11;
 /** The base map's glyphs include this face (scripts/fetch_basemap.sh), as the climbs' and mountain-bike labels use. */

@@ -2309,6 +2309,8 @@ function stressFiltersOf(when, showHighLanes, routableMtb, mtbLayer) {
   filters[MTB_SIGN_LAYER_ID] = ["all", drawnAt(when), isMtbTrail, ...off];
   // The trail areas' badges: their own features (lib/mtbAreas.ts), the trails' filter having picked what they count.
   filters[MTB_AREA_LAYER_ID] = MTB_AREA_FILTER;
+  // The national routes' one line carries nothing (spineLayers).
+  filters[SPINE_LAYER_ID] = ["!", ["has", "tier"]];
   filters[MTB_TRAIL_LAYER_ID] = ["all", drawnAt(when), isMtbTrail, ["!", ["has", "mtb_level"]], ...off];
   filters[MTB_TRAIL_CASING_LAYER_ID] = filters[MTB_TRAIL_LAYER_ID];
   for (const { level } of MTB_LEVELS) {
@@ -2476,6 +2478,34 @@ export function farLayers(sourceId = "stress", when = DEFAULT_WHEN, tiers = curr
     layer("stress-far", { "line-color": ["case", isQuiet, pale, byTier((t) => byUnpaved(t.unpavedColor, t.color, t.gravelColor))], "line-width": width(0), "line-opacity": ladderOpacity() }, true),
     solid("protected"),
     solid("path"),
+  ];
+}
+
+/**
+ * THE WIDEST VIEW (Stephen, 2027-01-02: "We can put the spines of the Nationwide routes at the highest level"). Below
+ * zoom 7, where the trails start, the tiles carry only the national bike routes (core/stress_tiles.py SPINES), drawn
+ * in the off-road paths' violet, wider with the accessibility switch.
+ */
+export const SPINE_TILE_LAYER = "spines";
+export const SPINE_LAYER_ID = "facility-spines";
+export const SPINE_WIDTHS = [2, 1.5, 4, 2, 7, 3];
+export function spineLayers(sourceId = "stress", tiers = currentTiers()) {
+  const wider = tiers[0].strong ? 1 : 0;
+  return [
+    {
+      id: SPINE_LAYER_ID,
+      type: "line",
+      source: sourceId,
+      "source-layer": SPINE_TILE_LAYER,
+      maxzoom: ZOOMED_OUT_WIDTHS[0][0],
+      filter: stressFilters()[SPINE_LAYER_ID],
+      layout: { "line-cap": "round", "line-join": "round" },
+      paint: {
+        "line-color": facilityColour(FACILITIES[0]),
+        "line-width": ["interpolate", ["linear"], ["zoom"], ...SPINE_WIDTHS.map((v, i) => (i % 2 ? v + wider : v))],
+        "line-opacity": 1,
+      },
+    },
   ];
 }
 
@@ -3100,8 +3130,11 @@ export function fadedOpacity(value, faded) {
   return [...head, ...stops];
 }
 
-/** Every layer that draws a road or trail of the stress map: a tier's, a half step's, the surface-unknown lines and the rails. */
-const ROAD_LAYER = /^(?:stress-(?:(?:casing|gap|ring|unpaved|half-ring|half-outline|half)-)?\d|stress-unknown(?:-casing)?|stress-(?:casing-)?far|facility-[a-z]+(?:-busy|-far)?)$/;
+/**
+ * Every layer that draws a road or trail of the stress map: a tier's, a half step's, the surface-unknown lines and the rails.
+ * Not the national routes' (SPINE_LAYER_ID): their tiles carry no level, surface or facility to fade by.
+ */
+const ROAD_LAYER = /^(?!facility-spines$)(?:stress-(?:(?:casing|gap|ring|unpaved|half-ring|half-outline|half)-)?\d|stress-unknown(?:-casing)?|stress-(?:casing-)?far|facility-[a-z]+(?:-busy|-far)?)$/;
 const MTB_LEVEL_LAYER = /^mtb-level-(?:casing-)?(\d)$/;
 
 /** Whether a feature's value is one of `keys` (a filter expression); null for none. */
@@ -3389,6 +3422,8 @@ export function stressOverlayLayers(sourceId = "stress", when = DEFAULT_WHEN, ti
     ),
     // Zoomed out, the calm ways in one line each (2026-12-27).
     ...farLayers(sourceId, when, tiers),
+    // Further out still, the national routes alone (2027-01-02).
+    ...spineLayers(sourceId, tiers),
     // The major trails' names (2026-10-21), over every line.
     ...trailLabelLayers(sourceId, when),
     // The mountain-bike trails' signs (v0.45.0), then their names (2026-10-10), over every routable line, so a route

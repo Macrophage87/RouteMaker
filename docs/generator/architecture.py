@@ -496,13 +496,13 @@ has room to fit along it.</figcaption>
 
 <ul>
 <li><strong>Stress tiles</strong> are Mapbox Vector Tiles {c("mvt_spec")}, drawn by PostGIS's ST_AsMVT
-{c("postgis_mvt")} for zooms 7 to 16. Zooms 7 to 11 hold the long traffic-free trails, the
+{c("postgis_mvt")} for zooms 2 to 16. Zooms 2 to 6 hold only the national bike routes. Zooms 7 to 11 hold the long traffic-free trails, the
 busiest bike corridors, long calm roads and mountain-bike trails; from 12 every road is drawn, except short bits that join nothing until zoom 14,
 merged one feature per class; from 14 one feature per segment (our defaults). The map asks for nothing past zoom
 14 and draws 15 and 16 from it.</li>
 <li><strong>Caching.</strong> A tile's ETag is the live road table's identity, which a rebuild replaces, so a
 browser that has a tile gets "not modified" until the map is rebuilt or a road
-is re-rated. Every tile from zoom 7 to 14 over the region is drawn
+is re-rated. Every tile from zoom 2 to 14 over the region is drawn
 ahead after each new map and kept in the database; tiles past 14, asked for only by other clients, are drawn on
 request and kept up to 256 MB, oldest out first (our default).</li>
 <li><strong>Trail names.</strong> Each stress tile holds a second layer of the long trails' names, one joined and

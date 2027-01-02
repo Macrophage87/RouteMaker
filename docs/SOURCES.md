@@ -986,6 +986,9 @@ credit required.
 - Natural Earth 1:10m land, lakes and countries (<https://www.naturalearthdata.com/>): land outside the
   United States, such as Canada, Cuba and the Bahamas.
 
+`src/core/geodata/land-world.geojson`, by the same script, fetched 2027-01-02: Natural Earth 1:110m land
+and lakes, for the land further off at the widest zooms.
+
 The ferry crossings (`frontend/src/amenity-data/ferries.json`, by `scripts/build_ferries.py`) are
 OpenStreetMap's, read 2027-01-01 (North Carolina to Florida 2027-01-02), ODbL. Operators' websites
 OpenStreetMap lacks are listed by hand in that script.
