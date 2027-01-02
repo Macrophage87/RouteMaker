@@ -772,7 +772,13 @@ def in_park(name, box, tags, coords):
         (
             "Great Smoky Mountains National Park",
             (-83.43, 35.47),
-            {"highway": "path", "name": "Deep Creek Trail"},
+            {"highway": "track", "name": "Deep Creek Trail", "bicycle": "yes"},
+            True,
+        ),
+        (
+            "Great Smoky Mountains National Park",
+            (-83.43, 35.47),
+            {"highway": "path", "name": "Noland Divide Trail"},
             False,
         ),
         # Core Banks: the sand routes open to off-road vehicles.
@@ -851,6 +857,14 @@ def test_the_southeastern_parks_open_what_they_designate(park, corner, tags, ope
     assert row.closed is not opens, row.why
     if opens:
         assert "2027-01-02" in row.why
+
+
+def test_the_rest_of_deep_creek_trail_keeps_its_own_closure():
+    area = ra.named_area(
+        square(-83.48, 35.42, 0.1), "Great Smoky Mountains National Park", "r9", "", nps=True
+    )
+    tags = {"highway": "track", "name": "Deep Creek Trail", "surface": "ground", "bicycle": "no"}
+    assert ra.nps_closures([(1, tags, [(-83.43, 35.47), (-83.43, 35.48)])], [area]) == []
 
 
 def test_prince_william_forest_is_a_unit_by_name():

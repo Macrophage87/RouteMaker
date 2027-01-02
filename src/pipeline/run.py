@@ -5214,7 +5214,8 @@ def build_handlers(
         # The sidewalks a state's or city's law bars riding on: all of them (Baltimore, New
         # York City, Philadelphia, New Hampshire, Georgia, Charleston SC), or a
         # business district's (the rest of Pennsylvania, 75 Pa.C.S. 3508(b)), whose
-        # shops, offices and business land are read with the areas below. A signed bicycle route's sidewalk stays open.
+        # shops, offices and business land are read with the areas below. A signed bicycle
+        # route's sidewalk stays open.
         opened = (
             context.bicycle_override_ways
             | context.trail_use_ways

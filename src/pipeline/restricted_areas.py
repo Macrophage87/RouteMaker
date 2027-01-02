@@ -2279,9 +2279,14 @@ NPS_PARK_RULES: dict[str, NpsParkRule] = {
                 ("gatlinburg trail", "oconaluftee river trail"),
                 ((-84.01, 35.42, -83.03, 35.85),),
             ),
+            NpsRoute(
+                "the graveled parts of the Deep Creek and Indian Creek trails",
+                ("deep creek trail", "indian creek trail"),
+                ((-83.48, 35.45, -83.38, 35.54),),
+            ),
         ),
-        note="The Deep Creek and Indian Creek trails open only to the end of their gravel, which "
-        "no OSM name marks: they stay closed unless OSM tags them open (err closed).",
+        note="Past their gravel OSM tags the Deep Creek and Indian Creek trails bicycle=no (read "
+        "2027-01-02), which this table never reopens.",
     ),
     "cape lookout national seashore": NpsParkRule(
         name="Cape Lookout National Seashore",
@@ -2320,7 +2325,8 @@ NPS_PARK_RULES: dict[str, NpsParkRule] = {
                 ((-81.50, 30.71, -81.40, 30.815),),
             ),
         ),
-        note="The beach between Dungeness and Sea Camp is open to bicycles; no way is mapped there.",
+        note="The beach between Dungeness and Sea Camp is open to bicycles; "
+        "no way is mapped there.",
     ),
     "chickamauga and chattanooga national military park": NpsParkRule(
         name="Chickamauga and Chattanooga National Military Park",
