@@ -392,6 +392,24 @@ SECURED_VISITOR_WAYS = {
     1171520445: "footway, south lot to the Visitor Center plaza",
     1171520552: "footway, south lot to the Visitor Center plaza",
 }
+# The public way in to the Kennedy Space Center Visitor Complex and its car park, which the
+# center's outline takes in: the service ways with no `access` tag that connect to the two public
+# entrances south of it (read from OSM, 2027-01-02). The bus lanes, the service road on north and
+# the lots tagged private or no stay closed.
+# fmt: off
+KSC_VISITOR_WAYS = frozenset(
+    {
+    37434421, 211220826, 211220827, 211220828, 211220830, 211220831, 211220832, 211220833,
+    211220834, 211220835, 211220836, 211220837, 211220838, 211220839, 211220840, 211220841,
+    211220842, 211220843, 211220845, 211220846, 211220847, 211220848, 211220849, 211220851,
+    266933258, 266933259, 266933261, 522657294, 522657295, 522657296, 522657298, 522657299,
+    522657302, 522657303, 522657304, 522657305, 522657306, 523360202, 523360203, 523360204,
+    523360209, 523360215, 523360221, 523360222, 523360223, 523360224, 523360225, 523372380,
+    523372386, 523372388, 523372391, 785499951, 785499952, 785499953, 785499954, 1211566838,
+    1211745856, 1301523740, 1301523741,
+    }
+)
+# fmt: on
 # The values of a government area's own `access` that keep the public out:
 # `routemaker.facility.NO_PUBLIC_ACCESS` (no, private, military, restricted, permit).
 SECURED_ACCESS = NO_PUBLIC_ACCESS
@@ -1253,6 +1271,10 @@ WHY_SECURED_VISITOR = (
     "open: the public way in to the Goddard Visitor Center and its parking "
     "(SECURED_VISITOR_WAYS; OWNER-DECISIONS 446)"
 )
+WHY_KSC_VISITOR = (
+    "open: the public way in to the Kennedy Space Center Visitor Complex and its parking "
+    "(KSC_VISITOR_WAYS)"
+)
 WHY_SECURED_TAGGED_OPEN = (
     "closed: inside a secured federal compound; its own access/bicycle tag does not open it "
     "(OWNER-DECISIONS 437, as on a base)"
@@ -1294,11 +1316,11 @@ def secured_closures(
     closed on bike access", OWNER-DECISIONS 330): inside is at least INSIDE_FRACTION
     of the way's length, and only an override's bicycle permission, a numbered
     public road, a public road the outline takes in (`SECURED_PUBLIC_WAYS`), the
-    public way in to the Goddard Visitor Center (`SECURED_VISITOR_WAYS`, 446) and a
-    way signed for bicycles stay open (Powder Mill Rd runs outside the Rowley fence,
-    and is not inside it), and in a prison that no other compound holds, a named public
-    street (`prison_street`). `skip` are the ways the military rule already
-    judged (a way inside both kinds is the base's)."""
+    public way in to the Goddard Visitor Center (`SECURED_VISITOR_WAYS`, 446) or to
+    Kennedy's (`KSC_VISITOR_WAYS`) and a way signed for bicycles stay open (Powder Mill Rd runs
+    outside the Rowley fence, and is not inside it), and in a prison that no other compound
+    holds, a named public street (`prison_street`). `skip` are the ways the military rule
+    already judged (a way inside both kinds is the base's)."""
     if not areas:
         return []
     # A compound listed by hand or kept shut by its own tags is judged first, so a prison
@@ -1332,6 +1354,8 @@ def secured_closures(
             status, why = OPEN, WHY_SECURED_PUBLIC_ROAD
         elif osm_id in SECURED_VISITOR_WAYS and not _closing_access(tags):
             status, why = OPEN, WHY_SECURED_VISITOR
+        elif osm_id in KSC_VISITOR_WAYS and not _closing_access(tags):
+            status, why = OPEN, WHY_KSC_VISITOR
         elif signed_for_bicycles(tags):
             status, why = OPEN, WHY_SIGNED
         else:
@@ -2334,7 +2358,15 @@ NPS_PARK_RULES: dict[str, NpsParkRule] = {
         checked="2027-01-02",
         # "Bicycle use is allowed on North Core Banks and South Core Banks, on designated
         # routes open for off-road motor vehicle use".
+        # OSM names the islands' sand road and its beach ramps, and gives them no vehicle tag.
         orv_trails=True,
+        routes=(
+            NpsRoute(
+                "the off-road vehicle routes of Core Banks",
+                ("back road", "ramp"),
+                ((-76.56, 34.57, -76.35, 34.83),),
+            ),
+        ),
     ),
     "cumberland island national seashore": NpsParkRule(
         name="Cumberland Island National Seashore",
@@ -2946,6 +2978,7 @@ THROUGH_EXCEPTIONS = frozenset(
         WHY_EDGE_PATH,
         WHY_SECURED_PUBLIC_ROAD,
         WHY_SECURED_VISITOR,
+        WHY_KSC_VISITOR,
         WHY_PRISON_ROAD,
         WHY_LINK,
     }

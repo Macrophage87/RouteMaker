@@ -5177,6 +5177,15 @@ the connector's instructions, and the help pages. Give the three their level in 
 reads New York time everywhere, so clock times there are an hour ahead. The map build gives each
 road its own zone.
 
+### Road data, the Carolinas
+
+Only the federal counts go in: add `--state-layer` and `--hpms` lines for
+`/data/reference/inputs/hpms-nc/hpms-nc.jsonl.gz` and `hpms-sc/hpms-sc.jsonl.gz`, as for Georgia
+below. The NCDOT and SCDOT layers in `data/nc-2027-01-02/` and `data/sc-2027-01-02/` carry no
+license to reuse, so they stay out of the build (the installer asks for `--accept-terms`; don't give
+it) and go to the raters' records instead
+(`rating_records`).
+
 ### Road data, Georgia and Florida
 
 Only for a build with `georgia` or `florida` in `RM_COVERAGE_AREAS` (docs/SOURCES.md, "Georgia and
@@ -5184,7 +5193,8 @@ Florida road data"). Add these to the run above, which writes each file whole. I
 box's FDOT files, give the whole-state ones from `data/fl-2027-01-02/`: same names, same options (`--fdot`
 for speed, lanes and bike lanes; `--volume-source fdot` for the counts). They change today's Southwest
 Florida map only where FDOT changed a record, but `fdot-signals` adds 577 signals there, so leave it out of a build
-without `florida`.
+without `florida`. First copy each layer's folder from the project's `data/ga-2027-01-02/` and
+`data/fl-2027-01-02/` to `/data/reference/inputs/`.
 
 ```sh
     $(for layer in hillsborough-posted-speed miami-dade-streets palm-beach-streets orlando-streets \

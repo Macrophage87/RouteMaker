@@ -789,6 +789,18 @@ def in_park(name, box, tags, coords):
         (
             "Cape Lookout National Seashore",
             (-76.40, 34.75),
+            {"highway": "track", "surface": "sand", "name": "Back Road"},
+            True,
+        ),
+        (
+            "Cape Lookout National Seashore",
+            (-76.40, 34.75),
+            {"highway": "track", "surface": "sand", "name": "Ramp"},
+            True,
+        ),
+        (
+            "Cape Lookout National Seashore",
+            (-76.40, 34.75),
             {"highway": "path", "surface": "sand"},
             False,
         ),

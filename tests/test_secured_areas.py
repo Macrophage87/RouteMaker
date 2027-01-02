@@ -424,6 +424,20 @@ def test_the_visitor_centres_way_in_is_listed_open_and_tagged_against_the_public
     assert not set(ra.SECURED_VISITOR_WAYS) & set(ra.SECURED_PUBLIC_WAYS)
 
 
+def test_kennedys_visitor_car_park_is_listed_open_and_tagged_against_the_public_closes():
+    ways = [
+        (523360202, {"highway": "service"}, line(-76.848, 39.035)),
+        (211220826, {"highway": "service", "access": "private"}, line(-76.848, 39.036)),
+        # The service road on north of the car park is not listed.
+        (523372351, {"highway": "service"}, line(-76.848, 39.037)),
+    ]
+    found = closures(ways)
+    assert not found[523360202].closed and found[523360202].why == ra.WHY_KSC_VISITOR
+    assert found[211220826].closed and found[523372351].closed
+    assert ra.WHY_KSC_VISITOR in ra.THROUGH_EXCEPTIONS
+    assert not ra.KSC_VISITOR_WAYS & (set(ra.SECURED_VISITOR_WAYS) | set(ra.SECURED_PUBLIC_WAYS))
+
+
 def test_goddard_opens_only_the_visitor_centre_and_its_county_roads_on_real_data():
     areas, ways, nodes, data = _real_446()
     assert ra.area_kind(data["tags"][GODDARD], GODDARD) == ra.SECURED
