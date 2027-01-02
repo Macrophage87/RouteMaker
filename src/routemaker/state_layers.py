@@ -1,11 +1,12 @@
-"""Road layers of the states from Pennsylvania to Maine, read by one table of fields.
+"""Road layers of the states from Pennsylvania to Maine, and of the Carolinas, read by one table
+of fields.
 
 `ROADS` has one entry per layer, by the name it was fetched under (`scripts/
 fetch_agency_layer.py --slug`, so the file's own name): which agency it is, which field holds
 the posted speed, the lanes and the daily count, and which records are not to be believed.
 `scripts/install_reference_data.py --state-layer` reads the files through it. Signal lists are
 in `pipeline.agency_signals.STATE_SIGNALS`. docs/SOURCES.md, "State road layers, Pennsylvania to
-Maine", says why each rule is here.
+Maine" and "State road layers, North Carolina to Florida", says why each rule is here.
 
 The rule throughout is that a missing value is better than a wrong one: a filled default is not
 a posted limit, and a modeled or averaged figure is not a count, so both are left out.
@@ -18,7 +19,7 @@ import json
 import math
 import re
 from collections.abc import Callable, Iterable, Iterator, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from . import hpms
@@ -26,9 +27,11 @@ from .agency_roads import (
     CTDOT_AGENCY,
     HPMS_AGENCY,
     MAINEDOT_AGENCY,
+    NCDOT_AGENCY,
     NYSDOT_AGENCY,
     PENNDOT_AGENCY,
     REPORTED,
+    SCDOT_AGENCY,
     VTRANS_AGENCY,
     RoadFacts,
     _int,
@@ -74,6 +77,9 @@ class Layer:
     # The counter a figure is from. One on both sides of a road may be either side's half or
     # the whole road's repeated, so neither is read.
     station: str | None = None
+    # (the road, where the record starts on it) in a layer that starts a new record wherever
+    # anything about a road changes: neighbors that say the same are joined (`joined`).
+    place: Callable[[Props], tuple[str, float]] | None = None
     # Terms the owner has not accepted: installed only with `--accept-terms`.
     terms: str | None = None
 
@@ -224,6 +230,88 @@ def _me_street(properties: Props) -> tuple[str, str] | None:
     return (f"{street}, {town}", _text(properties.get("prirtecode"))) if street else None
 
 
+# -- North Carolina and South Carolina
+
+NC_UNBUILT, NC_REST_AREA = "9", "81"
+# A speed's `SpeedLimitID` is the number of its traffic ordinance. The others are "Statutory" (no
+# ordinance on file, so filled as 35 in a town and 55 outside) and "3rd Party (from photo)".
+NC_ORDINANCE = re.compile(r"\d+")
+
+
+def _nc_open(properties: Props) -> bool:
+    return _text(properties.get("RouteClass")) not in (NC_UNBUILT, NC_REST_AREA)
+
+
+def _nc_posted(properties: Props) -> bool:
+    ordinance = NC_ORDINANCE.fullmatch(_text(properties.get("SpeedLimitID")))
+    return bool(ordinance) and _nc_open(properties)
+
+
+def _nc_lanes(properties: Props) -> dict[str, int]:
+    """On a divided or one-way road the lanes are one direction's, on any other both together.
+    Local streets off the state system are left out: of 228,000 two-way ones, 146,000 say 2 and
+    the rest 1."""
+    local = (_int(properties.get("FuncClass")) or hpms.LOCAL) >= hpms.LOCAL
+    if not _nc_open(properties) or (local and properties.get("RouteMaintCode") != "System"):
+        return {}
+    count = _through_lanes(properties.get("ThruLaneCount"))
+    if not count:
+        return {}
+    return one_side(count) if properties.get("TravelDirection") == "One-way" else two_way(count)
+
+
+def _nc_counted(properties: Props) -> bool:
+    """A divided road's count is on its inventory side and is the whole road's. The other side has
+    one only where it is a street of its own (a `Couplet`); the few others may be either."""
+    main = _text(properties.get("RouteInventory")) in ("0", "8")
+    return _nc_open(properties) and (main or properties.get("FcltyType") == "Couplet")
+
+
+# South Carolina's speeds under this are on a seventh of a mile each (school drives and zones).
+SC_LOWEST_MPH = 25
+
+
+def _sc_lanes(properties: Props) -> dict[str, int]:
+    """The lanes left and right of the centerline; a one-way street has none on its left."""
+    total = _through_lanes(properties.get("Total_Lane"))
+    if not total:
+        return {}
+    return two_way(total) if _int(properties.get("Lanes_L")) else one_side(total)
+
+
+# What `_nc_counted` and `agency_roads.ramp_count` read of a count beside its figure and year.
+COUNT_FIELDS = ("RouteClass", "RouteInventory", "FcltyType")
+
+NC_TERMS = "NCDOT states no license, only that it is not liable for errors"
+SC_TERMS = "SCDOT states no license for it, and its website's terms forbid reuse without permission"
+
+CAROLINAS: dict[str, Layer] = {
+    # North Carolina: one layer for all. Blank is not known.
+    "ncdot-roads": Layer(
+        NCDOT_AGENCY,
+        speed="SpeedLimit",
+        posted=_nc_posted,
+        lanes=_nc_lanes,
+        count="AADT",
+        year="AadtDate",
+        counted=_nc_counted,
+        place=lambda p: (_text(p.get("RouteID")), float(p.get("BeginMp1") or 0)),
+        terms=NC_TERMS,
+    ),
+    # South Carolina: lanes and counts are both directions together, on a divided road too.
+    "scdot-speed": Layer(
+        SCDOT_AGENCY,
+        speed="Regulatory",
+        posted=lambda p: (_int(p.get("Regulatory")) or 0) >= SC_LOWEST_MPH,
+        key="RouteLRS",
+        terms=SC_TERMS,
+    ),
+    "scdot-lanes": Layer(SCDOT_AGENCY, lanes=_sc_lanes, key="RouteLRS", terms=SC_TERMS),
+    "scdot-aadt": Layer(SCDOT_AGENCY, count="FactoredAA", year="FactoredA1", terms=SC_TERMS),
+    **{f"hpms-{state}": Layer(HPMS_AGENCY) for state in ("nc", "sc")},
+}
+
+
 ROADS: dict[str, Layer] = {
     # Pennsylvania.
     "penndot-roadwaysegments": Layer(PENNDOT_AGENCY, parse=_penndot),
@@ -307,6 +395,7 @@ ROADS: dict[str, Layer] = {
     ),
     # The states' own reports to the federal government: lanes on the main roads, and speeds.
     **{f"hpms-{state}": Layer(HPMS_AGENCY) for state in "nj ny ct ri ma vt nh me".split()},
+    **CAROLINAS,
 }
 
 
@@ -384,6 +473,9 @@ HPMS_NO_SPEED = frozenset({"me"})
 HPMS_ONE_WAY, HPMS_TWO_WAY = "1", "2"
 STATE_OWNED = "1"
 RURAL = ("", "99999")
+# Three in four of North Carolina's reported 35s and 84% of its 55s have no ordinance behind them
+# (`_nc_posted`), and the file doesn't say which.
+NC_FILLED = frozenset({35, 55})
 
 
 def _hpms_speed(state: str, section: Props) -> int | None:
@@ -393,6 +485,8 @@ def _hpms_speed(state: str, section: Props) -> int | None:
     # Rhode Island's town roads are 25 on nine miles in ten, rural ones too, where the law's
     # own default is higher: a filled default.
     if state == "ri" and speed == 25 and _text(section.get("ownership")) != STATE_OWNED:
+        return None
+    if state == "nc" and speed in NC_FILLED:
         return None
     if (
         state == "ny"
@@ -444,29 +538,83 @@ def hpms_blocks(name: str, sections: Iterable[Props]) -> Iterator[dict]:
                 hpms._packed(section["line"]),
             )
         )
-    kept.sort(key=lambda s: s[:3])
-    made = 0
-    key = line = None
-
-    def row() -> dict:
-        return {
+    for made, (said, line) in enumerate(_lines(kept)):
+        yield {
             "id": f"{name}-{made}",
             "coordinates": line,
-            "facts": json.loads(key[1]),
+            "facts": json.loads(said),
             "layer": "state-hpms",
         }
 
-    for route, _begin, said, parts in kept:
+
+def _lines(kept: list[tuple]) -> Iterator[tuple[str, list]]:
+    """(what it says, its line) for `kept`'s (road, start, what it says, packed line parts), with
+    neighbors of one road that say the same joined."""
+    kept.sort(key=lambda s: s[:3])
+    key = line = None
+    for road, _begin, said, parts in kept:
         for part in map(hpms._unpacked, parts):
-            if line and key == (route, said) and math.dist(line[-1], part[0]) < hpms.JOIN_DEG:
+            if line and key == (road, said) and math.dist(line[-1], part[0]) < hpms.JOIN_DEG:
                 line.extend(part[1:])
                 continue
             if line:
-                yield row()
-                made += 1
-            key, line = (route, said), part
+                yield key[1], line
+            key, line = (road, said), part
     if line:
-        yield row()
+        yield key[1], line
+
+
+def joined(
+    name: str, features: Iterable[Props], says: Callable[[Props], dict | None]
+) -> Iterator[tuple[dict, list]]:
+    """(what it says, its line) for a layer with a `Layer.place`; `says` gives None for a record
+    with nothing to read."""
+    kept = []
+    texts: dict[str, str] = {}
+    for feature in features:
+        properties = feature.get("properties") or {}
+        found = says(properties)
+        if found is None or not feature.get("geometry"):
+            continue
+        said = json.dumps(found, separators=(",", ":"))
+        road, begin = ROADS[name].place(properties)
+        line = hpms._packed(feature["geometry"])
+        kept.append((texts.setdefault(road, road), begin, texts.setdefault(said, said), line))
+    for said, line in _lines(kept):
+        yield json.loads(said), line
+
+
+def joined_blocks(name: str, features: Iterable[Props]) -> Iterator[dict]:
+    """`roadway.json` rows from a layer with a `Layer.place`."""
+
+    def says(properties: Props) -> dict | None:
+        facts = road_facts(name, properties)
+        return replace(facts, block_key=None).to_json() if facts else None
+
+    for made, (facts, line) in enumerate(joined(name, features, says)):
+        yield {
+            "id": f"{name}-{made}",
+            "coordinates": line,
+            "facts": facts,
+            "layer": "state-roads",
+        }
+
+
+def joined_counts(name: str, features: Iterable[Props]) -> Iterator[dict]:
+    """Its real counts as the layer's own records, joined, with only the fields a count needs."""
+    layer = ROADS[name]
+    fields = (layer.count, layer.year, *COUNT_FIELDS)
+
+    def says(properties: Props) -> dict | None:
+        if count_of(name, properties) is None or not layer.counted(properties):
+            return None
+        return {field: properties[field] for field in fields if field in properties}
+
+    for made, (properties, line) in enumerate(joined(name, features, says)):
+        yield {
+            "properties": {"OBJECTID": made, **properties},
+            "geometry": {"type": "LineString", "coordinates": line},
+        }
 
 
 def hpms_sections(path: str | Path) -> Iterator[dict]:
