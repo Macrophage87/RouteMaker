@@ -666,6 +666,85 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
 - Not read: Charleston's and Charleston County's speeds (46% and 26% agree with SCDOT's), SCDOT's newer signal
   list and Mecklenburg County's (Charlotte's) streets (their servers' robots.txt).
 
+### Georgia and Florida road data
+
+- Off until `RM_COVERAGE_AREAS` names `georgia` or `florida`. Whole-state files fetched 2027-01-02 to the
+  project files `data/ga-2027-01-02/` and `data/fl-2027-01-02/`, each layer with its README (source,
+  terms, count against the service's, checksum, share filled).
+- Before the first map that uses them: credit each publisher in `frontend/src/lib/credits.json`, on the
+  Acknowledgements page and, for Florida's, in `routemaker.open_data.INCLUDED`.
+- Read through `routemaker.state_layers.GEORGIA_FLORIDA` and
+  `pipeline.agency_signals.GEORGIA_FLORIDA_SIGNALS` (`--state-layer`); FDOT's own four layers are
+  read as before (`--fdot`, `--volume`), from the whole-state files.
+
+| | Speed | Lanes | Counts | Signals | Shoulders |
+| --- | --- | --- | --- | --- | --- |
+| Florida | FDOT; county and city files (below) | FDOT | FDOT, 2025 | FDOT, Miami-Dade, Palm Beach, Orange | FDOT, raters only |
+| Georgia | federal file, main roads; five counties, raters only | federal file, main roads | GDOT's 2025 in the federal file, main roads | none with open terms | a sample, raters only |
+
+#### Florida
+
+- **FDOT's shoulders** (`Outside_Shoulder_Type_TDA`, `Outside_Shoulder_Width_TDA`) are not read by the
+  build. The raters' records add up the paved bands (types 1 and 2) from the lane outward. FDOT counts
+  a designated bike lane and paved parking in them (RCI Handbook, chapter 7, feature 214,
+  <https://ftp.fdot.gov/public/file/f4AjZDYOkUuiQbGMNaRD6g/FDOT_RCI_Handbook_Chapter_7.pdf>).
+- **FDOT's posted speed** on a street with no sign is the legal 30 or 55, which its collectors enter (the
+  same handbook). Of the 21,556 counts, all dated 2025, 10,885 are flagged as computed from that
+  year's count (`AADTFLG` C); the rest are estimates or grown from older ones. The reader does not look
+  at the flag.
+- **Signals**: FDOT's `Traffic_Signal_Locations_TDA`, types 02, 03 (mid-block, for people on foot) and 05,
+  not beacons or emergency signals; it holds mostly state roads. Miami-Dade, Palm Beach and Orange
+  counties' lists, signals in service only. Broward's needs `--accept-terms broward-signals`: its Terms of
+  Use (<https://www.broward.org/Terms/Pages/Default.aspx>, read 2027-01-02) say "You may not reproduce,
+  distribute, display, transmit, modify ... the content of the Site without the prior written
+  permission of Broward County".
+- **License**: Florida public records, public domain ("FDOT Roadway Characteristics Inventory" above),
+  as for Lee and Sarasota.
+
+##### Florida county and city street files
+
+Read for the speed only, as Lee's and Sarasota's are: a speed fills a street of its own name that
+neither FDOT nor OpenStreetMap gives a limit. None but Hillsborough's says its figures are posted. Each
+figure was checked on 2027-01-02 by miles matched, and kept where about 70% or more agreed exactly;
+each file's default is left out.
+
+| File | Kept | Against OSM's limits | Left out |
+| --- | --- | --- | --- |
+| Hillsborough, "Posted Speed Limit" (edited 2022-11) | 25 and over | 86% of 645 mi (FDOT's: 88% of 1,069) | |
+| Miami-Dade, "Street Maintenance" | 30 and 40 on larger streets, 25 on local ones | 78%, 86% and 74% | 30 on local streets (the default), 35 (57%), 45 (49%), state roads |
+| Palm Beach, street file | county 30, 40, 45, 50; town 30, 40, 45 | 79 to 97% | 35 (65% county, 41% town), 25, private roads and special districts |
+| Orlando, street centerlines | 30 to 50 | 73 to 95% | 25 (the default, 62% of rows), 55 (17%) |
+| St. Petersburg, "StreetsData" | 25 to 45 | 79 to 99% | 30 on residential streets: Florida's limit where no sign says another (Fla. Stat. 316.183(2)) |
+
+OSM's limits are not always independent: St. Petersburg's 25s agree on 99% of 414 miles, more likely
+copied than seen.
+
+Not read: Broward's BSAP file (FDOT's speeds on state roads, class defaults elsewhere), Duval's (a 911
+file; 58% agree), Orange County's (sheriff's dispatch speeds). Pinellas County publishes none we found;
+Tampa's server refuses requests.
+
+#### Georgia
+
+Georgia lacks, as open data: posted limits on county and city streets, a statewide signal list, counts on most
+local streets, and shoulders beyond a sample.
+
+- **Federal file** (`hpms-ga`, HPMS 2024, "HPMS traffic figures" above): GDOT's speeds and lanes on the
+  main roads, as gap fillers; the speeds are nearly all on state routes. Its local "counts" are a few averages (2,250 on
+  77,825 sections) and are treated as such. The 2025 edition is no better there: 250 local sections have a count.
+- **Counts** (`gdot-hpms-counts-2025`, FHWA's `HPMS_FULL_GA_2025`, public domain as its page says): the figures
+  marked A in `aadt_vt`. No page we found explains the mark. Against the 2024 file, 74% of the B
+  figures are the older one times 1.00 to 1.03, and the A ones follow no factor, so A is read as counted in 2025.
+  Both directions together (HPMS Field Manual, item 21).
+- **GDOT's 2023 counts** (`gdot-aadt-2023`, statewide, republished by the Atlanta Regional Commission):
+  `Statistics_Type` Actual only, 15,015 of 45,979. No terms stated: `--accept-terms`.
+- **Signals**: Atlanta, DeKalb, Athens, Columbus, and the Atlanta region's 2021 list (reported only,
+  being old). None has open terms, so each needs `--accept-terms`, and its source True in
+  `agency_signals.LICENCE_CONFIRMED`.
+- **For the raters only**: speeds from Gwinnett, Coweta, Clayton, Athens-Clarke and Forsyth (no open terms), and GDOT's
+  paved shoulders on about 1,100 sampled miles (Road Inventory 2025, "as is").
+- Not used: Atlanta's, Fulton's and Columbus' speeds (33 to 48% agree), DeKalb's (one figure per road class), Augusta's (its
+  page forbids reproduction), GDOT's crash layers.
+
 ## NOAA tide predictions (the beach path)
 
 - Credit: `NOAA` (added to the map's credits if the beach path is turned back on; it is off since 2026-12-02, so the map

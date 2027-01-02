@@ -151,6 +151,12 @@ SCDOT_AGENCY = "scdot"
 # Lee County's "Road Centerlines with Address Ranges" and Sarasota County's "Street".
 LEE_AGENCY = "fl-lee"
 SARASOTA_AGENCY = "fl-sarasota"
+# Georgia DOT, and the Florida counties and cities whose street files fill speed gaps
+# (`state_layers.FLORIDA_STREETS`).
+GDOT_AGENCY = "gdot"
+FL_STREET_AGENCIES = (
+    "fl-hillsborough", "fl-miami-dade", "fl-palm-beach", "fl-orlando", "fl-st-pete",
+)  # fmt: skip
 # The speed label of a limit an agency reported and nobody says is posted (HPMS, the two
 # Florida counties): read only
 # where no agency layer gives the way a posted one, and only where OSM has none (`overlay`).
@@ -217,12 +223,13 @@ ADAPTERS: dict[str, Adapter] = {
         Adapter(PENNDOT_LOCAL_AGENCY, classed=True, name_required=True),
         Adapter(LEE_AGENCY, classed=True, name_required=True),
         Adapter(SARASOTA_AGENCY, classed=True, name_required=True),
+        *(Adapter(a, classed=True, name_required=True) for a in FL_STREET_AGENCIES),
     )
 }
 
 
 # The records that only fill what no other agency's record and no OSM tag says.
-GAP_AGENCIES = frozenset({HPMS_AGENCY, LEE_AGENCY, SARASOTA_AGENCY})
+GAP_AGENCIES = frozenset({HPMS_AGENCY, LEE_AGENCY, SARASOTA_AGENCY, *FL_STREET_AGENCIES})
 
 
 def _agencies(flag: str) -> frozenset[str]:

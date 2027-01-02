@@ -25,6 +25,7 @@ from pathlib import Path
 from . import hpms
 from .agency_roads import (
     CTDOT_AGENCY,
+    GDOT_AGENCY,
     HPMS_AGENCY,
     MAINEDOT_AGENCY,
     NCDOT_AGENCY,
@@ -312,6 +313,110 @@ CAROLINAS: dict[str, Layer] = {
 }
 
 
+# -- Georgia and Florida
+
+
+def _ga_counted(properties: Props) -> bool:
+    """Georgia's 2025 federal sections mark each figure A or B in `aadt_vt`, which no public page
+    explains. Measured 2027-01-02: 74% of the B figures are last year's times 1.01, 1.00, 1.02 or
+    1.03, and the A ones follow no factor, so A is the year's own count and B one grown from an
+    older count. A ramp, and a road by class a local one, is left out."""
+    return (
+        properties.get("aadt_vt") == "A"
+        and _text(properties.get("facility_type")) in (HPMS_ONE_WAY, HPMS_TWO_WAY)
+        and (_int(properties.get("f_system")) or hpms.LOCAL) < hpms.LOCAL
+    )
+
+
+@dataclass(frozen=True)
+class FloridaStreets:
+    """A Florida county's or city's street file, read for the speed limit only, as Lee's and
+    Sarasota's are (`agency_roads.parse_fl_county`): `REPORTED`, so it fills a street of its own
+    name that neither FDOT nor OSM gives a limit. `kept` says whether a record's figure is one
+    that agreed with OSM's and FDOT's limits on 70% or more of the miles matched, and not a
+    default (docs/SOURCES.md, "Florida county and city street files")."""
+
+    agency: str
+    speed: str
+    name: str
+    road_class: str | None
+    kept: Callable[[Props, int], bool]
+
+    def parse(self, properties: Props) -> RoadFacts | None:
+        speed = _posted(properties.get(self.speed))
+        if speed is None or not self.kept(properties, speed):
+            return None
+        return RoadFacts(
+            agency=self.agency,
+            name=_text(properties.get(self.name)) or None,
+            speed_mph={REPORTED: speed},
+            functional_class=_text(properties.get(self.road_class)) or None,
+        )
+
+
+def _miami_dade(properties: Props, speed: int) -> bool:
+    """30 is on nine in ten local streets (`CLASS` 5) with a figure: a default there. On the
+    larger streets 30 and 40 agree, and 35 and 45 do not."""
+    road = _text(properties.get("CLASS"))
+    if _text(properties.get("MAINTCODE")) == "SR":
+        return False  # FDOT's own layer has the state roads
+    return speed in (30, 40) if road in ("2", "3", "4") else road == "5" and speed == 25
+
+
+def _palm_beach(properties: Props, speed: int) -> bool:
+    """25 is the towns' default, 35 the private roads' and the Indian Trail district's, and 35
+    agrees on half the miles of the rest."""
+    keeper = _text(properties.get("RESP_AUTH"))
+    return speed in {"COUNTY": (30, 40, 45, 50), "MUN": (30, 40, 45)}.get(keeper, ())
+
+
+FLORIDA_STREETS = {
+    # "Posted Speed Limit": the county's list by name, of its larger roads, with no default.
+    "hillsborough-posted-speed": FloridaStreets(
+        "fl-hillsborough", "Speed_Limi", "STREET", None, lambda p, speed: speed >= 25
+    ),
+    "miami-dade-streets": FloridaStreets(
+        "fl-miami-dade", "SPEEDLIMIT", "SNAME", "CLASS", _miami_dade
+    ),
+    "palm-beach-streets": FloridaStreets(
+        "fl-palm-beach", "SPEED_LIM", "STREET", "FUNC_CLASS", _palm_beach
+    ),
+    # 25 is on 62% of the city's rows.
+    "orlando-streets": FloridaStreets(
+        "fl-orlando", "Speed", "FullStreetName", "RoadClass", lambda p, speed: 30 <= speed <= 50
+    ),
+    # 30 is Florida's own limit where no sign says another (Fla. Stat. 316.183(2)), so on a
+    # residential street it may be no sign's.
+    "st-pete-streets": FloridaStreets(
+        "fl-st-pete",
+        "SPEEDLIMIT",
+        "FULLNAME",
+        "ROADTYPE",
+        lambda p, speed: 25 <= speed <= 45 and (speed, p.get("ROADTYPE")) != (30, "RESIDENTIAL"),
+    ),
+}
+
+GEORGIA_FLORIDA = {
+    # Georgia DOT's counts of 2025 in the federal file, both directions together.
+    "gdot-hpms-counts-2025": Layer(
+        GDOT_AGENCY, count="aadt", year="data_year", counted=_ga_counted
+    ),
+    # The same department's 2023 figures, as the Atlanta Regional Commission republished them:
+    # whole state, both directions together. Its copy of the posted speeds is not read: the
+    # federal file has the same ones.
+    "gdot-aadt-2023": Layer(
+        GDOT_AGENCY,
+        count="AADT",
+        year="YEAR",
+        counted=lambda p: p.get("Statistics_Type") == "Actual" and p.get("LOC_ERROR") == "NO ERROR",
+        terms=UNSTATED,
+    ),
+    # Georgia's 2024 report: the 2025 one has no count on local roads.
+    "hpms-ga": Layer(HPMS_AGENCY),
+    **{name: Layer(file.agency, parse=file.parse) for name, file in FLORIDA_STREETS.items()},
+}
+
+
 ROADS: dict[str, Layer] = {
     # Pennsylvania.
     "penndot-roadwaysegments": Layer(PENNDOT_AGENCY, parse=_penndot),
@@ -396,6 +501,7 @@ ROADS: dict[str, Layer] = {
     # The states' own reports to the federal government: lanes on the main roads, and speeds.
     **{f"hpms-{state}": Layer(HPMS_AGENCY) for state in "nj ny ct ri ma vt nh me".split()},
     **CAROLINAS,
+    **GEORGIA_FLORIDA,
 }
 
 
@@ -429,6 +535,8 @@ def contest(name: str, properties: Props, facts: RoadFacts) -> str:
     another (`hpms_blocks`), so a build matches two layers more, not one per file."""
     if name.startswith("penndot-"):
         return "-".join(["penndot", penndot_layer(properties) or "", *sorted(facts.shoulder_ft)])
+    if name in FLORIDA_STREETS:
+        return facts.agency  # drawn on the state's roads too, as Lee's and Sarasota's are
     return "state-roads"
 
 

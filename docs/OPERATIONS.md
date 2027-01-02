@@ -5177,6 +5177,26 @@ the connector's instructions, and the help pages. Give the three their level in 
 reads New York time everywhere, so clock times there are an hour ahead. The map build gives each
 road its own zone.
 
+### Road data, Georgia and Florida
+
+Only for a build with `georgia` or `florida` in `RM_COVERAGE_AREAS` (docs/SOURCES.md, "Georgia and
+Florida road data"). Add these to the run above, which writes each file whole. In place of the southwest
+box's FDOT files, give the whole-state ones from `data/fl-2027-01-02/`: same names, same options (`--fdot`
+for speed, lanes and bike lanes; `--volume-source fdot` for the counts). They change today's Southwest
+Florida map only where FDOT changed a record, but `fdot-signals` adds 577 signals there, so leave it out of a build
+without `florida`.
+
+```sh
+    $(for layer in hillsborough-posted-speed miami-dade-streets palm-beach-streets orlando-streets \
+        st-pete-streets gdot-hpms-counts-2025; do
+        echo "--state-layer /data/reference/inputs/$layer/$layer.geojson.gz"; done) \
+    $(for layer in fdot-signals miami-dade-signals palm-beach-signals orange-signals; do
+        echo "--state-layer /data/reference/inputs/$layer/$layer.geojson"; done) \
+    --state-layer /data/reference/inputs/hpms-ga/hpms-ga.jsonl.gz \
+    --hpms /data/reference/inputs/hpms-ga/hpms-ga.jsonl.gz \
+    --hpms /data/reference/inputs/hpms-fl/hpms-fl.jsonl.gz \
+```
+
 ## When the map grows to a new area
 
 The five levels of support (the owner, 2026-12-23), shown to riders on the help page Where it works:

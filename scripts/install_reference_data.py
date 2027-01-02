@@ -219,6 +219,7 @@ SOURCE_TIERS = {
     "mainedot": "state",
     "ncdot": "state",
     "scdot": "state",
+    "gdot": "state",
     # Derived from OSM's own tagging rather than surveyed by anyone.
     "osm": "osm",
 }

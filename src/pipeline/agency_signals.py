@@ -105,13 +105,28 @@ LICENCE_CONFIRMED = {
     # states only that it is not liable, SCDOT nothing on the layer.
     "ncdot": False,
     "scdot": False,
+    # Georgia and Florida (docs/SOURCES.md, "Georgia and Florida road data"). Florida's are public
+    # records, public domain as FDOT's other layers are (the owner, 2026-11-26).
+    "fdot": True,
+    "fl-miami-dade": True,
+    "fl-palm-beach": True,
+    "fl-orange": True,
+    # The county's Terms of Use allow no copying without its written permission.
+    "fl-broward": False,
+    # No terms stated, or "for reference purposes only" (Columbus).
+    "ga-atlanta": False,
+    "ga-arc": False,
+    "ga-dekalb": False,
+    "ga-columbus": False,
+    "ga-athens": False,
 }
 # Sources matched and reported but never marked: VDOT's list stops at October 2023,
 # and OSM is likely the better record there (the owner, 2026-10-19: "Since it's
 # stale, just report it for comparison. It's likely OSM is better."). Their rows
 # read "would add" in the report and the log counts them apart.
-# The same goes for the 2021 export of Pennsylvania's signals, and South Carolina's 2021 list.
-REPORT_ONLY = frozenset({"vdot", "penndot-2021", "scdot"})
+# The same goes for the 2021 exports of Pennsylvania's signals, South Carolina's and
+# metropolitan Atlanta's.
+REPORT_ONLY = frozenset({"vdot", "penndot-2021", "scdot", "ga-arc"})
 SOURCES = frozenset(LICENCE_CONFIRMED)
 
 # Metres. JUNCTION_M covers a divided road's junction nodes around DDOT's point (on
@@ -474,14 +489,130 @@ def scdot_rows(doc: Mapping) -> tuple[list[dict], dict[str, int]]:
     )
 
 
+# -- Georgia and Florida
+
+
+def _coded(field_name: str, kinds: Mapping[str, str], keep=lambda props: (True, "")):
+    """`keep` and `kind` for a list whose `field_name` says what each device is: `kinds` names
+    the signals and hybrid beacons among them, and every other device is left out."""
+
+    def kept(props: Mapping) -> tuple[bool, str]:
+        device = str(props.get(field_name) or "none").strip()
+        return keep(props) if device in kinds else (False, f"{field_name} {device}")
+
+    return {"keep": kept, "kind": lambda props: kinds[str(props[field_name]).strip()]}
+
+
+# FDOT's RCI Handbook, chapter 7: 02 a traffic signal, 03 a mid-block pedestrian control, 05 a
+# school intersection's. Left out: 01, a flashing beacon, and 04, a firehouse's.
+FDOT_SIGNALS = {"02": "signal", "03": "hawk", "05": "signal"}
+# Miami-Dade's `CNSTRSTAT`: 3 existing, 4 reconstructing; the rest future, new or removed.
+MIAMI_DADE_RUNNING = ("3", "4")
+PALM_BEACH_SIGNALS = {
+    "FULL SIGNAL": "signal", "SCHOOL SIGNAL": "signal", "PEDESTRIAN SIGNAL": "hawk",
+    "MID BLOCK PEDESTRIAN SIGNAL": "hawk",
+}  # fmt: skip
+PALM_BEACH_RUNNING = ("ACTIVE", "MAINTAINED BY OTHERS")
+ORANGE_SIGNALS = dict.fromkeys(
+    (
+        "Non Orlando traffic signal",
+        "Orlando traffic signal",
+        "Orlando traffic signal controlled by OC",
+        "OC signal timed by Orlando",
+        "Isolated Intersection (no remote monitoring)",
+    ),
+    "signal",
+)
+# The Atlanta region's `SIGNAL`: 1 and 2 signals, 3 one for bikes or people on foot. The rest are
+# ramp meters, roundabouts and the like.
+ARC_SIGNALS = {"1": "signal", "2": "signal", "3": "hawk"}
+
+
+def _any_of(field_name: str, wanted: Sequence[str]):
+    def keep(props: Mapping) -> tuple[bool, str]:
+        value = str(props.get(field_name) or "none").strip()
+        return value in wanted, f"{field_name} {value}"
+
+    return keep
+
+
+def palm_beach_rows(doc: Mapping) -> tuple[list[dict], dict[str, int]]:
+    """Palm Beach County's signals, each a multipoint of one point, its fields named for the
+    tables they were joined from."""
+    held = (
+        {
+            "properties": {k.rsplit(".", 1)[-1]: v for k, v in f["properties"].items()},
+            "geometry": {"type": "Point", "coordinates": points[0]} if points else None,
+        }
+        for f in doc["features"]
+        for points in [(f.get("geometry") or {}).get("coordinates")]
+    )
+    return _rows(
+        {"features": held},
+        "fl-palm-beach",
+        **_coded("SIG_TYP_DESC", PALM_BEACH_SIGNALS, _any_of("SIGNAL_STATUS", PALM_BEACH_RUNNING)),
+        id_fields=("INT_NO", "OBJECTID"),
+    )
+
+
 @dataclass(frozen=True)
 class StateSignals:
-    """One state's signal list: how its records are read, and
+    """One signal list of a state beyond the first map's: how its records are read, and
     terms the owner has not accepted (`--accept-terms`)."""
 
     rows: Callable[[Mapping], tuple[list[dict], dict[str, int]]]
     terms: str | None = None
 
+
+_NO_TERMS = "its publisher states no terms, so the owner has to accept them (docs/SOURCES.md)"
+GEORGIA_FLORIDA_SIGNALS = {
+    "fdot-signals": StateSignals(
+        partial(_rows, source="fdot", **_coded("VALUE_", FDOT_SIGNALS), id_fields=("FID",))
+    ),
+    "miami-dade-signals": StateSignals(
+        partial(
+            _rows,
+            source="fl-miami-dade",
+            **_coded("ASSETTYPE", {"1": "signal"}, _any_of("CNSTRSTAT", MIAMI_DADE_RUNNING)),
+            id_fields=("ASSETID", "OBJECTID"),
+        )
+    ),
+    "palm-beach-signals": StateSignals(palm_beach_rows),
+    "orange-signals": StateSignals(
+        partial(
+            _rows,
+            source="fl-orange",
+            **_coded("TYPE", ORANGE_SIGNALS),
+            id_fields=("FID",),
+        )
+    ),
+    "broward-signals": StateSignals(
+        partial(
+            _rows,
+            source="fl-broward",
+            **_coded("DEVICE_TYP", {"SIGNALIZED_INT": "signal", "PEDESTRIAN": "hawk"}),
+        ),
+        terms="the county's Terms of Use allow no copying without its written permission",
+    ),
+    "atlanta-signals": StateSignals(
+        partial(
+            _rows,
+            source="ga-atlanta",
+            kind=lambda props: "hawk" if _yes(props.get("PHB")) else "signal",
+        ),
+        terms=_NO_TERMS,
+    ),
+    "dekalb-signals": StateSignals(partial(_rows, source="ga-dekalb"), terms=_NO_TERMS),
+    "athens-signals": StateSignals(partial(_rows, source="ga-athens"), terms=_NO_TERMS),
+    "columbus-signals": StateSignals(
+        partial(_rows, source="ga-columbus"),
+        terms='the city gives it "for reference purposes only"',
+    ),
+    "arc-signals-2021": StateSignals(
+        partial(_rows, source="ga-arc", **_coded("SIGNAL", ARC_SIGNALS), id_fields=("FID",)),
+        terms=_NO_TERMS,
+    ),
+}
 
 # By the name each was fetched under (`--state-layer`). Pennsylvania's three lists share the
 # state's signal number, and the current ones come first, so 2021's adds only what they lack.
@@ -537,6 +668,7 @@ STATE_SIGNALS = {
     "scdot-signals": StateSignals(
         scdot_rows, terms="SCDOT states no license, and its website's terms forbid reuse"
     ),
+    **GEORGIA_FLORIDA_SIGNALS,
 }
 
 

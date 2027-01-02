@@ -68,6 +68,11 @@ OPEN_ROAD_AGENCIES = frozenset(
         "fdot-rci",
         "fl-lee",
         "fl-sarasota",
+        "fl-hillsborough",
+        "fl-miami-dade",
+        "fl-palm-beach",
+        "fl-orlando",
+        "fl-st-pete",
         "hpms",
         "nps-ncr-roads",
     }

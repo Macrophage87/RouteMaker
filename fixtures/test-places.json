@@ -96,8 +96,8 @@
       "highway": ["GA 8", "Ponce de Leon Avenue"], "feeds": [], "sunset": "17:33"
     },
     "florida": {
-      "from": {"name": "Bayfront Park", "lon": -80.186, "lat": 25.7753, "names": {"state": "Florida", "county": "Miami-Dade County", "city": "Miami"}, "report311": "miami-dade"},
-      "to": {"name": "Peacock Park", "lon": -80.2385, "lat": 25.7276, "names": {"state": "Florida", "county": "Miami-Dade County", "city": "Miami"}, "report311": "miami-dade"},
+      "from": {"name": "Bayfront Park", "lon": -80.186, "lat": 25.7753, "names": {"state": "Florida", "county": "Miami-Dade County", "city": "Miami"}, "report311": "miami"},
+      "to": {"name": "Peacock Park", "lon": -80.2385, "lat": 25.7276, "names": {"state": "Florida", "county": "Miami-Dade County", "city": "Miami"}, "report311": "miami"},
       "highway": ["FL 972", "Coral Way"], "feeds": [], "sunset": "17:35"
     }
   }
