@@ -13,7 +13,7 @@ import re
 from common import page
 
 INTRO = """
-<p class="lead"><strong>RouteMaker plans calm bike routes in DC, Maryland, Delaware, Virginia, West Virginia, most of Pennsylvania, South Jersey and Southwest Florida. It talks you
+<p class="lead"><strong>RouteMaker plans calm bike routes from Virginia and West Virginia to Maine, and in Southwest Florida. It talks you
 through them.</strong> Free, open source, still in testing. <a href="/about/coverage.html">Where it works</a>
 shows what each area has.</p>
 

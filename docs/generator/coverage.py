@@ -83,19 +83,34 @@ AREAS = [
         "also": "Closures from some park and city pages, Maryland's and Delaware's work zones, and Maryland's Road Closure Reporter." + _LIVE_TOO,
         "gaps": "Junctions are estimated." + next_release("0.53.0", "", " No live times for DART buses."),
     },
-    # Pennsylvania to Maine; each goes on at level 2. The first says so once v0.53.0's map is in
-    # service (common.MAP_RELEASE). The other four go on together (the owner, 2026-12-31): planned
-    # until their map is.
+    # Pennsylvania to Maine, each at level 2. The first came with v0.53.0's map; the other four
+    # together with v0.56.0's (the owner, 2026-12-31).
     {
         "key": "pennsylvania-south-jersey", "level": next_map("0.53.0", 0, 2),
         "name": "Philadelphia, the rest of southern and western Pennsylvania, and South Jersey",
         "also": "Closures from some park, trail, city and county pages. Live arrivals where the agency publishes them.",
         "gaps": "Junctions are estimated. Live bikeshare counts only in Philadelphia.",
     },
-    {"key": "northern-pennsylvania", "level": 0, "planned": True, "name": "Northern Pennsylvania"},
-    {"key": "new-york-city", "level": 0, "planned": True, "name": "New York City, Long Island and North Jersey"},
-    {"key": "new-england", "level": 0, "planned": True, "name": "New England and the lower Hudson Valley"},
-    {"key": "upstate-new-york", "level": 0, "planned": True, "name": "Upstate New York"},
+    {
+        "key": "northern-pennsylvania", "level": 2, "name": "Northern Pennsylvania",
+        "also": "Closures from some park, forest, city and township pages. Live arrivals where the agency publishes them.",
+        "gaps": "Junctions are estimated.",
+    },
+    {
+        "key": "new-york-city", "level": 2, "name": "New York City, Long Island and North Jersey",
+        "also": "Closures from some park and township pages. Live arrivals where the agency publishes them.",
+        "gaps": "Junctions are estimated. Live bikeshare counts only for Citi Bike and Stony Brook.",
+    },
+    {
+        "key": "new-england", "level": 2, "name": "New England and the lower Hudson Valley",
+        "also": "Closures from some park, city and town pages, and from Rhode Island's DOT. Live arrivals where the agency publishes them.",
+        "gaps": "Junctions are estimated. Live bikeshare counts only for Bluebikes around Boston.",
+    },
+    {
+        "key": "upstate-new-york", "level": 2, "name": "Upstate New York",
+        "also": "Closures from some trail, park and county pages. Live arrivals where the agency publishes them.",
+        "gaps": "Junctions are estimated. Live bikeshare counts only in Buffalo.",
+    },
     # North Carolina to Florida: no build of their map yet.
     {"key": "carolinas", "level": 0, "planned": True, "name": "North and South Carolina"},
     {"key": "georgia", "level": 0, "planned": True, "name": "Georgia"},
@@ -130,11 +145,8 @@ def _areas():
     return "\n".join(rows)
 
 
-_PLACES = next_map("0.53.0", "Pittsburgh and", "most of Pennsylvania, South Jersey and")
-
 INTRO = f"""
-<p class="lead">RouteMaker covers DC, Maryland, Delaware, Virginia, West Virginia, {_PLACES}
-Southwest Florida. Each area has a level, 0 to 4, for how much it has.</p>
+<p class="lead">RouteMaker covers Virginia and West Virginia to Maine, and Southwest Florida. Each area has a level, 0 to 4, for how much it has.</p>
 
 """
 
