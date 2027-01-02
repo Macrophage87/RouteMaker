@@ -1,0 +1,1 @@
+{"type":"Feature","properties":{"name":"Southwest Florida, its box","source":"config.settings.SOUTHWEST_FLORIDA_BBOX"},"geometry":{"type":"MultiPolygon","coordinates":[[[[-80.7,25.65],[-80.7,27.45],[-82.75,27.45],[-82.75,25.65],[-80.7,25.65]]]]}}

@@ -1,0 +1,18 @@
+{
+ "_about": "Georgia: the second of the parts from North Carolina to Florida (the owner, 2027-01-02). Part of the home map (config.settings.COVERAGE_JOINED), off until its first map is built. Whole counties. The boxes say which layers (base map, places, elevation) are fetched; points are taken inside the outline. The road clip takes the outline (US Census Bureau TIGER/Line 2023 counties, public domain, 2 km buffer, cut to the boxes, less the home box and the outlines before it), so the boxes' corners of Alabama, Tennessee and Florida bring no roads in. Drawn by scripts/areas/draw_south_outlines.py.",
+ "states": ["GA"],
+ "outline": "georgia-outline.geojson",
+ "boxes": [
+  [-82.27, 30.3, -81.98, 30.55],
+  [-84.01, 30.55, -81.98, 30.65],
+  [-85.04, 30.65, -81.33, 31.05],
+  [-85.14, 31.05, -81.06, 31.65],
+  [-85.17, 31.65, -80.78, 32.15],
+  [-85.11, 32.15, -81.08, 32.6],
+  [-85.27, 32.6, -81.34, 33.15],
+  [-85.37, 33.15, -81.71, 33.65],
+  [-85.43, 33.65, -82.17, 34],
+  [-85.55, 34, -82.55, 34.55],
+  [-85.63, 34.55, -83.07, 35.05]
+ ]
+}

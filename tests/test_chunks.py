@@ -25,10 +25,11 @@ def test_every_state_of_every_area_has_a_chunk() -> None:
     """The chunks follow the states, not the areas: every state an area downloads has one."""
     states = {s for area in source.AREA_STATES.values() for s in area}
     assert {c.key for c in chunks.chunks_of(states)} == {
-        *("ct", "de", "dc-md", "fl", "ma", "me", "nh", "nj", "ny", "pa", "ri", "va", "vt", "wv")
+        *("ct", "de", "dc-md", "fl", "ga", "ma", "me", "nc", "nh", "nj", "ny", "pa", "ri", "sc"),
+        *("va", "vt", "wv"),
     }
     slots = [c.slot for c in chunks.chunks_of(states)]
-    assert slots == [9, 10, 11, 12, 23, 25, 33, 34, 36, 42, 44, 50, 51, 54]
+    assert slots == [9, 10, 11, 12, 13, 23, 25, 33, 34, 36, 37, 42, 44, 45, 50, 51, 54]
 
 
 def test_western_maryland_and_pittsburgh_spans_three_chunks() -> None:

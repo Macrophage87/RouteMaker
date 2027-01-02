@@ -3974,7 +3974,8 @@ def build_handlers(
         )
         # The beach paths along the tide line, in the map areas whose beaches are ridden
         # (`pipeline.beaches`; the owner, 2026-11-23), joined to the beach accesses.
-        beach_boxes = [box for name, box in coverage.areas().items() if name in beaches.BEACH_AREAS]
+        area_boxes = {**coverage.area_boxes(), **coverage.joined()}
+        beach_boxes = [b for name in beaches.BEACH_AREAS for b in area_boxes.get(name, ())]
         if beach_boxes:
             found = beaches.read(context.source_pbf, beach_boxes, context.ways)
             logger.info("beach paths: %s", beaches.summary(found))
