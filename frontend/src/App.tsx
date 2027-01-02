@@ -1634,8 +1634,8 @@ export function App() {
     setNotesShown(next);
   }, []);
   const [noteAsk, setNoteAsk] = useState<(NoteAsk & { at?: LonLat }) | null>(null);
-  // The notes a Clear or an opened file put away, with the points they went with, for Undo.
-  const notesCleared = useRef<{ points: readonly LonLat[]; notes: readonly RouteNote[] } | null>(null);
+  // The notes and the trip's speed a Clear or an opened file put away, with the points they went with, for Undo.
+  const notesCleared = useRef<{ points: readonly LonLat[]; notes: readonly RouteNote[]; speed: TripSpeed | null } | null>(null);
   useEffect(() => simNow()?.names.forEach(({ point, name, label }) => namer.remember(point, name, label)), [namer]);
   const rideStopName = useCallback((point: LonLat) => namer.name(point)?.name, [namer]);
   // A route's own name (a save, a shared line, a GPX file) never carries the Home's label (review privacy-2).
@@ -2913,7 +2913,10 @@ export function App() {
       if (next === undefined) return;
       // Back to the points a Clear or an opened file put away: their notes with them; forward again, without.
       const cleared = notesCleared.current;
-      if (cleared && next === cleared.points) setNotes(cleared.notes);
+      if (cleared && next === cleared.points) {
+        setNotes(cleared.notes);
+        setTripSpeed(cleared.speed);
+      }
       else if (cleared && direction === "redo" && PAGE_NOTES.list === cleared.notes) setNotes([]);
       setNotice(null);
       // A step that brings another loop state back renames the points too (OWNER-DECISIONS 374).
@@ -4301,7 +4304,7 @@ export function App() {
     // state the points had.
     const startDials = modeRef.current === "plan" ? planStartDials(ride.preset, ride.dials) : ride.dials;
     // The route's notes go with its points; Undo brings them back with the points (notesCleared).
-    notesCleared.current = { points: pointsRef.current, notes: PAGE_NOTES.list };
+    notesCleared.current = { points: pointsRef.current, notes: PAGE_NOTES.list, speed: tripSpeed };
     setNotes([]);
     commit(kept, ride.imported || startDials !== ride.dials ? { ...ride, imported: null, dials: startDials } : undefined);
     // Said, and the focus to the place search, as every other removal hands it on (review a11y-1).
@@ -4328,7 +4331,7 @@ export function App() {
     VIA_MARKS.detailsAt(VIA_MARKS.nameAt(VIA_MARKS.markAt(opened, kinds.vias), kinds.names), plan.pointDetails ?? new Map());
     opened.forEach((point) => wayInKept.current.add(lonLatKey(point)));
     // A file is a new plan: the notes of the one before do not come with it (Undo brings them back, notesCleared).
-    notesCleared.current = { points: pointsRef.current, notes: PAGE_NOTES.list };
+    notesCleared.current = { points: pointsRef.current, notes: PAGE_NOTES.list, speed: tripSpeed };
     setNotes([]);
     commit(opened, { ...rideAfterImport(plan, rideRef.current), imported: plan });
     // An opened file is a saved route: it opens drawn (v0.7.0), and is not compared with the plan before it.

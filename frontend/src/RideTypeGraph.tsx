@@ -3,7 +3,7 @@
  * stress should show a graph that has the LTS on the X axis. There are 2 Y axes"). One stop for the keyboard, a slider:
  * a tap, the pointer or the arrow keys choose a bar, and the sentence over the graph says it.
  */
-import { Fragment, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { Fragment, useContext, useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Slider, withBendWeight, withTurnSeconds, withWaitWeight } from "./DialsPanel.tsx";
 import { hillsGradePosition, seeksClimbs, turnSecondsOf, waitWeightOf, type Dials } from "./lib/dials.ts";
 import { panelView, type SliderView } from "./lib/dialsPanel.ts";
@@ -13,6 +13,7 @@ import { planScoped } from "./lib/planScope.ts";
 import type { PresetId } from "./lib/presets.ts";
 import { calmUnit, entryOf, FIRST_PICK, graphNames, inUnits, lead, LEVELS, loadFigures, short, seekSources, sources, tagName, type Source, type GraphId, type RideFigures } from "./lib/rideFigures.ts";
 import { rideFactors, SEEK_PER_PCT } from "./lib/ridePriorities.ts";
+import { TripSpeedInUse } from "./app/tripSpeed.ts";
 import { ROUTE_AVOID_MAGENTA } from "./lib/avoidColour.ts";
 import { ACCESSIBILITY_PALETTE, currentPalette, currentTiers, halfStep } from "./stressStyle.js";
 
@@ -29,13 +30,14 @@ interface Figures {
 /** The figures at these settings, asked for once each as they change; `failed` once an ask did not get through, until `retry`. */
 export function useRideFigures(preset: PresetId, dials: Dials): Figures {
   const [tries, setTries] = useState(0);
-  const settings = `${preset} ${JSON.stringify(dials)}`;
+  const trip = useContext(TripSpeedInUse);
+  const settings = `${preset} ${JSON.stringify(dials)} ${trip?.ride} ${trip?.mph}`;
   const key = `${tries} ${settings}`;
   const kept = useRef(new Map<string, RideFigures>());
   const [got, setGot] = useState<{ key: string; figures: RideFigures | null; seen: RideFigures[] } | null>(null);
   useEffect(() => {
     const leaving = new AbortController();
-    void Promise.resolve(kept.current.get(settings) ?? loadFigures(preset, dials, leaving.signal)).then((figures) => {
+    void Promise.resolve(kept.current.get(settings) ?? loadFigures(preset, dials, trip, leaving.signal)).then((figures) => {
       if (leaving.signal.aborted) return;
       if (figures) kept.current.set(settings, figures);
       setGot({ key, figures, seen: [...kept.current.values()] });

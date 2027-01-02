@@ -189,10 +189,10 @@ const SpeedSlider = planScoped(function SpeedSlider({ speed, own }: { speed: Rid
       action={save && draft !== speed.saved ? { label: t("Make default"), press: () => save(draft) } : undefined}
       onDraft={(position) => setDraft(position === own ? null : position)}
       onRelease={(keys) => {
-        if (!keys) return commit(draft);
         settle.current ??= new Debounce(KEY_SETTLE_MS);
         const value = draft;
-        settle.current.later(() => commit(value));
+        if (keys) settle.current.later(() => commit(value));
+        else settle.current.now(() => commit(value));
       }}
     />
   );
