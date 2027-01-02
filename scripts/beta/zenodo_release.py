@@ -17,7 +17,9 @@ check    says whether the stored token works. Writes nothing.
 
 Started by scripts/beta/auto-release.sh (data_doi), detached, once a data release is on GitHub. A
 run that stopped part-way is carried on by the next: $RM_STATE/zenodo/draft holds "BUILD ID" of the
-draft being filled. Any failure writes "BUILD TIME" to $RM_STATE/zenodo/failed; the pass tells the
+draft being filled, and $RM_STATE/zenodo/copied the files that reached it whole, which are not sent
+again. Each file gets a few tries: a dropped connection is likely in gigabytes. Any failure writes
+"BUILD TIME" to $RM_STATE/zenodo/failed; the pass tells the
 owner and tries again a day later. One run at a time (flock on $RM_STATE/zenodo/lock).
 
 The tokens are files, never printed and never on a command line: $RM_STATE/zenodo/token (scopes
@@ -30,6 +32,7 @@ from __future__ import annotations
 import fcntl
 import hashlib
 import html
+import http.client
 import json
 import os
 import re
@@ -48,6 +51,8 @@ AGENT = "RouteMaker-data-release/1.0 (+https://github.com/Macrophage87/RouteMake
 # Zenodo's limits for one record (support.zenodo.org, read 2026-12-31).
 MAX_FILES = 100
 MAX_BYTES = 50 * 10**9
+# Seconds waited before each further try of a file (our default, unmeasured).
+WAITS = [int(wait) for wait in os.environ.get("RM_ZENODO_WAITS", "30 120 300").split()]
 # The owner, 2026-12-31: "cite my own name", "add Routemaker Contributors too". Family name first,
 # as Zenodo asks.
 CREATORS = [{"name": "Cieply, Stephen"}, {"name": "RouteMaker contributors"}]
@@ -56,6 +61,10 @@ KEYWORDS = ["bicycling", "level of traffic stress", "bike network", "OpenStreetM
 
 class Failed(Exception):
     """A failure said in words; the run stops."""
+
+
+class Again(Failed):
+    """A failure that another try may cure."""
 
 
 class SameHostAuth(urllib.request.HTTPRedirectHandler):
@@ -97,25 +106,28 @@ def call(method: str, url: str, token: str, body=None, timeout: int = 120) -> di
 class Hashing:
     """A download read by the upload, its size and checksums counted on the way."""
 
-    def __init__(self, source) -> None:
-        self.source, self.size = source, 0
+    def __init__(self, source, whole: int) -> None:
+        self.source, self.whole, self.size = source, whole, 0
         self.md5, self.sha256 = hashlib.md5(usedforsecurity=False), hashlib.sha256()
 
     def read(self, size: int = -1) -> bytes:
         part = self.source.read(size)
+        # Ended early: said now, or Zenodo waits for the rest until the upload times out.
+        if not part and self.size < self.whole:
+            raise Again(f"GitHub's download stopped at {self.size:,} of {self.whole:,} bytes")
         self.size += len(part)
         self.md5.update(part)
         self.sha256.update(part)
         return part
 
 
-def copy_file(asset: dict, bucket: str, token: str) -> None:
-    """One release file from GitHub to the draft, checked against both sides' checksums."""
+def copy_file(asset: dict, bucket: str, token: str) -> str:
+    """One release file from GitHub to the draft, checked against both sides' checksums. Its MD5."""
     name = asset["name"]
     try:
         get = urllib.request.Request(asset["browser_download_url"], headers={"User-Agent": AGENT})
         with OPEN(get, timeout=300) as source:
-            body = Hashing(source)
+            body = Hashing(source, asset["size"])
             put = urllib.request.Request(
                 f"{bucket}/{urllib.parse.quote(name)}",
                 data=body,
@@ -131,16 +143,28 @@ def copy_file(asset: dict, bucket: str, token: str) -> None:
                 kept = json.loads(answer.read())
     except urllib.error.HTTPError as error:
         words = error.read(500).decode("utf-8", "replace")
-        raise Failed(f"copying {name} answered {error.code}: {words}") from None
-    except OSError as error:
-        raise Failed(f"copying {name}: {error}") from None
+        kind = Again if error.code in (408, 429) or error.code >= 500 else Failed
+        raise kind(f"copying {name} answered {error.code}: {words}") from None
+    except (OSError, http.client.HTTPException, ValueError) as error:
+        raise Again(f"copying {name}: {error or type(error).__name__}") from None
     digest = asset.get("digest") or ""
     if body.size != asset["size"] or (
         digest.startswith("sha256:") and digest != f"sha256:{body.sha256.hexdigest()}"
     ):
-        raise Failed(f"{name} did not arrive whole from GitHub")
+        raise Again(f"{name} did not arrive whole from GitHub")
     if kept.get("checksum") != f"md5:{body.md5.hexdigest()}":
-        raise Failed(f"Zenodo's copy of {name} differs from GitHub's")
+        raise Again(f"Zenodo's copy of {name} differs from GitHub's")
+    return body.md5.hexdigest()
+
+
+def copy_with_tries(asset: dict, bucket: str, token: str) -> str:
+    for wait in WAITS:
+        try:
+            return copy_file(asset, bucket, token)
+        except Again as error:
+            say(f"{error}; trying again in {wait} s")
+            time.sleep(wait)
+    return copy_file(asset, bucket, token)
 
 
 def metadata(build: str, release: dict) -> dict:
@@ -266,12 +290,27 @@ class Run:
         deposit = self.draft(build)
         number = deposit["id"]
         if not deposit["submitted"]:
-            # A new version starts with the last one's files, a stopped run's with some of its own.
+            # A new version starts with the last one's files, a stopped run's with some of its own:
+            # those this release's files went into whole stay, the rest go.
+            whole = {tuple(row) for row in self.lines("copied")}
+            digests = {asset["name"]: asset.get("digest") for asset in assets}
+            kept = set()
             for old in call("GET", f"{self.api}/{number}/files", self.token):
-                call("DELETE", f"{self.api}/{number}/files/{old['id']}", self.token)
+                name, md5 = old["filename"], (old.get("checksum") or "").removeprefix("md5:")
+                if (str(number), str(digests.get(name)), md5, name) in whole:
+                    kept.add(name)
+                else:
+                    call("DELETE", f"{self.api}/{number}/files/{old['id']}", self.token)
             for asset in assets:
-                say(f"copying {asset['name']}")
-                copy_file(asset, deposit["links"]["bucket"], self.token)
+                name, digest = asset["name"], asset.get("digest")
+                if name in kept:
+                    say(f"already there: {name}")
+                    continue
+                say(f"copying {name}")
+                md5 = copy_with_tries(asset, deposit["links"]["bucket"], self.token)
+                if digest:
+                    with (self.dir / "copied").open("a") as record:
+                        record.write(f"{number} {digest} {md5} {name}\n")
             deposit = call(
                 "PUT", f"{self.api}/{number}", self.token, {"metadata": metadata(build, release)}
             )
@@ -289,6 +328,7 @@ class Run:
         with (self.dir / "published").open("a") as record:
             record.write(f"{build} {number} {doi}\n")
         (self.dir / "draft").unlink()
+        (self.dir / "copied").unlink(missing_ok=True)
         (self.dir / "failed").unlink(missing_ok=True)
         say(f"published: {link}")
 
