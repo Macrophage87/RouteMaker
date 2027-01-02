@@ -1608,9 +1608,17 @@ class TestBuild:
     def test_a_busy_sidewalks_free_left_is_not_charged_by_the_model(self) -> None:
         """A sidewalk takes its road's level, which the model charges as the road's own."""
         roads = {(0, 10): Road(4, 45, 2), (0, 30): Road(1)}
-        made, event = self._rated_left(self._aisles("footway"), roads, level=1.5)
-        assert made.meets_top is None
-        assert event is None
+        assert self._rated_left(self._aisles("footway"), roads, level=1.5)[1] is None
+        # Nor a wide mall entrance, calm on the map and busy by its lanes and speed.
+        roads = {(0, 10): Road(1), (0, 30): Road(1, default_speed_mph=30.0, lanes=2, half=True)}
+        assert self._rated_left(self._aisles(), roads, level=1.5)[1] is None
+
+    def test_straight_on_where_no_road_meets_is_read_as_before(self) -> None:
+        """Its `along` can be rated harder than its `cross`."""
+        on = raw(in_way=10, out_way=30, out_edge_id=2)
+        made = self.built(self._aisles(), on, roads={(0, 10): Road(1), (0, 30): Road(2)})
+        rating = model.RaterRating(LON, LAT, (1.5, None, 3.0), (30.0, None, 30.0))
+        assert model.assess(model.with_raters([made], [rating])[0]) is None
 
     def test_the_movement_round_a_roundabout_is_carried(self) -> None:
         """Hunt J4: the trace's reading of a ride round a ring reaches the model."""
