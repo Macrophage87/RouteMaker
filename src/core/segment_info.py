@@ -399,6 +399,7 @@ ACCESS_WORDS = {
     "trail_visibility": (False, "Closed: a faint trail"),
     "hiking_route": (False, "Closed: a hiking trail"),
     "natural_surface": (False, "Closed: a natural-surface footpath"),
+    "snowmobile": (False, "Closed: a snowmobile trail"),
     "park_path": (False, "Closed: a park footpath not open to bicycles"),
     "err_closed": (False, "Closed: unclear whether bikes are allowed, so treated as closed"),
 }
@@ -1794,6 +1795,7 @@ ACCESS_SHORT = {
     "trail_visibility": "faint trail",
     "hiking_route": "hiking trail",
     "natural_surface": "natural-surface footpath",
+    "snowmobile": "snowmobile trail",
     "park_path": "park footpath",
     "err_closed": "unclear, so treated as closed",
 }

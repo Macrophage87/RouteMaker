@@ -20,6 +20,8 @@ here (singletrack, cbd_sidewalk and zoo live in their own modules):
   relation, no bicycle tag. Paved exempt.
 - `natural_surface`: a `path` on a natural surface, no bicycle tag, no exemption,
   on no `route=mtb` loop.
+- `snowmobile`: a `path` open to snowmobiles, no bicycle tag, no foot tag that says
+  yes, no exemption, on no bicycle or `route=mtb` route. Mostly Maine.
 - `park_path`: a plain `highway=path` (no bicycle, surface, smoothness signal)
   inside a park or protected-area polygon (291(1)); kept elsewhere.
 - `mtb`: the mountain-bike class below, and a path on a `route=mtb` loop that the
@@ -59,6 +61,7 @@ FOOT_DESIGNATED = "foot_designated"
 TRAIL_VISIBILITY = "trail_visibility"
 HIKING_ROUTE = "hiking_route"
 NATURAL_SURFACE = "natural_surface"
+SNOWMOBILE = "snowmobile"
 PARK_PATH = "park_path"
 MTB = "mtb"
 DISMOUNT = "dismount"
@@ -71,6 +74,7 @@ TAG_REASONS = (
     TRAIL_VISIBILITY,
     HIKING_ROUTE,
     NATURAL_SURFACE,
+    SNOWMOBILE,
     PARK_PATH,
     MTB,
     DISMOUNT,
@@ -103,6 +107,7 @@ LOOSE_EXEMPT_SURFACES = frozenset({"gravel", "fine_gravel", "compacted"})
 # Every hard surface (OWNER-DECISIONS 440, `routemaker.surfaces`); a wooden
 # deck counts only on a bike path's bridge or boardwalk (`is_hard_surface`).
 HARD_SURFACES = surfaces.PAVED_SURFACES
+OPEN_USE = frozenset({"yes", "designated", "official", "permissive"})
 SMOOTH_ENOUGH = frozenset({"excellent", "good"})
 BAD_SMOOTHNESS = frozenset({"bad", "very_bad", "horrible", "very_horrible", "impassable"})
 TRACKTYPE_FIRM = frozenset({"grade1", "grade2", "grade3"})
@@ -403,6 +408,9 @@ def verdict(
         # way with no surface tag, in a park, was open to it. Closed on the standard graphs
         # still; open on the off-road and Mountain Bike graphs and drawn on the layer.
         return MTB if routes.mtb else NATURAL_SURFACE
+    snow = tags.get("snowmobile") in OPEN_USE and tags.get("foot") not in OPEN_USE
+    if snow and not (routes.bicycle_route or routes.mtb):
+        return SNOWMOBILE
     if in_park and not routes.bicycle_route and _says_nothing_of_surface(tags):
         # A plain path on a mountain-bike loop in a park: the mountain-bike class (A2).
         return MTB if routes.mtb else PARK_PATH

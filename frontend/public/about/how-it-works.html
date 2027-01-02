@@ -140,7 +140,7 @@
 </header>
 <main id="main">
 
-<p class="lead">RouteMaker plans bike routes in DC, Maryland, Delaware, Virginia, West Virginia, most of Pennsylvania, South Jersey and Southwest Florida. Its routes keep
+<p class="lead">RouteMaker plans bike routes from Virginia and West Virginia to Maine, and in Southwest Florida. Its routes keep
 you away from heavy traffic. It rates every road and path for how stressful its traffic feels on a bike,
 then looks for the route with the least stress for the kind of ride you chose.</p>
 
@@ -361,11 +361,11 @@ second, skeptical review. County and state ratings are shown beside ours but nev
 <div class="more-body">
 <ul>
 <li>The raters are Claude, an AI model made by Anthropic. The road panel's Why line gives each rater's reasons.
-A road not yet rated takes the LTS tables' level <span class="cite">(<a href="#ref-1" aria-label="Source 1">1</a>, <a href="#ref-2" aria-label="Source 2">2</a>)</span>.</li>
+A road not yet rated takes our trained model's estimate or, where the model can't read it, the LTS tables' level <span class="cite">(<a href="#ref-1" aria-label="Source 1">1</a>, <a href="#ref-2" aria-label="Source 2">2</a>)</span>.</li>
 <li>Montgomery County's, DDOT's and Maryland SHA's ratings (<a href="/about/acknowledgements.html#data">sources</a>)
 are shown beside ours on the road panel, but never used as the level, and the raters don't see them. One
 exception: a road Maryland SHA rates 5 (bicycles prohibited) stays closed to bikes.</li>
-<li>Each night a rater looks at up to 150 roads (our default, unmeasured): bike lanes and side paths nobody has rated beside busy roads, and roads whose facts changed, likeliest to change level first. A second rater
+<li>Each night a rater looks at up to 150 roads (our default, unmeasured): bike lanes and side paths nobody has rated and streets our trained model is least sure of, and roads whose facts changed, likeliest to change level first. A second rater
 checks each answer. They are also shown what is along the road, such as a school or shops, which can explain a
 busy count. Where the two agree, the new level goes on the live map that night or the next, and into routes
 with the map's following update, and the change is logged. A road whose OpenStreetMap way was edited in the last 14 days waits, so a mistaken edit can be put

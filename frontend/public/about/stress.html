@@ -233,7 +233,7 @@
 <ul>
 <li>Six levels of traffic stress, on the Level of Traffic Stress (LTS) scale: LTS 1, which suits children, to LTS 4 for the most traffic-tolerant riders, then 4.5 and
 Avoid for the worst roads, with half steps between.</li>
-<li>A road's level is set by our raters from all its data, riders' input included. Roads not yet rated are estimated from the LTS tables. Agencies' ratings are shown for comparison only.</li>
+<li>A road's level is set by our raters from all its data, riders' input included. Roads not yet rated are estimated by a trained model or the LTS tables. Agencies' ratings are shown for comparison only.</li>
 <li>Every road in the region has been rated again from all the data RouteMaker holds;
 where a new level differed from an agency's, a second reviewer checked it (<a href="#review">The 2026 review</a>).</li>
 <li>The level colors the map and sets what a road costs a route. Hills, pavement and scenery never
@@ -362,7 +362,7 @@ change it.</li>
     <h2 id="rating">How a road gets its rating</h2>
 <p>AI raters set each road's level by following our written guideline, which starts from the
 published LTS tables <span class="cite">(<a href="#ref-16" aria-label="Source 16">16</a>)</span>. They weigh speed, lanes, bike lanes, traffic and road type. The road panel's
-Why line gives their reasons. Roads not yet rated are estimated from the same tables. <a href="/about/rating-examples.html">Rating examples</a> shows why we use raters.</p>
+Why line gives their reasons. Roads not yet rated are estimated by our trained model or from the same tables. <a href="/about/rating-examples.html">Rating examples</a> shows why we use raters.</p>
 <details class="more"><summary>More: How a road gets its rating</summary>
 <div class="more-body">
     <p>The raters use all the data held for a road: OpenStreetMap, traffic counts, speeds, lanes, bike
@@ -477,7 +477,7 @@ Why line gives their reasons. Roads not yet rated are estimated from the same ta
       <li><strong>An estimate.</strong> Where no rater has rated a road yet, its level is
       estimated from OpenStreetMap <span class="cite">(<a href="#ref-5" aria-label="Source 5">5</a>)</span> and
       street facts with the published tables the raters start from, described below, the same way on both
-      sides of every county and state line. From the next map update, most streets and side paths take our trained model's estimate instead.</li>
+      sides of every county and state line. Most streets and side paths take our trained model's estimate instead, and the road panel says so.</li>
     </ol>
     <p>Montgomery County Planning's Bicycle Level of Traffic
     Stress <span class="cite">(<a href="#ref-2" aria-label="Source 2">2</a>)</span>, DDOT's Bicycle Level of Traffic Stress in the
@@ -1142,11 +1142,7 @@ street, as set out under Table B.</figcaption>
     side path beside it is LTS 3.5 from 12,000 vehicles a day and LTS 4 from 20,000.</p>
     <p>An unnamed path or protected lane mapped as its own way beside a named street,
     once a flat LTS 1, takes a level from that street (owner's choice: fine for experienced riders, but not LTS 1): LTS
-    1.5 beside a street at LTS 3 or 3.5, and LTS 2 beside one at LTS 4 or above. Until the next map
-    update, it also goes up half a level for every 20 points a mile of crossings along it, each street, driveway or
-    service road it crosses scoring that road's own level and a slip lane 2 more, and half a level more where it crosses
-    a slip lane, never past 4.5. After that, crossings along it are not counted, as junctions are rated on their
-    own. A named trail
+    1.5 beside a street at LTS 3 or 3.5, and LTS 2 beside one at LTS 4 or above. Crossings along it are not counted, as junctions are rated on their own. A named trail
     is left alone. These are our defaults, not measured. They set the stress on the map, in the road panel and in a
     route's figures; the planner does not yet weigh these paths by them.</p>
     <p>In Virginia, a street that no single VDOT count matches, because it bends or runs past several count

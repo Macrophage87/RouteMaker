@@ -323,7 +323,7 @@ transit) from a start and an end only {c("rm_mcp_server")}. Rebalance Ride takes
 <h3>Systems, limits and live data</h3>
 <ul>
 <li>Systems: Metro and Metrobus {c("wmata")}, MARC, Light RailLink and Metro SubwayLink {c("mta")},
-VRE {c("vre")}, Pittsburgh's light rail and inclines, Norfolk's Tide, SEPTA, PATCO and NJ TRANSIT, and the buses of about 90 more
+VRE {c("vre")}, Pittsburgh's light rail and inclines, Norfolk's Tide, SEPTA, PATCO and NJ TRANSIT, and the buses of over 200 more
 agencies across the map{area_map("new-york-city", "; New York's, New England's and northern Pennsylvania's come with their map", ", New York's and New England's among them")} (<a href="https://github.com/Macrophage87/RouteMaker/blob/v{VERSION}/docs/SOURCES.md#transit-timetables-gtfs-and-bike-rules-transit-assist">the list</a>). Where a system bars bikes, Own Bike + transit uses it only
 on a trip that parks yours first; where an agency states no rule, the plan says "Ask the driver about bikes."</li>
 <li>On a trip leaving now, each Metro step boards the next train WMATA predicts in its
@@ -894,7 +894,7 @@ link.</p>
 <h3>Rebalance Ride</h3>
 <p>Moves a bikeshare bike from a crowded station to one that needs bikes. Rides like this can earn
 reward points (Bike Angels in the Capital Bikeshare app); the points show there, not in RouteMaker.</p>
-<p>Only around Washington, Pittsburgh and Philadelphia, which have live counts. It takes a start only: no destination, stops or route options. The plan walks to the crowded dock (at least
+<p>Only around Washington, Pittsburgh, Philadelphia, New York, Stony Brook, Boston and Buffalo, which have live counts. It takes a start only: no destination, stops or route options. The plan walks to the crowded dock (at least
 three quarters full) with the quickest walk among the 3 nearest, which are its 3 pick-up options, and the station list
 shows pick-up stations only. Its end is a guess: as you reach the dock, Ride holds and asks <strong>Where to dock?</strong>,
 with up to 3 docks that need bikes (at most a quarter full) from the live counts, nearest first. The ride goes to the one

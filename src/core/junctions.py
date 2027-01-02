@@ -87,6 +87,7 @@ from routemaker.intersections import (
     majors_of_events,
     rater_at,
     rating_at,
+    road_by_traffic,
     with_beacons,
     with_raters,
     with_ratings,
@@ -339,6 +340,12 @@ class Arm:
         """A road a rider crosses: open to cars, not a path or a crossing, not a
         turn channel or ramp."""
         return (self.into or self.out_of) and not self.link and self.use not in NOT_A_ROAD_USES
+
+    @property
+    def is_no_road(self) -> bool:
+        """A path, driveway, parking aisle or the like, by the router's own word for it. A
+        street closed to cars is neither this nor `is_road`."""
+        return not self.link and self.use in NOT_A_ROAD_USES
 
     @property
     def is_link(self) -> bool:
@@ -1441,6 +1448,17 @@ def build_junctions(
             sides = [a for side in (found or ()) for a in side] if straight else []
             if top and all(road(a, a.way_id).tier is not None for a in own):
                 meets_top = any(tier_level(a) >= top for a in (*own, *sides) if a.is_road)
+            elif (
+                raw.movement is Movement.LEFT
+                and node.out_arm is not None
+                and all(a.is_no_road for a in node.arms)
+                and not any(road_by_traffic(road(a, a.way_id)).busy for a in own)
+            ):
+                # Only driveways, parking aisles and paths meet here: the left rated is off or
+                # onto a road met at another node of the junction. Kept where the rider's own
+                # way is busy (a sidewalk takes its road's level), which the model would
+                # charge in its place, and straight on, where `along` can be the dearer.
+                meets_top = False
             # The busiest road met, for a rating read at another node of the junction
             # (`intersections.rater_move`, RATER_GAP_LEVELS); only where every road met is
             # known.

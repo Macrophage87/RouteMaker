@@ -49,7 +49,7 @@ DATA = f"""<h2 id="data">Map and road data</h2>
 <thead><tr><th scope="col">Source</th><th scope="col">What RouteMaker uses it for</th><th scope="col">License</th></tr></thead>
 <tbody>
 <tr><th scope="row"><a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></th><td>Every road, path and place; the base of the whole map</td><td><a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a></td></tr>
-<tr><th scope="row"><a href="https://download.geofabrik.de/">Geofabrik</a></th><td>Daily OpenStreetMap extracts for DC, Maryland, Delaware, Virginia, West Virginia, Pennsylvania, New Jersey and Florida</td><td>ODbL (OpenStreetMap data)</td></tr>
+<tr><th scope="row"><a href="https://download.geofabrik.de/">Geofabrik</a></th><td>Daily OpenStreetMap extracts for DC, Maryland, Delaware, Virginia, West Virginia, Pennsylvania, New Jersey, New York, the New England states and Florida</td><td>ODbL (OpenStreetMap data)</td></tr>
 <tr><th scope="row"><a href="https://protomaps.com/">Protomaps</a></th><td>The base map, from OpenStreetMap and Natural Earth</td><td>ODbL; Natural Earth public domain</td></tr>
 <tr><th scope="row"><a href="https://opendata.dc.gov/">Open Data DC</a> (DDOT, DC GIS)</th><td>Bicycle LTS 2020, Roadway Block (speeds, lanes, bike lanes, parking), traffic volume, traffic signals, Central Business District, Capitol grounds, metro stations, public bike racks, no-parking zones for shared e-bikes, the 2011 survey of the boundary stones, and the 2023 planimetric sidewalks and traffic barriers (widths and
 railings for reviewed sidewalk ratings)</td><td><a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>, adapted</td></tr>
@@ -127,9 +127,9 @@ DOWNLOAD = f"""<h2 id="download">Download our data</h2>
 <li>A new set comes with each map update. The GeoPackage opens in QGIS and ArcGIS Pro; each CSV opens in a spreadsheet
 (its first line is the license, so skip one line); the GeoJSON files suit web maps (every layer but the roads, which
 are too large for it). The README in each download explains every field.</li>
-<li>{next_map("0.55.0", "From the next map update, there is", "There is")} one set of files for each metro area and the
+<li>From the next data release, there is one set of files for each metro area and the
 country around it.</li>
-<li>{next_map("0.56.0", "From the next map update, each", "Each")} data release has a DOI on
+<li>From the next data release, each has a DOI on
 <a href="https://zenodo.org/">Zenodo</a>, so you can cite the exact version. The release page links to it.</li>
 <li>License: <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a>, as it is built on OpenStreetMap:
 credit the sources and share what you derive from it under the same license.</li>
@@ -161,6 +161,14 @@ LIVE = f"""<h2 id="live">Live and transit data</h2>
 (<a href="https://pittsburgh.publicbikesystem.net/customer/gbfs/v2/gbfs.json">live bikeshare feed, GBFS</a>)</td><td><a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></td></tr>
 <tr><th scope="row"><a href="https://www.rideindego.com/">Indego</a></th><td>Live docks and bikes in Philadelphia
 (<a href="https://gbfs.bcycle.com/2/bcycle_indego/gbfs.json">live bikeshare feed, GBFS</a>)</td><td>Public feed; no license stated</td></tr>
+<tr><th scope="row"><a href="https://citibikenyc.com/">Citi Bike</a></th><td>Live docks and bikes in New York City, Jersey City and Hoboken
+(<a href="https://gbfs.citibikenyc.com/gbfs/2.3/gbfs.json">live bikeshare feed, GBFS</a>)</td><td><a href="https://citibikenyc.com/data-sharing-policy">Data Use Policy</a></td></tr>
+<tr><th scope="row"><a href="https://www.bluebikes.com/">Bluebikes</a></th><td>Live docks and bikes in and around Boston
+(<a href="https://gbfs.bluebikes.com/gbfs/2.3/gbfs.json">live bikeshare feed, GBFS</a>)</td><td><a href="https://www.bluebikes.com/data-license-agreement">Data License Agreement</a></td></tr>
+<tr><th scope="row"><a href="https://reddybikeshare.com/">Reddy Bikeshare</a></th><td>Live docks and bikes in Buffalo and Niagara Falls
+(<a href="https://reddybikeshare.socialbicycles.com/opendata/gbfs.json">live bikeshare feed, GBFS</a>)</td><td>Public feed; no license stated</td></tr>
+<tr><th scope="row"><a href="https://www.stonybrook.edu/mobility-and-parking/transportation/sustainability/bike-share.html">Wolf Ride</a></th><td>Live docks and bikes in Stony Brook
+(<a href="https://stonybrook.publicbikesystem.net/customer/gbfs/v2/gbfs.json">live bikeshare feed, GBFS</a>)</td><td>Public feed; no license stated</td></tr>
 <tr><th scope="row"><a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a></th><td>Where RVA Bike Share's docks are in Richmond, without live counts</td><td><a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a></td></tr>
 <tr><th scope="row"><a href="https://data.bts.gov/d/7m5x-ubud">Bureau of Transportation Statistics</a></th><td>Where the docks are, without live counts, of Danville Rides, Chestertown Bike Share, SusqueCycle, Hershey Bike Share, Bike It Lancaster, WYOways and Meadville Bikeshare</td><td>Public domain</td></tr>
 <tr><th scope="row"><a href="https://developer.wmata.com/">WMATA</a></th><td>Metro and Metrobus timetables, arrivals, incidents, elevator outages</td><td><a href="https://developer.wmata.com/license">Transit Data Terms of Use</a></td></tr>
