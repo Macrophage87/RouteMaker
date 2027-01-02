@@ -42,8 +42,11 @@ CLOSED = {"no", "private", "residents", "permit", "military", "customers"}
 # shows on the whole bay and a harbor's many short ones wait until there is room.
 SIMPLIFY_DEG = 0.0002
 ZOOM_FROM_KM = ((10, 7), (4, 9), (0, 11))
-# OSM tags none of these apart from a ferry anyone may take, only names them so.
-NOT_A_FERRY = re.compile(r"cruise|airboat|\btours?\b|\((private|inactive)\)", re.IGNORECASE)
+# OSM tags none of these apart from a ferry anyone may take, only names them so. The emergency one
+# (Stumpy Point to Rodanthe) runs only while North Carolina's Highway 12 is cut.
+NOT_A_FERRY = re.compile(
+    r"cruise|airboat|\btours?\b|\((private|inactive)\)|emergency", re.IGNORECASE
+)
 # A line whose ends are this near is a tour, not a crossing.
 TOUR_ENDS_KM = 0.05
 
@@ -58,6 +61,7 @@ CORRECTED = {
 }
 # The operators' own sites, for a ferry OpenStreetMap gives none (each opened 2027-01-01).
 SITES = {
+    "CAT": "https://www.catchacat.org/getting-around/savannah-belles-ferry/",
     "Delaware River and Bay Authority": "https://www.cmlf.com/",
     "Downeast Windjammer Cruise Lines, LLC": "https://downeastwindjammer.com/",
     "Hardy Boat Cruises": "https://hardyboat.com/",
@@ -67,6 +71,7 @@ SITES = {
     "MBTA": "https://www.mbta.com/schedules/ferry",
     "Monhegan Boat Line": "https://monheganboat.com/",
     "NY Waterway": "https://www.nywaterway.com/",
+    "North Carolina Department of Transportation": "https://www.ncdot.gov/travel-maps/ferry-tickets-services/",
     "Seastreak": "https://seastreak.com/",
     "State of Delaware": "https://deldot.gov/Programs/woodland_ferry/",
     "Statue City Cruises": "https://statuecitycruises.com/",

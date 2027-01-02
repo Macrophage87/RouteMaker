@@ -113,6 +113,35 @@ def test_every_curated_compound_is_a_way_or_relation_id_with_a_name():
         assert osm[0] in "wr" and osm[1:].isdigit() and name
 
 
+def test_a_compound_in_an_area_not_built_yet_closes_but_stops_no_build_without_it():
+    from config import settings as real
+
+    srs = {"boundary": "protected_area", "name": "Savannah River Site"}
+    assert ra.area_kind(srs, "r20818263") == ra.SECURED
+    assert ra.area_kind(srs) == ra.PARK
+    ksc = {"government": "aerospace", "access": "yes", "name": "John F. Kennedy Space Center"}
+    assert ra.area_kind(ksc, "r8013130") == ra.SECURED
+    assert not set(ra.SECURED_AREAS_NEW) & set(ra.SECURED_AREAS)
+    assert not set(ra.SECURED_AREAS_NEW) & set(ra.secured_missing([]))
+    floors = real.REBUILD_SENTINEL_SECURED_MIN_CLOSED
+    assert not set(ra.SECURED_AREAS_NEW.values()) & set(floors)
+
+    ring = [(-81.7, 33.25), (-81.6, 33.25), (-81.6, 33.35), (-81.7, 33.35), (-81.7, 33.25)]
+    box = ((-81.7, 33.25, -81.6, 33.35), [ring], [])
+    site = ra.named_area(box, "whatever OSM calls it", "r20818263")
+    inside = line(-81.66, 33.30)
+    found = closures(
+        [
+            (1, {"highway": "track"}, inside),
+            (2, {"highway": "primary", "ref": "SC 125"}, inside),
+            (12092252, {"highway": "secondary", "bicycle": "yes"}, inside),
+        ],
+        (site,),
+    )
+    assert {way: m.closed for way, m in found.items()} == {1: True, 2: False, 12092252: False}
+    assert found[1].installation == "Savannah River Site"
+
+
 def closures(ways, areas=(COMPOUND,), **kw):
     return {m.way_id: m for m in ra.secured_closures(ways, list(areas), **kw)}
 

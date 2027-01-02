@@ -303,6 +303,21 @@ SECURED_AREAS = {
     # (`SECURED_PUBLIC_WAYS`).
     "w736540664": "Sykesville correctional land",
 }
+# The same, in areas not built yet (OSM's outlines and tags read 2027-01-02): closed by the same rule,
+# but with no floor in `REBUILD_SENTINEL_SECURED_MIN_CLOSED`, so a build without the area passes.
+# After an area's first build, move its entry up and give it a floor from secured-closures.csv.
+SECURED_AREAS_NEW = {
+    # The Department of Energy's Savannah River Site: "closed to the public"
+    # (https://www.fs.usda.gov/r08/savannah-river/recreation/tours), "restricted to badged
+    # personnel" (https://www.srs.gov/general/tour/index.htm). Mapped as a protected area; its main
+    # roads are `access=private`, but about 60 mi of tracks and small roads have no tag. SC 125 and
+    # US 278 are numbered public roads and stay open.
+    "r20818263": "Savannah River Site",
+    # Kennedy Space Center: a badge for anyone past the gates
+    # (https://www.nasa.gov/centers/kennedy/business/business_visit.html). OSM tags the outline
+    # `access=yes`, its main roads private, and its service roads and the Crawlerway not at all.
+    "r8013130": "Kennedy Space Center",
+}
 # Not listed, because a military outline already holds every way inside them (the
 # military rule closes them): the National Security Agency (r16132525,
 # `landuse=government`, inside Fort George G Meade), the FBI Academy (w1229063221,
@@ -316,8 +331,10 @@ SECURED_AREAS = {
 # visitor centre and Greenbelt Rd (the owner keeps them open, 446). The Jessup
 # complex's (w1000668306) takes in Brock Bridge Rd's bridge, the county road through
 # Jessup (446b). The Sykesville land's (w736540664) takes in Slacks Rd, the Carroll
-# County road through it (447, owner to confirm). A way renumbered upstream closes
-# (err closed).
+# County road through it (447, owner to confirm). The Savannah River Site's outline takes in
+# roads along its north edge, which OSM leaves open to all (one tagged `bicycle=yes`), and Kennedy
+# Space Center's the roads to its visitor complex and refuge, tagged `access=permissive` (both
+# the owner to confirm). A way renumbered upstream closes (err closed).
 SECURED_PUBLIC_WAYS = {
     521217842: "Good Luck Road",
     1413238483: "Good Luck Road",
@@ -330,6 +347,22 @@ SECURED_PUBLIC_WAYS = {
     1021005795: "Slacks Road (Sykesville)",
     1021005796: "Slacks Road (its bridge, Sykesville)",
     110346455: "Slacks Road (its bridge, Sykesville)",
+    12092252: "State Highway 1 (Savannah River Site, north edge)",
+    743755844: "State Highway 1 (Savannah River Site, north edge)",
+    650060283: "State Highway 1 (Savannah River Site, north edge)",
+    650060284: "State Highway 1 (its link at SC 19)",
+    650062908: "State Highway 1 (its link at SC 125)",
+    12083880: "Main Street (Jackson SC)",
+    12093413: "Main Street (Jackson SC)",
+    12098092: "Main Street (Jackson SC)",
+    12087447: "Mount Beulah Road (Savannah River Site, north edge)",
+    81164844: "NASA Parkway West (to the visitor complex)",
+    1108956892: "NASA Parkway West (to the visitor complex)",
+    1175221541: "NASA Parkway West (to the visitor complex)",
+    168662379: "NASA Parkway West (to the visitor complex)",
+    47653719: "Kennedy Parkway North (the refuge's end)",
+    134713252: "Kennedy Parkway North (the refuge's end)",
+    168662785: "Kennedy Parkway North (the refuge's end)",
 }
 # The public way in to the Goddard Visitor Center (OWNER-DECISIONS 446, the owner: "For
 # goddard, there's a visitor center, but other than that it's closed to the public"),
@@ -390,7 +423,7 @@ def is_secured_area(tags, osm: str = "") -> bool:
     Center: `government=aerospace access=private`). An `access=private` alone, on a
     gated subdivision, an office park or a private lot, is no government area and
     is not caught."""
-    if (osm and osm in SECURED_AREAS) or prison_area(tags):
+    if osm in SECURED_AREAS or osm in SECURED_AREAS_NEW or prison_area(tags):
         return True
     return _shut_government_area(tags)
 
@@ -1245,7 +1278,8 @@ def prison_street(tags) -> bool:
 
 def _secured_label(area) -> str:
     osm = getattr(area, "osm", "")
-    return SECURED_AREAS.get(osm) or getattr(area, "name", "") or osm or "unnamed secured area"
+    listed = SECURED_AREAS.get(osm) or SECURED_AREAS_NEW.get(osm)
+    return listed or getattr(area, "name", "") or osm or "unnamed secured area"
 
 
 def secured_closures(
@@ -1270,7 +1304,8 @@ def secured_closures(
     # mapped inside it (Jessup) does not open its roads.
     prisons, others = [], []
     for area in areas:
-        by_rule = getattr(area, "prison", False) and getattr(area, "osm", "") not in SECURED_AREAS
+        listed = getattr(area, "osm", "") in SECURED_AREAS.keys() | SECURED_AREAS_NEW.keys()
+        by_rule = getattr(area, "prison", False) and not listed
         (prisons if by_rule else others).append(area)
     strict = _Shapes(others) if others else None
     lenient = _Shapes(prisons) if prisons else None
