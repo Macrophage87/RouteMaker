@@ -2313,6 +2313,8 @@ probe as after a rebuild ("Bicycle closures in the tiles").
 - **If it fails,** it says whether the graphs served changed. If it was killed while moving the
   links, see "A `SwapUndoIncomplete` alert or an interrupted swap".
 - **On the beta** it cannot run. The graphs, with their levels, come with the next data update.
+- **A map that is only packed** has no files to copy: it says so and names `pack_graphs.py unpack`
+  ("A map shipped packed").
 - **A new Valhalla:** it refuses to run until `pipeline.graph_patch.LAYOUT` names that version. Check
   the tile layout, set it, and run `scripts/check_tile_build_access.sh`, which must pass.
 
@@ -4133,8 +4135,6 @@ same at any count, the setting is in no checkpoint fingerprint, and changing it 
 two attempts of one job resumes from the checkpoint as usual. A layer with fewer than
 5,000 ways (a test, a small area) is matched in the rebuild's own process.
 
-Memory: a forked worker starts with the rebuild's memory shared, not copied. It copies
-only the pages it writes to, and Python writes to every object it reads (the reference
 The same workers also do three other pieces of work, each with the serial answer
 (`tests/test_placed.py`, `tests/test_traffic_estimates.py`): which sidewalks run beside a road
 (`placed.beside_roads`) and each way's facility class (`run.facility_kinds`) in INJECT_TAGS, and
@@ -4143,6 +4143,8 @@ WRITE_SEGMENTS. What they read is packed before the fork, as for the matchers. T
 street model stays in the rebuild's own process, where its trees are read for 256 streets
 at once (`pipeline.tree_batch`): its workers would have copied most of the ways' memory.
 
+Memory: a forked worker starts with the rebuild's memory shared, not copied. It copies
+only the pages it writes to, and Python writes to every object it reads (the reference
 count). So before it forks, the rebuild packs what the workers read of the ways (ids,
 lines, names) into flat arrays, which stay shared (`conflation.WayView`, since v0.47.0).
 What is still copied are the pages of the agency records near each worker's ways; on top
@@ -7338,6 +7340,9 @@ The `MALLOC_` lines need `up -d`; a restart does not apply them.
 
 ## One shared store for the routing graphs (built in v0.56.0, off)
 
+Two uses, both off: pack a map on the beta beside its files, to save memory (this part), or send a map packed in place
+of its files, to save disk too ("A map shipped packed", below).
+
 The eight graphs are mostly the same bytes, each in a `tiles.tar` of its own. `scripts/pack_graphs.py`
 writes one store with every distinct stretch of pages once, and a small map for each graph. A small library
 loaded into the unmodified router image lets a router read its graph from there: the same tiles, so the
@@ -7357,7 +7362,7 @@ through `valhalla/shared/serve.py`. It works with or without the routers' shared
 
 | What a router finds at start, once it is on | What it does |
 |---|---|
-| No store for the build `current` names | Serves its `tiles.tar` |
+| No store for the build `current` names | Serves its `tiles.tar`; with none either, stops with an error |
 | A store that passes its checks | Serves from it; its log says `from the shared store` |
 | A store that fails a check | A `WARNING` in its log, and it serves its `tiles.tar` |
 | The same, and no `tiles.tar` | Stops with an error |
@@ -7382,14 +7387,60 @@ The 1 GB limit (our default) keeps the pack's file reads from pushing the router
 of memory. The disk is not limited, so others may read slowly for the minute or two it takes. The pack stops
 rather than leave less than 10 GB free (our default). Root owns the store, and everyone can read it.
 
-**To turn it off:** set `BETA_SHARED_GRAPHS=0` and run the `up -d` lines again. Never delete the `tiles.tar`
-files: this way back, the spot fix, `ship-data.sh` and `check_operations` read them. So a packed map takes more disk, not less.
+**To turn it off:** set `BETA_SHARED_GRAPHS=0` and run the `up -d` lines again. Do not delete the `tiles.tar`
+files of a map packed here: they are this way back. So packing on the beta takes more disk, not less; a map
+shipped packed (below) takes less.
 
 **A new map.** A store belongs to one build (`$RM_DATA/tiles/shared/<build>/`). After a map swap, a rollback
 or a spot fix, a router whose build has no store serves its `tiles.tar` until someone packs that build and
 restarts the routers. `sudo python3 -I scripts/pack_graphs.py prune --tiles "$RM_DATA/tiles"` removes the stores of
-builds no graph has any more; nothing on the beta does it by itself. If a new map is refused for lack of room,
-turn this off and delete `$RM_DATA/tiles/shared` first: a store in use frees its room only once its routers restart.
+builds no graph has any more; nothing on the beta does it by itself. If a new map is refused for lack of room, and
+every graph still has its `tiles.tar`, turn this off and delete `$RM_DATA/tiles/shared` first: a store in use frees
+its room only once its routers restart. Never delete the store of a map shipped packed: it is the map.
+
+### A map shipped packed
+
+`scripts/cloud/launch.sh --beta --pack-graphs` (or `box-rebuild.sh --beta-bundle --pack-graphs`, or `ship-data.sh
+--pack-graphs`) puts the store in the beta's bundle in place of the eight `tiles.tar` files. Without the option a
+bundle is as before. Home's result (`out/`) always has the files, and `import_cloud_build` refuses a graph without one.
+
+Estimates for the Virginia to Maine map, not measured (graphs 32 GB as files, 11 GB packed):
+
+| | Files | Packed |
+|---|---|---|
+| The bundle | 47 GB | 26 GB |
+| Free disk the beta needs to install it | about 130 GB | about 109 GB |
+| The bundle of a map 1.66 times larger | 78 GB | 43 GB |
+
+The box needs room for the store while it makes the bundle: 11 GB here, and it asks for half the graphs, 16 GB, on
+top of what the export needs. Without that room, or if packing fails, it makes the bundle with the files and a `WARNING`.
+
+**Before the first one**, on the beta: set `BETA_SHARED_GRAPHS=1`, run the gate, and recreate every router with the
+`up -d` lines above (no need to pack the served map). `receive-data.sh --bundle DIR --env-file .env ready` says whether
+it is ready. `import-result.sh --beta` asks that before it downloads anything. An older `receive-data.sh`
+refuses a packed bundle too.
+
+**The checks.** Before any link moves, `receive-data.sh files` checks every file's SHA-256, then the store against its
+own checksums (`pack_graphs.py verify`). If one fails, nothing is installed and the served map stays. The box
+compared every tile with its `tiles.tar` when it packed them.
+
+**The way back** is the same: `auto-release.sh rollback-map`. It refuses, with nothing changed, if the older map has
+neither its files nor a store this beta can serve. Keep `BETA_SHARED_GRAPHS=1` while a map shipped packed is served
+or is the older one. Without it, `beta-compose.sh` refuses to start that map's routers.
+
+**To make the files again**, on the server or at home:
+
+```sh
+sudo python3 -I scripts/pack_graphs.py unpack --tiles "$RM_DATA/tiles" --build <build>
+```
+
+Each comes back byte for byte, with its old time, its SHA-256 checked. It needs 32 GB for the map above (estimate) and
+stops rather than leave less than 10 GB free (our default; `--keep-free GB`). A store packed before `unpack` was added has
+no `.rest` files: it can be served, not unpacked. After it, the switch can be turned off.
+
+**A spot fix.** `spot_fix_routers` runs at home, on the files, as before (it has never run on the beta). Ship its map
+packed or not. On a map that is only packed it refuses and names the `unpack` command; after that it writes the same
+bytes as on the original files. It then needs 32 GB more for its copies (estimate).
 
 **Mappings.** Each run of the store is one memory mapping, and Linux allows a process 65,530. The most any graph
 needed was 10,435, and 21,324 on the full map. The packer refuses over 30,000 (our default);
@@ -7423,7 +7474,7 @@ deployment whose routes disagree with its own segment table, which reads like a
 conflation bug, so `check_operations` checks for it: an hour after a
 `valhalla_upstream` row changed, it asks each router's `/status` for the
 `tileset_last_modified` of the tiles it loaded, compares it with the
-modification time of that variant's `current/tiles.tar`, and prints
+modification time of that variant's `current/tiles.tar` (a packed graph's map keeps it), and prints
 `router: <variant> is not serving build <id> ...` (exit 1) for a router that
 loaded another file. A router that does not answer, or a container that cannot
 see the tiles, is left to the other checks. Run the restart after every
@@ -12979,8 +13030,9 @@ made here would (no accounts, person columns blanked), with the elevation tiles 
 `--basemap`, the base map (never the topo lines, the timetable or Photon in it), checks that every graph in it is
 the run's build, and uploads it to the run's `beta/` folder, manifest and checksums last
 (`launch.sh --beta` stops the box only once they are there, or after 4 hours).
-That sends each graph's `tiles.tar` a second time, beside `out/`. A resumed run
-remembers the flag. If the bundle cannot be made, the run says so and goes on: home's
+That sends each graph's `tiles.tar` a second time, beside `out/`; with `--pack-graphs` too, one
+store a third of the size instead, for a beta set up for it ("A map shipped packed"). A resumed run
+remembers both flags. If the bundle cannot be made, the run says so and goes on: home's
 result never waits on the beta's, and that run then has no bundle for the beta.
 
 On the beta server, from its checkout, with the runbook's variables loaded

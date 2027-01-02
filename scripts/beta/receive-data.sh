@@ -8,7 +8,12 @@
 #   scripts/beta/receive-data.sh [--env-file FILE] trade-junction-ratings
 #
 # COMMANDs, run in this order by docs/BETA-RUNBOOK.md:
-#   verify   sha256 of every file against SHA256SUMS. Changes nothing.
+#   ready    whether this server can serve the bundle's graphs: always yes for tiles.tar files; for
+#            graphs packed in one store (ship-data.sh --pack-graphs), only when it is set up for
+#            them (docs/OPERATIONS.md, "A map shipped packed"). Reads MANIFEST.txt alone and
+#            changes nothing; verify, files and db ask it first.
+#   verify   sha256 of every file against SHA256SUMS, and the store of packed graphs against itself
+#            (scripts/pack_graphs.py verify). Changes nothing.
 #   files    verify, then install tiles, elevation, basemap, photon, the transit schedule and the front end under
 #            DATA_ROOT, switch each graph's `current` link to the new build, and verify the
 #            installed files again. Only files SHA256SUMS lists are installed, and only the
@@ -146,7 +151,7 @@ while [ $# -gt 0 ]; do
 			;;
 	esac
 done
-case "$command_name" in verify | files | db | snapshot-db | restore-dump | trade-junction-ratings) ;; *) die "give a command: verify, files, db, snapshot-db, restore-dump or trade-junction-ratings (--help)" ;; esac
+case "$command_name" in ready | verify | files | db | snapshot-db | restore-dump | trade-junction-ratings) ;; *) die "give a command: ready, verify, files, db, snapshot-db, restore-dump or trade-junction-ratings (--help)" ;; esac
 [ "$update_data$replace_db" != 11 ] || die "--update-data and --replace-db are two different paths; give one"
 [ "$stage_only" = 0 ] || { [ "$command_name" = db ] && [ "$update_data" = 1 ]; } || die "--stage-only goes with db --update-data"
 if [ "$junctions_only" = 1 ]; then
@@ -189,7 +194,7 @@ dump_keep=${RECEIVE_DATA_KEEP:-3}
 case "$dump_keep" in '' | *[!0-9]* | 0) die "RECEIVE_DATA_KEEP must be a whole number of 1 or more" ;; esac
 
 case "$command_name" in
-	verify | files | db)
+	ready | verify | files | db)
 		[ -n "$bundle" ] || die "--bundle DIR is required"
 		[ -d "$bundle" ] || die "$bundle is not a directory"
 		bundle=$(cd "$bundle" && pwd -P)
@@ -215,6 +220,57 @@ sync_upstreams_or_say() {
 	fi
 }
 
+# Graphs packed in one store have a manifest line of their own (ship-data.sh), and no tiles.tar.
+graph_pairs=$([ -z "$bundle" ] || manifest_value tiles)
+packed=$([ -z "$bundle" ] || manifest_value packed_tiles)
+packed_build=${packed##*=}
+if [ -n "$packed" ]; then
+	[ -z "$graph_pairs" ] || die "the manifest names graphs both as files and packed (tiles=, packed_tiles=)"
+	case "$packed_build" in '' | . | .. | *[!A-Za-z0-9._-]*) die "odd build in the manifest: '$packed'" ;; esac
+	graph_pairs=$packed
+fi
+# A router that cannot read the store would find no graph at all, so nothing of a packed map is
+# installed until every router here starts through serve.py.
+packed_ready_or_die() {
+	local pair router ids id how="docs/OPERATIONS.md, \"A map shipped packed\""
+	[ "$(env_value BETA_SHARED_GRAPHS)" = 1 ] ||
+		die "this map's graphs are packed in one shared store, and this beta is not set up to serve one (no BETA_SHARED_GRAPHS=1 in $env_file); nothing was changed. $how"
+	[ "$(uname -m)" = x86_64 ] || die "packed graphs are served on x86-64 only, and this is $(uname -m); nothing was changed"
+	for id in scripts/pack_graphs.py valhalla/shared/serve.py valhalla/shared/sharedgraph.so compose.beta.shared-graphs.yaml; do
+		[ -r "$repo/$id" ] || die "this map's graphs are packed, and $repo has no $id; nothing was changed. $how"
+	done
+	python3 -I -c 'import sys; sys.exit(sys.version_info < (3, 10))' 2>/dev/null ||
+		die "this map's graphs are packed, and checking them needs python3, 3.10 or newer; nothing was changed"
+	# A restart keeps a container's settings: one made before the switch would not look at the store.
+	for pair in $packed; do
+		router="valhalla-${pair%%=*}"
+		ids=$(bc --profile offroad ps -a -q "$router" </dev/null) || die "docker did not say how $router starts; nothing was changed"
+		for id in $ids; do
+			"${DOCKER:-docker}" inspect -f '{{json .Config.Entrypoint}}' "$id" </dev/null 2>/dev/null | grep -q '/conf/shared/serve\.py' ||
+				die "$router was started before BETA_SHARED_GRAPHS=1 and cannot read packed graphs: $repo/scripts/beta/beta-compose.sh --profile offroad up -d $router, then run this again. Nothing was changed. $how"
+		done
+	done
+}
+# The store whole, and a map of every graph the manifest names: before any link moves.
+verify_packed() {
+	local pair f
+	for f in store.bin $(for pair in $packed; do echo "${pair%%=*}.map"; done); do
+		grep -qxF "$f" <<<"$(sed -n "s|^.\{66\}tiles/shared/$packed_build/||p" "$bundle/SHA256SUMS")" ||
+			die "the bundle's packed graphs are not whole: SHA256SUMS lists no tiles/shared/$packed_build/$f"
+	done
+	for pair in $packed; do
+		[ "${pair#*=}" = "$packed_build" ] || die "the bundle's packed graphs are not all one build: $packed"
+	done
+	note "checking the packed graphs' store (reads it once more)"
+	python3 -I "$repo/scripts/pack_graphs.py" verify --tiles "$bundle/tiles" --build "$packed_build" >&2 ||
+		die "the bundle's packed graphs failed their check (above); nothing was installed, and the served map is as it was"
+}
+if [ -n "$packed" ]; then packed_ready_or_die; fi
+if [ "$command_name" = ready ]; then
+	note "this server can serve the bundle's graphs${packed:+, packed in one store}"
+	exit 0
+fi
+
 verify_bundle() { # optional argument: only the files under that prefix (the db step needs only db/)
 	local prefix=${1:-}
 	if [ -n "$prefix" ]; then
@@ -223,6 +279,7 @@ verify_bundle() { # optional argument: only the files under that prefix (the db 
 	else
 		note "verifying $(wc -l <"$bundle/SHA256SUMS") files against SHA256SUMS (reads the whole bundle once)"
 		(cd "$bundle" && sha256sum --check --quiet SHA256SUMS) || die "checksum mismatch in the bundle; rerun ship-data.sh (rsync resumes) and verify again"
+		if [ -n "$packed" ]; then verify_packed; fi
 	fi
 	local sent_sha here_sha
 	sent_sha=$(manifest_value git_sha)
@@ -333,7 +390,7 @@ if [ "$command_name" = files ]; then
 
 	pairs=""; graphs=()
 	if has_part tiles; then
-		pairs=$(manifest_value tiles)
+		pairs=$graph_pairs
 		[ -n "$pairs" ] || die "the manifest carries tiles but names no builds (tiles=)"
 		for pair in $pairs; do
 			variant=${pair%%=*}; build=${pair#*=}
@@ -342,6 +399,8 @@ if [ "$command_name" = files ]; then
 			[ -d "$bundle/tiles/$variant/$build" ] || die "the manifest names tiles/$variant/$build, which is not in the bundle"
 			graphs+=("tiles/$variant/$build/")
 		done
+		# The store the graphs share is linked, counted and skipped as a graph's own folder is.
+		[ -z "$packed" ] || graphs+=("tiles/shared/$packed_build/")
 	fi
 	link_graphs=0
 	if [ ${#graphs[@]} -gt 0 ]; then
@@ -367,9 +426,15 @@ if [ "$command_name" = files ]; then
 			rel=${build_dir#"$bundle"/tiles/}; rel=${rel%/}
 			# The maps for no signal travel as their own part (packs), not as a router graph.
 			[ "${rel%%/*}" != offline-packs ] || continue
-			grep -qxF "${rel%%/*}=${rel#*/}" <<<"$(tr ' ' '\n' <<<"$pairs")" ||
+			grep -qxF "${rel%%/*}=${rel#*/}" <<<"$(tr ' ' '\n' <<<"$pairs${packed:+ shared=$packed_build}")" ||
 				note "skipping tiles/$rel: not in this bundle's MANIFEST (left by an earlier bundle)"
 		done
+		# First, so that no link ever names a packed graph whose store is not there.
+		if [ -n "$packed" ]; then
+			[ "$link_graphs" = 0 ] || link_listed "tiles/shared/$packed_build/"
+			install_listed "tiles/shared/$packed_build/" 1
+			note "tiles: the graphs' shared store, $packed_build"
+		fi
 		for pair in $pairs; do
 			variant=${pair%%=*}; build=${pair#*=}
 			dest="$data_root/tiles/$variant"

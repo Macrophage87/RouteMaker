@@ -3618,7 +3618,13 @@ def test_each_script_parses_and_shellcheck_is_clean_when_available(script: Path)
 FAKE_SHIP_DATA = r"""#!/usr/bin/env bash
 printf 'ship-data %s\n' "$*" >>"$FAKE_DIR/calls.log"
 stage=""
-while [ $# -gt 0 ]; do [ "$1" = --stage ] && stage=$2; shift; done
+packed=0
+while [ $# -gt 0 ]; do
+  [ "$1" = --stage ] && stage=$2
+  [ "$1" = --pack-graphs ] && packed=1
+  shift
+done
+rm -rf "$stage"
 mkdir -p "$stage/tiles/standard/BUILD" "$stage/db"
 echo graph >"$FAKE_DIR/graph.tar"
 ln -s "$FAKE_DIR/graph.tar" "$stage/tiles/standard/BUILD/tiles.tar"
@@ -3629,6 +3635,10 @@ for v in standard no-trail ebike weekend offroad mtb paved paved-weekend; do
   graphs="$graphs $v=${FAKE_SHIPPED:-BUILD}"
 done
 printf 'bundle_format=1\ntiles=%s\n' "${graphs# }" >"$stage/MANIFEST.txt"
+if [ "$packed" = 1 ]; then
+  [ ! -e "$FAKE_DIR/pack_fails" ] || exit 2
+  printf 'bundle_format=1\ntiles=\npacked_tiles=%s\n' "${graphs# }" >"$stage/MANIFEST.txt"
+fi
 [ ! -e "$FAKE_DIR/ship_fails" ]
 """.replace("BUILD", BUILD)
 
@@ -3772,6 +3782,49 @@ def test_a_beta_bundle_that_fails_never_holds_up_homes_result(
     assert not fake.in_bucket("beta").exists()
 
 
+@pytest.mark.parametrize("fails", [False, True])
+def test_the_box_packs_the_bundles_graphs_when_asked_or_sends_the_files(
+    fake, home, ship_data, fails
+) -> None:
+    assert send(fake, home).returncode == 0
+    (fake.dir / "job_status").write_text("succeeded\n")
+    built_tiles(fake.root / "box" / "data")
+    if fails:
+        (fake.dir / "pack_fails").touch()
+
+    done = fake.run(
+        BOX,
+        "--build-dir",
+        str(fake.root / "box" / "build"),
+        "--data-root",
+        str(fake.root / "box" / "data"),
+        "--beta-bundle",
+        "--pack-graphs",
+        fake.url,
+        CLOUD_SHIP_DATA=str(ship_data),
+    )
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    asked = [line for line in fake.calls().splitlines() if line.startswith("ship-data")]
+    # The room the export needs (1 GB and a little), and 10 GB more.
+    assert asked[0].endswith("--pack-graphs --pack-keep-free 12"), asked
+    assert len(asked) == (2 if fails else 1)
+    assert ("WARNING: the bundle with packed graphs was not made" in done.stdout) is fails
+    sent = (fake.in_bucket("beta") / "MANIFEST.txt").read_text()
+    assert ("packed_tiles=" in sent) is not fails
+    assert (fake.in_bucket("out") / "SHA256SUMS").is_file()
+
+
+def test_the_box_packs_nothing_unasked_and_only_for_the_betas_bundle(fake, home, ship_data) -> None:
+    assert send(fake, home).returncode == 0
+    (fake.dir / "job_status").write_text("succeeded\n")
+    built_tiles(fake.root / "box" / "data")
+    done = fake.run(BOX, "--pack-graphs", fake.url)
+    assert done.returncode != 0 and "--pack-graphs goes with --beta-bundle" in done.stderr
+    assert run_box_with_bundle(fake, ship_data).returncode == 0
+    assert "--pack-graphs" not in fake.calls()
+
+
 FAKE_BETA_TOOL = r"""#!/usr/bin/env bash
 printf 'NAME %s\n' "$*" >>"$FAKE_DIR/calls.log"
 case "NAME $*" in
@@ -3895,6 +3948,29 @@ def test_on_the_beta_it_downloads_and_verifies_and_installs_nothing(fake, beta) 
     # The database is only asked how large its live tables are (the room check).
     asked = [c for c in calls.splitlines() if c.startswith("beta-compose")]
     assert len(asked) == 1 and "pg_total_relation_size" in asked[0]
+
+
+def packed_bundle(fake) -> None:
+    (fake.in_bucket("beta") / "MANIFEST.txt").write_text(
+        f"bundle_format=1\ntiles=\npacked_tiles=standard={BUILD}\n"
+    )
+
+
+def test_a_packed_bundle_is_asked_about_before_the_download(fake, beta) -> None:
+    packed_bundle(fake)
+    sent(fake, f"tiles/shared/{BUILD}/store.bin", 5 * GIB)
+    sent(fake, "elevation/N38.hgt", 2 * GIB)
+    # The store is linked as the graphs are: downloaded, not counted again.
+    done = beta.run(**free_everywhere(fake, GIB))
+    assert "download 7 GB, install 2 GB" in done.stderr, done.stdout + done.stderr
+    assert " ready" in fake.calls()
+    (fake.root / "bin" / "receive").write_text(
+        '#!/bin/sh\ncase "$*" in *" ready") echo "receive-data: not set up" >&2; exit 2 ;; esac\n'
+    )
+    done = beta.run()
+    assert done.returncode != 0
+    assert "not set up" in done.stderr and "cannot be installed here yet" in done.stderr
+    assert " s3 sync " not in fake.calls()
 
 
 def test_on_the_beta_the_room_is_for_the_new_maps_tables_not_the_served_ones(fake, beta) -> None:

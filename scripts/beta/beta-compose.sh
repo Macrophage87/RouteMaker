@@ -54,6 +54,8 @@
 #
 # One shared store for the routers' graphs: compose.beta.shared-graphs.yaml is added only with
 # BETA_SHARED_GRAPHS=1 in .env (docs/OPERATIONS.md, "One shared store for the routing graphs").
+# Without it, `up`, `create`, `start`, `restart` and `run` refuse a router whose map has no tiles.tar,
+# only the store: it would run and find no road.
 #
 # BETA_ENV_FILE names the env file [<repo>/.env]; DOCKER is the docker binary [docker]
 # (tests point it at a stub).
@@ -222,6 +224,22 @@ done
 
 # The routers' graphs from one shared store (the header). The last such line counts, as in compose.
 shared_graphs=$(env_values BETA_SHARED_GRAPHS | tail -n 1)
+packed_only() { # router: whether the graph it is to serve is only in the shared store
+	dir="$data_root/tiles/${1#valhalla-}/current"
+	[ -L "$dir" ] && [ ! -e "$dir/tiles.tar" ] && [ -e "$data_root/tiles/shared/$(basename "$(readlink "$dir")")/${1#valhalla-}.map" ]
+}
+case "$shared_graphs:$sub" in
+	1:*) ;;
+	*:up | *:create | *:start | *:restart | *:run)
+		data_root=$(env_values DATA_ROOT | tail -n 1 | sed "s/^['\"]//; s/['\"]\$//")
+		for router in ${names:-standard no-trail ebike weekend offroad mtb paved paved-weekend}; do
+			[ -n "$names" ] || router="valhalla-$router"
+			case "$router" in valhalla-*) ;; *) continue ;; esac
+			! packed_only "$router" ||
+				die "$router's map is packed in the shared store and has no tiles.tar, and $env_file does not set BETA_SHARED_GRAPHS=1: it would find no road. Set it, or make the files again first (scripts/pack_graphs.py unpack; docs/OPERATIONS.md, \"A map shipped packed\")"
+		done
+		;;
+esac
 case "$shared_graphs" in
 	1) set -- -f compose.beta.shared-graphs.yaml "$@" ;;
 	'' | 0) ;;

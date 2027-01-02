@@ -7,7 +7,9 @@
 # It changes how a router starts, not what it runs: the same image, command, limits and config, through
 # valhalla/shared/serve.py, which uses the store of the build that `current` names when
 # scripts/pack_graphs.py has packed one and it passes its checks, and otherwise starts the router
-# on its tiles.tar. docs/OPERATIONS.md, "One shared store for the routing graphs".
+# on its tiles.tar. A map shipped packed has no tiles.tar: while one is current or previous, this must
+# stay on (beta-compose.sh refuses to start its routers without it). docs/OPERATIONS.md, "One shared
+# store for the routing graphs".
 #
 # All of DATA_ROOT/tiles is bound, not tiles/shared: that folder may not be there, and a bind whose
 # source is gone would stop the router from starting at all.

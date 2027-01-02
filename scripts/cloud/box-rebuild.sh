@@ -211,6 +211,13 @@
 #   --fresh                with --refire: delete the checkpoints, so the new job starts over
 #   --beta-bundle          also make the beta server's data bundle (step beta). Remembered for
 #                          the run, so a resume makes it without being told again
+#   --pack-graphs          with --beta-bundle: its graphs packed in one shared store in place of
+#                          the eight tiles.tar files, about a third of the size (ship-data.sh
+#                          --pack-graphs; docs/OPERATIONS.md, "A map shipped packed"). Only a
+#                          beta set up for it installs such a bundle. Needs python3 and, while it
+#                          runs, room for half the graphs beside the export's; where packing
+#                          fails, the bundle is made with the files, with a WARNING. home's
+#                          result (out/) always has the files. Remembered for the run
 #   --contours             also build the topo lines (scripts/build_contours.py) beside the
 #                          rebuild, about 16 GB of scratch; capped at --contours-memory
 #   --contours-memory SIZE the topo lines' memory cap, at least 2G [auto: what the box has
@@ -287,6 +294,7 @@ data_root=/srv/routemaker/data
 graph_parallelism="" conflation_workers="" extract_writers=""
 rebuild_memory=44G tile_threads=4 stop=1 url="" deadline_hours=24 refire=0 beta_bundle=0
 from_boot=0 preflight_only=0 disk_gb=0 rate_areas=""
+pack_graphs=0
 fresh=0 contours=0 photon=0 basemap=0 census=0 notes=0 contours_memory=auto
 notes_ids=()
 while [ $# -gt 0 ]; do
@@ -317,6 +325,7 @@ while [ $# -gt 0 ]; do
 		--refire) refire=1; shift ;;
 		--fresh) fresh=1; shift ;;
 		--beta-bundle) beta_bundle=1; shift ;;
+		--pack-graphs) pack_graphs=1; shift ;;
 		--contours) contours=1; shift ;;
 		--photon) photon=1; shift ;;
 		--basemap) basemap=1; shift ;;
@@ -495,8 +504,10 @@ if [ "$notes" = 1 ]; then
 		grep -q '^ANTHROPIC_ORGANIZATION_ID=' "$tmp/notes.env" ||
 		die "--notes needs --notes-rule and --notes-org (docs/OPERATIONS.md, \"Notes for the noteless ratings on the box\")"
 fi
+[ "$pack_graphs" = 0 ] || [ "$beta_bundle" = 1 ] || [ -e "$state/beta-wanted" ] || die "--pack-graphs goes with --beta-bundle"
 if [ "$preflight_only" = 0 ]; then
 	if [ "$beta_bundle" = 1 ]; then touch "$state/beta-wanted"; elif [ -e "$state/beta-wanted" ]; then beta_bundle=1; fi
+	if [ "$pack_graphs" = 1 ]; then touch "$state/pack-wanted"; elif [ -e "$state/pack-wanted" ]; then pack_graphs=1; fi
 	# The extras asked for, remembered for the run like the beta bundle.
 	[ "$contours" = 0 ] || touch "$state/contours-wanted"
 	[ "$photon" = 0 ] || touch "$state/photon-wanted"
@@ -2312,13 +2323,24 @@ if [ "$beta_bundle" = 1 ] && ! done_already beta; then
 		note "staging the beta's data bundle (tiles, elevation and database) with scripts/beta/ship-data.sh"
 		rm -rf "${work:?}/beta"
 		built=$(psql_ "SELECT max(build_id) FROM valhalla_upstream")
-		if ! "${CLOUD_SHIP_DATA:-$build_dir/scripts/beta/ship-data.sh}" --live-dir "$build_dir" --stage "$work/beta" \
-			--no-transfer "${bundle_without[@]}"; then
+		ship_bundle() {
+			"${CLOUD_SHIP_DATA:-$build_dir/scripts/beta/ship-data.sh}" --live-dir "$build_dir" --stage "$work/beta" \
+				--no-transfer "${bundle_without[@]}" "$@"
+		}
+		packed=0
+		if [ "$pack_graphs" = 1 ]; then
+			# Never at the cost of home's result: the store leaves the room the export needs, and
+			# 10 GB more for the database dumps and the extras (our default).
+			export_gb=$(tiles_py export-need "$data_root/tiles" "$built" "$data_root/extracts/source.osm.pbf") &&
+				ship_bundle --pack-graphs --pack-keep-free $((export_gb + 10)) && packed=1 ||
+				note "WARNING: the bundle with packed graphs was not made (above); making it with the tiles.tar files, which needs more room on the beta"
+		fi
+		if [ "$packed" = 0 ] && ! ship_bundle; then
 			beta_warn "ship-data.sh failed (its message is above)"
 		elif ! [ -s "$work/beta/MANIFEST.txt" ] || ! [ -s "$work/beta/SHA256SUMS" ]; then
 			beta_warn "ship-data.sh staged no bundle in $work/beta"
-		elif [ "$(sed -n 's/^tiles=//p' "$work/beta/MANIFEST.txt" | tr ' ' '\n' | grep -c "=$built\$")" != 8 ]; then
-			beta_warn "its graphs are not all build $built: $(sed -n 's/^tiles=//p' "$work/beta/MANIFEST.txt")"
+		elif [ "$(sed -n 's/^\(packed_\)\{0,1\}tiles=//p' "$work/beta/MANIFEST.txt" | tr ' ' '\n' | grep -c "=$built\$")" != 8 ]; then
+			beta_warn "its graphs are not all build $built: $(sed -n 's/^\(packed_\)\{0,1\}tiles=//p' "$work/beta/MANIFEST.txt")"
 		else
 			mark beta
 		fi

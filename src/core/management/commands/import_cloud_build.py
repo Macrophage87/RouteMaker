@@ -356,7 +356,11 @@ class Command(BaseCommand):
         problems = []
         for variant in Variant:
             if not (tiles_dir / variant.value / build_id / "tiles.tar").is_file():
-                problems.append(f"{variant.value} has no {variant.value}/{build_id}/tiles.tar")
+                if tiles.packed_graph(tiles_dir, variant.value, build_id):
+                    reason = tiles.no_tar_reason(tiles_dir, variant.value, build_id)
+                    problems.append(f"{variant.value}/{build_id} {reason}")
+                else:
+                    problems.append(f"{variant.value} has no {variant.value}/{build_id}/tiles.tar")
             elif build_id in (
                 tiles.promoted_build_id(tiles_dir, variant),
                 # A spot fixed copy of it (`manage.py spot_fix_routers`).

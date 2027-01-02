@@ -2316,3 +2316,12 @@ def test_no_import_is_refused_with_a_swap(fake) -> None:
 
     assert done.returncode == 2 and "--no-import" in done.stderr
     assert not fake.calls()
+
+
+def test_packed_graphs_are_asked_of_the_box_only_with_the_betas_bundle(fake) -> None:
+    done = fake.run(URL, "--pack-graphs")
+    assert done.returncode != 0 and "--pack-graphs goes with --beta" in done.stderr
+    assert fake.calls() == []
+    done = fake.run(URL, "--dry-run", "--beta", "--pack-graphs")
+    assert done.returncode == 0, done.stderr
+    assert "box_args=(--beta-bundle --pack-graphs )" in done.stdout

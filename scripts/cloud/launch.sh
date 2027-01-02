@@ -100,6 +100,9 @@
 #                        install it there with import-result.sh --beta). The box sends it
 #                        after home's result, so the box is stopped only once
 #                        RUN_URL/beta/MANIFEST.txt is there, or as for --notes
+#   --pack-graphs        with --beta, passed to box-rebuild.sh: the beta's bundle with its graphs
+#                        packed in one shared store, about a third of the size. Only for a beta
+#                        set up for it (docs/OPERATIONS.md, "A map shipped packed")
 #   --contours           passed to box-rebuild.sh: also build the topo lines on the box
 #   --contours-memory SIZE  passed to box-rebuild.sh: the topo lines' memory cap, at least 2G
 #                        [auto: what the box has left beside the rebuild, 16G at most]
@@ -173,7 +176,7 @@ profile=${CLOUD_PROFILE:-}
 repo_url=https://github.com/Macrophage87/RouteMaker.git
 run="" url="" live_dir="" allow_dirty=0 send=1 refire=0 beta=0 swap=0 use_running=0
 timeout_hours=30 dry_run=0 attach=0 keep_resuming="" resumed=0
-fresh=0 contours=0 photon=0 basemap=0 census=0 notes=0
+fresh=0 contours=0 photon=0 basemap=0 census=0 notes=0 pack_graphs=0
 limits=() no_import=0 rate=0
 rebuild_memory="" contours_memory="" deadline_hours="" allow_commit="" allow_mismatch=0 areas=""
 given=("$@")
@@ -215,6 +218,7 @@ while [ $# -gt 0 ]; do
 		--refire) refire=1; shift ;;
 		--fresh) fresh=1; shift ;;
 		--beta) beta=1; shift ;;
+		--pack-graphs) pack_graphs=1; shift ;;
 		--contours) contours=1; shift ;;
 		--photon) photon=1; shift ;;
 		--basemap) basemap=1; shift ;;
@@ -274,6 +278,7 @@ fi
 [ "$keep_resuming" = 0 ] || [ "$box_kind" = spot ] ||
 	die "--keep-resuming is for the spot box: the on-demand box is never reclaimed"
 [ "$fresh" = 0 ] || [ "$refire" = 1 ] || die "--fresh goes with --refire"
+[ "$pack_graphs" = 0 ] || [ "$beta" = 1 ] || die "--pack-graphs goes with --beta"
 [ -z "$rebuild_memory" ] || [[ "$rebuild_memory" =~ ^[1-9][0-9]{0,5}[MG]$ ]] ||
 	die "--rebuild-memory must look like 44G"
 [ -z "$contours_memory" ] || [ "$contours_memory" = auto ] || [[ "$contours_memory" =~ ^[1-9][0-9]{0,5}[MG]$ ]] ||
@@ -463,6 +468,7 @@ box_args=()
 [ "$refire" = 0 ] || box_args+=(--refire)
 [ "$fresh" = 0 ] || box_args+=(--fresh)
 [ "$beta" = 0 ] || box_args+=(--beta-bundle)
+[ "$pack_graphs" = 0 ] || box_args+=(--pack-graphs)
 [ "$contours" = 0 ] || box_args+=(--contours)
 [ "$photon" = 0 ] || box_args+=(--photon)
 [ "$basemap" = 0 ] || box_args+=(--basemap)

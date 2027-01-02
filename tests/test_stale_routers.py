@@ -8,8 +8,11 @@ fake rows and a fake `/status`, so no database or router is needed.
 from __future__ import annotations
 
 import http.client
+import importlib.util
 import os
+import sys
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -18,6 +21,12 @@ from core.management.commands.check_operations import ROUTER_RESTART_GRACE, stal
 
 NOW = datetime(2026, 10, 29, 12, 0, tzinfo=UTC)
 PROMOTED_AT = 1_761_000_000
+
+SERVE = Path(__file__).resolve().parents[1] / "valhalla" / "shared" / "serve.py"
+_spec = importlib.util.spec_from_file_location("shared_serve", SERVE)
+serve = importlib.util.module_from_spec(_spec)
+sys.modules["shared_serve"] = serve
+_spec.loader.exec_module(serve)
 
 
 def deployment(tmp_path, variant: str = "standard"):
@@ -82,3 +91,18 @@ def test_a_router_whose_status_answer_breaks_off_is_left_to_the_other_checks(
 
     monkeypatch.setattr(check_operations.urllib.request, "urlopen", urlopen)
     assert check_operations.router_tileset_modified("http://router:8002") is None
+
+
+def test_a_packed_graph_is_compared_by_the_time_its_map_keeps(tmp_path) -> None:
+    tiles = deployment(tmp_path)
+    build = "20261027T080000Z"
+    (tiles / "standard" / build / "tiles.tar").unlink()
+    store = tiles / "shared" / build
+    store.mkdir(parents=True)
+    (store / "store.bin").write_bytes(b"")
+    (store / "standard.map").write_bytes(
+        serve.GraphMap(1, 2, PROMOTED_AT * 10**9, bytes(32), [(1, 1)], []).to_bytes("standard")
+    )
+    assert stale_routers([row()], tiles, NOW, status=lambda url: PROMOTED_AT) == []
+    (late,) = stale_routers([row()], tiles, NOW, status=lambda url: PROMOTED_AT - 86400)
+    assert "standard is not serving build" in late

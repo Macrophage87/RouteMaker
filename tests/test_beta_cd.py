@@ -3311,6 +3311,29 @@ def test_rollback_map_trades_the_graphs_and_tables_and_a_second_run_undoes_it(be
     assert (std / "current").readlink() == Path("b2")
 
 
+def test_rollback_map_goes_back_to_a_packed_map_only_where_it_can_be_served(beta: Beta) -> None:
+    std = _two_builds(beta)
+    env = {**UP, "STUB_ROUTERS_UP": "1", "STUB_LIVE_OLD": "1"}
+    store = beta.data / "tiles" / "shared" / "b1"
+    store.mkdir(parents=True)
+
+    def refused(why: str) -> None:
+        for args in (("--dry-run",), ()):
+            done = beta.agent("rollback-map", *args, **env)
+            assert done.returncode == 1 and why in done.stdout + done.stderr
+        assert (std / "current").readlink() == Path("b2") and "RENAME" not in beta.calls()
+
+    refused("neither a tiles.tar nor its shared store")
+    (store / "store.bin").write_text("store")
+    (store / "standard.map").write_text("map")
+    refused("does not set BETA_SHARED_GRAPHS=1")
+    with open(beta.src / ".env", "a") as handle:
+        handle.write("BETA_SHARED_GRAPHS=1\n")
+    done = beta.agent("rollback-map", **env)
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert (std / "current").readlink() == Path("b1")
+
+
 def test_rollback_map_takes_the_areas_back_with_the_map_and_forward_again(beta: Beta) -> None:
     _two_builds(beta)
     env_file = beta.src / ".env"
