@@ -133,7 +133,7 @@ export function beachNote(along: BeachAlong, lows: readonly LowTide[] | null, lo
   const distance = formatDistance(along.metres);
   if (!lows) return t("Beach path, {distance}: ride at low tide.", { distance });
   if (lows.length === 0) return t("Beach path, {distance}: ride at low tide. No low tide that day.", { distance });
-  const times = new Intl.ListFormat(locale, { type: "unit", style: "short" }).format(lows.map((low) => clockIn(low.at.getTime(), zone, locale)));
+  const times = new Intl.ListFormat(locale, { type: "unit", style: "short" }).format(lows.map((low, i) => clockIn(low.at.getTime(), zone, locale, i === lows.length - 1)));
   return t("Beach path, {distance}: ride at low tide ({times}).", { distance, times });
 }
 

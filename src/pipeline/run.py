@@ -22,7 +22,7 @@ import functools
 import itertools
 import json
 import logging
-import marshal
+import pickle
 import re
 import shlex
 import sqlite3
@@ -2704,14 +2704,16 @@ def facility_kinds(ways: Sequence, class_tags_by_way: Mapping, beside: Collectio
 
     starts = range(0, len(ways), KINDS_CHUNK)
     fork = forked.will_fork(len(ways), conflation.WORKERS)
-    packed = [marshal.dumps(asked(start)) for start in starts] if fork else []
+    packed = (
+        [pickle.dumps(asked(start), pickle.HIGHEST_PROTOCOL) for start in starts] if fork else []
+    )
 
     def read(chunk: int) -> tuple[list[tuple], array]:
         # A way's answer as its place among the few different ones.
         different: dict[tuple, int] = {}
         found = array("l")
         for own, corrected, by_road in (
-            marshal.loads(packed[chunk]) if fork else asked(starts[chunk])
+            pickle.loads(packed[chunk]) if fork else asked(starts[chunk])
         ):
             tags = own if corrected is None else corrected
             shown = facility.shown_facility(tags, beside_separate_road=by_road)

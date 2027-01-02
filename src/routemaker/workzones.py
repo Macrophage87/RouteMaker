@@ -1890,6 +1890,12 @@ def clock_text(moment: datetime) -> str:
     return _clock_words(moment) + time_zones.suffix()
 
 
+def clock_span(start: datetime, end: datetime) -> tuple[str, str]:
+    """A range's two ends as `clock_text` says them, the zone named once, after the last: "9 am"
+    and "5 pm CT"."""
+    return _clock_words(start), clock_text(end)
+
+
 def _clock_words(moment: datetime) -> str:
     local = _local(moment)
     if local.hour == 12 and local.minute == 0:
@@ -1903,10 +1909,12 @@ def _clock_words(moment: datetime) -> str:
 
 @_by_its_clock
 def daily_clocks(zone: Zone) -> tuple[str, str]:
-    """A daily closure's start and end, as `clock_text` says them."""
-    return tuple(
-        clock_text(datetime(2000, 1, 1, hour, minute, tzinfo=time_zones.here()))
-        for hour, minute in (zone.daily[:2], zone.daily[2:])
+    """A daily closure's start and end, as `clock_span` says them."""
+    return clock_span(
+        *(
+            datetime(2000, 1, 1, hour, minute, tzinfo=time_zones.here())
+            for hour, minute in (zone.daily[:2], zone.daily[2:])
+        )
     )
 
 
@@ -2054,19 +2062,20 @@ def when_text(zone: Zone, now: datetime | None, future: bool, possible: bool = F
 
 def hours_text(start: datetime, end: datetime, now: datetime | None) -> str:
     """'today 4:30 am to 1:30 pm', or 'today 9 pm to tomorrow 5 am' where it ends another day."""
+    opens, closes = clock_span(start, end)
     if _local(start).date() == _local(end).date():
         return lang.es(
             "{day} {opens} to {closes}",
             day=day_text(start, now),
-            opens=clock_text(start),
-            closes=clock_text(end),
+            opens=opens,
+            closes=closes,
         )
     return lang.es(
         "{day} {opens} to {last} {closes}",
         day=day_text(start, now),
-        opens=clock_text(start),
+        opens=opens,
         last=day_text(end, now),
-        closes=clock_text(end),
+        closes=closes,
     )
 
 

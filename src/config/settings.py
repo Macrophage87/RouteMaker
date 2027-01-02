@@ -674,8 +674,8 @@ del _tile_concurrency
 # never more than the cores this host gives the rebuild (`forked.worker_cap`). The answers
 # are the serial ones bit for bit at any count, so it is in no checkpoint fingerprint.
 # 1, our default, measures every way in the rebuild's own process, as before, so a host
-# with a tight memory limit never forks unless someone sets it; the cloud box sets more, by
-# its size, in its own .env (scripts/cloud/box-rebuild.sh).
+# with a tight memory limit never forks unless someone sets it; the cloud box sets more
+# (docs/OPERATIONS.md, "The rebuild's parallel stages").
 # Empty or unset is the default; anything else must be a whole number of at least 1.
 _conflation_workers = os.environ.get("REBUILD_CONFLATION_WORKERS", "").strip() or "1"
 if (
@@ -692,10 +692,10 @@ del _conflation_workers
 # How many variant extracts INJECT_TAGS writes at once, each in its own process
 # (`pipeline.extract.ExtractWriters`; docs/OPERATIONS.md, "Variant extract writers").
 # 1 is our default (unmeasured) and the old path: the variants are written one after
-# another in the rebuild's own process. The cloud box sets more in its .env, by its size
-# (scripts/cloud/box-rebuild.sh). With N writers, N+1 variants' arguments are in
-# flight at once (N being written, one being worked out), each about 1.2 KB per way
-# as a dict in the rebuild plus its pickled copy handed to the writer (unmeasured),
+# another in the rebuild's own process. The cloud box sets more
+# (docs/OPERATIONS.md, "The rebuild's parallel stages"). With N writers, N+1 variants'
+# arguments are in flight at once (N being written, one being worked out), each about
+# 1.2 KB per way as a dict in the rebuild plus its pickled copy handed to the writer (unmeasured),
 # on top of the rebuild's own memory. The files written are the same whatever the
 # number. Empty or unset is the default; anything else must be a whole number of at
 # least 1.
@@ -711,9 +711,8 @@ del _extract_writers
 # threads"), each a valhalla_build_tiles run of REBUILD_TILE_CONCURRENCY threads.
 # Empty or unset is 1: one graph after another, exactly as before this setting, so a
 # host that never sets it (the PC, in the rebuild container's 8G limit) never builds
-# two graphs at once. The cloud box sets 2 or more in its .env, by its size
-# (scripts/cloud/box-rebuild.sh): about 5 GB each for 10.6 million ways (2027-01-01).
-# More is more memory, not only cores.
+# two graphs at once. The cloud box sets more (docs/OPERATIONS.md, "The
+# rebuild's parallel stages"). More is more memory, not only cores.
 # Refused here unless a whole number of at least 1, like the thread count.
 _graph_parallelism = os.environ.get("REBUILD_GRAPH_PARALLELISM", "").strip() or "1"
 if (

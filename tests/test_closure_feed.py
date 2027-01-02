@@ -9,7 +9,7 @@ from datetime import datetime
 from types import SimpleNamespace
 
 from core import closure_feed as feed
-from routemaker import ridetime
+from routemaker import ridetime, zones
 
 ZONE = ridetime.ZONE
 TOKEN = "bot-token-secret"
@@ -181,3 +181,14 @@ def test_unplaced_closures_discord_did_not_take_are_counted_out(settings, monkey
     monkeypatch.setattr(feed, "_post", lambda body: sent.append(body) or 200)
     assert feed.post_unplaced(rows) == 5 and len(sent) == 3
     assert feed.post_unplaced([]) == 0
+
+
+def test_a_central_closure_posts_its_own_hours() -> None:
+    central = zones.CENTRAL
+    event = closure(
+        start=datetime(2027, 7, 6, 6, 30, tzinfo=central),
+        end=datetime(2027, 7, 6, 19, tzinfo=central),
+    )
+    text = feed.entry(event, True, central, now=datetime(2027, 7, 6, 5, tzinfo=central))
+    assert text.startswith("🕒 **Closes today 6:30 am CT**: ")
+    assert text.splitlines()[1] == "Tue Jul 6, 6:30 am to 7 pm CT"

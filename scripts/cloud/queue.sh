@@ -15,7 +15,8 @@
 #
 # The options a line may have: --beta, --pack-graphs, --contours, --photon, --basemap, --census,
 # --keep, --refire, --fresh, --rebuild-memory, --contours-memory, --deadline-hours (46 at most),
-# --places-limit-min, --report-wait-min, --disk-gb, --rate-areas. Not --notes.
+# --places-limit-min, --report-wait-min, --disk-gb, --rate-areas, --graph-parallelism,
+# --conflation-workers, --extract-writers. Not --notes.
 #
 # start makes every check first, each a numbered line: the file; that no other queue is under way;
 # for each run that its inputs are whole, and that its commit can work in a queue. A run that has
@@ -199,6 +200,7 @@ for i in "${!names[@]}"; do
 			--contours-memory) [[ "$v" =~ ^(auto|[1-9][0-9]{0,5}[MG])$ ]] || ok=0 ;;
 			--deadline-hours) [[ "$v" =~ ^[1-9][0-9]?$ ]] && [ "$v" -le 46 ] || ok=0 ;;
 			--places-limit-min | --report-wait-min | --disk-gb) [[ "$v" =~ ^[1-9][0-9]{0,3}$ ]] || ok=0 ;;
+			--graph-parallelism | --conflation-workers | --extract-writers) [[ "$v" =~ ^[1-9][0-9]?$ ]] || ok=0 ;;
 			--rate-areas) [[ "$v" =~ ^[a-z]+(-[a-z]+)*(,[a-z]+(-[a-z]+)*)*$ ]] || ok=0 ;;
 			*) die "$name: a queue does not take $o (--help lists what it takes)" ;;
 		esac

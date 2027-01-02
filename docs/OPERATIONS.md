@@ -3846,9 +3846,10 @@ being eight slow passes:
   node id in the source (a minted node must be above it).
 - **The writes can run side by side,** up to **`REBUILD_EXTRACT_WRITERS`** at a
   time (in `.env`; unset means **1**, our default, not yet measured on a box; the
-  cloud box sets one for each 32 GB of the rebuild's memory cap, never under 2). With more than one, each write runs in a fresh process of its
-  own, which exits when the write is done, and the rebuild works out the next
-  variant's tags while earlier ones are written. `1` writes them one after another
+  cloud box sets more, "The rebuild's parallel stages"). With more than one, each
+  write runs in a fresh process of its own, which exits when the write is done, and the
+  rebuild works out the next variant's tags while earlier ones are written.
+  `1` writes them one after another
   in the rebuild's own process, as before.
 
 More writers is more memory. With N writers, N+1 variants' arguments are in flight
@@ -3857,8 +3858,7 @@ same share one dict (`extract.TagSets`, a few thousand distinct sets for million
 ways), and each writer gets the mapping packed as two arrays, 12 bytes a way
 (`extract.WayTagTable`). Measured on synthetic data of the rebuild's shape with two
 writers, the whole write step adds about 0.35 KB a way over what the rebuild already
-holds, down from about 2.3 KB a way with a fresh dict per way (2026-12-22). On the box,
-two writers added about 6 GB for 10.6 million ways (2027-01-01).
+holds, down from about 2.3 KB a way with a fresh dict per way (2026-12-22).
 
 None of this changes a file: each variant extract is the same, byte for byte, as
 the one the old writer wrote, whatever the number of writers. tests/test_extract_writer_equivalence.py
@@ -3891,8 +3891,8 @@ them to the ways Valhalla reads would change the files and is a separate change.
 Each graph is built by one `valhalla_build_tiles` run. There are eight (standard,
 no-trail, ebike, weekend, offroad, mtb, paved, paved-weekend), and
 **`REBUILD_GRAPH_PARALLELISM`** of them are built at once (in `.env`; unset means
-**1**, one after another, as before the setting existed; the cloud box's `.env` sets
-one for each 22 GB of the rebuild's memory cap, never under **2**, our default, written by `scripts/cloud/box-rebuild.sh`). How many threads each run uses is
+**1**, one after another, as before the setting existed; the cloud box sets
+more, "The rebuild's parallel stages"). How many threads each run uses is
 `mjolnir.concurrency` in that variant's
 `<DATA_ROOT>/tiles/<variant>/<build id>/build-config.json`, and the rebuild
 writes it from **`REBUILD_TILE_CONCURRENCY`** (in `.env`; unset means **4**,
@@ -3944,9 +3944,8 @@ Each command of a parallel build is started in a process group of its own, and a
 kill is a `SIGKILL` to that whole group, so a command that started children of its
 own does not leave them running, holding its output open.
 
-**Memory is the limit, not cores.** Two builds at once took about 10 GB for 10.6 million
-ways, 5 GB each, on top of the 30 GB the rebuild's own process still held. Two at once is
-meant for the 44 GB cap on the cloud box, 4 for 96 GB. **A rebuild on the PC, in
+**Memory is the limit, not cores:** each build's comes on top of what the rebuild's own
+process still holds ("The rebuild's parallel stages" has the figures). **A rebuild on the PC, in
 the `rebuild` container's 8G limit, should leave `REBUILD_GRAPH_PARALLELISM` unset (or
 1)**: two builds at once there are likely past the limit. A rebuild that dies with
 `exited -9` (the out-of-memory killer) in BUILD_TILES should drop to 1 before it
@@ -4122,9 +4121,8 @@ one core, one after another, while the box's other cores sat idle.
 Now each matcher cuts the way list into slices and measures them in forked worker
 processes, **`REBUILD_CONFLATION_WORKERS`** of them at a time (in `.env`; unset means
 **1**, the old single-process matching, so a host with a tight memory limit such as
-the PC's 8 GB rebuild never forks unless someone sets it). The cloud box sets one for each
-16 GB of the rebuild's memory cap, never under **2**, our default, in its own `.env`
-(`scripts/cloud/box-rebuild.sh`). The count is
+the PC's 8 GB rebuild never forks unless someone sets it). The cloud box sets
+more ("The rebuild's parallel stages"). The count is
 never more than the cores the host gives the rebuild (Python's `os.process_cpu_count`,
 which honors a container's CPU limit to a pinned set of cores). The answers are put
 back together in the order of the way list, so the result is the same as before bit
@@ -4151,10 +4149,11 @@ What is still copied are the pages of the agency records near each worker's ways
 come the lines the worker has made ready to measure and its own answers. A
 worker keeps at most 5,000 ready lines
 (`conflation.PREPARED_LINES_KEPT`, our default; since v0.57.0 when matching counts too, where
-it cut the workers' extra memory from 830 to 370 MB on 100,000 made-up ways and 33,000 lines): its ways come in order of place, so it
-empties a full table and goes on. On 283,000 real ways and 115,000 made-up blocks at 2
-workers that cut the extra memory from about 740 to 340 MB, for 2 to 3 s more on 37 (2026-12-24). All of it is
-held only while a matcher runs, and it is released when the workers exit. On the
+it cut the workers' extra memory from 830 to 370 MB on 100,000 made-up ways and 33,000
+lines): its ways come in order of place, so it empties a full table and goes on. On 283,000
+real ways and 115,000 made-up blocks at 2 workers that cut the extra memory from about 740 to
+340 MB, for 2 to 3 s more on 37 (2026-12-24). All of it is held only while a matcher runs,
+and it is released when the workers exit. On the
 2026-12-23 build (2 workers, before that limit) `conflate_volume` started at 12.2 GB and
 peaked at 19.2 GB, about 7 GB more. The rebuild's memory cap was 26 GB (44 GB
 now) and its observed peak 16.6 GB with the serial matching. Measured on
@@ -4170,12 +4169,8 @@ matching) or a higher `--rebuild-memory` (PostGIS gets the box's memory less the
 and 2 GiB, never under 4 GiB). Elsewhere, set `REBUILD_CONFLATION_WORKERS=1` and recreate the rebuild service as
 "Tile build threads" describes.
 
-How much time it saves is not measured yet. The audit estimated about an hour of
-single-core matching for the three-area trial (build-speed audit, 2026-12-10), so with
-2 workers expect roughly half an hour back. The rebuild log's per-layer lines
-("agency street blocks: ...", "volume conflation: ...") are unchanged. The next box run
-is to compare a real rebuild at 1 and at 2 workers (the same tables, row for row) and
-record the matching's time and the peak memory; until then the 2 is unmeasured.
+The rebuild log's per-layer lines ("agency street blocks: ...", "volume conflation: ...")
+are unchanged at any count.
 
 In the stage timings ("How long each stage took, and how much memory it held") each
 matcher's step (`conflation.conflate`, `conflation.conflate_blocks`) is timed in the
@@ -7388,13 +7383,13 @@ of memory. The disk is not limited, so others may read slowly for the minute or 
 rather than leave less than 10 GB free (our default). Root owns the store, and everyone can read it.
 
 **To turn it off:** set `BETA_SHARED_GRAPHS=0` and run the `up -d` lines again. Do not delete the `tiles.tar`
-files of a map packed here: they are this way back. So packing on the beta takes more disk, not less; a map
-shipped packed (below) takes less.
+files of a map packed here: they are this way back. So packing on the beta takes more disk, not less.
 
 **A new map.** A store belongs to one build (`$RM_DATA/tiles/shared/<build>/`). After a map swap, a rollback
 or a spot fix, a router whose build has no store serves its `tiles.tar` until someone packs that build and
 restarts the routers. `sudo python3 -I scripts/pack_graphs.py prune --tiles "$RM_DATA/tiles"` removes the stores of
-builds no graph has any more; nothing on the beta does it by itself. If a new map is refused for lack of room, and
+builds no graph has any more; nothing on the beta does it by itself. Never run it while a map is being installed: a
+packed map's store goes in before the graphs that name it, and would be removed. If a new map is refused for lack of room, and
 every graph still has its `tiles.tar`, turn this off and delete `$RM_DATA/tiles/shared` first: a store in use frees
 its room only once its routers restart. Never delete the store of a map shipped packed: it is the map.
 
@@ -7404,29 +7399,44 @@ its room only once its routers restart. Never delete the store of a map shipped 
 --pack-graphs`) puts the store in the beta's bundle in place of the eight `tiles.tar` files. Without the option a
 bundle is as before. Home's result (`out/`) always has the files, and `import_cloud_build` refuses a graph without one.
 
-Estimates for the Virginia to Maine map, not measured (graphs 32 GB as files, 11 GB packed):
+The Virginia to Maine map, installed with files on 2027-01-02, took free space on `/data` from 149 GB to 88 GB with the
+old map kept:
 
-| | Files | Packed |
+| | Files | Packed (estimate) |
 |---|---|---|
+| Graphs (estimates) | 32 GB | 11 GB |
 | The bundle | 47 GB | 26 GB |
-| Free disk the beta needs to install it | about 130 GB | about 109 GB |
-| The bundle of a map 1.66 times larger | 78 GB | 43 GB |
+| Free space the install took | 61 GB (measured) | 40 GB |
 
-The box needs room for the store while it makes the bundle: 11 GB here, and it asks for half the graphs, 16 GB, on
-top of what the export needs. Without that room, or if packing fails, it makes the bundle with the files and a `WARNING`.
+The box asks for room for half the graphs (16 GB here), on top of what the export and any extra still being built
+need. Without it, or if packing fails, it makes the bundle with the files and a `WARNING`.
 
-**Before the first one**, on the beta: set `BETA_SHARED_GRAPHS=1`, run the gate, and recreate every router with the
-`up -d` lines above (no need to pack the served map). `receive-data.sh --bundle DIR --env-file .env ready` says whether
-it is ready. `import-result.sh --beta` asks that before it downloads anything. An older `receive-data.sh`
-refuses a packed bundle too.
+**Before the first one**, prove that this server can serve from a store, which nothing else does before the swap:
+
+1. Run the lines under "To turn it on": they pack the served map and recreate one router. Its log must say
+   `from the shared store`. If it does not, stop: turn it off and send no packed map.
+2. Delete that store (the served map still has its files), then restart the router, which frees the room:
+
+   ```sh
+   build=$(readlink "$RM_DATA/tiles/standard/current")
+   sudo rm -r "$RM_DATA/tiles/shared/${build:?}"
+   scripts/beta/beta-compose.sh --profile offroad restart valhalla-standard
+   ```
+
+3. Recreate the other routers with the same `up -d` line, one at a time. They serve their files until the packed map
+   comes.
+
+`receive-data.sh --bundle DIR --env-file .env ready` says whether the server is set up; `import-result.sh --beta` asks
+it before it downloads anything.
+
+**Keep the switch on** while a map shipped packed is served, or is the older one `rollback-map` would go back to.
+Without it, `beta-compose.sh` refuses to start that map's routers, and `rollback-map` refuses to go back to it, with
+nothing changed. `rollback-map` also refuses when a router was not recreated after the switch was set, and gives the
+`up -d` line.
 
 **The checks.** Before any link moves, `receive-data.sh files` checks every file's SHA-256, then the store against its
 own checksums (`pack_graphs.py verify`). If one fails, nothing is installed and the served map stays. The box
 compared every tile with its `tiles.tar` when it packed them.
-
-**The way back** is the same: `auto-release.sh rollback-map`. It refuses, with nothing changed, if the older map has
-neither its files nor a store this beta can serve. Keep `BETA_SHARED_GRAPHS=1` while a map shipped packed is served
-or is the older one. Without it, `beta-compose.sh` refuses to start that map's routers.
 
 **To make the files again**, on the server or at home:
 
@@ -7436,11 +7446,9 @@ sudo python3 -I scripts/pack_graphs.py unpack --tiles "$RM_DATA/tiles" --build <
 
 Each comes back byte for byte, with its old time, its SHA-256 checked. It needs 32 GB for the map above (estimate) and
 stops rather than leave less than 10 GB free (our default; `--keep-free GB`). A store packed before `unpack` was added has
-no `.rest` files: it can be served, not unpacked. After it, the switch can be turned off.
+no `.rest` files: it can be served, not unpacked.
 
-**A spot fix.** `spot_fix_routers` runs at home, on the files, as before (it has never run on the beta). Ship its map
-packed or not. On a map that is only packed it refuses and names the `unpack` command; after that it writes the same
-bytes as on the original files. It then needs 32 GB more for its copies (estimate).
+**A spot fix** is made at home, on the files, as before; on a map that is only packed it refuses until `unpack` has run.
 
 **Mappings.** Each run of the store is one memory mapping, and Linux allows a process 65,530. The most any graph
 needed was 10,435, and 21,324 on the full map. The packer refuses over 30,000 (our default);
@@ -12289,14 +12297,22 @@ the defaults, so build those here.
 
    **The rebuild's parallel stages.** `box-rebuild.sh` also writes
    `REBUILD_GRAPH_PARALLELISM`, `REBUILD_CONFLATION_WORKERS` and
-   `REBUILD_EXTRACT_WRITERS` into the box's `.env`, beside `REBUILD_TILE_CONCURRENCY`: one for
-   each 22, 16 and 32 GB of `--rebuild-memory`, never under 2, and no more graphs or writers than
-   a quarter of the vCPUs, or workers than half. So 2 each at 44G, and 4, 6 and 3 at 96G on 16
-   vCPUs. Our default, sized from the 10.6-million-way build, where at 2 each a graph took about
-   5 GB and a writer 3 GB; the larger numbers are not yet measured on a box. Give `--rebuild-memory`
-   about 9 GB for each million ways, or lower these; `--graph-parallelism N`, `--conflation-workers N` and
-   `--extract-writers N` change them for a run. Only the box sets them: unset, as on the
-   beta and at home (with its 8G rebuild cap), each is 1, the serial path. Each stage
+   `REBUILD_EXTRACT_WRITERS` into the box's `.env`, beside `REBUILD_TILE_CONCURRENCY`, sized
+   from `--rebuild-memory` (our default):
+
+   | | One for each | At most | At 44G | At 96G, 16 vCPUs |
+   | --- | --- | --- | --- | --- |
+   | Graphs | 22 GB | a quarter of the vCPUs | 2 | 4 |
+   | Conflation workers | 48 GB | half | 2 | 2 |
+   | Extract writers | 48 GB | a quarter | 2 | 2 |
+
+   Never under 2. On the 2027-01-01 build (10.6 million ways, 96G, 2 of each) a graph took about
+   5 GB beside the 30 GB the rebuild still held, and a writer about 3 GB beside 44 GB. Each grows
+   with the map, and the counts do not know the map's size: for a larger map under the same cap,
+   give more memory or lower them. The counts may rise once the stage timings have recorded each
+   step's peak on a real box. `--graph-parallelism N`, `--conflation-workers N` and
+   `--extract-writers N` change them for a run, on `launch.sh` or a queue's line too.
+   Only the box sets them: unset, as on the beta and at home (with its 8G rebuild cap), each is 1, the serial path. Each stage
    reads its own setting once the change that parallelizes that stage is in; until
    then the line in `.env` does nothing.
 
@@ -12789,6 +12805,7 @@ the carry-on commands it prints.
 | `--timeout-hours` | 30 | The launcher's wait; SSM allows 47 at most |
 | `--places-limit-min` | 120 | Past it the map goes on without its places files |
 | `--report-wait-min` | 30 | Past it the change report is cut short |
+| `--graph-parallelism`, `--conflation-workers`, `--extract-writers` | from the cap | Fewer at once needs less memory ("The rebuild's parallel stages") |
 | `--rate-areas` | none | Writes what there is to rate (below) |
 | `--no-import` | imports here | This PC has no room for the result |
 

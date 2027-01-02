@@ -112,6 +112,9 @@
 #   --basemap            passed to box-rebuild.sh: also fetch the base map of the run's areas
 #                        on the box, for the beta's bundle (needed when a map has a new area)
 #   --rebuild-memory SIZE  passed to box-rebuild.sh: the rebuild container's memory cap (44G)
+#   --graph-parallelism N, --conflation-workers N, --extract-writers N
+#                        passed to box-rebuild.sh: how much of the rebuild runs at once, 1 to 99
+#                        (sized from the cap; docs/OPERATIONS.md, "The rebuild's parallel stages")
 #   --deadline-hours N   passed to box-rebuild.sh: give up on the job after N hours; under
 #                        --timeout-hours
 #   --places-limit-min N, --report-wait-min N, --disk-gb N
@@ -207,6 +210,9 @@ while [ $# -gt 0 ]; do
 		--deadline-hours) [ $# -ge 2 ] || die "$1 needs a value"; deadline_hours=$2; shift 2 ;;
 		--places-limit-min | --report-wait-min | --disk-gb)
 			[[ "${2:-}" =~ ^[1-9][0-9]{0,3}$ ]] || die "$1 must be a whole number from 1 to 9999"
+			limits+=("$1" "$2"); shift 2 ;;
+		--graph-parallelism | --conflation-workers | --extract-writers)
+			[[ "${2:-}" =~ ^[1-9][0-9]?$ ]] || die "$1 must be a whole number from 1 to 99"
 			limits+=("$1" "$2"); shift 2 ;;
 		--rate-areas)
 			[[ "${2:-}" =~ ^[a-z]+(-[a-z]+)*(,[a-z]+(-[a-z]+)*)*$ ]] || die "$1 takes area names, comma-separated"
@@ -387,7 +393,8 @@ while [ "$i" -lt "${#given[@]}" ]; do
 		--attach | --keep-resuming) i=$((i + 2)) ;;
 		--box | --instance-id | --on-demand-instance-id | --box-region | --bucket-region | --profile | --live-dir | --repo-url | --timeout-hours | \
 			--rebuild-memory | --contours-memory | --deadline-hours | --allow-commit | --areas | \
-			--places-limit-min | --report-wait-min | --disk-gb | --rate-areas)
+			--places-limit-min | --report-wait-min | --disk-gb | --rate-areas | \
+			--graph-parallelism | --conflation-workers | --extract-writers)
 			kept+=("$a" "${given[$((i + 1))]}"); i=$((i + 2)) ;;
 		-*) kept+=("$a"); i=$((i + 1)) ;;
 		*) i=$((i + 1)) ;; # RUN_URL

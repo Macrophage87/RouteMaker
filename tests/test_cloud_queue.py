@@ -387,6 +387,18 @@ def test_start_checks_every_run_starts_the_first_and_leaves_the_box_to_it(at_hom
     rehearsal.assert_clean(at_home.world)
 
 
+def test_a_runs_line_may_set_the_worker_counts(at_home) -> None:
+    at_home.world.set_box(rebuild_steps=500)
+    counts = "--graph-parallelism 2 --conflation-workers 1 --extract-writers 1"
+    done = at_home.start(f"run-a {counts}\nrun-b {counts}\n")
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert re.search(rf"\|run-b\|{COMMIT}\|{counts}$", at_home.record(), re.M)
+    commands = at_home.world.state()["commands"].values()
+    [rebuild] = [c for c in commands if c["kind"] == "rebuild"]
+    assert f"box_args=({counts} )" in rebuild["script"]
+
+
 def test_check_writes_and_starts_nothing(at_home) -> None:
     done = at_home.start(LIST, "--check")
     assert done.returncode == 0 and "nothing was written or started" in done.stdout
@@ -401,6 +413,7 @@ def test_check_writes_and_starts_nothing(at_home) -> None:
         ("run-a\nrun-a\n", "lists run-a twice"),
         ("run-a --notes\n", "a queue does not take --notes"),
         ("run-a --disk-gb lots\n", "--disk-gb does not take 'lots'"),
+        ("run-a --extract-writers 0\n", "--extract-writers does not take '0'"),
         ("run-a --deadline-hours 47\n", "--deadline-hours does not take '47'"),
         ("run-a --fresh\n", "--fresh goes with --refire"),
         ("run-a\nrun-x\n", "send its inputs first"),

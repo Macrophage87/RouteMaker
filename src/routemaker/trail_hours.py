@@ -200,9 +200,8 @@ def hours_words(way_id: int | None, now: datetime) -> str | None:
                 if season is None:
                     return "Closed today"
                 with time_zones.for_place(trail.lines[0]):
-                    opens, closes = (
-                        wz.clock_text(datetime.combine(day, at, zone))
-                        for at in (season.opens, season.closes)
+                    opens, closes = wz.clock_span(
+                        *(datetime.combine(day, at, zone) for at in (season.opens, season.closes))
                     )
                 return f"Open {opens} to {closes}"
     return None

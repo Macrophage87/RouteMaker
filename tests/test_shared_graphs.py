@@ -804,7 +804,7 @@ def test_a_damaged_store_is_refused_before_the_swap_and_the_old_map_stays(beta):
 
 
 @needs_shipping
-@pytest.mark.parametrize("gone", ["store.bin", "paved.map"])
+@pytest.mark.parametrize("gone", ["store.bin", "paved.map", "paved.rest"])
 def test_a_store_sent_without_a_part_is_refused(beta, gone):
     beta.ship(BUILD, 1, *PACK)
     (beta.bundle / "tiles" / "shared" / BUILD / gone).unlink()
@@ -834,6 +834,10 @@ def test_a_beta_not_set_up_for_packed_graphs_refuses_in_one_line(beta):
     beta.containers("/conf/run.sh")  # made before the switch
     done = beta.receive()
     assert done.returncode == 2 and "was started before BETA_SHARED_GRAPHS=1" in done.stderr
+    # A command that is not about the bundle does not look at it.
+    beta.switch("")
+    done = beta.receive("snapshot-db")
+    assert "packed" not in done.stderr and "shared store" not in done.stderr, done.stderr
     assert list(beta.data.iterdir()) == []
 
 

@@ -2148,15 +2148,23 @@ swap_links() { # variant: current and previous trade places, each by rename, as 
 	say "tiles: $v current -> $prev (previous -> $cur)"
 }
 # Why a graph's previous build cannot be served here, or nothing. One that is packed in the shared
-# store (docs/OPERATIONS.md, "A map shipped packed") has no tiles.tar.
+# store (docs/OPERATIONS.md, "A map shipped packed") has no tiles.tar, and is read only by a router
+# whose container was made with the switch on: `restart` keeps a container's old settings.
 unservable() { # variant
-	local dir="$RM_DATA/tiles/$1/previous" store
+	local dir="$RM_DATA/tiles/$1/previous" store ids id up="$RM_SRC/scripts/beta/beta-compose.sh --profile offroad up -d valhalla-$1"
 	store="$RM_DATA/tiles/shared/$(basename "$(readlink "$dir")")"
-	[ ! -e "$dir/tiles.tar" ] && [ -d "$RM_DATA/tiles/shared" ] || return 0
+	[ ! -e "$dir/tiles.tar" ] || return 0
 	if [ ! -r "$store/$1.map" ] || [ ! -r "$store/store.bin" ]; then
 		echo "$1's previous build has neither a tiles.tar nor its shared store ($store)"
 	elif [ "$(env_value BETA_SHARED_GRAPHS)" != 1 ]; then
-		echo "$1's previous build is packed in the shared store, and .env does not set BETA_SHARED_GRAPHS=1"
+		echo "$1's previous build is packed in the shared store, and .env does not set BETA_SHARED_GRAPHS=1: set it, then $up"
+	elif ! ids=$(bc --profile offroad ps -a -q "valhalla-$1" </dev/null 2>>"$run_log"); then
+		echo "$1's previous build is packed in the shared store, and docker did not say how valhalla-$1 starts"
+	else
+		for id in $ids; do
+			"${DOCKER:-docker}" inspect -f '{{json .Config.Entrypoint}}' "$id" </dev/null 2>>"$run_log" | grep -q '/conf/shared/serve\.py' ||
+				{ echo "$1's previous build is packed in the shared store, and valhalla-$1 was started before BETA_SHARED_GRAPHS=1 and cannot read it: $up"; return 0; }
+		done
 	fi
 }
 has_live_old() { # postgis answers whether a live_old schema is there

@@ -191,14 +191,12 @@
 #                          roads; the pre-flight refuses a cap that leaves PostGIS less
 #                          than its 4G and the system 2G
 #   --tile-threads N       REBUILD_TILE_CONCURRENCY [4]
-#   --graph-parallelism N  REBUILD_GRAPH_PARALLELISM [one per 22G of --rebuild-memory]
-#   --conflation-workers N REBUILD_CONFLATION_WORKERS [one per 16G]
-#   --extract-writers N    REBUILD_EXTRACT_WRITERS [one per 32G]
-#                          Never under 2, and no more graphs or writers than a quarter of the
-#                          box's vCPUs, or workers than half: 2 each at 44G, and 4, 6 and 3 at
-#                          96G on 16 vCPUs. Our default (not yet measured on a box; how it was
-#                          sized: docs/OPERATIONS.md, "Rebuilding on the cloud box"). Only the
-#                          box sets them: unset anywhere else, each is 1, the serial path
+#   --graph-parallelism N  REBUILD_GRAPH_PARALLELISM
+#   --conflation-workers N REBUILD_CONFLATION_WORKERS
+#   --extract-writers N    REBUILD_EXTRACT_WRITERS
+#                          [sized from --rebuild-memory and the vCPUs: docs/OPERATIONS.md, "The
+#                          rebuild's parallel stages"]. Lower them for a map that is large for its
+#                          memory. Only the box sets them: unset anywhere else, each is 1
 #   --deadline-hours N     give up on the job after N hours of waiting, 1 to 720 [24]; also
 #                          each attempt's budget (REBUILD_TIMEOUT_S), as the box has no
 #                          nightly backup to end before. Past 24, the box's own
@@ -1365,8 +1363,8 @@ set_env RM_COVERAGE_AREAS "$areas"
 # run_rebuild_now ignores it.
 set_env WEEKLY_REBUILD_PAUSED 1
 set_env REBUILD_TILE_CONCURRENCY "$tile_threads"
-# The rebuild's parallel stages, turned up on the box only (our default; options above). Each
-# stays 1, the serial path, wherever this script does not run.
+# The rebuild's parallel stages, turned up on the box only (docs/OPERATIONS.md, "The rebuild's
+# parallel stages"). Each stays 1, the serial path, wherever this script does not run.
 workers_for() { # <GiB of the rebuild's cap for each> <vCPUs for each>
 	local n=$(($(mib_of "$rebuild_memory") / 1024 / $1))
 	[ "$n" -le $((box_cpus / $2)) ] || n=$((box_cpus / $2))
@@ -1374,8 +1372,8 @@ workers_for() { # <GiB of the rebuild's cap for each> <vCPUs for each>
 	echo "$n"
 }
 set_env REBUILD_GRAPH_PARALLELISM "${graph_parallelism:-$(workers_for 22 4)}"
-set_env REBUILD_CONFLATION_WORKERS "${conflation_workers:-$(workers_for 16 2)}"
-set_env REBUILD_EXTRACT_WRITERS "${extract_writers:-$(workers_for 32 4)}"
+set_env REBUILD_CONFLATION_WORKERS "${conflation_workers:-$(workers_for 48 2)}"
+set_env REBUILD_EXTRACT_WRITERS "${extract_writers:-$(workers_for 48 4)}"
 # The rebuild's budget per attempt. Unset it is 8 hours, and a prep that runs past that is
 # abandoned with no checkpoint. The beta's 23-hour ceiling is the nightly backup's window,
 # which the box does not have (REBUILD_ON_CLOUD_BOX lifts it; config.settings), so an
@@ -2365,10 +2363,15 @@ if [ "$beta_bundle" = 1 ] && ! done_already beta; then
 		}
 		packed=0
 		if [ "$pack_graphs" = 1 ]; then
-			# Never at the cost of home's result: the store leaves the room the export needs, and
-			# 10 GB more for the database dumps and the extras (our default).
+			# Never at the cost of home's result: the store leaves the room the export needs, all
+			# that an extra still at work may yet write, and 10 GB more for the database dumps (our
+			# default).
+			extras_gb=0
+			for x in ${on[@]+"${on[@]}"}; do
+				[ "$(job_state "$x")" != running ] || extras_gb=$((extras_gb + $(extra_gb "$x")))
+			done
 			export_gb=$(tiles_py export-need "$data_root/tiles" "$built" "$data_root/extracts/source.osm.pbf") &&
-				ship_bundle --pack-graphs --pack-keep-free $((export_gb + 10)) && packed=1 ||
+				ship_bundle --pack-graphs --pack-keep-free $((export_gb + extras_gb + 10)) && packed=1 ||
 				note "WARNING: the bundle with packed graphs was not made (above); making it with the tiles.tar files, which needs more room on the beta"
 		fi
 		if [ "$packed" = 0 ] && ! ship_bundle; then

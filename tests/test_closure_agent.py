@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import replace
-from datetime import date, timedelta
+from datetime import date, datetime, time, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -2144,3 +2144,40 @@ def test_a_closure_never_read_on_the_map_does_not_keep_the_pages_others_for_good
         get=page("One closure"), client=Claude([other]), now=midday + timedelta(days=1)
     )
     assert "ended 1" in line and "map not read for 1" in line, line
+
+
+@db
+def test_a_central_closure_on_its_last_day_outlives_midnight_in_new_york(live, monkeypatch) -> None:
+    """From midnight to 1 am Eastern it is still the day before in Nashville: not over there."""
+    nashville = [[-86.79 + i * 0.0005, 36.16] for i in range(5)]
+    monkeypatch.setattr(agent, "place", lambda source, found, get_json: [nashville])
+    posts = []
+    monkeypatch.setattr(
+        agent.closure_feed, "post", lambda changes, zone: posts.extend(o for _c, o, _u in changes)
+    )
+    last = (timezone.now().astimezone(ridetime.ZONE) + timedelta(days=2)).date()
+    midnight = datetime.combine(last + timedelta(days=1), time(0), ridetime.ZONE)
+    row = ReviewedClosure.objects.create(
+        lines=[nashville],
+        reason="Test Trail closed: tree down (Test Parks)",
+        start=midnight - timedelta(days=1),
+        end=midnight + timedelta(hours=1),
+        agent_key=agent.closure_key(SOURCE, nashville),
+        source_url=PAGE,
+    )
+    claude = Claude([dict(TREE, last_day=last.isoformat())])
+
+    def run_at(moment, words):
+        monkeypatch.setattr(timezone, "now", lambda: moment)
+        agent.run(get=page(words), client=claude, now=moment)
+        row.refresh_from_db()
+        return row.ended_at is not None
+
+    assert not run_at(midnight - timedelta(minutes=30), "Test Trail closed")
+    assert not run_at(midnight + timedelta(minutes=30), "Test Trail closed, tree down")
+    assert posts == []
+    # Nor is Claude told that day is past, or it would leave the closure out.
+    assert f"Today is {last.isoformat()}." in claude.asks[-1]["messages"][0]["content"]
+    # An Eastern one on the same last day is over, as before.
+    item = {"lines": [LINE], "first_day": "", "last_day": last.isoformat()}
+    assert agent._day_there(item["lines"], last + timedelta(days=1), midnight) > last

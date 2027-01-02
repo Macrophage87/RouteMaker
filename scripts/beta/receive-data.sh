@@ -221,8 +221,11 @@ sync_upstreams_or_say() {
 }
 
 # Graphs packed in one store have a manifest line of their own (ship-data.sh), and no tiles.tar.
-graph_pairs=$([ -z "$bundle" ] || manifest_value tiles)
-packed=$([ -z "$bundle" ] || manifest_value packed_tiles)
+# Read for the commands that install or check a bundle; the others do not look at it.
+graph_pairs="" packed=""
+case "$command_name" in
+	ready | verify | files | db) graph_pairs=$(manifest_value tiles); packed=$(manifest_value packed_tiles) ;;
+esac
 packed_build=${packed##*=}
 if [ -n "$packed" ]; then
 	[ -z "$graph_pairs" ] || die "the manifest names graphs both as files and packed (tiles=, packed_tiles=)"
@@ -251,10 +254,11 @@ packed_ready_or_die() {
 		done
 	done
 }
-# The store whole, and a map of every graph the manifest names: before any link moves.
+# The store whole, and the map and the rest of every graph the manifest names (the .rest file is what
+# `unpack` makes its tiles.tar from): before any link moves.
 verify_packed() {
 	local pair f
-	for f in store.bin $(for pair in $packed; do echo "${pair%%=*}.map"; done); do
+	for f in store.bin $(for pair in $packed; do echo "${pair%%=*}.map ${pair%%=*}.rest"; done); do
 		grep -qxF "$f" <<<"$(sed -n "s|^.\{66\}tiles/shared/$packed_build/||p" "$bundle/SHA256SUMS")" ||
 			die "the bundle's packed graphs are not whole: SHA256SUMS lists no tiles/shared/$packed_build/$f"
 	done

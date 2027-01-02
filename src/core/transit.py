@@ -2317,7 +2317,7 @@ class Leg:
                 return t(
                     "{board} (first train {time} {source}; {wait}); {ride}.",
                     board=board,
-                    time=clock(self.first, self.service_day),
+                    time=self._clock_said(self.first),
                     source=source,
                     wait=wait,
                     ride=ride,
@@ -2345,14 +2345,14 @@ class Leg:
         head = t(
             "{board} at {time} {source}{from}",
             board=board,
-            time=clock(self.depart, self.service_day),
+            time=self._clock_said(self.depart),
             source=self._source_said(),
             **{"from": place},
         )
         return t(
             "{head}: you arrive {time}, {spare} min spare; {after}. {ride}.",
             head=head,
-            time=clock(round(self.arrive), self.service_day),
+            time=self._clock_said(round(self.arrive)),
             spare=round(self.wait_s / 60),
             after=self._after_words(),
             ride=ride[:1].upper() + ride[1:],
@@ -5251,7 +5251,7 @@ def _retimed(
                                     "As walked, you may miss the {time} {source} ({vehicle}), and"
                                     " no later one leaves within the hour: leave earlier, or plan"
                                     " another way.",
-                                    time=clock(missed, leg.service_day),
+                                    time=leg._clock_said(missed),
                                     source=leg._source_said(),
                                     vehicle=leg._vehicle_said(),
                                 ),
@@ -5266,7 +5266,7 @@ def _retimed(
                             t(
                                 "You would miss the {time} {source} ({vehicle}) and no later one"
                                 " leaves within the hour: that trip is left out.",
-                                time=clock(missed, leg.service_day),
+                                time=leg._clock_said(missed),
                                 source=leg._source_said(),
                                 vehicle=leg._vehicle_said(),
                             ),

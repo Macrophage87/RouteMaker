@@ -1745,6 +1745,9 @@ def test_the_import_gets_no_allow_sha_mismatch_unless_asked(fake) -> None:
         (["--contours-memory", "2g"], "--contours-memory must look like 12G, or be auto"),
         (["--contours-memory", "1G"], "--contours-memory must be at least 2G"),
         (["--contours-memory", "2047M"], "--contours-memory must be at least 2G"),
+        (["--graph-parallelism", "0"], "--graph-parallelism must be a whole number from 1"),
+        (["--conflation-workers", "two"], "--conflation-workers must be a whole number from 1"),
+        (["--extract-writers", "100"], "--extract-writers must be a whole number from 1"),
         (["--deadline-hours", "30"], "under --timeout-hours (30)"),
         (["--deadline-hours", "0"], "under --timeout-hours"),
     ],
@@ -1796,6 +1799,24 @@ def test_the_resume_hint_keeps_rebuild_memory_and_deadline(fake) -> None:
     assert f"scripts/cloud/launch.sh --no-send --rebuild-memory 36G --deadline-hours 20 {URL}" in (
         done.stderr
     )
+
+
+WORKERS = ("--graph-parallelism", "3", "--conflation-workers", "1", "--extract-writers", "1")
+
+
+def test_the_worker_counts_go_to_the_box(fake) -> None:
+    done = fake.run(*WORKERS, URL)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    _, ubuntu = fake.box_scripts()
+    assert f"box_args=({' '.join(WORKERS)} )" in ubuntu
+
+
+def test_the_resume_hint_keeps_the_worker_counts(fake) -> None:
+    (fake.dir / "invocation").write_text("Failed\n")
+    done = fake.run(*WORKERS, URL)
+    assert done.returncode == 1
+    assert f"scripts/cloud/launch.sh --no-send {' '.join(WORKERS)} {URL}" in done.stderr
 
 
 def test_the_box_preflight_runs_before_the_rebuild_and_a_failure_stops_the_box(fake) -> None:

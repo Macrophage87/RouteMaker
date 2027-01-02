@@ -230,6 +230,11 @@ printf 'docker %s\n' "$*" >>"$FAKE_DIR/calls.log"
 # mounted at /out. FAKE_DIR/contours_fails: it fails.
 if [ "$1" = run ]; then
   case "$*" in *build_contours.py*)
+    # FAKE_DIR/contours_slow: at work until the beta's bundle is being made.
+    for _ in $(seq 600); do
+      [ -e "$FAKE_DIR/contours_slow" ] && ! grep -q '^ship-data' "$FAKE_DIR/calls.log" || break
+      sleep 0.1
+    done
     [ -e "$FAKE_DIR/contours_fails" ] && { echo "gdal: no such cell" >&2; exit 1; }
     for a in "$@"; do case "$a" in *:/out) echo topo >"${a%:/out}/contours.pmtiles" ;; esac; done ;;
   # fetch_basemap.sh in the curl image. FAKE_DIR/basemap_fails: it fails.
@@ -1506,9 +1511,9 @@ def test_the_box_turns_up_the_parallel_stages_in_its_env(fake, home) -> None:
 @pytest.mark.parametrize(
     ("gib", "cpus", "cap", "graphs", "conflation", "writers"),
     [
-        (128, 16, "96G", "4", "6", "3"),
-        (128, 8, "96G", "2", "4", "2"),  # the vCPUs are the limit
-        (256, 32, "192G", "8", "12", "6"),
+        (128, 16, "96G", "4", "2", "2"),
+        (128, 8, "96G", "2", "2", "2"),  # the vCPUs are the limit
+        (256, 32, "192G", "8", "4", "4"),
         (64, 16, "44G", "2", "2", "2"),  # the memory is
         (64, 8, "20480M", "2", "2", "2"),
     ],
@@ -5493,6 +5498,27 @@ def test_with_the_extras_on_postgis_gives_up_their_caps(fake, home, extras_env) 
         fake, home, 64 * 1024 * 1024, 8, "--contours", "--photon", **extras_env
     )
     assert override["services"]["postgis"]["deploy"]["resources"]["limits"]["memory"] == "4096M"
+
+
+@pytest.mark.parametrize(("slow", "reserve"), [(True, 28), (False, 12)])
+def test_packing_leaves_the_room_an_extra_still_at_work_may_take(
+    fake, home, ship_data, extras_env, slow, reserve
+) -> None:
+    """The export's 1 GB and a little, 10 GB more, and the topo lines' 16 GB until built."""
+    if slow:
+        (fake.dir / "contours_slow").touch()
+    done, _ = box_run(
+        fake,
+        home,
+        "--contours",
+        "--beta-bundle",
+        "--pack-graphs",
+        CLOUD_SHIP_DATA=str(ship_data),
+        **extras_env,
+    )
+    assert done.returncode == 0, done.stdout + done.stderr
+    asked = next(line for line in fake.calls().splitlines() if line.startswith("ship-data"))
+    assert asked.endswith(f"--pack-keep-free {reserve}"), asked
 
 
 def test_contours_memory_sets_the_topo_lines_cap_and_postgis_keeps_the_rest(

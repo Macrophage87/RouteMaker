@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import sys
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -163,7 +164,7 @@ def test_a_closures_words_name_central_time():
     now = start - timedelta(hours=2)
     eastern, central = (wz.when_text(_closure(at, **hours), now, True) for at in (DC, NASHVILLE))
     assert eastern == "Closed today 10 am to 6 pm"
-    assert central == "Closed today 9 am CT to 5 pm CT"
+    assert central == "Closed today 9 am to 5 pm CT"
 
 
 def test_a_reviewed_closure_runs_through_its_own_places_days():
@@ -256,11 +257,39 @@ class TestTransit:
         assert told["planned_at"] == "2026-12-15T07:50:00-06:00"
         (ride,) = (leg for leg in plan.legs if leg.transit)
         assert round(ride.seconds / 60) == 20
+        with zones.for_trip(ends):  # the line is crossed, so each time says whose it is
+            words = ride.words()
+            assert "at 8:00 am CT scheduled" in words and "you arrive 7:50 am CT" in words
+            first = replace(ride, depart=None, first=ride.depart, every=10.0).words()
+            assert "first train 8:00 am CT scheduled" in first
+        with zones.for_trip(ends[:1]):
+            assert "at 8:00 am CT scheduled" in ride.words()
+            # Missed (reached an hour late), with and without another trip to take.
+            for kept, lead in (
+                (False, "You would miss the "),
+                (True, "As walked, you may miss the "),
+            ):
+                late = transit._retimed(ride.depart + 60, [replace(ride, later=())], kept=kept)
+                assert late[1][0].text.startswith(f"{lead}8:00 am CT scheduled")
 
     def test_a_time_reads_on_the_stops_clock(self):
         day = date(2027, 7, 6)
         assert transit.clock(8 * 60, day) == "8:00 am"
         assert transit.clock(8 * 60, day, zones.CENTRAL) == "7:00 am"
+
+
+def test_a_start_time_with_its_offset_is_the_same_moment_everywhere():
+    """What the app sends now ("...-05:00") and what it sent before, a bare wall clock."""
+    day = (datetime.now(UTC) + timedelta(days=30)).astimezone(zones.CENTRAL).date()
+    at = datetime.combine(day, datetime.min.time(), zones.CENTRAL).replace(hour=8)
+    sent = [f"{day}T08:00", at.isoformat(timespec="minutes")]
+    line = [[-86.7816, 36.1627], [-86.77, 36.17]]
+    with zones.for_trip(line):
+        whens = []
+        for text in sent:
+            body = SimpleNamespace(depart_at=api.near_now(datetime.fromisoformat(text)), when=None)
+            whens.append(api._start_time(body))
+    assert whens[0] == whens[1] and whens[0][1] == at
 
 
 @pytest.mark.parametrize("body", ["points", "start"])

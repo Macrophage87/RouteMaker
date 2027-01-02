@@ -159,7 +159,7 @@ test("what is live now is not asked once the simulated clock has moved on; a pla
   assert.equal((await fetch("/api/transit/next-vehicle?x=1")).status, 503);
   assert.equal((await fetch("/api/transit/station-times?x=1")).status, 503);
   const plan = async (body: object) => (await fetch("/api/route", { method: "POST", body: JSON.stringify(body) }), planned().at(-1));
-  assert.match((await plan({ points: [HOME, GOAL], preset: "bike-transit" })).depart_at, /^\d{4}-\d\d-\d\dT\d\d:\d\d$/);
+  assert.match((await plan({ points: [HOME, GOAL], preset: "bike-transit" })).depart_at, /^\d{4}-\d\d-\d\dT\d\d:\d\d-0[45]:00$/);
   assert.equal((await plan({ points: [HOME, GOAL], preset: "default" })).depart_at, undefined);
   await slideToEnd(page);
   await page.unmount();

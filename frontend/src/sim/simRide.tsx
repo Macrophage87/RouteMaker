@@ -19,8 +19,7 @@ import { RIDE_RESUME_KEY, leftRide } from "../lib/rideResume.ts";
 import type { WatchPosition } from "../lib/rideWatch.ts";
 import type { RouteNote } from "../lib/routeNotes.ts";
 import { setSim, type RideHooks, type SimJourney, type SimRide } from "../lib/simWindow.ts";
-import { wallClock } from "../lib/startTime.ts";
-import { clockIn, zoneAt } from "../lib/zones.ts";
+import { clockIn, isoIn, startZone, zoneAt } from "../lib/zones.ts";
 import { CORRIDOR_KEY } from "../lib/corridorStore.ts";
 import { SimClock } from "./simClock.ts";
 import { legsOf, startsAt, type Leg, type LegPlan, type Mishaps, type Spot } from "./simTrip.ts";
@@ -341,7 +340,7 @@ function copyOf(store: Storage): Storage {
 function leavingThen(path: string, init: RequestInit | undefined, clock: SimClock): RequestInit | undefined {
   if (path !== "/api/route" || typeof init?.body !== "string") return init;
   const asked = JSON.parse(init.body) as { points?: LonLat[]; preset: PresetId; depart_at?: string };
-  return isTransit(asked.preset) && !asked.depart_at ? { ...init, body: JSON.stringify({ ...asked, depart_at: wallClock(clock.now(), asked.points?.[0] && zoneAt(asked.points[0])) }) } : init;
+  return isTransit(asked.preset) && !asked.depart_at ? { ...init, body: JSON.stringify({ ...asked, depart_at: isoIn(clock.now(), asked.points?.[0] ? zoneAt(asked.points[0]) : startZone()) }) } : init;
 }
 
 /** The page cut off from the location, from the time, from what is kept on the device, and from every request that is not a read. */

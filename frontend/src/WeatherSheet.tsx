@@ -15,8 +15,8 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "rea
 import { Icon } from "./Icon.tsx";
 import "./weatherSheet.css";
 import { t } from "./lib/i18n.ts";
-import { lightClock } from "./lib/lightTimes.ts";
-import { endZone } from "./lib/zones.ts";
+import { clockRange, lightClock } from "./lib/lightTimes.ts";
+import { endZone, sameDayAtStart, startZone } from "./lib/zones.ts";
 import { metricFirst } from "./lib/units.ts";
 import { formatTempShort, issueIcon, rideWeather, type HoursReport, type Issue, type ChartBreak, type LinePoint, type TempPoint } from "./lib/rideWeather.ts";
 import { drawWeatherCard, NWS_CREDIT, OPEN_METEO_CREDIT, weatherCardLines } from "./lib/weatherCard.ts";
@@ -136,11 +136,11 @@ function TempChart({ temps, breaks, startMs, endMs }: { temps: TempPoint[]; brea
   const lowHigh = (pts: { at: number; f: number }[]) => {
     const low = pts.reduce((m, p) => (p.f < m.f ? p : m));
     const high = pts.reduce((m, p) => (p.f > m.f ? p : m));
-    return Math.round(low.f) === Math.round(high.f) ? formatTempShort(low.f) : t("{from} to {to}", { from: at(low), to: at(high) });
+    return Math.round(low.f) === Math.round(high.f) ? formatTempShort(low.f) : t("{from} to {to}", { from: `${formatTempShort(low.f)} ${clockRange(low.at, high.at).from}`, to: at(high) });
   };
   const reached = (b: ChartBreak) => (b.series === "chill" ? chills.find((p) => p.f <= b.f) : wbgts.find((p) => p.f >= b.f));
   const label = `${t("Temperature by the hour")}: ${[
-    t("Ride {from} to {to}", { from: lightClock(startMs), to: lightClock(endMs, endZone()) }),
+    t("Ride {from} to {to}", clockRange(startMs, endMs, endZone())),
     `${t("Air")}: ${lowHigh(air)}`,
     chills.length > 0 ? `${t("Wind chill")}: ${lowHigh(chills)}` : "",
     wbgts.length > 0 ? `WBGT: ${lowHigh(wbgts)}` : "",
@@ -309,7 +309,8 @@ export function WeatherSheet({ open, hours, failed, points, paceMs, alerts, aler
     if (plannedStartMs !== null && !times.includes(plannedStartMs) && plannedStartMs > now) times.unshift(plannedStartMs);
     return times;
   }, [now, plannedStartMs]);
-  const dayWord = (ms: number) => (new Date(ms).toDateString() === new Date(now).toDateString() ? "" : `${new Date(ms).toLocaleDateString(undefined, { weekday: "short" })} `);
+  // Days where the ride starts, as the hours after them are.
+  const dayWord = (ms: number) => (sameDayAtStart(ms, now) ? "" : `${new Date(ms).toLocaleDateString(undefined, { weekday: "short", timeZone: startZone() })} `);
 
   return (
     <dialog ref={dialogRef} className="wx-sheet" aria-labelledby={headingId}>
@@ -323,7 +324,7 @@ export function WeatherSheet({ open, hours, failed, points, paceMs, alerts, aler
           </button>
         </div>
         {riding ? (
-          sheet && <p className="wx-when">{t("Rest of the ride, {from} to {to}", { from: lightClock(sheet.startMs), to: lightClock(sheet.endMs, endZone()) })}</p>
+          sheet && <p className="wx-when">{t("Rest of the ride, {from} to {to}", clockRange(sheet.startMs, sheet.endMs, endZone()))}</p>
         ) : (
           <div className="wx-leave-row">
             <label htmlFor={leaveId}>{t("Leaving")}</label>
@@ -336,7 +337,7 @@ export function WeatherSheet({ open, hours, failed, points, paceMs, alerts, aler
                 </option>
               ))}
             </select>
-            {sheet && <span className="wx-when">{t("{from} to {to}", { from: lightClock(sheet.startMs), to: lightClock(sheet.endMs, endZone()) })}</span>}
+            {sheet && <span className="wx-when">{t("{from} to {to}", clockRange(sheet.startMs, sheet.endMs, endZone()))}</span>}
           </div>
         )}
         {!sheet ? (

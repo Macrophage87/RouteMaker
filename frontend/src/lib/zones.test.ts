@@ -4,8 +4,10 @@ import { arrivalClock } from "./arrival.ts";
 import { clockOf, wallClockAt, wallClockOf } from "./departure.ts";
 import type { LonLat } from "./geo.ts";
 import { hoursText } from "./openingHours.ts";
+import { clockRange } from "./lightTimes.ts";
 import { whenAt } from "./rideTime.ts";
 import { startMs, startShort, wallClock } from "./startTime.ts";
+import { lateSaid } from "./tripCheck.ts";
 import { CENTRAL, clockIn, EASTERN, endZone, setTrip, startZone, zoneAt, zoneNamed, zoneOfIso } from "./zones.ts";
 
 const DC: LonLat = [-77.0366, 38.8977];
@@ -103,4 +105,29 @@ test("rush hour, night and opening hours go by the place's clock", () => {
   assert.equal(whenAt(at, CENTRAL), "night");
   assert.equal(hoursText("Mo-Fr 07:00-17:00", at, EASTERN), "Open now · closes 5 PM");
   assert.equal(hoursText("Mo-Fr 07:00-17:00", at, CENTRAL), "Closed now · opens 7 AM CT");
+});
+
+test("with no points yet, a phone in Central time picks in Central; any other in Eastern", () => {
+  for (const [zone, want] of [["America/Chicago", CENTRAL], ["America/New_York", EASTERN], ["America/Denver", EASTERN], ["America/Regina", EASTERN]] as const) {
+    process.env.TZ = zone;
+    setTrip([]);
+    assert.deepEqual([startZone(), endZone()], [want, want], zone);
+  }
+});
+
+test("a delay on the trip is said on the clock where it ends", () => {
+  setTrip([TALLAHASSEE, PENSACOLA]);
+  assert.match(lateSaid(SUMMER), /about 7:00\sam CT\.$/);
+  setTrip([DC]);
+  assert.match(lateSaid(SUMMER), /about 8:00\sam\.$/);
+});
+
+test("a range names its zone once, at its end, and both where they differ", () => {
+  setTrip([PENSACOLA]);
+  const said = ({ from, to }: { from: string; to: string }) => `${from} to ${to}`.replace(/\s/g, " ");
+  assert.equal(said(clockRange(SUMMER, SUMMER + 8 * 3_600_000)), "7:00 AM to 3:00 PM CT");
+  setTrip([TALLAHASSEE, PENSACOLA]);
+  assert.equal(said(clockRange(SUMMER, SUMMER + 8 * 3_600_000, endZone())), "8:00 AM ET to 3:00 PM CT");
+  setTrip([DC]);
+  assert.equal(said(clockRange(SUMMER, SUMMER + 8 * 3_600_000)), "8:00 AM to 4:00 PM");
 });

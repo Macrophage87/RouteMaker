@@ -36,6 +36,10 @@ TAGS = [
 ]
 
 
+class Text(str):
+    """A tag value some reader made as its own kind of string."""
+
+
 def line(rng: random.Random) -> list[tuple[float, float]]:
     x, y = WEST + rng.random() * SIZE, SOUTH + rng.random() * SIZE
     points = [(x, y)]
@@ -142,7 +146,7 @@ def test_sidewalks_beside_roads_are_the_same_on_forked_workers(test, count, ways
 
 @pytest.mark.parametrize("count", [1, 2, 3])
 def test_each_ways_facility_facts_are_the_same_on_forked_workers(count, ways, workers) -> None:
-    corrected = {way.osm_id: {**way.tags, "cycleway": "track"} for way in ways[::9]}
+    corrected = {way.osm_id: {**way.tags, "cycleway": Text("track")} for way in ways[::9]}
     beside = {way.osm_id for way in ways[::5]}
     workers(count)
     found = list(run.facility_kinds(ways, corrected, beside))

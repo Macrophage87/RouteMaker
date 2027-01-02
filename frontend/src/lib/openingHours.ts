@@ -17,7 +17,6 @@
 import { t } from "./i18n.ts";
 import { startZone, zoneSuffix, type Zone } from "./zones.ts";
 
-/** The region's clock: the place's hours are its local time, whatever zone the phone is in. */
 /** Where older data files cut the tag: one of just this length may have lost its end; a longer one is whole. */
 export const HOURS_CUT_AT = 80;
 

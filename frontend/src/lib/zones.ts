@@ -66,21 +66,32 @@ export function zoneAt([lon, lat]: LonLat): Zone {
 /** A line is read at about this many points, evenly by its own points: a trip only clipping a corner between two may go unnamed. */
 const SAMPLES = 200;
 
-let trip: { points: readonly LonLat[] | null; start: Zone; end: Zone; crosses: boolean } = { points: null, start: EASTERN, end: EASTERN, crosses: false };
+/** The device's own zone where it is Central (winter and summer), else Eastern: for a trip with no points yet. */
+function deviceZone(): Zone {
+  const keeps = (at: number) => offsetMin(at, CENTRAL) === -new Date(at).getTimezoneOffset();
+  return keeps(Date.UTC(2027, 0, 1)) && keeps(Date.UTC(2027, 6, 1)) ? CENTRAL : EASTERN;
+}
 
-/** The trip in hand: its route's line, or its points before there is one; null with none (Eastern). The same one again costs nothing. */
+let trip: { points: readonly LonLat[] | null; start: Zone; end: Zone; crosses: boolean } | null = null;
+/** With no trip set yet, one with no points. */
+function current(): NonNullable<typeof trip> {
+  if (!trip) setTrip(null);
+  return trip!;
+}
+
+/** The trip in hand: its route's line, or its points before there is one; null with none (the device's zone). The same one again costs nothing. */
 export function setTrip(points: readonly LonLat[] | null): void {
-  if (points === trip.points) return;
-  const start = points?.length ? zoneAt(points[0]) : EASTERN;
-  const end = points?.length ? zoneAt(points[points.length - 1]) : EASTERN;
+  if (trip && points === trip.points) return;
+  const start = points?.length ? zoneAt(points[0]) : deviceZone();
+  const end = points?.length ? zoneAt(points[points.length - 1]) : start;
   const every = Math.max(1, Math.floor((points?.length ?? 0) / SAMPLES));
   trip = { points, start, end, crosses: start !== end || (points ?? []).some((p, i) => i % every === 0 && zoneAt(p) !== start) };
 }
 
 /** Where the trip starts: for leaving, and any time with no place of its own. */
-export const startZone = (): Zone => trip.start;
+export const startZone = (): Zone => current().start;
 /** Where it ends: for arriving. */
-export const endZone = (): Zone => trip.end;
+export const endZone = (): Zone => current().end;
 
 const PARTS = new Map<string, Intl.DateTimeFormat>();
 
@@ -95,12 +106,22 @@ export function wallMs(ms: number, zone: Zone): number {
   return Date.UTC(parts.year, parts.month - 1, parts.day, parts.hour, parts.minute);
 }
 
+/** Whether two moments fall on one day where the trip starts. */
+export const sameDayAtStart = (a: number, b: number): boolean => Math.floor(wallMs(a, startZone()) / 86_400_000) === Math.floor(wallMs(b, startZone()) / 86_400_000);
+
 /** Minutes `zone` is ahead of UTC at `ms` (negative here). */
 const offsetMin = (ms: number, zone: Zone): number => (wallMs(ms, zone) - Math.floor(ms / 60_000) * 60_000) / 60_000;
 
 /** " CT" or " ET" after a time in `zone` at `ms`, where it could be taken for another; else "". */
 export function zoneSuffix(ms: number, zone: Zone): string {
-  return trip.crosses || offsetMin(ms, zone) !== -new Date(ms).getTimezoneOffset() ? ` ${LETTERS[zone]}` : "";
+  return current().crosses || offsetMin(ms, zone) !== -new Date(ms).getTimezoneOffset() ? ` ${LETTERS[zone]}` : "";
+}
+
+/** A moment as the wall clock in `zone` with its offset: "2027-07-04T08:00-05:00". */
+export function isoIn(ms: number, zone: Zone): string {
+  const minutes = offsetMin(ms, zone);
+  const two = (n: number) => String(Math.abs(n)).padStart(2, "0");
+  return `${new Date(wallMs(ms, zone)).toISOString().slice(0, 16)}${minutes < 0 ? "-" : "+"}${two(Math.trunc(minutes / 60))}:${two(minutes % 60)}`;
 }
 
 /** The zone of an ISO time's own offset ("2027-07-04T08:00:00-05:00" is Central); null with none that is either's. */
@@ -109,7 +130,7 @@ export function zoneOfIso(iso: string): Zone | null {
   const at = Date.parse(iso);
   if (!m || !Number.isFinite(at)) return null;
   const minutes = (m[1] === "-" ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3]));
-  return [trip.start, EASTERN, CENTRAL].find((zone): zone is Zone => offsetMin(at, zone as Zone) === minutes) ?? null;
+  return [current().start, EASTERN, CENTRAL].find((zone): zone is Zone => offsetMin(at, zone as Zone) === minutes) ?? null;
 }
 
 /** After a time the server wrote with no zone ("5:42 pm"), by the ISO time it came with. */
@@ -120,13 +141,13 @@ export function zoneNamed(iso: string | null | undefined): string {
 
 const CLOCKS = new Map<string, Intl.DateTimeFormat>();
 
-/** A moment on `zone`'s clock, in the phone's own 12 or 24 hour form (lib/i18n.ts clockLocale), named where it must be: "7:36 AM", "19:36 CT". `locale` null is the phone's own. */
-export function clockIn(ms: number, zone: Zone = startZone(), locale: string | null | undefined = clockLocale()): string {
+/** A moment on `zone`'s clock, in the phone's own 12 or 24 hour form (lib/i18n.ts clockLocale), named where it must be: "7:36 AM", "19:36 CT". `locale` null is the phone's own. `named` false: never named, for all but the last of a list in one zone. */
+export function clockIn(ms: number, zone: Zone = startZone(), locale: string | null | undefined = clockLocale(), named = true): string {
   const key = `${zone}|${locale ?? ""}`;
   let format = CLOCKS.get(key);
   if (!format) {
     format = new Intl.DateTimeFormat(locale ?? undefined, { timeZone: zone, hour: "numeric", minute: "2-digit" });
     CLOCKS.set(key, format);
   }
-  return format.format(ms) + zoneSuffix(ms, zone);
+  return format.format(ms) + (named ? zoneSuffix(ms, zone) : "");
 }

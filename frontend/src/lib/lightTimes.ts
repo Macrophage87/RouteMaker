@@ -17,7 +17,7 @@ import { haversineM } from "./geo.ts";
 import { formatDuration, formatMilePost } from "./format.ts";
 import type { When } from "./dials.ts";
 import { whenAt } from "./rideTime.ts";
-import { clockIn, EASTERN, endZone, wallMs, zoneAt, type Zone } from "./zones.ts";
+import { clockIn, EASTERN, endZone, startZone, wallMs, zoneAt, type Zone } from "./zones.ts";
 
 const DAY_MS = 86_400_000;
 /** "About an hour": a ride this close to an event's twilight gets that twilight's two events. */
@@ -228,6 +228,11 @@ const CLOCK_LOCALE = clockLocale() ?? null;
 
 /** A moment as the clock where the trip starts, or in `zone`: "6:31 PM" (the device's own form, as the arrival time). */
 export const lightClock = (ms: number, zone?: Zone): string => clockIn(ms, zone, CLOCK_LOCALE);
+
+/** Two moments as a range's ends, the zone named once, after the last: "9:00 AM" and "5:00 PM CT"; both where the two are not in one zone. */
+export function clockRange(from: number, to: number, toZone: Zone = startZone()): { from: string; to: string } {
+  return { from: clockIn(from, startZone(), CLOCK_LOCALE, startZone() !== toZone), to: lightClock(to, toZone) };
+}
 
 /** A mark's time where the rider then is: on the way, or at the end. */
 const markClock = (mark: LightMark): string => lightClock(mark.at, mark.point ? zoneAt(mark.point) : endZone());
