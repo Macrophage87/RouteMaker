@@ -2282,12 +2282,15 @@ def _adjustment_entry(adjustment_id, tier, direction, category, note, display, m
 # routed and stretched by the calm search. At 200 km a leg of about 155 km of straight line came
 # back unrated (review 2026-12-02, R1); tests/test_valhalla_config.py ties the two.
 TRACE_MAX_ROUTED_M = 500_000
-# Past this a leg is traced by edge walk alone (`trace_leg`): a map snap matches every shape
-# point against the graph and its memory grows with the leg, so past the routers' old 200 km
-# limit, which map snaps were held to, a refused edge walk is not asked again as a snap; the leg
-# is said as unrated (`unrated_m`). The trace limit above is raised for the edge walk only
-# (review of the R1 fix, 2026-12-02); GPX matching keeps its own 200 km (`core.map_match`).
-EDGE_WALK_ONLY_M = 200_000
+# Past this a leg whose edge walk is refused is asked again by the close (10 m) map snap only,
+# not by the plain 50 m one. Until v0.57.0 it was not asked again at all, so one corner the walk
+# refused left a whole ride unrated (DC to Charlottesville on Gravel, 2027-01-02). Measured that
+# day on the live map's off-road graph, 12 trips in a row of 145 to 200 km in straight lines,
+# each routed, walked and snapped: a snap took 0.4 s at most, the router peaked at 715 MB (499
+# without the snaps) and kept 362 MB (109). A 50 m snap of a 319 km leg wound through a city
+# passed 1 GB. GPX matching keeps its own 200 km (`core.map_match`): a rider's track is not on
+# the graph.
+CLOSE_SNAP_ONLY_M = 200_000
 # How `trace_leg` matches a leg's shape (routemaker.trace_match, kept apart from Django so the
 # real-tile check can ask the tiles the same way).
 TRACE_MATCHES = trace_match.MATCHES
@@ -2329,11 +2332,11 @@ def trace_leg(
     variant: str, costing: dict, shape: str, deadline: Deadline, length_m: float | None = None
 ) -> dict | None:
     """The leg's edges, by edge walk, then by a close map snap, then by a plain one; None if
-    none works. A leg past EDGE_WALK_ONLY_M is asked by edge walk alone: `length_m`, its
+    none works. A leg past CLOSE_SNAP_ONLY_M is not asked the plain snap: `length_m`, its
     routed length where the caller has it, else its shape's (a decode, small beside the call)."""
     if length_m is None:
         length_m = _shape_length_m(shape)
-    matches = TRACE_MATCHES[:1] if length_m > EDGE_WALK_ONLY_M else TRACE_MATCHES
+    matches = TRACE_MATCHES[:2] if length_m > CLOSE_SNAP_ONLY_M else TRACE_MATCHES
     for match, options in matches:
         payload = {
             "encoded_polyline": shape,

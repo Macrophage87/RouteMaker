@@ -1104,29 +1104,44 @@ class TestStressBreakdown:
         # And it says so (review 2026-12-02, R1), not only as "unknown".
         assert response.json()["unrated_m"] == pytest.approx(2200.0)
 
-    def test_a_leg_past_200_km_is_asked_by_edge_walk_alone(self, client, segments, router) -> None:
-        """Review of the R1 fix: a map snap's memory grows with the leg, so past
-        `EDGE_WALK_ONLY_M` a refused edge walk is not asked again as a snap; the leg is said
-        as unrated."""
+    def test_a_leg_past_200_km_is_snapped_where_its_edge_walk_is_refused(
+        self, client, segments, router
+    ) -> None:
+        """DC to Charlottesville on Gravel (2027-01-02): past 200 km a refused edge walk was not
+        asked again as a snap, so one refused corner left all 245 km unrated."""
         line = [(-77.05, LAT), (-75.5, LAT), (-74.0, LAT)]  # about 264 km
         km = 264.0
-        assert km * 1000 > routing.EDGE_WALK_ONLY_M
+
+        def trace(payload):
+            if payload["shape_match"] == "edge_walk":
+                raise routing.RouterRefused(400, 443, "no edge walk")
+            return trace_answer(line, [(101, 0, 2, km)])
+
         fake = router(
-            FakeRouter(
-                {
-                    "route": route_answer([(line, km, [1.0, 1.0])]),
-                    "trace_attributes": routing.RouterRefused(400, 443, "no edge walk"),
-                }
-            )
+            FakeRouter({"route": route_answer([(line, km, [1.0, 1.0])]), "trace_attributes": trace})
         )
         response = post(client, good_body())
         assert response.status_code == 200
-        matches = [p["shape_match"] for url, p in fake.calls if url.endswith("trace_attributes")]
-        assert matches and set(matches) == {"edge_walk"}
-        assert response.json()["unrated_m"] == pytest.approx(km * 1000.0)
-        # The router's refusal, not the clock: the plan is finished (asking again would get
-        # the same), so it is not `provisional`.
-        assert response.json()["unread_m"] == 0 and response.json()["provisional"] is False
+        asked = [p for url, p in fake.calls if url.endswith("trace_attributes")]
+        assert [p["shape_match"] for p in asked][:2] == ["edge_walk", "map_snap"]
+        assert response.json()["unrated_m"] == 0
+
+    def test_a_leg_past_200_km_is_never_asked_the_plain_snap(
+        self, client, segments, router
+    ) -> None:
+        """The 50 m snap of a long leg can take a router past its memory cap."""
+        line = [(-77.05, LAT), (-75.5, LAT), (-74.0, LAT)]  # about 264 km
+        refused = routing.RouterRefused(400, 443, "no match")
+        answers = {"route": route_answer([(line, 264.0, [1.0, 1.0])]), "trace_attributes": refused}
+        fake = router(FakeRouter(answers))
+        response = post(client, good_body())
+        radii = {
+            p["trace_options"].get("search_radius")
+            for url, p in fake.calls
+            if url.endswith("trace_attributes") and p["shape_match"] == "map_snap"
+        }
+        assert radii == {10}
+        assert response.json()["unrated_m"] == pytest.approx(264_000.0)
 
     def test_a_traced_route_has_nothing_unrated(self, client, segments, router) -> None:
         router(standard_router())
