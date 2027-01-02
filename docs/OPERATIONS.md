@@ -1801,6 +1801,15 @@ oldest out first. Rows for an older table or tile format are deleted by the
 next pre-draw or eviction. The table is left out of the nightly dump; it
 refills itself.
 
+**What the pre-draw did not reach** the worker finishes by itself: `draw_missing_tiles` (every minute,
+`core.tile_cache.resume`) draws for 45 seconds, zoom by zoom over every area, one tile at a time,
+until all are there; then a tick is one query. A tile a rider was just refused goes first. It waits
+while a route is being planned or a heavy job runs (`DRAW_MISSING_GIVES_WAY_TO`), and never runs
+beside another pre-draw, which waits for the slice to end. Its run row says how many are left. A tile past the pre-draw's 30 s is
+left until the map changes or the worker restarts. Before it, the beta's hour over the map to Maine
+left 197,061 of 315,958 tiles and nothing drew them (2027-01-02). It does not hold up a deploy: a
+slice ends inside the worker's stop grace. A tile no way reaches is kept empty without a draw.
+
 **The zoomed-out tiles** (z7-11, `core/far_tiles.py`) are drawn in the background, never in time on
 request over a city: each one drawn from the live table reads the whole table twice (2.7 GB for a
 1.4 GB table, on a made-up table of 1.4 million segments, 2026-12-24), and the beta's database has
@@ -1809,6 +1818,7 @@ draw (41 MB there, before the country roads were added), and every tile is drawn
 worker's `redraw_far_tiles` does it at 53 minutes past every hour (not 06:53 UTC, before the
 backup) for tiles that are missing or older than a road edit, reading nothing when none is. An edit
 meanwhile starts it again after a minute without one, three tries in all; then the next hour does it.
+Each tile may take 3 minutes: no swap waits behind the copy.
 A run that draws none of the tiles due is a failed run, and four hours without a good one alerts.
 
 **The Mass Ride tiles** (`GET /tiles/mass/{z}/{x}/{y}.pbf`, `core/mass_tiles.py`;
@@ -1866,8 +1876,8 @@ at load 4-6 (2026-09-28), and a route and `/healthz` meanwhile answered as
 fast as with no pre-draw (the FOLLOWUP-TILES-ZOOM report has the figures).
 Its default budget is an hour; in the weekly rebuild it gets whatever is left
 of the rebuild's eight hours if that is less, and the run row says when it
-stopped short ("stopped at its time budget with N left", "N timed out"), in
-which case run it by hand. Until it has run, a tile is drawn on request
+stopped short ("stopped at its time budget with N left", "N timed out"); the
+worker's `draw_missing_tiles` draws the rest. Until it has run, a tile is drawn on request
 through the one draw slot, and a street-level screen takes 20-30 s: see the
 next paragraph.
 

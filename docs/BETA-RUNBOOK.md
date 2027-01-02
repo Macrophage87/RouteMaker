@@ -734,7 +734,8 @@ line (the starting process was killed, or the worker restarted): read the log's 
 and only then start it once more. Expected time: the whole z10-14 box is 11,068
 tiles, which took 155 s at home with one draw at a time; here postgis has 1.5 CPUs on a shared host,
 so allow 5 to 15 minutes. It has a one-hour budget; if its "stress tiles:" line says it stopped
-short with some left, start it once more (it draws only those). Do not invite testers (step 11) until it has
+short with some left (as on the map to Maine), the worker draws them by itself, some each minute
+(docs/OPERATIONS.md, "The stress tiles"): nothing to start. Do not invite testers (step 11) until it has
 finished. If the worker was OOM-killed, report it with the numbers; do not raise its cap. This is
 "the step 8 pre-draw" that the update and rollback paths below repeat.
 

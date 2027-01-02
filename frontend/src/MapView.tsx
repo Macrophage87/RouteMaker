@@ -25,7 +25,7 @@ import { climbHoverChart, climbHoverWords, trailHoverChart, trailHoverWords } fr
 import { intervalAt, intervalEnds, intervalHoverChart, intervalHoverWords } from "./lib/intervalHover.ts";
 import * as maplibregl from "maplibre-gl";
 import type { DataDrivenPropertyValueSpecification, GeoJSONSource, Map as MapLibreMap, Marker, Popup } from "maplibre-gl";
-import { Protocol } from "pmtiles";
+import { PMTiles, Protocol } from "pmtiles";
 // MapLibre 6 ships its worker as a separate module and finds it next to its own
 // file by `import.meta.url`, which a bundle does not preserve; Vite builds it
 // as an asset of its own here and the map is told where it is.
@@ -50,7 +50,7 @@ import { bundledFace } from "./lib/mapGlyphs.ts";
 import { mapGlyphRequest } from "./lib/mapGlyphAssets.ts";
 import { fontStacks } from "./lib/corridor.ts";
 import { baseMapRetry } from "./lib/baseMapRetry.ts";
-import { basemapArchive, setCorridorStyle, sweepCorridor } from "./lib/corridorStore.ts";
+import { AskAgainCache, basemapArchive, setCorridorStyle, sweepCorridor } from "./lib/corridorStore.ts";
 import type { RouteResponse } from "./lib/api.ts";
 import { ROAD_LABEL, ROAD_LABEL_LAYER_IDS, TRAIL_LABEL_LAYER_ID, accessibilityOn, closeIn, mtbTrailsOn, rideRoadLabelField, rideTrailLabelField, routableMtbLevel, stressOverlayLayers, subscribeHighStressLanes, subscribeMapLevelFilter, subscribeMtbTrails, subscribePalette, subscribeRoutableMtb, setDarkMap, darkMapOn } from "./stressStyle.js";
 import { basemapLayers as flavourLayers, mapFlavourFor, repaintLightGround } from "./lib/mapFlavour.ts";
@@ -60,7 +60,7 @@ import { currentThemeChoice, themeIsDark } from "./lib/themeClock.ts";
 import { GHOST_LAYER, GHOST_PAINT, withDarkPaint } from "./lib/darkPaint.ts";
 import { CHOICE_CASING_LAYER, CHOICE_CASING_OPACITY, CHOICE_LINE_OPACITY } from "./lib/routeChoice.ts";
 import { setRideDotsFlavour } from "./lib/rideDotsLayer.ts";
-import { subscribeTopoLines, syncTopoLines, topoLinesOn, type TopoMap } from "./lib/topoLines.ts";
+import { TOPO_PATH, subscribeTopoLines, syncTopoLines, topoLinesOn, type TopoMap } from "./lib/topoLines.ts";
 import {
   addStressOverlay,
   focusBackTarget,
@@ -108,6 +108,7 @@ import type { RailVisibility, Station, StationBadges, StationRole } from "./lib/
 import { attachRailInteraction, type StationFound } from "./railInteraction.ts";
 import { failedTiles, stressProbe, type TileErrorEvent } from "./lib/stressProtocol.ts";
 import federalLandUrl from "./federal-data/federal-land.json?url";
+import { RangeSource } from "./lib/rangeSource.ts";
 import { addRestrictedSites } from "./lib/restrictedSites.ts";
 import { addDcMask } from "./lib/dcBoundary.ts";
 import { addFederalLand, loadFederalLand, setFederalVisibility, type FederalData, type FederalMap } from "./lib/federalLand.ts";
@@ -489,6 +490,7 @@ function registerPmtiles(): void {
   const protocol = new Protocol();
   // The archive's source keeps a ride's corridor for dead spots (lib/corridor.ts, CorridorSource).
   protocol.add(basemapArchive);
+  protocol.add(new PMTiles(new RangeSource(TOPO_PATH), new AskAgainCache()));
   maplibregl.addProtocol("pmtiles", protocol.tile);
   protocolRegistered = true;
   // No ride survives a reload, so whatever an earlier page kept is cleared (WEB-NAV-plan.md section 6).

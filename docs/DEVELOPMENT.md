@@ -10414,7 +10414,7 @@ the kind's gap, so a patchy signal does not hold the other kind back. Where they
   neither read nor opened (opening would create it).
 * The base map: `region.pmtiles` is read by HTTP range, and Cache Storage refuses 206 answers, so
   MapView adds the protocol's archive itself (`basemapArchive`), a `PMTiles` over a `CorridorSource`
-  over the usual `FetchSource`. While keeping, it stores every range it reads (header, root and leaf
+  over a `RangeSource` (each range under its own address, so one slow request does not hold up the rest in Chromium's cache). While keeping, it stores every range it reads (header, root and leaf
   directories, tiles) in IndexedDB (`routemaker-corridor`, store `ranges`, keyed `offset:length`) with
   the archive's ETag (an answer with no ETag is not kept, since a later file could not be told
   apart); a range asked for with that ETag is answered from the store first, the header

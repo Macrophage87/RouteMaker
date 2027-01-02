@@ -15,13 +15,14 @@
  * exclusive, and works out what to free only once it holds it, from the records as they are then. Where the browser has no Web Locks,
  * the freeing waits for this page's keeps, and the sweep (which could take another tab's) is skipped.
  */
-import { FetchSource, PMTiles } from "pmtiles";
+import { PMTiles } from "pmtiles";
 import { BASEMAP } from "../stressStyle.js";
 import { ByteBudget, CorridorSource, prefetchCorridor, type KeptRange, type PrefetchResult, type RangeStore, type TileJob } from "./corridor.ts";
 import { AskAgainCache, corridorStress, keepSquares, styleExtraUrls, stressTileUrl, type CorridorSnapshot } from "./corridorStore.ts";
 import type { LonLat } from "./geo.ts";
 import { LAST_RIDE_ID, canKeep, keptFor, keptId, keptRecord, orphans, progressSaver, unreferenced, type KeepOutcome, type KeptRoute } from "./offlineRoutes.ts";
 import * as idb from "./offlineRouteStore.ts";
+import { RangeSource } from "./rangeSource.ts";
 import { fetchTile } from "./stressProtocol.ts";
 
 export interface KeepRequest<A> {
@@ -148,7 +149,7 @@ const PROTOBUF = { "Content-Type": "application/x-protobuf" };
 const SAVE_EVERY_MS = 2000;
 
 const corridorWalk: MapWalk = (line, keeping, signal) => {
-  const source = new CorridorSource(new FetchSource(BASEMAP.path), keeping.ranges, keeping.budget);
+  const source = new CorridorSource(new RangeSource(BASEMAP.path), keeping.ranges, keeping.budget);
   source.keeping = true;
   const archive = new PMTiles(source, new AskAgainCache());
   const fetchJob = async (job: TileJob, jobSignal: AbortSignal): Promise<boolean> => {

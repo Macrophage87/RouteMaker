@@ -38,6 +38,10 @@ PAGES = 4_096
 # QUIET_S: this often, then the next hour. Our defaults, unmeasured.
 TRIES = 3
 QUIET_S = 60
+# A tile's own limit. Its ways are in the copy, so no swap waits behind it: longer than the
+# pre-draw's 30 s, which z7 over New York ran past (the beta, 2027-01-02). One given up on is due
+# again every hour, the whole live table read for it each time. Our default, unmeasured.
+DRAW_TIMEOUT_MS = 180_000
 # pg_try_advisory_lock's key: one redraw at a time, whoever asked.
 LOCK_KEY = 7_311_207
 
@@ -167,9 +171,7 @@ def _draw(tile: Tile, state: State) -> bool:
     """Draw and keep one tile; False when it timed out."""
     version = stress_tiles.etag_for(*state)
     try:
-        _oid, body = stress_tiles.render(
-            *tile, state[1], timeout_ms=stress_tiles.PREDRAW_TIMEOUT_MS, table=TABLE
-        )
+        _oid, body = stress_tiles.render(*tile, state[1], timeout_ms=DRAW_TIMEOUT_MS, table=TABLE)
     except stress_tiles.DrawTimedOut:
         logger.warning("%s tile %d/%d/%d timed out in the redraw", version, *tile)
         return False
