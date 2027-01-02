@@ -272,7 +272,8 @@ COVERAGE_BBOX = (-78.05, 38.2, -76.02, 39.72)
 
 # The map's areas, by name, each (west, south, east, north). The first is the home
 # area, the one COVERAGE_BBOX names and the one the District's own data is for; a
-# later one is a separate island of map with no roads joining it to the first
+# later one is a separate island of map with no roads joining it to the first, until the area
+# beside it is served too (JOINED_WITH, below)
 # (routemaker.coverage). The owner, 2026-11-23: "a map for the Southwest Florida area
 # to include the area around Bonita springs and maybe an hour drive from there".
 # Southwest Florida is Sarasota and Siesta Key in the north to Marco Island and
@@ -310,7 +311,8 @@ COVERAGE_AREA_LABELS = {
 # western Maryland area. 2026-12-22: the rest of Virginia (its own area, as Virginia is served
 # already), West Virginia and the rest of Maryland with Delaware; see docs/OPERATIONS.md. Then
 # Pennsylvania to Maine (the owner, 2026-12-24): the last four go on together, in one build
-# (2026-12-31). The order listed is the order their outlines were cut in.
+# (2026-12-31). North Carolina to Florida (the owner, 2027-01-02). The order listed is the order
+# their outlines were cut in.
 JOINED_AREAS_DIR = BASE_DIR / "src" / "config" / "areas"
 KNOWN_JOINED_AREAS = (
     "virginia",
@@ -323,7 +325,21 @@ KNOWN_JOINED_AREAS = (
     "new-york-city",
     "new-england",
     "upstate-new-york",
+    "carolinas",
+    "georgia",
+    "florida",
 )
+# An area whose outline is cut along others' goes on only with them, by name: without them there
+# are gaps where they meet (`pipeline.preflight.check_areas`). Pennsylvania to Maine need every one
+# listed before them; North Carolina to Florida only these, so not West Virginia or Maryland.
+JOINED_AREA_NEEDS = {
+    "carolinas": ("virginia", "virginia-rest"),
+    "georgia": ("virginia", "virginia-rest", "carolinas"),
+    "florida": ("virginia", "virginia-rest", "carolinas", "georgia", "southwest-florida"),
+}
+# A separate area that becomes part of the home map once the named area beside it is served: then
+# roads join them, and it is a joined area of its one box (`<name>-outline.geojson`).
+JOINED_WITH = {"southwest-florida": "florida"}
 JOINED_AREA_LABELS = {
     "virginia": "Virginia",
     "western-md-pittsburgh": "Western Maryland and Pittsburgh",
@@ -335,6 +351,10 @@ JOINED_AREA_LABELS = {
     "new-york-city": "New York City, Long Island and North Jersey",
     "new-england": "New England and the lower Hudson Valley",
     "upstate-new-york": "Upstate New York",
+    "carolinas": "North and South Carolina",
+    "georgia": "Georgia",
+    "florida": "Florida outside the southwest",
+    "southwest-florida": "Southwest Florida",
 }
 _area_names = [
     n.strip()
@@ -350,14 +370,16 @@ if _unknown_areas or not _area_names or _area_names[0] != "dc-baltimore":
         f"{', '.join([*KNOWN_COVERAGE_AREAS, *KNOWN_JOINED_AREAS])}; it says "
         f"{os.environ.get('RM_COVERAGE_AREAS')!r}"
     )
-COVERAGE_AREAS = {
-    n: KNOWN_COVERAGE_AREAS[n] for n in dict.fromkeys(_area_names) if n in KNOWN_COVERAGE_AREAS
-}
 
 
 def _joined_area(name: str) -> dict:
     import json
 
+    if name in KNOWN_COVERAGE_AREAS:  # one of JOINED_WITH
+        return {
+            "boxes": (KNOWN_COVERAGE_AREAS[name],),
+            "outline": JOINED_AREAS_DIR / f"{name}-outline.geojson",
+        }
     found = json.loads((JOINED_AREAS_DIR / f"{name}.json").read_text())
     return {
         "boxes": tuple(tuple(float(v) for v in box) for box in found["boxes"]),
@@ -365,10 +387,16 @@ def _joined_area(name: str) -> dict:
     }
 
 
-# The joined areas this deployment serves, {name: {"boxes": (...), "outline": Path}}.
-COVERAGE_JOINED = {
-    n: _joined_area(n) for n in dict.fromkeys(_area_names) if n in KNOWN_JOINED_AREAS
-}
+def _areas_named(names) -> tuple[dict, dict]:
+    """(COVERAGE_AREAS, COVERAGE_JOINED) for the areas named."""
+    joined = [n for n in names if n in KNOWN_JOINED_AREAS or JOINED_WITH.get(n) in names]
+    separate = {n: KNOWN_COVERAGE_AREAS[n] for n in names if n not in joined}
+    return separate, {n: _joined_area(n) for n in joined}
+
+
+# The separate areas this deployment serves, and the joined ones,
+# {name: {"boxes": (...), "outline": Path}}.
+COVERAGE_AREAS, COVERAGE_JOINED = _areas_named(tuple(dict.fromkeys(_area_names)))
 
 # The coverage polygon itself, which `osmium extract --polygon` would take in
 # preference to the box. PLAN:13's region is a polygon and the box around it

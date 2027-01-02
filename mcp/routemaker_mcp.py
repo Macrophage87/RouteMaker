@@ -171,6 +171,10 @@ NORTHERN_PENNSYLVANIA_ENVELOPE = (-79.63, 40.4, -74.67, 42.02)
 NEW_YORK_CITY_ENVELOPE = (-75.21, 39.48, -71.84, 41.55)
 NEW_ENGLAND_ENVELOPE = (-74.78, 40.96, -66.93, 47.46)
 UPSTATE_NEW_YORK_ENVELOPE = (-79.78, 41.4, -73.22, 45.02)
+# North Carolina to Florida, three parts, the same way.
+CAROLINAS_ENVELOPE = (-84.35, 32, -75.4, 36.6)
+GEORGIA_ENVELOPE = (-85.63, 30.3, -80.78, 35.05)
+FLORIDA_ENVELOPE = (-87.66, 24.45, -79.97, 31.05)
 COVERAGE_AREAS = (
     COVERAGE_BBOX,
     (-82.75, 25.65, -80.70, 27.45),
@@ -184,6 +188,9 @@ COVERAGE_AREAS = (
     NEW_YORK_CITY_ENVELOPE,
     NEW_ENGLAND_ENVELOPE,
     UPSTATE_NEW_YORK_ENVELOPE,
+    CAROLINAS_ENVELOPE,
+    GEORGIA_ENVELOPE,
+    FLORIDA_ENVELOPE,
 )
 # A long ride's plan may take the site's whole long budget (core/routing.py LONG_PLAN_BUDGET_S,
 # 50 s, or LONG_CALM_RIDE_BUDGET_S, 90 s, at Trailmaxxing's top) after a wait for its one long
@@ -1275,6 +1282,9 @@ STATES = {
     "pa": "pennsylvania",
     "nj": "new jersey",
     "fl": "florida",
+    "nc": "north carolina",
+    "sc": "south carolina",
+    "ga": "georgia",
 }
 # The longest first: "west virginia" ends with "virginia" too.
 STATE_WORDS = tuple(sorted({*STATES, *STATES.values()}, key=len, reverse=True))

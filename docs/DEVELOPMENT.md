@@ -5195,7 +5195,7 @@ back through `lua/graph.lua`.
 
 | key | value |
 |---|---|
-| `maxspeed`, `lanes`, `oneway`, `bike`, `parking` | `dc-roadway-block`, `baltimore-centerline`, (`maxspeed` and `lanes` only) `fdot-rci`, `vdot` or `penndot`, (`bike` too, where OSM has no `cycleway` tag) `fdot-rci`, or (`maxspeed` only) `alexandria-transport-streets`, `fl-lee` or `fl-sarasota` where the agency's value took precedence, `osm` where the way's own tag stood, `default` where neither said and the classifier assumed |
+| `maxspeed`, `lanes`, `oneway`, `bike`, `parking` | `dc-roadway-block`, `baltimore-centerline`, (`maxspeed` and `lanes` only) `fdot-rci`, `vdot` or `penndot`, (`bike` too, where OSM has no `cycleway` tag) `fdot-rci`, or (`maxspeed` only) `alexandria-transport-streets`, `fl-lee`, `fl-sarasota`, `fl-hillsborough`, `fl-miami-dade`, `fl-palm-beach`, `fl-orlando` or `fl-st-pete` where the agency's value took precedence, `osm` where the way's own tag stood, `default` where neither said and the classifier assumed |
 | `shoulder`, `surface` | `penndot` (or `penndot-local`, `surface` only) where PennDOT's record filled what OSM's tags left unsaid; absent otherwise |
 | `aadt` | the agency of the count the classifier read (DDOT's or VDOT's where a count layer reached the way, `dc-roadway-block` where the block's filled in), or `none` |
 | `blocks` | the matched block ids (up to 12), `dc-<OBJECTID>-<part>` / `baltimore-<OBJECTID>-<part>` |
@@ -8765,8 +8765,9 @@ by the military rule.
 - **Inside and open:** inside as for a base (at least `INSIDE_FRACTION` of the way's
   length). Open only for an approved override's bicycle permission, a numbered public road,
   a public road the outline takes in (`SECURED_PUBLIC_WAYS`: Good Luck Rd, Soil
-  Conservation Rd, Brock Bridge Rd's bridge at Jessup, Slacks Rd at Sykesville), the
-  public way in to the Goddard Visitor Center (`SECURED_VISITOR_WAYS`, 446) and a way
+  Conservation Rd, Brock Bridge Rd's bridge at Jessup, Slacks Rd at Sykesville, and the
+  Savannah River Site's and Kennedy Space Center's edge roads), the
+  public way in to the Goddard Visitor Center (`SECURED_VISITOR_WAYS`, 446) or Kennedy's (`KSC_VISITOR_WAYS`) and a way
   signed for bicycles; and, in a prison no other compound holds, a named public street
   (`prison_street`), listed for the owner to check, as an industrial area's is, because a
   prison's farm may have a county road through it. A listed way

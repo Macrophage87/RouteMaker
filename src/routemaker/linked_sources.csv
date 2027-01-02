@@ -5,6 +5,19 @@ CT,Connecticut DOT (CTDOT),CTDOT Traffic Monitoring Data,counts,disclaimer only;
 CT,Connecticut DOT (CTDOT),Office of the State Traffic Administration speed limits,speeds,disclaimer only; see the layer's page,https://www.arcgis.com/home/item.html?id=4b53740f92e54974acf49c0c5f34123f
 CT,University of Connecticut,Local Road Speed Limits,speeds,none stated,https://services1.arcgis.com/6ItOFXGFmdtfeOZb/arcgis/rest/services/Local_Road_Speed_Limits/FeatureServer/0
 CT,Capitol Region Council of Governments,CRCOG existing bike infrastructure,bike lanes,none stated,https://services8.arcgis.com/3bloE123Alx3yLoC/arcgis/rest/services/CRCOG_Infra_Existing_Merge/FeatureServer/167
+FL,Broward County,Traffic Signals,traffic signals,no copying without written permission,https://bcgishub.broward.org/server/rest/services/GeoHubDownloads/Broward_County_Traffic_Signals/MapServer/0
+GA,Atlanta Regional Commission,DTA Network,traffic signals,none stated,https://services1.arcgis.com/Ug5xGQbHsD8zuZzM/arcgis/rest/services/DTA_Network/FeatureServer/0
+GA,Athens-Clarke County,StreetType,speeds,none stated,https://services2.arcgis.com/xSEULKvB31odt3XQ/arcgis/rest/services/StreetType/FeatureServer/0
+GA,Athens-Clarke County,Signalized Intersections,traffic signals,none stated,https://services2.arcgis.com/xSEULKvB31odt3XQ/arcgis/rest/services/SignalizedIntersections/FeatureServer/0
+GA,City of Atlanta,Signalized Intersections,traffic signals,none stated,https://dpwgis.atlantaga.gov/hostingserver/rest/services/Signalized_Intersections/FeatureServer/0
+GA,Clayton County,Road Centerline,speeds,none stated,https://services5.arcgis.com/m528W8U8YDYeMPrQ/arcgis/rest/services/Road_Centerline_GIS_Data_Hub_View/FeatureServer/0
+GA,Columbus Consolidated Government,Traffic Intersections,traffic signals,for reference purposes only,https://services2.arcgis.com/hKwZvjnqryeqGRIt/arcgis/rest/services/Traffic_Intersections/FeatureServer/200
+GA,Coweta County,Roads,speeds,disclaimer only,https://services1.arcgis.com/AaPyNbrJpNGryRqh/arcgis/rest/services/Roads/FeatureServer/0
+GA,DeKalb County,Traffic Signals,traffic signals,none stated,https://services2.arcgis.com/IxVN2oUE9EYLSnPE/arcgis/rest/services/TrafficSignals/FeatureServer/0
+GA,Forsyth County,Road Centerline,speeds,disclaimer only,https://geo.forsythco.com/gis2/rest/services/Public/Road_Centerline/FeatureServer/0
+GA,"Georgia DOT (GDOT), published by the Atlanta Regional Commission",Traffic counts 2023,counts,none stated,https://services1.arcgis.com/Ug5xGQbHsD8zuZzM/arcgis/rest/services/Bike_Ped_and_Trails_Data_Inventory_WFL1/FeatureServer/79
+GA,Georgia DOT (GDOT),Road Inventory 2025,shoulders,disclaimer only,https://myfiles.dot.ga.gov/OTD/RoadAndTrafficData/Road_Inventory_Geodatabase.zip
+GA,Gwinnett County,Gwinnett Transportation (streets),speeds,none stated,https://services3.arcgis.com/RfpmnkSAQleRbndX/arcgis/rest/services/GwinnettTransportation/FeatureServer/2
 MA,Central Massachusetts Regional Planning Commission,CMRPC Regional Traffic Flow Data,speeds,disclaimer only; see the layer's page,https://services3.arcgis.com/wid5AQd6BHjWWq1h/arcgis/rest/services/CMRPC_Traffic_Flow_/FeatureServer/0
 MA,City of Boston,Bicycle Level of Traffic Stress (2024),speeds,none stated,https://services.arcgis.com/sFnw0xNflSi8J0uh/arcgis/rest/services/BLTS_2024/FeatureServer/0
 MA,City of Boston,Boston Transportation Department assets,speed humps,none stated,https://gisportal.boston.gov/arcgis/rest/services/BTD/Cartegraph_BTD_readonly/FeatureServer/28
@@ -23,6 +36,13 @@ MA,City of Boston,Boston Bicycle Network 2024,bike lanes,disclaimer only; see th
 MA,"MassDOT, in a map by another account",Bike Inventory 2025,bike lanes,none stated,https://services1.arcgis.com/4oMMDQGZOv7y40Xb/arcgis/rest/services/Segment_Map_WFL1/FeatureServer/5
 ME,MaineDOT,MaineDOT public roads,"lanes, counts",none stated,https://gis.maine.gov/mapservices/rest/services/dot/MaineDOT_OpenData/MapServer/52
 ME,MaineDOT,MaineDOT speed limits,speeds,none stated,https://gis.maine.gov/mapservices/rest/services/dot/MaineDOT_OpenData/MapServer/34
+NC,City of Durham,Street_Maintenance_Responsibility,"speeds, lanes, widths",none stated,https://services2.arcgis.com/G5vR3cOjh6g2Ed8E/arcgis/rest/services/Street_Maintenance_Responsibility/FeatureServer/0
+NC,City of Greensboro,Centerline,speeds,none stated,https://services1.arcgis.com/A7KFW0gHh8qBaXk3/arcgis/rest/services/Centerline/FeatureServer/0
+NC,City of Raleigh,COR_Maintained_Streets_Public,lanes,none stated,https://services.arcgis.com/v400IkDOw1ad7Yad/arcgis/rest/services/COR_Maintained_Streets_Public/FeatureServer/0
+NC,City of Raleigh,Speed_Limits_(Public),speeds,none stated,https://services.arcgis.com/v400IkDOw1ad7Yad/arcgis/rest/services/Speed_Limits_(Public)/FeatureServer/0
+NC,North Carolina DOT (NCDOT),NCDOT Road Characteristics,"speeds, lanes, widths, counts",disclaimer only; see the layer's page,https://www.arcgis.com/home/item.html?id=84f18af76af84a3ba88a39e6b720f986
+NC,North Carolina DOT (NCDOT),NCDOT Traffic Signals Public View,signals,disclaimer only; see the layer's page,https://www.arcgis.com/home/item.html?id=7e9cb03910af4d4a9626dda5dd9af862
+NC,North Carolina DOT (NCDOT),NC Traffic Safety Intersection Inventory,signals,disclaimer only; see the layer's page,https://www.arcgis.com/home/item.html?id=34f176fbaa784614972bf19718b445d6
 NH,"City of Concord, New Hampshire",Street Centerlines,speeds,none stated,https://services5.arcgis.com/bVZGKTWko0hqVR5Q/arcgis/rest/services/Street_Centerlines/FeatureServer/2
 NH,"City of Manchester, New Hampshire",HighwayInfrastructure,speeds,none stated,https://ags.manchesternh.gov/agsgis7/rest/services/DPW/HighwayInfrastructure/MapServer/12
 NH,Nashua Regional Planning Commission,TrafficCountsPublishing,counts,none stated,https://services6.arcgis.com/2ZriDy2NFXltCIFR/arcgis/rest/services/TrafficCountsPublishing/FeatureServer/0
@@ -67,6 +87,14 @@ PA,Southwestern Pennsylvania Commission,Speed Limit Signs,speeds,none stated,htt
 PA,State College Borough,"Street list (speeds, widths)","speeds, widths",none stated,https://services8.arcgis.com/5EsWsFkU1FzqtfTb/arcgis/rest/services/BoroughStreets/FeatureServer/6
 PA,York County Planning Commission,Traffic Counts,counts,none stated,https://arcweb1.ycpc.org/server/rest/services/OPEN_DATA/Traffic_Counts/MapServer/0
 RI,City of Providence,DPW Roads (View Layer),street widths,none stated,https://services6.arcgis.com/wv9mHoqblhTsnqdG/arcgis/rest/services/DPW_Roads_(View_Layer)_2025_27_8/FeatureServer/0
+SC,City of Columbia,CoCInfoRecreation (streets),speeds,none stated,https://services1.arcgis.com/Mnt8FoJcogKtoVBs/arcgis/rest/services/CoCInfoRecreation/FeatureServer/5
+SC,City of Greenville,Transportation (city streets),street widths,none stated,https://citygis.greenvillesc.gov/arcgis/rest/services/AddressSearch/Transportation/MapServer/4
+SC,Greenville County,Transportation (county streets),speeds,none stated,https://citygis.greenvillesc.gov/arcgis/rest/services/AddressSearch/Transportation/MapServer/6
+SC,South Carolina DOT (SCDOT),SCDOT Speed Limits,speeds,none on the layer; the website's terms forbid reuse,https://gis.scdot.org/hosting/rest/services/Speed_Limits/MapServer/16
+SC,South Carolina DOT (SCDOT),2025 Statewide Traffic Lines,counts,none on the layer; the website's terms forbid reuse,https://info2.scdot.gov/GISMapping/Pages/GIS.aspx
+SC,South Carolina DOT (SCDOT),Statewide_Lanes,lanes,none stated,https://www.arcgis.com/home/item.html?id=2853eefa52be4b37bcf0b48bca0c45bc
+SC,South Carolina DOT (SCDOT),Statewide_Shoulder,widths,none stated,https://www.arcgis.com/home/item.html?id=800bfd7bac5b4d759908773adc210a26
+SC,South Carolina DOT (SCDOT),Traffic_Signal_lat_long (2021),signals,none stated,https://www.arcgis.com/home/item.html?id=9e544c0479634dd2a50b71565bcbbbf2
 VA,City of Charlottesville,OpenData 1,speeds,none stated,https://gisweb.charlottesville.org/arcgis/rest/services/OpenData_1/MapServer/29
 VA,City of Harrisonburg,Basemap,speeds,disclaimer only; see the layer's page,https://gis.harrisonburgva.gov/arcgis/rest/services/CityServices/Basemap/FeatureServer/161
 VA,City of Newport News,Road Speed Limit,speeds,none stated,https://maps.nnva.gov/gis/rest/services/Operational/Road_Speed_Limit/FeatureServer/0

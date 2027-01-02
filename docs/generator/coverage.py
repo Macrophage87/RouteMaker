@@ -96,6 +96,10 @@ AREAS = [
     {"key": "new-york-city", "level": 0, "planned": True, "name": "New York City, Long Island and North Jersey"},
     {"key": "new-england", "level": 0, "planned": True, "name": "New England and the lower Hudson Valley"},
     {"key": "upstate-new-york", "level": 0, "planned": True, "name": "Upstate New York"},
+    # North Carolina to Florida: no build of their map yet.
+    {"key": "carolinas", "level": 0, "planned": True, "name": "North and South Carolina"},
+    {"key": "georgia", "level": 0, "planned": True, "name": "Georgia"},
+    {"key": "florida", "level": 0, "planned": True, "name": "The rest of Florida"},
 ]
 
 

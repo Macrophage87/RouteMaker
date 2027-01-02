@@ -589,11 +589,15 @@ def test_every_rule_names_its_source_and_the_date_it_was_checked():
         "shenandoah national park",
         "everglades national park",
         "big cypress national preserve",
+        "great smoky mountains national park",
+        "cape lookout national seashore",
+        "cumberland island national seashore",
+        "chickamauga and chattanooga national military park",
     }
     for key, rule in ra.NPS_PARK_RULES.items():
         assert rule.name.lower() == key
         assert rule.url.startswith("https://www.nps.gov/")
-        assert rule.checked == "2026-12-13"
+        assert rule.checked in ("2026-12-13", "2027-01-02")
         assert rule.kind in ("park", "preserve")
     assert ra.NPS_PARK_RULES["big cypress national preserve"].kind == "preserve"
     assert ra.NPS_PARK_RULES["shenandoah national park"].closes_unpaved_roads
@@ -741,10 +745,141 @@ def test_the_florida_trail_stays_closed_in_big_cypress(tags, kwargs):
     assert m.closed, m.why
 
 
+def in_park(name, box, tags, coords):
+    """The NPS rule's row for one way in the park `name`."""
+    found = ra.nps_closures([(1, tags, coords)], [ra.named_area(box, name, "r9", "", nps=True)])
+    return found[0]
+
+
+@pytest.mark.parametrize(
+    ("park", "corner", "tags", "opens"),
+    [
+        # Seasonal roads stay open to bicycles; the Smokies' other trails do not open.
+        (
+            "Great Smoky Mountains National Park",
+            (-83.20, 35.50),
+            {"highway": "service", "name": "Heintooga Ridge Road", "surface": "gravel"},
+            True,
+        ),
+        (
+            "Great Smoky Mountains National Park",
+            (-83.32, 35.48),
+            {"highway": "path", "name": "Oconaluftee River Trail"},
+            True,
+        ),
+        (
+            "Great Smoky Mountains National Park",
+            (-83.43, 35.47),
+            {"highway": "track", "name": "Deep Creek Trail", "bicycle": "yes"},
+            True,
+        ),
+        (
+            "Great Smoky Mountains National Park",
+            (-83.43, 35.47),
+            {"highway": "path", "name": "Noland Divide Trail"},
+            False,
+        ),
+        # Core Banks: the sand routes open to off-road vehicles.
+        (
+            "Cape Lookout National Seashore",
+            (-76.40, 34.75),
+            {"highway": "track", "surface": "sand", "4wd_only": "yes"},
+            True,
+        ),
+        (
+            "Cape Lookout National Seashore",
+            (-76.40, 34.75),
+            {"highway": "track", "surface": "sand", "name": "Back Road"},
+            True,
+        ),
+        (
+            "Cape Lookout National Seashore",
+            (-76.40, 34.75),
+            {"highway": "track", "surface": "sand", "name": "Ramp"},
+            True,
+        ),
+        (
+            "Cape Lookout National Seashore",
+            (-76.40, 34.75),
+            {"highway": "path", "surface": "sand"},
+            False,
+        ),
+        (
+            "Kennesaw Mountain National Battlefield Park",
+            (-84.59, 33.95),
+            {"highway": "track", "surface": "gravel"},
+            False,
+        ),
+        # Cumberland Island: its sand roads, and no trail.
+        (
+            "Cumberland Island National Seashore",
+            (-81.46, 30.80),
+            {"highway": "track", "name": "Stafford Beach Road"},
+            True,
+        ),
+        (
+            "Cumberland Island National Seashore",
+            (-81.43, 30.90),
+            {"highway": "track", "name": "Stafford Beach Road"},
+            False,
+        ),
+        (
+            "Cumberland Island National Seashore",
+            (-81.44, 30.90),
+            {"highway": "track", "name": "Grand Avenue"},
+            True,
+        ),
+        (
+            "Cumberland Island National Seashore",
+            (-81.46, 30.80),
+            {"highway": "path", "name": "Parallel Trail", "surface": "ground"},
+            False,
+        ),
+        (
+            "Chickamauga and Chattanooga National Military Park",
+            (-85.25, 34.91),
+            {"highway": "track", "name": "Dyer Service Road"},
+            True,
+        ),
+        (
+            "Chickamauga and Chattanooga National Military Park",
+            (-85.25, 34.91),
+            {"highway": "path", "name": "Yellow Trail", "surface": "dirt"},
+            False,
+        ),
+    ],
+)
+def test_the_southeastern_parks_open_what_they_designate(park, corner, tags, opens):
+    lon, lat = corner
+    row = in_park(
+        park,
+        square(lon - 0.05, lat - 0.05, 0.1),
+        tags,
+        [(lon, lat), (lon + 0.002, lat), (lon + 0.004, lat)],
+    )
+    assert row.closed is not opens, row.why
+    if opens:
+        assert "2027-01-02" in row.why
+
+
+def test_the_rest_of_deep_creek_trail_keeps_its_own_closure():
+    area = ra.named_area(
+        square(-83.48, 35.42, 0.1), "Great Smoky Mountains National Park", "r9", "", nps=True
+    )
+    tags = {"highway": "track", "name": "Deep Creek Trail", "surface": "ground", "bicycle": "no"}
+    assert ra.nps_closures([(1, tags, [(-83.43, 35.47), (-83.43, 35.48)])], [area]) == []
+
+
 def test_prince_william_forest_is_a_unit_by_name():
     tags = {"boundary": "national_park", "protect_class": "2", "name": "Prince William Forest Park"}
     assert ra.nps_unit(tags)
     assert not ra.nps_unit({**tags, "name": "Prince William County Park"})
+    for name in (
+        "Chickamauga and Chattanooga National Military Park",
+        "Andersonville National Historic Site",
+        "Fort Frederica National Monument",
+    ):
+        assert ra.nps_unit({"boundary": "protected_area", "name": name}), name
 
 
 def test_harriet_tubman_is_left_out_until_its_outline_is_checked():
@@ -758,7 +893,12 @@ def test_harriet_tubman_is_left_out_until_its_outline_is_checked():
 
 
 @pytest.mark.parametrize(
-    "name", ["Pinelands National Reserve", "Upper Delaware Scenic and Recreational River"]
+    "name",
+    [
+        "Pinelands National Reserve",
+        "Upper Delaware Scenic and Recreational River",
+        "Timucuan Ecological & Historic Preserve",
+    ],
 )
 def test_an_outline_of_mostly_other_peoples_land_is_neither_park_service_nor_public(name):
     tags = {"boundary": "protected_area", "operator": "National Park Service", "name": name}

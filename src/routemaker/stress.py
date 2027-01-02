@@ -657,7 +657,7 @@ class StressResult:
     # `lanes`, `oneway`, `bike`, `parking` and `aadt` (and PennDOT's `shoulder` and
     # `surface`) each name the agency (`dc-roadway-block`, `baltimore-centerline`,
     # `alexandria-transport-streets`, `fdot-rci`, `vdot`, `penndot`, `penndot-local`,
-    # `fl-lee`, `fl-sarasota`)
+    # `fl-lee` and the other Florida counties' and cities')
     # where its value took precedence, `osm` where the way's own tag stood,
     # `default` where neither said and the classifier assumed. Empty on a way no
     # agency layer reached.

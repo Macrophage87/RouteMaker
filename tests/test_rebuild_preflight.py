@@ -169,6 +169,22 @@ def test_a_wilderness_file_built_before_an_area_was_added_is_refused(
         preflight.check_wilderness()
 
 
+def test_the_laws_and_wilderness_from_north_carolina_to_florida_are_in(settings, monkeypatch):
+    """A stand-in for the areas' own files: the states' laws, and boxes at each state's ends."""
+    from pipeline import source
+
+    south = {
+        "carolinas": (("NC", "SC"), ((-84.3, 35.0, -75.5, 35.6), (-81.2, 32.05, -80.4, 32.35))),
+        "georgia": (("GA",), ((-85.5, 34.0, -83.1, 34.99), (-84.8, 30.7, -81.4, 32.0))),
+        "florida": (("FL",), ((-87.5, 30.3, -84.4, 30.7), (-82.1, 24.95, -80.2, 25.6))),
+    }
+    for area, (states, boxes) in south.items():
+        monkeypatch.setitem(source.AREA_STATES, area, states)
+        settings.COVERAGE_JOINED = {**settings.COVERAGE_JOINED, area: {"boxes": boxes}}
+    preflight.check_state_laws()
+    preflight.check_wilderness()
+
+
 def _census(directory: Path, states=("DC",)) -> Path:
     from pipeline.chunks import STATE_FIPS
     from routemaker import setting

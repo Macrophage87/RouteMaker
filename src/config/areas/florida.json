@@ -1,0 +1,21 @@
+{
+ "_about": "Florida outside the Southwest Florida box (Tampa, Orlando, Miami, the Keys, Jacksonville, the Panhandle): the last of the parts from North Carolina to Florida (the owner, 2027-01-02). Where it is served, Southwest Florida is part of the home map with it (config.settings.JOINED_WITH). Part of the home map (config.settings.COVERAGE_JOINED), off until its first map is built. Whole counties. The boxes say which layers (base map, places, elevation) are fetched; points are taken inside the outline. The road clip takes the outline (US Census Bureau TIGER/Line 2023 counties, public domain, 2 km buffer, cut to the boxes, less the home box and the outlines before it), so the boxes' corners of Georgia and Alabama bring no roads in. Drawn by scripts/areas/draw_south_outlines.py.",
+ "states": ["FL"],
+ "outline": "florida-outline.geojson",
+ "boxes": [
+  [-83, 24.45, -80.83, 24.75],
+  [-82.2, 24.75, -80.5, 24.9],
+  [-82.2, 24.9, -80.1, 25.65],
+  [-80.7, 25.65, -79.97, 27.45],
+  [-82.93, 27.45, -80.2, 28],
+  [-82.93, 28, -80.45, 29],
+  [-83.35, 29, -80.8, 29.35],
+  [-83.7, 29.35, -81, 29.8],
+  [-84.35, 29.8, -81.19, 30.75],
+  [-82.07, 30.75, -81.4, 30.9],
+  [-85.5, 29.5, -84.35, 29.8],
+  [-86.05, 29.8, -84.35, 30.2],
+  [-87.6, 30.2, -84.35, 30.75],
+  [-87.66, 30.75, -84.85, 31.05]
+ ]
+}

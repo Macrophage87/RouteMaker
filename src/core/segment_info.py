@@ -143,7 +143,8 @@ BUSINESS_SIDEWALK_SOURCE = (
 BANNED_SIDEWALK_SOURCE = (
     "Baltimore City Code, Art. 31, 18-8; Philadelphia Code 12-808, as the city's"
     " bicycle map states it; New York City, 34 RCNY 4-07(c)(3); New Hampshire, our reading of"
-    " RSA 265:26-a and 265:143"
+    " RSA 265:26-a and 265:143; Georgia, O.C.G.A. 40-6-144; Charleston, South Carolina, City Code"
+    " 19-125"
 )
 NEXT_UPDATE = "Available after the next data update"
 
@@ -204,6 +205,9 @@ VOLUME_SOURCES = {
     "vtrans": "VTrans traffic counts",
     "nhdot": "NHDOT traffic counts",
     "mainedot": "MaineDOT traffic counts",
+    "ncdot": "NCDOT traffic counts",
+    "scdot": "SCDOT traffic counts",
+    "gdot": "Georgia DOT traffic counts",
 }
 
 # Where a classifier input came from (`segment.attr_sources`).
@@ -215,6 +219,11 @@ ATTR_SOURCES = {
     "fdot-rci": "FDOT Roadway Characteristics Inventory",
     "fl-lee": "Lee County road centerlines",
     "fl-sarasota": "Sarasota County street file",
+    "fl-hillsborough": "Hillsborough County posted speed limits",
+    "fl-miami-dade": "Miami-Dade County street file",
+    "fl-palm-beach": "Palm Beach County road centerlines",
+    "fl-orlando": "City of Orlando street file",
+    "fl-st-pete": "City of St. Petersburg street file",
     "vdot": "VDOT posted speed limits and lane inventory",
     "penndot": "PennDOT Roadway Management System",
     "penndot-local": "PennDOT local roads",
@@ -224,14 +233,18 @@ ATTR_SOURCES = {
     "mainedot": "MaineDOT public roads",
     "nysdot": "NYSDOT roadway inventory",
     "vtrans": "VTrans speed limits",
+    "ncdot": "NCDOT road characteristics",
+    "scdot": "SCDOT road inventory",
     "hpms": "State road records reported to FHWA (HPMS)",
     # Whether a park road is open to the public's cars, for 36 CFR 4.30 (`pipeline.nps_roads`).
     "nps-ncr-roads": "NCR Road Centerlines (National Park Service, National Capital Region)",
 }
 # The sources whose speed is the city's record for the street rather than a posted sign.
-CITY_RECORDED = frozenset({"alexandria-transport-streets"})
+CITY_RECORDED = frozenset({"alexandria-transport-streets", "fl-orlando", "fl-st-pete"})
 # And the county's.
-COUNTY_RECORDED = frozenset({"fl-lee", "fl-sarasota"})
+COUNTY_RECORDED = frozenset(
+    {"fl-lee", "fl-sarasota", "fl-hillsborough", "fl-miami-dade", "fl-palm-beach"}
+)
 
 FACILITY_WORDS = {
     "path": "Traffic-free path",
@@ -1742,6 +1755,9 @@ VOLUME_SHORT = {
     "vtrans": "VTrans",
     "nhdot": "NHDOT",
     "mainedot": "MaineDOT",
+    "ncdot": "NCDOT",
+    "scdot": "SCDOT",
+    "gdot": "Georgia DOT",
 }
 
 # Why a way is closed to bicycles, in a few words: "Not allowed, military area".
@@ -2055,6 +2071,11 @@ ATTR_SHORT = {
     "fdot-rci": "FDOT road record",
     "fl-lee": "Lee County road record",
     "fl-sarasota": "Sarasota County road record",
+    "fl-hillsborough": "Hillsborough County road record",
+    "fl-miami-dade": "Miami-Dade County road record",
+    "fl-palm-beach": "Palm Beach County road record",
+    "fl-orlando": "City of Orlando street record",
+    "fl-st-pete": "City of St. Petersburg street record",
     "vdot": "VDOT road record",
     "penndot": "PennDOT road record",
     "penndot-local": "PennDOT road record",
@@ -2064,6 +2085,8 @@ ATTR_SHORT = {
     "mainedot": "MaineDOT road record",
     "nysdot": "NYSDOT road record",
     "vtrans": "VTrans road record",
+    "ncdot": "NCDOT road record",
+    "scdot": "SCDOT road record",
     "hpms": "State record in the federal HPMS file",
     "nps-ncr-roads": "National Park Service road record",
 }
