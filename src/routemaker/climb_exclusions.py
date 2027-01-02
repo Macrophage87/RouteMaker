@@ -38,6 +38,11 @@ EXCLUDED: dict[str, Excluded] = {
         reason="quarry haul road (Travilah quarry, landuse=quarry); not open to the public",
         source="owner report 2026-10-12 (reports/v0.6.0/quarry-climb-screenshot.png)",
     ),
+    # Cat 5, 1.8 mi (2,940 m), 223 ft (68 m) at 2.3%, summit -79.04259, 43.15806.
+    "b55e1a8c57": Excluded(
+        reason="Niagara Scenic Parkway, closed to bicycles (9 NYCRR 397.3)",
+        source="routemaker.state_parkways (pull request #2269)",
+    ),
 }
 
 

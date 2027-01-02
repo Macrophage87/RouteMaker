@@ -16,16 +16,17 @@ const DESKTOP: [number, number] = [1440, 900];
 
 /** The file's order as the squares have it: those of one size to the meter by id (lib/mapCells.mjs). */
 const inOrder = (rows: Row[], size: "l" | "r") => [...rows].sort((a, b) => b[size] - a[size] || (a.id < b.id ? -1 : 1));
-const CLIMBS = inOrder(file("../climb-data/climbs.json").climbs, "r");
-const INTERVALS = inOrder(file("../interval-data/intervals.json").intervals, "l");
+/** Only the rows that can be in a view here (half of the widest is 1 degree): the whole files do not fit in the tests' memory. */
+const near = (rows: Row[]) => rows.filter((r) => r.line.some(([x, y]) => [DC, PITTSBURGH, RURAL].some((at) => Math.abs(x - at[0]) < 1.1 && Math.abs(y - at[1]) < 1.1)));
+const CLIMBS = inOrder(near(file("../climb-data/climbs.json").climbs), "r");
+const INTERVALS = inOrder(near(file("../interval-data/intervals.json").intervals), "l");
 /** The ids of the rows with a point in the view, in order. */
 const inView = (rows: Row[], [w, s, e, n]: readonly number[]) => rows.filter((r) => r.line.some(([x, y]) => x >= w && x <= e && y >= s && y <= n)).map((r) => r.id);
 
 test("cells in view: at every zoom the climbs and intervals in the view are the file's, in the file's order", async () => {
-  const { store } = cellSite("climbs", "climbs-5", "intervals");
-  const cells = store();
   const cases: Array<[string[], Row[]]> = [[["climbs"], CLIMBS.filter((c) => c.c !== "5")], [["climbs", "climbs-5"], CLIMBS], [["intervals"], INTERVALS]];
   for (const [layers, all] of cases) {
+    const cells = cellSite(...layers).store();
     let some = 0;
     for (const at of [DC, PITTSBURGH, RURAL]) {
       for (const [zoom, size] of [[9, DESKTOP], [9, undefined], [10.4, undefined], [12, DESKTOP], [15, undefined]] as const) {

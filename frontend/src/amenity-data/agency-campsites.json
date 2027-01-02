@@ -108,6 +108,60 @@
       "url": "https://www.floridastateparks.org/CayoCosta",
       "read": "2026-12-23",
       "says": "An island, accessible only by boat; overnight stays suspended since 2025."
+    },
+    "wanocksett": {
+      "publisher": "Heart of New England Council, Scouting America",
+      "url": "https://hnescouting.org/camping/camp-wanocksett/",
+      "read": "2027-01-02",
+      "says": "A Scout camp: everyone over 18 staying in camp must be a registered member of Scouting America."
+    },
+    "wakpominee": {
+      "publisher": "Twin Rivers Council, Scouting America",
+      "url": "https://trcscouting.org/camp-wakpominee/",
+      "read": "2027-01-02",
+      "says": "A Scout camp with its own tent and lean-to sites; its pond is shared only with Scouting personnel."
+    },
+    "tri-mount": {
+      "publisher": "Twin Rivers Council, Scouting America",
+      "url": "https://trcscouting.org/wp-content/uploads/2025/12/2023-2024-camp-tri-mount-camp-rental-packet-v2.pdf",
+      "read": "2027-01-02",
+      "says": "Tri-Mount Scout Reservation's rental packet, for Scouting units: use is by reservation only, with authorization, two weeks ahead."
+    },
+    "scouthaven": {
+      "publisher": "Greater Niagara Frontier Council, Scouting America",
+      "url": "https://www.wnyscouting.org/camping/weekend-camp-reservations/",
+      "read": "2027-01-02",
+      "says": "A council Scout camp: units apply at least two weeks before a weekend. The page does not say that the public may camp."
+    },
+    "notre-dame": {
+      "publisher": "Camp Notre Dame",
+      "url": "https://www.campnotredame.com/",
+      "read": "2027-01-02",
+      "says": "A day and overnight summer camp for ages 4 to 17, affiliated with the Diocese of Erie."
+    },
+    "laurel-wood": {
+      "publisher": "Girl Scouts of Central and Western Massachusetts",
+      "url": "https://www.gscwm.org/en/members/for-girl-scouts/camp-and-outdoors.html",
+      "read": "2027-01-02",
+      "says": "A Girl Scout camp, rented to groups by agreement: one from outside Girl Scouts needs a $1 million certificate of insurance."
+    },
+    "ct-harkness": {
+      "publisher": "Connecticut Department of Developmental Services",
+      "url": "https://portal.ct.gov/dds/supports-and-services/camp-harkness",
+      "read": "2027-01-02",
+      "says": "Just for people with disabilities and their families and friends, by a Camp Harkness Pass."
+    },
+    "harriman-groups": {
+      "publisher": "New York State Parks",
+      "url": "https://parks.ny.gov/sites/default/files/2026-08/Harriman_Group_Camps_Descriptions.pdf",
+      "read": "2027-01-02",
+      "says": "Harriman's group camps are run by independent organizations. Lake Sebago: the American Canoe Association's camp is open only to its members; Camp Nawakwa is its club's, for members; site SB-5 is vacant; Baker Camp is not listed. Lake Stahahe: Camp Winonah is a residential camp for ages 6 to 14; S-4 (Sebago on the park's map) is vacant; Camp Wabenaki is for ages 6 to 18."
+    },
+    "wyanokie": {
+      "publisher": "Camp Wyanokie",
+      "url": "https://www.campwyanokie.com/",
+      "read": "2027-01-02",
+      "says": "Given to Caldwell, Fairfield, North Caldwell, Roseland and West Caldwell for use by residents. Its Campspot listing names no such limit, so whether others may camp is unclear."
     }
   },
   "links": {
@@ -133,7 +187,21 @@
     {"name": "White Oak Landing", "why": "reached only by canoe or kayak", "page": "patuxent", "box": [-76.712, 38.737, -76.692, 38.747]},
     {"name": "Point Lookout State Park Campground", "why": "closed for repairs", "page": "point-lookout", "box": [-76.35, 38.04, -76.31, 38.08]},
     {"name": "Blue Ridge Regional Park", "why": "organized youth groups only", "page": "blue-ridge", "box": [-77.875, 39.07, -77.85, 39.09]},
-    {"name": "Cunningham Falls, Manor Area", "why": "self-contained units only, no tents", "page": "cunningham-manor", "box": [-77.45, 39.58, -77.425, 39.6]}
+    {"name": "Cunningham Falls, Manor Area", "why": "self-contained units only, no tents", "page": "cunningham-manor", "box": [-77.45, 39.58, -77.425, 39.6]},
+    {"name": "Camp Wanocksett", "why": "Scout camp, registered members only", "page": "wanocksett", "box": [-72.057, 42.87, -72.053, 42.874]},
+    {"name": "Camp Wakpominee", "why": "Scout camp, not open to the public", "page": "wakpominee", "box": [-73.594, 43.456, -73.579, 43.464]},
+    {"name": "Camp Tri-Mount", "why": "Scout camp, for Scouting units", "page": "tri-mount", "box": [-74.144, 42.249, -74.14, 42.253]},
+    {"name": "Camp Scouthaven", "why": "Scout camp, not shown to be open to the public", "page": "scouthaven", "box": [-78.354, 42.468, -78.35, 42.472]},
+    {"name": "Camp Notre Dame", "why": "children's summer camp", "page": "notre-dame", "box": [-80.257, 42.059, -80.253, 42.063]},
+    {"name": "Camp Laurel Wood", "why": "Girl Scout camp, rented by agreement with proof of insurance", "page": "laurel-wood", "box": [-71.945, 42.192, -71.941, 42.196]},
+    {"name": "Camp Harkness", "why": "only for people with disabilities, by a pass", "page": "ct-harkness", "box": [-72.111, 41.306, -72.107, 41.31]},
+    {"name": "Camp Winonah, Harriman", "why": "children's camp", "page": "harriman-groups", "box": [-74.161, 41.235, -74.157, 41.239]},
+    {"name": "Camp Sebago, Lake Stahahe, Harriman", "why": "group camp, vacant", "page": "harriman-groups", "box": [-74.161, 41.24, -74.157, 41.244]},
+    {"name": "Camp Wabenaki, Harriman", "why": "children's camp", "page": "harriman-groups", "box": [-74.158, 41.246, -74.154, 41.25]},
+    {"name": "ADK Camp (Camp Nawakwa), Harriman", "why": "club members only", "page": "harriman-groups", "box": [-74.139, 41.198, -74.137, 41.2]},
+    {"name": "ACA Camp, Harriman", "why": "American Canoe Association members only", "page": "harriman-groups", "box": [-74.142, 41.192, -74.138, 41.196]},
+    {"name": "Baker Camp, Harriman", "why": "not shown to be open", "page": "harriman-groups", "box": [-74.137, 41.2, -74.135, 41.202]},
+    {"name": "Camp Wyanokie", "why": "for residents of five towns, not shown to be open to others", "page": "wyanokie", "box": [-74.349, 41.072, -74.345, 41.076]}
   ],
   "sites": [
     {"id": "choh-16.6", "name": "Swains Lock", "mile": 16.6, "ridb": "251603", "page": "choh-hiker-biker", "hiker_biker": true, "fee": "no", "reservation": "no", "water": "potable", "water_season": "canal", "toilets": "yes", "nights": 1},

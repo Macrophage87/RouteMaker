@@ -87,6 +87,13 @@ def test_customers_access_and_brand_for_a_missing_name():
     assert _place({"amenity": "fast_food", "brand": "Chain"}).name == "Chain"
 
 
+def test_an_email_address_is_not_a_name():
+    cafe = {"amenity": "cafe", "name": "roaster@example.com"}
+    assert _place(cafe) is None
+    assert _place({**cafe, "brand": "Chain"}).name == "Chain"
+    assert _place({**cafe, "name": "Cafe @ The Summit"}).name == "Cafe @ The Summit"
+
+
 def test_outside_the_coverage_box_is_dropped():
     assert mod.classify("n1", {"amenity": "cafe", "name": "Far"}, -80.0, 38.9) is None
 
@@ -268,7 +275,8 @@ def test_bundled_file_is_well_formed(monkeypatch):
     monkeypatch.setenv(
         "RM_COVERAGE_AREAS",
         "dc-baltimore,virginia,western-md-pittsburgh,southwest-florida,"
-        "virginia-rest,west-virginia,maryland-delaware,pennsylvania-south-jersey",
+        "virginia-rest,west-virginia,maryland-delaware,pennsylvania-south-jersey,"
+        "northern-pennsylvania,new-york-city,new-england,upstate-new-york",
     )
     doc = json.loads(mod.OUT.read_text())
     assert doc["source"] == mod.SOURCE
@@ -278,5 +286,5 @@ def test_bundled_file_is_well_formed(monkeypatch):
         assert p["id"][0] in "nwr" and p["id"][1:].isdigit() and p["id"] not in seen
         seen.add(p["id"])
         assert mod.water.in_coverage(p["x"], p["y"])
-        assert p["k"] in mod.KIND_NAMES and p["n"].strip()
+        assert p["k"] in mod.KIND_NAMES and p["n"].strip() and not mod.EMAIL.fullmatch(p["n"])
         assert set(p) <= {"id", "x", "y", "k", "n", "c", "h", "web"}
