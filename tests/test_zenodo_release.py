@@ -35,6 +35,9 @@ class Web:
         self.calls: list[tuple[str, str, str]] = []
         self.break_on = ""  # "METHOD path-part": answered with a 500
         self.spoil = False
+        self.refuse = False
+        self.breaks = 10**9  # how many times
+        self.cut = 0  # downloads still to stop half-way
         web = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -48,10 +51,14 @@ class Web:
                 code, answer = web.answer(self.command, self.path, body)
                 raw = answer if isinstance(answer, bytes) else json.dumps(answer).encode()
                 self.send_response(code)
+                half = web.cut > 0 and self.path.startswith("/download/")
                 self.send_header("Content-Length", str(len(raw) if code != 204 else 0))
                 self.end_headers()
                 if code != 204:
-                    self.wfile.write(raw)
+                    self.wfile.write(raw[: len(raw) // 2] if half else raw)
+                if half:
+                    web.cut -= 1
+                    self.close_connection = True
 
             do_GET = do_POST = do_PUT = do_DELETE = do_PATCH = handle_any  # noqa: N815
 
@@ -93,7 +100,9 @@ class Web:
 
     def answer(self, method: str, path: str, body: bytes):
         if self.break_on and re.fullmatch(self.break_on, f"{method} {path}"):
-            return 500, {"message": "boom"}
+            self.breaks -= 1
+            if self.breaks >= 0:
+                return 500, {"message": "boom"}
         if path.startswith("/download/"):
             return 200, self.files[path.rsplit("/", 1)[1]]
         if path.startswith("/gh/"):
@@ -101,6 +110,8 @@ class Web:
                 self.release_body = json.loads(body)["body"]
             return 200, self.release()
         if found := re.fullmatch(r"/z/files/(\d+)/(.+)", path):
+            if self.refuse:
+                return 403, {"message": "no"}
             self.deposits[int(found[1])]["files"][found[2]] = body
             digest = hashlib.md5(b"other" if self.spoil else body).hexdigest()
             return 201, {"checksum": f"md5:{digest}"}
@@ -119,7 +130,10 @@ class Web:
             draft_at = f"{self.at}/z/deposit/depositions/{draft['id']}"
             return 201, {"id": number, "links": {"latest_draft": draft_at}}
         if rest == "/files":
-            return 200, [{"id": name, "filename": name} for name in deposit["files"]]
+            return 200, [
+                {"id": name, "filename": name, "checksum": hashlib.md5(data).hexdigest()}
+                for name, data in deposit["files"].items()
+            ]
         if rest.startswith("/files/"):
             assert method == "DELETE" and not deposit["submitted"]
             del deposit["files"][rest.removeprefix("/files/")]
@@ -148,6 +162,7 @@ class Box:
             "RM_ZENODO_API": f"{self.web.at}/z",
             "RM_GITHUB_API": f"{self.web.at}/gh",
             "no_proxy": "127.0.0.1",
+            "RM_ZENODO_WAITS": "0 0",
         }
         return subprocess.run(
             [sys.executable, str(SCRIPT), *args],
@@ -222,9 +237,40 @@ def test_a_run_that_stopped_part_way_carries_on_with_its_draft(box) -> None:
     assert done.returncode == 1 and "a-SHA256SUMS answered 500" in done.stdout
     assert box.held("failed").startswith(f"{BUILD} ") and not box.held("published")
     box.web.break_on = ""
-    assert box.publish().returncode == 0
+    box.web.calls.clear()
+    done = box.publish()
+    assert done.returncode == 0 and "already there: a-gpkg.zip" in done.stdout
+    assert not any("a-gpkg.zip" in path for _, path, _ in box.web.calls)  # not sent again
     assert list(box.web.deposits) == [100] and box.web.deposits[100]["submitted"]
-    assert not box.held("failed")
+    assert box.web.deposits[100]["files"] == box.web.files
+    assert not box.held("failed") and not box.held("copied")
+
+
+def test_a_file_changed_on_github_since_is_sent_again(box) -> None:
+    box.web.break_on = "PUT /z/files/100/a-SHA256SUMS"
+    assert box.publish().returncode == 1
+    box.web.break_on, box.web.files["a-gpkg.zip"] = "", b"newer"
+    assert box.publish().returncode == 0
+    assert box.web.deposits[100]["files"] == box.web.files
+
+
+@pytest.mark.parametrize("how", ["refused", "cut"])
+def test_a_dropped_connection_is_tried_again(box, how) -> None:
+    if how == "cut":
+        box.web.cut = 2
+    else:
+        box.web.break_on, box.web.breaks = "PUT /z/files/100/a-gpkg.zip", 2
+    done = box.publish()
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert done.stdout.count("trying again") == 2
+    assert box.web.deposits[100]["files"] == box.web.files
+
+
+def test_a_token_zenodo_refuses_is_not_tried_again(box) -> None:
+    box.web.refuse = True
+    done = box.publish()
+    assert done.returncode == 1 and "answered 403" in done.stdout
+    assert "trying again" not in done.stdout
 
 
 def test_published_but_not_recorded_is_recorded_and_never_published_twice(box) -> None:

@@ -2058,8 +2058,8 @@ rm_absent "$RM_DATA/exports" && sudo install -d -m 755 -o "$(id -un)" -g "$(id -
 copies its files to Zenodo (`scripts/beta/zenodo_release.py`, log `$RM_STATE/zenodo/log`), publishes
 them there under ODbL, and adds the DOI to the GitHub release. Each release is a new version of one
 Zenodo record, so a map older than the newest one there is never sent. The map of 2026-12-27 and older
-ones are left alone. A missing token or a failure is reported once a day while a release waits for its DOI; a failure is tried again a
-day later. A published DOI cannot be taken back; its title, description and authors can be edited on
+ones are left alone. A missing token or a failure is reported once a day while a release waits for its DOI; a file whose connection
+drops is tried four times, and a failed run is tried again a day later, without sending the files that arrived. A published DOI cannot be taken back; its title, description and authors can be edited on
 Zenodo. Zenodo takes 100 files and 50 GB a release. A release that can never succeed
 holds back the later ones: add its build id as a line to `$RM_STATE/zenodo/skip`. By hand (`--draft` stops
 before publishing and prints the draft's address):
