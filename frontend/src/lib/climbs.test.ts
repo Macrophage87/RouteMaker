@@ -273,7 +273,7 @@ function stubMap(layers: string[] = []) {
 test("adds the three shapes, both sources and both layers once, under the route; the switch shows and hides both", () => {
   const s = stubMap(["route-casing"]);
   assert.equal(addClimbs(s.map, [climb()], false, 2, "route-casing"), true);
-  assert.deepEqual(s.images, CLIMB_SHAPES.flatMap((shape) => CLIMB_SURFACES.map(({ surface }) => climbIconId(shape, surface))));
+  assert.deepEqual(s.images, CLIMB_SHAPES.flatMap((shape) => [...CLIMB_SURFACES.map((s) => s.surface), "closed" as const].map((look) => climbIconId(shape, look))));
   assert.ok(s.sources.has(CLIMBS_SOURCE_ID) && s.sources.has(CLIMBS_LINE_SOURCE_ID));
   assert.deepEqual(s.added.map((a) => [a.layer.id, a.before, a.layer.layout.visibility]), [
     ["climbs-line", "route-casing", "none"],
@@ -350,7 +350,7 @@ test("the file's surface and busy marks are read, said in words, and drawn in th
   };
   for (const { colour } of CLIMB_SURFACES) assert.ok(1.05 / (lum(colour) + 0.05) >= 4.5, colour);
   const line = climbLineLayer() as { paint: Record<string, unknown> };
-  assert.deepEqual(line.paint["line-color"], ["match", ["get", "s"], "path", "#0f766e", "gravel", "#8a4b08", "mtb", "#5b21b6", "#9d174d"]);
+  assert.deepEqual(line.paint["line-color"], ["match", ["get", "s"], "path", "#0f766e", "gravel", "#8a4b08", "mtb", "#5b21b6", "closed", "#334155", "#9d174d"]);
 });
 
 test("climbs added before the trail names are moved under them once the names come, line under summits", () => {

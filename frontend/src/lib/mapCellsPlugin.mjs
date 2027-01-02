@@ -20,13 +20,21 @@ const CELL_FILE = /^cells?-[^/]+\.json$/;
 
 const hashed = (name, text) => `${name}-${createHash("sha256").update(text).digest("hex").slice(0, 10)}.json`;
 
+/** A layer's source file, with its hand-kept file's rows joined on. */
+export function layerDoc(srcDir, layer) {
+  const read = (file) => JSON.parse(readFileSync(join(srcDir, file), "utf8"));
+  const doc = read(layer.file);
+  if (layer.handKept) layer.rows(doc).push(...layer.rows(read(layer.handKept)));
+  return doc;
+}
+
 /** Every file to write, by name, and the manifest's own name. `srcDir` holds the layers' files. */
 export function buildMapCells(srcDir, layers = CELL_LAYERS) {
   const files = new Map();
   const docs = new Map();
   const manifest = { zoom: CELL_ZOOM, layers: {} };
   for (const [i, layer] of layers.entries()) {
-    if (!docs.has(layer.file)) docs.set(layer.file, JSON.parse(readFileSync(join(srcDir, layer.file), "utf8")));
+    if (!docs.has(layer.file)) docs.set(layer.file, layerDoc(srcDir, layer));
     const { count, cells } = splitLayer(layer, docs.get(layer.file));
     const names = {};
     for (const [key, text] of cells) {

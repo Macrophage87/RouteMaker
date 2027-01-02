@@ -6,7 +6,7 @@
  */
 import { createElement as h, type ReactElement } from "react";
 import { ClimbProfileChart, climbTitle, fetchClimbProfile } from "./climbCard.ts";
-import { categoryName, climbLength, type Climb } from "./climbs.ts";
+import { categoryName, climbClosedWords, climbLength, type Climb } from "./climbs.ts";
 import { formatClimb } from "./format.ts";
 import type { LonLat } from "./geo.ts";
 import { tEs } from "./i18n.ts";
@@ -28,7 +28,7 @@ export function climbHoverWords(c: Climb): HoverWords {
     key: `climb|${c.id}`,
     title: climbTitle(c),
     // An unnamed climb's title is its category already ("Category 4 climb").
-    detail: `${c.name ? `${categoryName(c.category)}, ` : ""}${tEs("{length} at {grade}%, up {climb}", { length: climbLength(c.lengthM), grade: c.gradePct.toFixed(1), climb: formatClimb(c.gainM) })}`,
+    detail: `${c.name ? `${categoryName(c.category)}, ` : ""}${tEs("{length} at {grade}%, up {climb}", { length: climbLength(c.lengthM), grade: c.gradePct.toFixed(1), climb: formatClimb(c.gainM) })}${c.event ? `. ${climbClosedWords(c)}` : ""}`,
   };
 }
 

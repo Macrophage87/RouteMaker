@@ -15,6 +15,7 @@
  * One action, "Ride this climb" (the owner's rule: streamline over bloat). In Plan it puts the climb's
  * bottom and top into the plan as the next two stops, bottom first, before the destination (rideClimbEdit);
  * in Go it plans from Go's start to the climb's top through its bottom at once (App.tsx, routeGo).
+ * A climb closed to bikes except at events (Climb.event) says so first, with its days, and has no such button.
  *
  * Written with createElement so a test renders it, as climbsLegend.ts.
  */
@@ -25,7 +26,7 @@ import { MAX_POINTS, haversineM, type LonLat } from "./geo.ts";
 import { GRADE_BAND_FILL, elevationArea, elevationLine, elevationRange, gradeBandShapes, linear, axisDistance, type Plot } from "./profileChart.ts";
 import { tEs } from "./i18n.ts";
 import { pointName } from "./summary.ts";
-import { CLIMB_CAUTION, SHAPE_STEEPNESS, categoryClimb, categoryName, climbNameSaid, climbShape, climbShown, type Climb, type ClimbCategory } from "./climbs.ts";
+import { CLIMB_CAUTION, SHAPE_STEEPNESS, categoryClimb, categoryName, climbClosedWords, climbNameSaid, climbShape, climbShown, type Climb, type ClimbCategory } from "./climbs.ts";
 import { ClimbSwatch } from "./climbsLegend.ts";
 
 /** GET /api/climbs/{id}/profile (core.api.ClimbProfileOut). */
@@ -47,6 +48,8 @@ export interface ClimbProfile {
 export type ProfileState = { kind: "loading" } | { kind: "ready"; profile: ClimbProfile } | { kind: "none" } | { kind: "error" };
 
 export const RIDE_CLIMB_TEXT = tEs("Ride this climb");
+export const CLIMB_NO_DESCENT = tEs("No riding down.");
+export const EVENT_DETAILS_TEXT = tEs("Event details");
 /** The road panel's way to the card (RoadInfoDialog.tsx). */
 export const CLIMB_DETAILS_TEXT = tEs("Climb details");
 export const PROFILE_LOADING = tEs("Loading the elevation profile…");
@@ -409,6 +412,15 @@ export function ClimbCardView({ climb, state, uid, onRide, focusOnMount = false 
     "div",
     { ref: self, className: "climb-popup", role: "group", "aria-labelledby": `${uid}-title`, tabIndex: -1 },
     h("strong", { className: "climb-title", id: `${uid}-title` }, climbTitle(climb)),
+    climb.event
+      ? h(
+          "p",
+          { className: "climb-closed" },
+          h("strong", null, `${climbClosedWords(climb)}.`),
+          ` ${CLIMB_NO_DESCENT} `,
+          h("a", { href: climb.event.url, target: "_blank", rel: "noopener noreferrer" }, EVENT_DETAILS_TEXT),
+        )
+      : null,
     h(
       "dl",
       { className: "climb-facts" },
@@ -417,7 +429,7 @@ export function ClimbCardView({ climb, state, uid, onRide, focusOnMount = false 
     h(
       "p",
       { className: "climb-steepness" },
-      h(ClimbSwatch, { shape, number: climb.category }),
+      h(ClimbSwatch, { shape, number: climb.category, surface: climb.event ? "closed" : "road" }),
       h("span", null, h("span", { className: "visually-hidden" }, `${shape === "circle" ? tEs("Map marker: circle.") : shape === "square" ? tEs("Map marker: square.") : tEs("Map marker: diamond.")} `), SHAPE_STEEPNESS[shape]),
     ),
     climb.unpaved ? h("p", { className: "climb-detail" }, tEs("Mostly unpaved.")) : null,
@@ -429,6 +441,7 @@ export function ClimbCardView({ climb, state, uid, onRide, focusOnMount = false 
           state.kind === "loading" ? PROFILE_LOADING : state.kind === "none" ? PROFILE_NONE : PROFILE_ERROR,
         ),
     h("p", { className: "climb-caution" }, CLIMB_CAUTION),
-    h("div", { className: "station-actions" }, h("button", { type: "button", onClick: onRide }, RIDE_CLIMB_TEXT)),
+    // No route may use a road closed to bikes.
+    climb.event ? null : h("div", { className: "station-actions" }, h("button", { type: "button", onClick: onRide }, RIDE_CLIMB_TEXT)),
   );
 }

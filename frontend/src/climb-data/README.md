@@ -9,6 +9,7 @@ because the repository's `.gitignore` ignores every directory of that name.
 | File | What | Source | Licence | Credit on the map |
 | --- | --- | --- | --- | --- |
 | `climbs.json` | every categorised climb on the routable network (Cat 5 to HC) | the live segment table (OpenStreetMap, via the rebuild) and USGS 3DEP one-arcsecond elevation, by `manage.py build_climbs` (`pipeline.climb_layer`) | **ODbL 1.0** (a produced work of the OSM data); 3DEP is public domain | the map's existing "© OpenStreetMap contributors (ODbL)" and "USGS 3DEP" |
+| `event-climbs.json` | climbs on roads closed to bikes except at events, kept by hand with their days (docs/OPERATIONS.md, "Climbs open only at events"); cut into the same squares | OpenStreetMap and USGS 3DEP, by `scripts/build_event_climb.py`; the days from the page in each entry's `url` | as above | as above |
 
 The api reads the same file (v0.6.0): Mountain Goat's hill seek routes through the climbs in it and
 names those a route rides (`src/core/hillseek.py`, FOLLOWUP-HILL-SEEK), so `docker/api.Dockerfile`

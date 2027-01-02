@@ -4896,6 +4896,13 @@ dialog.popup-sheet:modal > .sheet-header .popup-close {
   color: var(--text-muted);
 }
 
+/* Closed to bikes except at events: barred down its side like the map's board, in the text's own color. */
+.climb-popup .climb-closed {
+  margin: 6px 0;
+  padding-left: 8px;
+  border-left: 4px solid currentColor;
+}
+
 /* Find the nearest water, restroom or Metro (lib/nearestFinder.ts): the list as the water list's. */
 /* Where from, one line under the list (the 2026-10-28 audit, P7): "From: My location ▾". */
 .nearest .nearest-from {
