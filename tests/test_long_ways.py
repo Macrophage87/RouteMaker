@@ -56,8 +56,8 @@ def answer(line) -> dict:
     leg = {
         "shape": encode_polyline6(line),
         "summary": {"length": km, "time": 200.0 * km, "cost": 200.0 * km},
-        "elevation": [10.0] * (int(km * 10) + 2),
-        "elevation_interval": 100,
+        "elevation": [10.0] * (int(km * 1000 / 30) + 2),
+        "elevation_interval": 30,
         "maneuvers": [],
     }
     return {"trip": {"legs": [leg], "summary": leg["summary"], "units": "kilometers"}}
@@ -101,7 +101,7 @@ class TestWholeWay:
         url, sent = fake.calls[0]
         assert "standard" in url
         assert "alternates" not in sent
-        assert sent["elevation_interval"] == 100
+        assert sent["elevation_interval"] == 30
         assert sent["date_time"]["type"] == 3
         assert sent["exclude_polygons"] == [ring]
         assert [one["type"] for one in sent["locations"]] == [
