@@ -19,6 +19,7 @@ const PLANNING: Partial<LongTrip> = { state: "planning", done: 2, of: 14, minute
 
 const realFetch = globalThis.fetch;
 const realInterval = globalThis.setInterval;
+const realClear = globalThis.clearInterval;
 let polls: (() => void)[] = [];
 beforeEach(() => {
   sessionStorage.clear();
@@ -28,10 +29,12 @@ beforeEach(() => {
     polls.push(run);
     return polls.length as never;
   }) as typeof setInterval;
+  globalThis.clearInterval = ((timer: unknown) => (typeof timer === "number" ? void (polls[timer - 1] = () => {}) : realClear(timer as never))) as typeof clearInterval;
 });
 afterEach(() => {
   globalThis.fetch = realFetch;
   globalThis.setInterval = realInterval;
+  globalThis.clearInterval = realClear;
 });
 const settle = () => act(async () => new Promise<void>((done) => setTimeout(done, 10)));
 /** Five seconds on. */
@@ -61,7 +64,7 @@ async function card(now: LongTrip | null, props: Partial<LongTripCardProps> = {}
     if (one.path.endsWith("/long-trips")) return json(server.now ? [server.now] : []);
     return json({ ...server.now, ways: server.now!.ways.map((w) => ({ ...w, line: encodePolyline6(LINE) })) });
   }) as typeof fetch;
-  const seen = { lines: [] as (LonLat[] | null)[], opened: [] as string[] };
+  const seen = { ways: [] as (number | undefined)[], lines: [] as (LonLat[] | null)[], opened: [] as string[] };
   function Page() {
     const [id, setId] = useState(now?.id ?? null);
     const [asked, setAsked] = useState(props.plan ?? null);
@@ -69,7 +72,10 @@ async function card(now: LongTrip | null, props: Partial<LongTripCardProps> = {}
       <LongTripCard
         signedIn
         signIn={() => {}}
-        onWay={(line) => seen.lines.push(line)}
+        onWay={(line, n) => {
+          seen.lines.push(line);
+          if (line) seen.ways.push(n);
+        }}
         onOpen={(route) => seen.opened.push(route.name)}
         {...props}
         id={id}
@@ -83,7 +89,7 @@ async function card(now: LongTrip | null, props: Partial<LongTripCardProps> = {}
   await settle();
   return { screen, sent, seen, server, posts: () => sent.filter((s) => s.method !== "GET") };
 }
-const lines = (screen: Screen) => [...screen.container.querySelectorAll(".long-trip > p")].map((p) => p.textContent).filter(Boolean);
+const lines = (screen: Screen) => [...screen.container.querySelectorAll(".long-trip > p:not(.visually-hidden)")].map((p) => p.textContent).filter(Boolean);
 const buttons = (screen: Screen) => screen.all("button").map((b) => b.textContent);
 const stepNow = (screen: Screen) => screen.container.querySelector("[aria-current=step]")?.textContent;
 
@@ -93,7 +99,7 @@ test("Route starts the trip, and the card says what it is doing and that the pag
   assert.ok(screen.get("heading", "Home to Boston"));
   assert.deepEqual(lines(screen), ["Finding ways: 1 of 6", "You can close this page. Find it in Load route."]);
   assert.equal(stepNow(screen), "1Find ways");
-  assert.deepEqual(buttons(screen), ["Cancel"]);
+  assert.deepEqual(buttons(screen), ["Cancel trip"]);
 });
 
 test("a link opened starts nothing until Plan this trip", async () => {
@@ -119,7 +125,7 @@ test("waiting, paused, and stretch by stretch, asked for every five seconds only
   await later();
   assert.deepEqual(lines(screen), ["Stretch 3 of 14", "About 9 min left", "You can close this page. Find it in Load route."]);
   assert.equal(stepNow(screen), "3Plan it");
-  assert.equal(screen.get("progressbar").getAttribute("value"), "2");
+  assert.equal(screen.get("progressbar", "Progress").getAttribute("value"), "2");
   server.now = trip({ ...PLANNING, paused: true });
   await later();
   assert.deepEqual(lines(screen).slice(0, 2), ["Paused: shorter trips go first.", "Stretch 3 of 14"]);
@@ -132,36 +138,53 @@ test("waiting, paused, and stretch by stretch, asked for every five seconds only
 
 test("the rider picks a way: each by its name and figures, then it is planned and drawn", async () => {
   const ways = [way(0, { named_for: "trail", name: "Northern Central Trail", ferries: 1, ferry_m: 25_750 }), way(1, { named_for: "town", name: "Harrisburg" }), way(2), way(3, { named_for: "number" })];
-  const { screen, posts, seen } = await card(trip({ state: "pick", ways }));
+  const { screen, posts, seen } = await card(trip({ state: "pick", ways }), {}, () => null);
   assert.equal(stepNow(screen), "2Pick a way");
-  assert.deepEqual(screen.all("heading").slice(1).map((h) => h.textContent), ["By the Northern Central Trail", "Through Harrisburg", "Your settings", "Way 4"]);
-  const figures = [...screen.container.querySelectorAll("dl")].map((dl) => [...dl.querySelectorAll("div")].map((row) => row.textContent));
-  assert.deepEqual(figures[0], ["Distance615 mi (990 km)", "Climb23,000 ft (7,010 m)", "Busy roads12 mi (19 km)", "Ferries1, 16 mi (26 km)"]);
-  assert.equal(figures[1].length, 3, "no Ferries line where there is none");
-  assert.deepEqual(seen.lines, []);
-  await click(screen.all("button", "Use this way")[1]);
+  assert.deepEqual(lines(screen), [], "the step says it on the screen");
+  assert.match(screen.container.querySelector("[role=status]")!.textContent!, /^Pick a way$/);
+  const names = screen.all("radio").map((r) => r.closest("label")!.textContent);
+  assert.deepEqual(names, [
+    "By the Northern Central Trail, Distance 615 mi, Climb 23,000 ft, Busy roads 12 mi, Ferries 1, 16 mi",
+    "Through Harrisburg, Distance 615 mi, Climb 23,000 ft, Busy roads 12 mi, Ferries 0",
+    "Your settings, Distance 615 mi, Climb 23,000 ft, Busy roads 12 mi, Ferries 0",
+    "Way 4, Distance 615 mi, Climb 23,000 ft, Busy roads 12 mi, Ferries 0",
+  ]);
+  const checked = () => (screen.all("radio") as HTMLInputElement[]).findIndex((r) => r.checked);
+  assert.equal(checked(), 0);
+  assert.deepEqual(seen.ways, [0], "the first is drawn");
+  await click(screen.all("radio")[1]);
+  await settle();
+  assert.equal(checked(), 1);
+  assert.deepEqual(seen.ways, [0, 1], "and the one chosen");
+  assert.deepEqual(posts(), [], "choosing plans nothing");
+  await click(screen.button("Use this way"));
   await settle();
   assert.deepEqual(posts(), [{ method: "POST", path: "/api/me/long-trips/9f/pick", body: { way: 1 } }]);
   assert.equal(lines(screen)[0], "Stretch 1 of 14");
   assert.equal(document.activeElement?.textContent, "Home to Boston", "the focus is not lost with the button");
-  assert.deepEqual(seen.lines, [LINE]);
+  assert.deepEqual(seen.lines.at(-1), LINE);
+});
+
+test("no Ferries where no way rides one", async () => {
+  const { screen } = await card(trip({ state: "pick", ways: [way(0), way(1)] }));
+  assert.doesNotMatch(screen.text(), /Ferries/);
 });
 
 test("done: its length, how long it is kept, what is not checked, and Open route", async () => {
   const done = trip({ state: "done", done: 14, of: 14, picked: 0, ways: [way(0)], expires_at: "2027-01-09T17:00:00Z", totals: { distance_m: 1_001_012, plain: 2 } });
   const { screen, seen } = await card(done);
-  assert.deepEqual(lines(screen), ["Ready: 622 mi (1001 km)", "Kept until Jan 9. Save it to keep it.", "Not checked: weekend streets, seasons, ferry times.", "2 stretches not searched for calmer streets."]);
+  assert.deepEqual(lines(screen), ["Ready: 622 mi", "Kept until Jan 9. Save it to keep it.", "Not checked: weekend streets, seasons, ferry times.", "2 stretches not searched for calmer streets."]);
   assert.equal(stepNow(screen), undefined);
-  assert.deepEqual(buttons(screen), ["Open route"]);
+  assert.deepEqual(buttons(screen), ["Open route", "Delete", "Close"]);
   await click(screen.button("Open route"));
   await settle();
   assert.deepEqual(seen.opened, ["Home to Boston"]);
 });
 
-test("failed: what is kept and Try again; no way at all offers Cancel alone", async () => {
+test("failed: what is kept and Try again; no way at all offers no Try again", async () => {
   const { screen, posts } = await card(trip({ ...PLANNING, state: "failed", error: "router" }));
   assert.deepEqual(lines(screen), ["Planning stopped.", "What's finished is kept."]);
-  assert.deepEqual(buttons(screen), ["Try again", "Cancel"]);
+  assert.deepEqual(buttons(screen), ["Try again", "Cancel trip", "Close"]);
   await click(screen.button("Try again"));
   await settle();
   assert.equal(posts()[0].path, "/api/me/long-trips/9f/retry");
@@ -172,16 +195,61 @@ test("failed: what is kept and Try again; no way at all offers Cancel alone", as
   await early.screen.unmount();
   const none = await card(trip({ state: "failed", error: "no_way" }));
   assert.deepEqual(lines(none.screen), ["No way found between these places."]);
-  assert.deepEqual(buttons(none.screen), ["Cancel"]);
+  assert.deepEqual(buttons(none.screen), ["Cancel trip", "Close"]);
 });
 
-test("Cancel deletes the trip, and the plan may be started again", async () => {
+test("Cancel trip asks nothing before a way is found, and the plan may be started again", async (t) => {
+  const asked = t.mock.fn(() => true);
+  window.confirm = asked;
   const { screen, posts } = await card(null, { plan: plan() });
-  await click(screen.button("Cancel"));
+  await click(screen.button("Cancel trip"));
   await settle();
+  assert.equal(asked.mock.callCount(), 0);
   assert.equal(posts().at(-1)!.method, "DELETE");
   assert.equal(tripOf(plan().body), null);
   assert.deepEqual(buttons(screen), ["Plan this trip"]);
+});
+
+test("once there is something to lose, Cancel trip and Delete ask once; Close keeps the trip", async (t) => {
+  let yes = false;
+  const asked = t.mock.fn((_question?: string) => yes);
+  window.confirm = asked;
+  for (const [name, now, question] of [
+    ["Cancel trip", trip(PLANNING), "Cancel this trip? What was found is deleted."],
+    ["Delete", trip({ ...PLANNING, state: "done" }), "Delete this trip?"],
+  ] as const) {
+    yes = false;
+    const { screen, posts } = await card(now);
+    await click(screen.button(name));
+    await settle();
+    assert.deepEqual(posts(), []);
+    yes = true;
+    await click(screen.button(name));
+    await settle();
+    assert.deepEqual(posts().map((p) => p.method), ["DELETE"]);
+    assert.deepEqual(asked.mock.calls.map((c) => c.arguments[0]), [question, question]);
+    asked.mock.resetCalls();
+    await screen.unmount();
+  }
+  const open = await card(trip(PLANNING));
+  await click(open.screen.button("Close"));
+  assert.deepEqual(open.posts(), []);
+  assert.doesNotMatch(open.screen.text(), /Stretch/);
+});
+
+test("the sign-in ended: Sign in, not gone, and no more asking", async () => {
+  const { screen, sent } = await card(trip(PLANNING), {}, () => [401, "signed_out"]);
+  assert.deepEqual(lines(screen), ["Sign in to see this trip."]);
+  assert.equal(screen.all("link").length, 1);
+  assert.deepEqual(buttons(screen), ["Close"]);
+  await later();
+  assert.equal(sent.length, 1);
+  await screen.unmount();
+  // On a press: what was there comes back after the sign-in.
+  const start = await card(null, { plan: plan() }, () => [401, "signed_out"]);
+  assert.deepEqual(lines(start.screen), ["Sign in to plan over 124 mi."]);
+  assert.equal(start.screen.all("link").length, 1);
+  assert.deepEqual(buttons(start.screen), []);
 });
 
 test("a trip gone from the server says so, with Close", async () => {
@@ -244,6 +312,7 @@ test("each refusal in a line, before the server is asked where the page knows", 
   assert.deepEqual(await said(400, "ride_type", "gravel"), ["Gravel can't plan over 124 mi yet. Everyday can."]);
   assert.deepEqual(await said(400, "ride_type"), ["These ride settings can't plan over 124 mi yet."]);
   assert.deepEqual(await said(429, "two_open"), ["You have two long trips open. Cancel one first.", "Try again"]);
+  assert.deepEqual(await said(429, "too_many"), ["Too many long trips started in the last hour. Try later.", "Try again"]);
   assert.deepEqual(await said(503, "queue_full"), ["Too many long trips are waiting. Try later.", "Try again"]);
 });
 

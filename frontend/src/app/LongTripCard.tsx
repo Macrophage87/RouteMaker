@@ -6,7 +6,7 @@
  * While the card shows a trip at work it asks every five seconds, only with the page in view, by the list, which has no
  * lines in it.
  */
-import { useCallback, useEffect, useId, useRef, useState, type MouseEvent } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type MouseEvent } from "react";
 import "./longTrip.css";
 import { DiscordLogo } from "../DiscordLogo.tsx";
 import type { LonLat } from "../lib/geo.ts";
@@ -32,6 +32,7 @@ import {
   tripSteps,
   tripTitle,
   wayFacts,
+  wayLabels,
   wayLine,
   wayName,
   type Asked,
@@ -50,14 +51,14 @@ export interface LongTripCardProps {
   /** The ends of a trip opened from Load route, until it is read. */
   names?: readonly string[];
   signedIn: boolean;
-  /** Keeps the plan across the sign-in; null where the server signs no one in. */
+  /** Keeps the plan, or the trip opened from Load route, across the sign-in; null where the server signs no one in. */
   signIn: ((event: MouseEvent<HTMLAnchorElement>) => void) | null;
   /** The card's trip now; null: none (cancelled, or gone). */
   onTrip: (id: string | null) => void;
   /** The press on Route is used: the card shown again does not start a second trip. */
   onStarted: () => void;
-  /** The picked way's line for the map, or null. */
-  onWay: (line: LonLat[] | null) => void;
+  /** The chosen or picked way's line for the map, and which way it is; or null. */
+  onWay: (line: LonLat[] | null, way?: number) => void;
   onOpen: (route: SavedRoute, names: readonly string[]) => void;
   /** Opened from Load route: the focus goes to the card. */
   focus?: boolean;
@@ -68,6 +69,10 @@ export const LongTripCard = planScoped(function LongTripCard({ id, plan, names, 
   const headingRef = useRef<HTMLHeadingElement>(null);
   const [trip, setTrip] = useState<LongTrip | null>(null);
   const [gone, setGone] = useState(false);
+  // The sign-in ended while the page was open: the trip is still there, past Sign in.
+  const [signedOut, setSignedOut] = useState(false);
+  // The way chosen in the list, until Use this way.
+  const [chosen, setChosen] = useState(0);
   // What the last press came to, where it failed; and the press under way.
   const [failed, setFailed] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -100,6 +105,7 @@ export const LongTripCard = planScoped(function LongTripCard({ id, plan, names, 
     if (answered.ok) done(answered.got);
     else if (!live.current) return;
     else if (answered.code === "gone" && id) setGone(true);
+    else if (answered.code === "signed_out") setSignedOut(true);
     else if (answered.code === "not_ready") ask();
     else setFailed(answered.code);
   };
@@ -110,7 +116,8 @@ export const LongTripCard = planScoped(function LongTripCard({ id, plan, names, 
     const answered = await listTrips();
     if (!live.current || mine !== turn.current) return false;
     if (!answered.ok) {
-      if (answered.code === "gone" || answered.code === "signed_out") setGone(true);
+      if (answered.code === "gone") setGone(true);
+      else if (answered.code === "signed_out") setSignedOut(true);
       return false;
     }
     const found = answered.got.find((one) => one.id === id);
@@ -120,10 +127,11 @@ export const LongTripCard = planScoped(function LongTripCard({ id, plan, names, 
   }, [id]);
   useEffect(() => {
     setGone(false);
+    setSignedOut(false);
     setFailed(null);
     void ask();
   }, [ask]);
-  const working = id !== null && !gone && (shown === null || shown.state === "finding" || shown.state === "planning");
+  const working = id !== null && !gone && !signedOut && (shown === null || shown.state === "finding" || shown.state === "planning");
   useEffect(() => {
     if (!working) return;
     const look = () => {
@@ -137,15 +145,22 @@ export const LongTripCard = planScoped(function LongTripCard({ id, plan, names, 
     };
   }, [working, ask]);
 
-  // The picked way on the map: read once, whole.
-  const way = gone ? null : (shown?.picked ?? null);
+  // The way chosen, then the one picked, on the map: the lines are read once, all of them.
+  const way = gone || signedOut || !shown ? null : shown.state === "pick" ? chosen : shown.picked;
+  const lines = useRef<{ id: string; of: (string | undefined)[] } | null>(null);
   useEffect(() => {
     if (!id || way === null) return;
     let on = true;
-    void readTrip(id).then((answered) => {
-      const line = answered.ok ? answered.got.ways[way]?.line : undefined;
-      if (on && line) onWay(wayLine(line));
-    });
+    const draw = () => {
+      const line = lines.current?.id === id ? lines.current.of[way] : undefined;
+      if (on && line) onWay(wayLine(line), way);
+      return line !== undefined;
+    };
+    if (!draw())
+      void readTrip(id).then((answered) => {
+        if (answered.ok) lines.current = { id, of: answered.got.ways.map((one) => one.line) };
+        draw();
+      });
     return () => {
       on = false;
       onWay(null);
@@ -175,7 +190,11 @@ export const LongTripCard = planScoped(function LongTripCard({ id, plan, names, 
     if (plan) keepTrip(plan.body, null);
     onTrip(null);
   };
-  const cancel = () => void press("cancel", () => cancelTrip(id!).then((a) => (!a.ok && a.code === "gone" ? { ok: true as const, got: null } : a)), forget);
+  // Deleted for good: asked once, unless nothing has been found yet.
+  const cancel = () => {
+    if (shown?.ways.length && !window.confirm(shown.state === "done" ? tEs("Delete this trip?") : tEs("Cancel this trip? What was found is deleted."))) return;
+    void press("cancel", () => cancelTrip(id!).then((a) => (!a.ok && a.code === "gone" ? { ok: true as const, got: null } : a)), forget);
+  };
   const open = () =>
     void press("open", () => readTripRoute(id!), (route) => {
       // Accepted once: the opened route's own start and end may be the next one's.
@@ -185,8 +204,9 @@ export const LongTripCard = planScoped(function LongTripCard({ id, plan, names, 
     });
 
   const title = tripTitle(shown?.names ?? plan?.names ?? names ?? []);
-  const lead = gone ? tEs("This trip is gone. Trips are kept 7 days.") : shown ? tripLead(shown) : id ? tEs("Reading your trip…") : busy ? tEs("Starting…") : "";
-  const at = shown && !gone ? stepOf(shown) : busy === "start" ? 0 : -1;
+  const here = gone || signedOut ? null : shown;
+  const lead = signedOut ? (id ? tEs("Sign in to see this trip.") : refusedSaid("signed_out")) : gone ? tEs("This trip is gone. Trips are kept 7 days.") : shown ? tripLead(shown) : id ? tEs("Reading your trip…") : busy ? tEs("Starting…") : "";
+  const at = here ? stepOf(here) : busy === "start" ? 0 : -1;
   // A step begun makes the card longer (the ways to pick): brought whole into the panel where the rider is looking at it.
   const cardRef = useRef<HTMLElement>(null);
   const step = shown?.state;
@@ -195,7 +215,7 @@ export const LongTripCard = planScoped(function LongTripCard({ id, plan, names, 
     if (top !== undefined && top >= 0 && top < window.innerHeight) cardRef.current?.scrollIntoView?.({ block: "nearest" });
   }, [step]);
   const waits = (name: string) => ({ "aria-busy": busy === name || undefined, "aria-disabled": busy !== null || undefined });
-  const moving = !gone && shown && (shown.state === "finding" || shown.state === "planning") ? shown : null;
+  const moving = here && (here.state === "finding" || here.state === "planning") ? here : null;
   return (
     <section className="long-trip" ref={cardRef} aria-labelledby={headingId}>
       <h3 id={headingId} ref={headingRef} tabIndex={-1}>
@@ -214,47 +234,40 @@ export const LongTripCard = planScoped(function LongTripCard({ id, plan, names, 
           ))}
         </ol>
       )}
-      <p className="long-trip-lead" role="status">
+      {/* While a way is picked, the step above says so on the screen. */}
+      <p className={here?.state === "pick" ? "visually-hidden" : "long-trip-lead"} role="status">
         {lead}
       </p>
-      {moving && <progress className="planning" aria-label={lead} {...(moving.waiting || moving.of === 0 ? {} : { max: moving.of, value: moving.done })} />}
-      {!id && refusal && <p>{refusedSaid(refusal)}</p>}
-      {!id && refusal === "signed_out" && signIn && (
+      {moving && <progress className="planning" aria-label={tEs("Progress")} {...(moving.waiting || moving.of === 0 ? {} : { max: moving.of, value: moving.done })} />}
+      {!id && refusal && !signedOut && <p>{refusedSaid(refusal)}</p>}
+      {(signedOut || (!id && refusal === "signed_out")) && signIn && (
         <a className="button long-trip-sign-in" href={signInHref("/auth/login")} onClick={signIn}>
           {!signInHasChoice() && <DiscordLogo />}
           {signInLabel()}
         </a>
       )}
-      {!gone && shown && tripLines(shown).map((line) => <p key={line}>{line}</p>)}
-      {!gone && shown?.state === "pick" && (
-        <ul role="list" className="long-trip-ways">
-          {shown.ways.map((one) => (
-            <li key={one.n}>
-              <h4 id={`${headingId}-${one.n}`}>{wayName(one)}</h4>
-              <dl>
-                {wayFacts(one).map(({ label, value }) => (
-                  <div key={label}>
-                    <dt>{label}</dt>
-                    <dd>{value}</dd>
-                  </div>
-                ))}
-              </dl>
-              <button
-                type="button"
-                aria-describedby={`${headingId}-${one.n}`}
-                {...waits(`way ${one.n}`)}
-                onClick={() =>
-                  void press(`way ${one.n}`, () => pickWay(shown.id, one.n), (now) => {
-                    setTrip(now);
-                    toHeading();
-                  })
-                }
-              >
-                {tEs("Use this way")}
-              </button>
-            </li>
+      {here && tripLines(here).map((line) => <p key={line}>{line}</p>)}
+      {here?.state === "pick" && (
+        <fieldset className="long-trip-ways" style={{ "--long-trip-figures": wayLabels(here.ways).length } as CSSProperties}>
+          <legend className="visually-hidden">{tEs("Pick a way")}</legend>
+          <div className="long-trip-way" aria-hidden="true">
+            {wayLabels(here.ways).map((label) => (
+              <span key={label}>{label}</span>
+            ))}
+          </div>
+          {here.ways.map((one) => (
+            <label key={one.n} className="long-trip-way">
+              <input type="radio" name={headingId} checked={one.n === chosen} onChange={() => setChosen(one.n)} />
+              <strong>{wayName(one)}</strong>
+              {wayFacts(one, here.ways).map(({ label, value }) => (
+                <span key={label}>
+                  <span className="visually-hidden">{`, ${label} `}</span>
+                  {value}
+                </span>
+              ))}
+            </label>
           ))}
-        </ul>
+        </fieldset>
       )}
       {failed && (
         <p role="alert" className="long-trip-failed">
@@ -262,7 +275,7 @@ export const LongTripCard = planScoped(function LongTripCard({ id, plan, names, 
         </p>
       )}
       <div className="actions">
-        {!id && !refusal && !busy && (failed === null || mayRetry(failed)) && (
+        {!id && !refusal && !signedOut && !busy && (failed === null || mayRetry(failed)) && (
           <button type="button" onClick={start}>
             {failed ? tEs("Try again") : tEs("Plan this trip")}
           </button>
@@ -272,17 +285,31 @@ export const LongTripCard = planScoped(function LongTripCard({ id, plan, names, 
             {tEs("Close")}
           </button>
         )}
-        {!gone && shown?.state === "done" && (
+        {here?.state === "pick" && (
+          <button
+            type="button"
+            {...waits("pick")}
+            onClick={() =>
+              void press("pick", () => pickWay(here.id, chosen), (now) => {
+                setTrip(now);
+                toHeading();
+              })
+            }
+          >
+            {tEs("Use this way")}
+          </button>
+        )}
+        {here?.state === "done" && (
           <button type="button" {...waits("open")} onClick={open}>
             {tEs("Open route")}
           </button>
         )}
-        {!gone && shown?.state === "failed" && shown.error !== "no_way" && (
+        {here?.state === "failed" && here.error !== "no_way" && (
           <button
             type="button"
             {...waits("retry")}
             onClick={() =>
-              void press("retry", () => retryTrip(shown.id), (now) => {
+              void press("retry", () => retryTrip(here.id), (now) => {
                 setTrip(now);
                 toHeading();
               })
@@ -291,9 +318,15 @@ export const LongTripCard = planScoped(function LongTripCard({ id, plan, names, 
             {tEs("Try again")}
           </button>
         )}
-        {!gone && shown && shown.state !== "done" && (
+        {here && (
           <button type="button" className="secondary" {...waits("cancel")} onClick={cancel}>
-            {tEs("Cancel")}
+            {here.state === "done" ? tEs("Delete") : tEs("Cancel trip")}
+          </button>
+        )}
+        {/* Opened from Load route, which still lists it. */}
+        {id && !plan && !gone && (
+          <button type="button" className="secondary" onClick={() => onTrip(null)}>
+            {tEs("Close")}
           </button>
         )}
       </div>

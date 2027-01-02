@@ -8748,7 +8748,7 @@ LONG_TRIP_TOOLS = (
         "title": "Cancel a very long trip",
         "description": (
             "Stops and deletes a trip of plan_long_trip, at any step: on the rider's word, or a"
-            " test trip when done. A route already opened or saved from it stays."
+            " test trip when done. Its draft and link go too; a route saved from it stays."
         ),
         "inputSchema": {
             "type": "object",

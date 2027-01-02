@@ -10752,6 +10752,10 @@ class MeOut(Schema):
             " open /auth/sign-in."
         ),
     )
+    long_trips: bool = Field(
+        default=False,
+        description="This site plans trips over the planner's limit (core.long_trips).",
+    )
 
 
 def _private(response: HttpResponse) -> HttpResponse:
@@ -10896,6 +10900,7 @@ def me(request, response: HttpResponse):
             # The sign-ins this browser is offered (core.sign_in_views): ["discord"] alone keeps
             # "Sign in with Discord"; more, and the buttons say "Sign in" and open the choice.
             "sign_in_choices": offered(request),
+            "long_trips": settings.LONG_TRIPS,
         },
     )
 
@@ -12702,7 +12707,11 @@ def my_draft_delete(request, route_id: str):
     )
     if link is None:
         return _stress_error(404, "That draft is not one of yours.", code="not_found")
-    delete_route_drafts(link.connector_draft)
+    draft = link.connector_draft
+    if trip_id := draft.data.get("trip"):
+        # Or the trip it came from would take its place in the list.
+        long_trips.cancel(request.user, trip_id)
+    delete_route_drafts(draft)
     return _private(JsonResponse({"deleted": True}))
 
 

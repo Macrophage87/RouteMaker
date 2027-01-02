@@ -8,7 +8,7 @@
  */
 import { LONGEST_M } from "./api.ts";
 import { daysLeft } from "./drafts.ts";
-import { FEET_PER_METRE, formatClimb, formatDuration, formatRoughDistance, formatRoughOneUnit } from "./format.ts";
+import { FEET_PER_METRE, formatClimbOneUnit, formatDuration, formatRoughOneUnit } from "./format.ts";
 import { haversineM, type LonLat } from "./geo.ts";
 import { locale, tEs } from "./i18n.ts";
 import { presetSaid, rideIdOf, type PresetId } from "./presets.ts";
@@ -54,6 +54,8 @@ export interface LongTrip {
   picked: number | null;
   totals: { distance_m?: number; climb_m?: number; busy_m?: number; plain?: number };
   ways: LongWay[];
+  /** An assistant's finished trip whose draft the lists already show, or that was saved from it: Load route shows that. */
+  drafted?: boolean;
 }
 
 /** "no": the server refused, `code` saying why (core.long_trips.Refused, or "gone", "signed_out", "busy"). */
@@ -67,6 +69,8 @@ async function ask<T>(method: string, path: string, body?: unknown): Promise<Ask
     response = await fetch(`${window.location.origin}/api/me/long-trips${path}`, {
       method,
       credentials: "same-origin",
+      // A delete sent as the page closes still arrives.
+      keepalive: method === "DELETE",
       headers: { Accept: "application/json", ...(body === undefined ? {} : { "Content-Type": "application/json" }), ...(token ? { "X-CSRFToken": token } : {}) },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
@@ -210,6 +214,8 @@ export function refusedSaid(code: string, body?: string): string {
       return tEs("Sign in to plan over {distance}.", { distance });
     case "two_open":
       return tEs("You have two long trips open. Cancel one first.");
+    case "too_many":
+      return tEs("Too many long trips started in the last hour. Try later.");
     case "queue_full":
       return tEs("Too many long trips are waiting. Try later.");
     case "too_long":
@@ -238,16 +244,20 @@ export function wayName(way: LongWay): string {
 }
 
 /** To the hundred feet: a whole way's climb is no finer. */
-const roughClimb = (metres: number) => formatClimb((Math.round((metres * FEET_PER_METRE) / 100) * 100) / FEET_PER_METRE);
+const roughClimb = (metres: number) => formatClimbOneUnit((Math.round((metres * FEET_PER_METRE) / 100) * 100) / FEET_PER_METRE);
 
-/** A way's figures, each a label and its value. Ferries only where it rides one. */
-export function wayFacts(way: LongWay): { label: string; value: string }[] {
-  return [
-    { label: tEs("Distance"), value: formatRoughDistance(way.distance_m) },
-    ...(way.climb_m === null ? [] : [{ label: tEs("Climb"), value: roughClimb(way.climb_m) }]),
-    { label: tEs("Busy roads"), value: formatRoughDistance(way.busy_m) },
-    ...(way.ferries > 0 ? [{ label: tEs("Ferries"), value: `${way.ferries}, ${formatRoughDistance(way.ferry_m)}` }] : []),
+/** What the ways are compared by. Ferries only where one of them rides one. */
+export const wayLabels = (ways: readonly LongWay[]): string[] => [tEs("Distance"), tEs("Climb"), tEs("Busy roads"), ...(ways.some((way) => way.ferries > 0) ? [tEs("Ferries")] : [])];
+
+/** A way's figures under those labels. */
+export function wayFacts(way: LongWay, ways: readonly LongWay[]): { label: string; value: string }[] {
+  const values = [
+    formatRoughOneUnit(way.distance_m),
+    way.climb_m === null ? "–" : roughClimb(way.climb_m),
+    formatRoughOneUnit(way.busy_m),
+    way.ferries > 0 ? `${way.ferries}, ${formatRoughOneUnit(way.ferry_m)}` : "0",
   ];
+  return wayLabels(ways).map((label, i) => ({ label, value: values[i] }));
 }
 
 /** The card's steps, and which one a trip is on; a finished trip is past the last. */
@@ -271,7 +281,7 @@ export function tripLead(trip: LongTrip): string {
       if (trip.paused) return tEs("Paused: shorter trips go first.");
       return trip.done >= trip.of ? tEs("Putting it together") : tEs("Stretch {n} of {of}", { n, of: trip.of });
     case "done":
-      return tEs("Ready: {distance}", { distance: formatRoughDistance(trip.totals.distance_m ?? 0) });
+      return tEs("Ready: {distance}", { distance: formatRoughOneUnit(trip.totals.distance_m ?? 0) });
     default:
       return trip.error === "no_way" ? tEs("No way found between these places.") : tEs("Planning stopped.");
   }

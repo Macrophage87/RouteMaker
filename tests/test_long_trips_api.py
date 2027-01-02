@@ -414,6 +414,54 @@ def test_a_finished_trip_over_a_link_s_usual_size_still_has_its_link(assistant, 
     assert "link" in assistant("plan_long_trip", trip_id=trip.key)
 
 
+@pytest.fixture
+def drafted(assistant, monkeypatch):
+    """A finished trip an assistant made a draft of: its key and the draft as it was given."""
+    Planner(monkeypatch)
+    trip = planning(assistant.user)
+    work()
+    return trip.key, assistant("plan_long_trip", trip_id=trip.key)
+
+
+def test_a_finished_trip_with_a_draft_is_one_row_in_load_route(assistant, drafted):
+    key, draft = drafted
+    browser, _user, _csrf = signed_in(assistant.user)
+
+    def rows():
+        trips = browser.get(URL, **addr()).json()["trips"]
+        drafts = browser.get("/api/me/drafts", **addr()).json()["drafts"]
+        return [t["id"] for t in trips if not t.get("drafted")], len(drafts)
+
+    assert rows() == ([], 1)
+    # The card still finds the trip by its id.
+    assert [t["id"] for t in browser.get(URL, **addr()).json()["trips"]] == [key]
+    assistant("archive_draft", draft_id=draft["draft_id"])
+    assert rows() == ([key], 0)
+
+
+def test_cancelling_a_trip_deletes_its_draft_revisions_and_link(assistant, drafted):
+    key, draft = drafted
+    note = {"kind": "caution", "text": "Busy bridge", "at_mile": 20}
+    assistant("route_notes", draft_id=draft["draft_id"], notes=[note])
+    assert ConnectorDraft.objects.count() == 2
+    assert assistant("cancel_long_trip", trip_id=key)["cancelled"] is True
+    assert not ConnectorDraft.objects.exists() and not SharedRoute.objects.exists()
+
+
+def test_deleting_the_draft_in_load_route_deletes_its_trip(assistant, drafted):
+    browser, _user, csrf = signed_in(assistant.user)
+    row = browser.get("/api/me/drafts", **addr()).json()["drafts"][0]
+    done = send(browser, "delete", f"/api/me/drafts/{row['id']}", None, csrf)
+    assert done.status_code == 200
+    assert not LongTrip.objects.exists() and not ConnectorDraft.objects.exists()
+
+
+def test_the_page_knows_whether_trips_are_planned_from_what_it_asks_anyway(settings):
+    assert Client().get("/api/me", **addr()).json()["long_trips"] is True
+    settings.LONG_TRIPS = False
+    assert Client().get("/api/me", **addr()).json()["long_trips"] is False
+
+
 def test_a_test_trip_and_its_draft_stay_out_of_load_route(assistant, monkeypatch):
     Planner(monkeypatch)
     key = assistant("plan_long_trip", **ASK, test=True)["trip_id"]

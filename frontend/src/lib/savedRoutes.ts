@@ -15,13 +15,13 @@
  * link it shares (lib/sharedRoutes.ts).
  */
 import { PAGE_NOTES } from "./routeNotes.ts";
-import { FOLLOW_MAX_POINTS, type DescriptionEntry, type RouteResponse } from "./api.ts";
+import { FOLLOW_MAX_POINTS, LONGEST_M, type DescriptionEntry, type RouteResponse } from "./api.ts";
 import { FOLLOW_MAX_M, thinForMatch } from "./gpxMatch.ts";
 import { cumulative } from "./trackMatch.ts";
 import { locale, t, tEs } from "./i18n.ts";
 import type { Dials } from "./dials.ts";
 import { formatClimb, formatDistance } from "./format.ts";
-import type { LonLat } from "./geo.ts";
+import { haversineM, type LonLat } from "./geo.ts";
 import { encodePlan } from "./planHash.ts";
 import { VIA_MARKS, viaIndices } from "./pointKinds.ts";
 import { PRESET_ALIASES, presetSaid, withMotor, type PresetId } from "./presets.ts";
@@ -280,6 +280,10 @@ export const FIXED_ABOUT = (): string[] => [
   t("Unticked: when the map changes, Update route is offered."),
   t("Ticked: the line never changes. Off route, a ride shows the way back to it."),
 ];
+/** A planned route whose ends are too far apart to plan in one go (core/long_trips.py, an assistant's too, whose draft
+ * does not say so): a fixed route, since asking for it again would only be refused. */
+export const tooFarToPlan = ({ source, inputs: { points = [] } }: Pick<SavedRoute, "source" | "inputs">): boolean =>
+  source === "plan" && points.length > 1 && haversineM(points[0] as LonLat, points[points.length - 1] as LonLat) > LONGEST_M;
 export const OPENED_FIXED_SAID = (name: string) => t('Opened "{name}", a fixed route: it stays as saved.', { name });
 export const SAVE_ROUTE = (): string => t("Save route");
 /** Go's chip shows this; it is named SAVE_ROUTE (the words shown are in the name). */

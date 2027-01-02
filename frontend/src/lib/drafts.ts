@@ -11,7 +11,7 @@ import { formatDistance } from "./format.ts";
 import { t } from "./i18n.ts";
 import { readShared } from "./sharedRoutes.ts";
 import { csrfFromCookie } from "./stressEditor.ts";
-import { saveRoute, type Ends, type SaveOutcome, type SavedSource } from "./savedRoutes.ts";
+import { saveRoute, tooFarToPlan, type Ends, type SaveOutcome, type SavedSource } from "./savedRoutes.ts";
 
 /** One draft as GET /api/me/drafts lists it. */
 export interface DraftSummary {
@@ -99,6 +99,7 @@ export async function saveDraft(origin: string, id: string, get: Fetch = fetch, 
       inputs: shared.inputs,
       answer: shared.answer,
       ...(shared.source === "gpx" && shared.gpx ? { gpx: shared.gpx } : {}),
+      ...(tooFarToPlan(shared) ? { fixed: true } : {}),
       from_draft: id,
     },
     post,

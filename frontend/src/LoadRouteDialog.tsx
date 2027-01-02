@@ -68,12 +68,15 @@ import { listKept } from "./lib/offlineRouteStore.ts";
 import { sortKept, type KeptRoute } from "./lib/offlineRoutes.ts";
 import { matchSaid } from "./lib/routeSearch.ts";
 import type { PresetId } from "./lib/presets.ts";
-import { SAVED_SAID, SAVE_FAILED, SAVE_SHORT, changeRoute, listRoutes, readRoute, tagsInUse, type SavedRoute, type SavedSummary } from "./lib/savedRoutes.ts";
+import { SAVED_SAID, SAVE_FAILED, SAVE_SHORT, changeRoute, defaultRouteName, listRoutes, readRoute, tagsInUse, type SavedRoute, type SavedSummary } from "./lib/savedRoutes.ts";
 import { DRAFT_DELETE, DRAFT_UNREACHABLE, deleteDraft, draftDeleteLabel, draftDeletedSaid, draftSaveLabel, listDrafts, saveDraft, type DraftSummary } from "./lib/drafts.ts";
-import { listTrips, readTripRoute, type LongTrip } from "./lib/longTrips.ts";
+import { cancelTrip, listTrips, readTripRoute, type LongTrip } from "./lib/longTrips.ts";
 import { readShared, type SharedRoute } from "./lib/sharedRoutes.ts";
 import { t, tEs } from "./lib/i18n.ts";
 import { RouteSketch } from "./RouteSketch.tsx";
+
+/** What Delete took, until Undo's time is up: a draft, or a finished trip over 124 mi, which stays in its list. */
+type Gone = { draft: DraftSummary; trip?: undefined } | { trip: LongTrip; draft?: undefined };
 
 /** How long Undo stays after Archive. */
 const UNDO_MS = 8000;
@@ -101,6 +104,8 @@ export interface LoadRouteDialogProps {
   signedIn: boolean;
   /** Signed out, where the server signs riders in: keeps the plan across the round trip. Null where it does not. */
   signIn: ((event: MouseEvent<HTMLAnchorElement>) => void) | null;
+  /** The server plans trips over 124 mi (GET /api/me): asked for only then. */
+  tripsOn?: boolean;
   /** The page's ride type, offered first for a file. */
   preset: PresetId;
   /** Opened in Go, which always keeps a file to the roads: how to follow it is not asked. */
@@ -131,7 +136,7 @@ const closureFirst = (
   </>
 );
 
-export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, inGo = false, onGpx, onAdded = () => {}, onOpenSaved, onOpenDraft, onDraftSaved = () => {}, onDraftDeleted = () => {}, onOpenKept, onOpenTrip = () => {}, onTrip = () => {} }: LoadRouteDialogProps) {
+export function LoadRouteDialog({ open, onClose, signedIn, signIn, tripsOn = false, preset, inGo = false, onGpx, onAdded = () => {}, onOpenSaved, onOpenDraft, onDraftSaved = () => {}, onDraftDeleted = () => {}, onOpenKept, onOpenTrip = () => {}, onTrip = () => {} }: LoadRouteDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const opener = useRef<Element | null>(null);
   const headingId = useId();
@@ -143,9 +148,9 @@ export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, inGo 
   const [longTrips, setLongTrips] = useState<LongTrip[]>([]);
   // The draft whose Save is under way: pressed once.
   const [saving, setSaving] = useState<string | null>(null);
-  // A draft just deleted: hidden at once, deleted on the server once Undo's time is up or the popup closes.
-  const [gone, setGone] = useState<DraftSummary | null>(null);
-  const goneRef = useRef<DraftSummary | null>(null);
+  // A draft or a finished trip just deleted: hidden at once, deleted on the server once Undo's time is up or the popup closes.
+  const [gone, setGone] = useState<Gone | null>(null);
+  const goneRef = useRef<Gone | null>(null);
   const goneTimer = useRef<number | undefined>(undefined);
   const goneUndo = useRef<HTMLButtonElement>(null);
   const takeGone = () => {
@@ -156,14 +161,26 @@ export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, inGo 
     return draft;
   };
   const flushGone = () => {
-    const draft = takeGone();
-    if (!draft) return;
+    const was = takeGone();
+    if (!was) return;
+    const notDone = () => setSaid(t("That could not be changed; try again shortly."));
+    if (was.trip) {
+      const { trip } = was;
+      setLongTrips((all) => all.filter((one) => one.id !== trip.id));
+      void cancelTrip(trip.id).then((answered) => {
+        if (answered.ok || answered.code === "gone") return;
+        setLongTrips((all) => [trip, ...all]);
+        notDone();
+      });
+      return;
+    }
+    const { draft } = was;
     onDraftDeleted(draft.id);
     void deleteDraft(window.location.origin, draft.id).then((ok) => {
       if (ok) return;
       // Not deleted (offline, say): listed again, and said.
       setDrafts((all) => [...all, draft]);
-      setSaid(t("That could not be changed; try again shortly."));
+      notDone();
     });
   };
   // The latest route picked: one that answers after another was picked, or after the popup closed, opens nothing.
@@ -357,13 +374,14 @@ export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, inGo 
       });
       // A list that could not be read leaves only the saved routes: the drafts are also in the assistant's chat.
       void listDrafts(window.location.origin).then((found) => live && setDrafts(found ?? []));
-      void listTrips().then((found) => live && found.ok && setLongTrips(found.got));
+      // An assistant's finished trip is its draft's row, or the route saved from it.
+      if (tripsOn) void listTrips().then((found) => live && found.ok && setLongTrips(found.got.filter((trip) => !trip.drafted)));
     }
     void listKept().then((all) => live && setKept(sortKept(all)));
     return () => {
       live = false;
     };
-  }, [open, signedIn]);
+  }, [open, signedIn, tripsOn]);
   useEffect(() => () => window.clearTimeout(undoTimer.current), []);
   // The route just archived and the draft just deleted keep their place in the list, as their Undo.
   const listed = useMemo(() => (undo ? (saved ?? []).map((r) => (r.id === undo.id ? { ...r, archived_at: null } : r)) : (saved ?? [])), [saved, undo]);
@@ -372,7 +390,7 @@ export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, inGo 
   const tags = tagsInUse(live);
   // A tag no route carries any more (its last one archived) lets go, back to All.
   const picked = tag !== null && tags.some((x) => x.toLocaleLowerCase() === tag.toLocaleLowerCase()) ? tag : null;
-  const liveRows = useMemo(() => [...tripRows(longTrips), ...loadRows(listed, kept, false, gone ? [...drafts, gone] : drafts)], [longTrips, listed, kept, drafts, gone]);
+  const liveRows = useMemo(() => [...tripRows(longTrips), ...loadRows(listed, kept, false, gone?.draft ? [...drafts, gone.draft] : drafts)], [longTrips, listed, kept, drafts, gone]);
   const archivedRows = useMemo(() => loadRows(saved ?? [], [], true), [saved]);
   const rows = archivedView ? archivedRows : liveRows;
   const shown = findRows(withTag(rows, archivedView ? null : picked), filter);
@@ -387,7 +405,7 @@ export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, inGo 
   // A search or a tag lists every match on its own, so no name is out of its reach.
   const trips = !archivedView && picked === null && !filter.trim() && long ? placed.trips : null;
   const undoOf = (row: LoadRow): "archive" | "delete" | null =>
-    archivedView ? null : row.kind === "saved" && row.id === undo?.id ? "archive" : row.kind === "draft" && row.id === gone?.id ? "delete" : null;
+    archivedView ? null : row.kind === "saved" && row.id === undo?.id ? "archive" : gone && (row.kind === "draft" ? row.id === gone.draft?.id : row.kind === "trip" && row.id === gone.trip?.id) ? "delete" : null;
   const count = (all: readonly LoadRow[]) => all.filter((row) => undoOf(row) === null).length;
   /** A row of a trip about to give its place to Undo: the trip opens where the row is under its top one, so Undo is in
    * sight, and where two routes are left, which are both listed from then on. */
@@ -440,16 +458,20 @@ export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, inGo 
     const row = liveRows.find((r) => r.kind === "saved" && r.id === undo?.id);
     if (row?.kind === "saved") setArchived(row, false);
   };
-  const deleteOne = (row: Extract<LoadRow, { kind: "draft" }>) => {
-    const draft = drafts.find((d) => d.id === row.id);
-    if (!draft) return;
+  const deleteOne = (row: Extract<LoadRow, { kind: "draft" | "trip" }>) => {
+    const draft = row.kind === "draft" ? drafts.find((d) => d.id === row.id) : undefined;
+    const trip = row.kind === "trip" ? longTrips.find((one) => one.id === row.id) : undefined;
+    const going: Gone | null = draft ? { draft } : trip ? { trip } : null;
+    if (!going) return;
     flushGone();
     holdPlace(dialogRef.current?.querySelector(`[data-row="${row.key}"] button`));
     openFor(row);
-    setDraftsHere((was) => [...was.filter((d) => d.id !== draft.id), draft]);
-    setDrafts((all) => all.filter((d) => d.id !== row.id));
-    goneRef.current = draft;
-    setGone(draft);
+    if (draft) {
+      setDraftsHere((was) => [...was.filter((d) => d.id !== draft.id), draft]);
+      setDrafts((all) => all.filter((d) => d.id !== row.id));
+    }
+    goneRef.current = going;
+    setGone(going);
     setSaid("");
     goneTimer.current = window.setTimeout(() => {
       leaveUndo(goneUndo.current);
@@ -458,11 +480,10 @@ export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, inGo 
     setRefocus("goneUndo");
   };
   const undoDelete = () => {
-    const draft = takeGone();
-    if (draft) {
-      setDrafts((all) => [...all, draft]);
-      setRefocus(`row d${draft.id}`);
-    }
+    const was = takeGone();
+    if (!was) return;
+    if (was.draft) setDrafts((all) => [...all, was.draft]);
+    setRefocus(was.draft ? `row d${was.draft.id}` : `row t${was.trip.id}`);
   };
   const draftGone = (row: Extract<LoadRow, { kind: "draft" }>) => {
     leaveRow(row.key)?.();
@@ -699,6 +720,11 @@ export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, inGo 
             </button>
           </>
         )}
+        {row.kind === "trip" && row.done && (
+          <button type="button" className="load-route-icon" aria-label={draftDeleteLabel(row.name)} title={DRAFT_DELETE} onClick={() => deleteOne(row)}>
+            <Icon name="trash" size={22} />
+          </button>
+        )}
         {row.kind === "saved" &&
           (row.archived ? (
             <button type="button" className="secondary load-route-restore" aria-label={t("Restore {name}", { name: row.name })} onClick={() => setArchived(row, false)}>
@@ -812,7 +838,7 @@ export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, inGo 
               </p>
             ))}
             {/* Shown in the row's own place, below; said from here. */}
-            {!archivedView && gone && <p className="visually-hidden">{draftDeletedSaid(gone.name)}</p>}
+            {!archivedView && gone && <p className="visually-hidden">{draftDeletedSaid(gone.draft ? gone.draft.name : defaultRouteName(gone.trip.names[0], gone.trip.names[gone.trip.names.length - 1]))}</p>}
             {!archivedView && undo && <p className="visually-hidden">{archivedSaid(undo.name)}</p>}
           </div>
           {shown.length > 0 && (

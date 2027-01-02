@@ -408,6 +408,9 @@ export function formatClimb(metres: number): string {
   return both(`${Math.round(metres * FEET_PER_METRE).toLocaleString("en-US")} ft`, `${Math.round(metres).toLocaleString("en-US")} m`);
 }
 
+/** The same in the rider's own unit alone: "266 ft". */
+export const formatClimbOneUnit = (metres: number): string => formatClimb(metres).replace(/ \(.*\)$/, "");
+
 /**
  * A length with the unit spelled out, miles to a tenth first, kilometres in brackets: "2.1 miles (3.4 km)",
  * "1.0 mile (1.6 km)". For a figure said as a name (the Climbs layer's "Category 3 climb, 2.1 miles (3.4 km)

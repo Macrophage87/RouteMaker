@@ -43,7 +43,7 @@ from routemaker.geo import haversine_lonlat as metres_between
 
 from . import long_trip_join, long_ways, parallel, presets, ratelimit, refine, routing
 from .calmer_later import FollowUp
-from .models import LongTrip, LongTripStretch, ValhallaUpstream
+from .models import ConnectorDraft, LongTrip, LongTripStretch, ValhallaUpstream
 
 logger = logging.getLogger(__name__)
 
@@ -205,8 +205,28 @@ def create(
 def listed(user) -> list[dict]:
     """The user's trips, newest first, as `get` gives each but for the ways' lines and towns. An
     assistant's test trips are left out."""
-    trips = _of(_live(user), test=False).defer("answer").order_by("-created_at")
-    return [_said(trip, lines=False) for trip in trips]
+    trips = list(_of(_live(user), test=False).defer("answer").order_by("-created_at"))
+    drafted = _drafted(user, [trip.key for trip in trips if trip.state == State.DONE])
+    return [
+        {**_said(trip, lines=False), **({"drafted": True} if trip.key in drafted else {})}
+        for trip in trips
+    ]
+
+
+def _drafted(user, keys: list[str]) -> set[str]:
+    """Of these trips, those an assistant's draft stands for in Load route: a draft with a working
+    link, or one already saved to My routes."""
+    if not keys:
+        return set()
+    drafts = ConnectorDraft.objects.filter(
+        user_id=user.pk,
+        data__trip__in=keys,
+        created_at__gte=timezone.now() - ConnectorDraft.KEPT,
+        archived_at__isnull=True,
+        shared_links__isnull=False,
+        shared_links__revoked_at__isnull=True,
+    )
+    return set(drafts.values_list("data__trip", flat=True))
 
 
 def get(user, key: str) -> dict | None:
@@ -263,9 +283,17 @@ def retry(user, key: str) -> dict:
 
 
 def cancel(user, key: str) -> bool:
-    """Delete a trip and all that is kept of it, in any state; whether there was one. A runner at
-    work on it stops at its next router call."""
-    return bool(_live(user).filter(key=key).delete()[0])
+    """Delete a trip and all that is kept of it, in any state, an assistant's drafts of it and
+    their links included; whether there was one. A runner at work on it stops at its next router
+    call."""
+    from .connector import delete_route_drafts
+
+    with transaction.atomic():
+        there = bool(_live(user).filter(key=key).delete()[0])
+        if there:
+            for draft in ConnectorDraft.objects.filter(user_id=user.pk, data__trip=key):
+                delete_route_drafts(draft)
+    return there
 
 
 def route(user, key: str) -> dict:

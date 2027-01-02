@@ -494,8 +494,10 @@ slot that cannot be unlocked closes the connection, which releases it too.
 abuse limits): a request longer than 93 mi (150 km) of straight line is planned, but a
 signed-out visitor is first asked to confirm it - the 409 carries the span,
 and the front end resends with `confirm_long` - and a signed-in one is not;
-nothing past 200 km is planned, signed in or not; and a long ride may take up
-to 50 s where an ordinary one keeps 40 s. Signed in means a current session
+nothing past 200 km is planned in one request, signed in or not (with
+`LONG_TRIPS=1` a signed-in one is planned in the background instead:
+docs/BETA-RUNBOOK.md, "Very long trips"); and a long ride may take up to 50 s
+where an ordinary one keeps 40 s. Signed in means a current session
 of an account that is not banned or deleted; a forged or stale session cookie
 is treated as signed out. Reading the session changes nothing about CSRF: the
 endpoint changes no state, and a cross-site page cannot send it
