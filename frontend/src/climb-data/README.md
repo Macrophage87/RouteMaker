@@ -35,7 +35,7 @@ Written on the cloud box on 2027-01-02 by `manage.py build_climbs` (add38b90), f
 | 5 | 101,928 |
 
 The HC climbs are Whiteface Mountain's Veterans Memorial Highway and the Blue Ridge Parkway up Apple Orchard Mountain.
-The build ran before New York's state parkways were closed to bikes (#2269), so `b55e1a8c57`, a Category 5 on the Niagara Scenic Parkway, is still in it until the next build.
+The build ran before New York's state parkways were closed to bikes (#2269), so `b55e1a8c57`, a Category 5 on the Niagara Scenic Parkway, is still in the file; it is taken off by hand (`src/routemaker/climb_exclusions.py`), so the map shows 155,289.
 
 ## Earlier file (2026-12-27)
 

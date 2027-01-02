@@ -14,9 +14,9 @@ again is in docs/OPERATIONS.md, "The Intervals layer".
 
 ## Status
 
-Written on the cloud box on 2027-01-02 by `manage.py build_intervals` (add38b90), from map build 20270101T111657Z (cloud run cloud-20270101-full2; areas dc-baltimore, maryland-delaware, new-england, new-york-city, northern-pennsylvania, pennsylvania-south-jersey, southwest-florida, upstate-new-york, virginia, virginia-rest, west-virginia and western-md-pittsburgh) and that build's own extract, and taken from the run's `after-build.tar`: **184,644 stretches** (9,222 both ways, 175,422 one way). 64,539,229 bytes, sha256 `8fe9008e1e8b7c7f4bd158b49d1942149b925fe89044fc774d4ecdd514208315`. It goes with that map: ship it with the swap, not before.
+Written on the cloud box on 2027-01-02 by `manage.py build_intervals` (add38b90), from map build 20270101T111657Z (cloud run cloud-20270101-full2; areas dc-baltimore, maryland-delaware, new-england, new-york-city, northern-pennsylvania, pennsylvania-south-jersey, southwest-florida, upstate-new-york, virginia, virginia-rest, west-virginia and western-md-pittsburgh) and that build's own extract, and taken from the run's `after-build.tar`: 184,644 stretches. Less the 6 below it holds **184,638 stretches** (9,222 both ways, 175,416 one way), 64,536,296 bytes, sha256 `8fbf4b4efc5ed623cc191999d4775ee89672fedfacb477663cd64e4699e9bab3`. It goes with that map: ship it with the swap, not before.
 
-The build ran before two rules changed, so until the next build: 6 stretches named for a New York state parkway (#2269) are still in it (`dc64f96020`, `24ca6005c1` and `d1f3129ce1` on Bay Parkway, `1603a18c34` and `d3c27c6718` on Heckscher State Parkway, `1f51d407b8` on the Niagara Scenic Parkway Spur), and any on the Pine Barrens' sand roads that #2267 opened are missing.
+The build ran before two rules changed. 6 stretches named for a New York state parkway now closed to bikes (#2269) were taken out by hand on 2027-01-02 (`dc64f96020`, `24ca6005c1` and `d1f3129ce1` on Bay Parkway, `1603a18c34` and `d3c27c6718` on Heckscher State Parkway, `1f51d407b8` on the Niagara Scenic Parkway Spur). Any on the Pine Barrens' sand roads that #2267 opened are missing until the next build.
 
 ## Earlier file (2026-12-27)
 

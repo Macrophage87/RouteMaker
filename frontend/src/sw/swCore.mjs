@@ -37,7 +37,7 @@ export const APP_CACHE_PREFIX = "routemaker-app-";
 export const STATIC_CACHE = "routemaker-app-static";
 /**
  * The map cells looked at, along a kept route or with a downloaded area (lib/cellStore.ts), across builds. One copy of
- * each square and no other limit, so none is dropped for another: today's whole map is 262, 34 MB.
+ * each square and no other limit, so none is dropped for another: today's whole map is 1,355, 189 MB unpacked.
  */
 export const CELL_CACHE = "routemaker-app-cells";
 /** The kept routes' bucket (lib/offlineRouteStore.ts OFFLINE_BUCKET; a test holds the two equal). */

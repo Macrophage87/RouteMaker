@@ -155,17 +155,17 @@ The file also has `"also"`, naming the Throne list as the second source.
 
 ## Status
 
-Latest refresh (2027-01-01, `scripts/refresh_places.py` run on the cloud box by add38b90, from the 2027-01-01 extract of build 20270101T111657Z: northern Pennsylvania, New York City and North Jersey, New England and upstate New York added to the areas before; DDOT's and BCDOT's racks kept from 2026-12-20), taken whole from the run's `after-build.tar`. OpenStreetMap renamed the National Archives, so its entry in place-descriptions.json took the new name and `scripts/place_descriptions.py` laid the list over places.json again. ghost-bikes.json came out the same as the file of 2027-01-01 (`scripts/refresh_ghost_bikes.py`, Overpass). The refresh ran without `--wikidata`, so the 12,384 new places have no wiki count, Wikipedia article or description, and no peak is among them. The dated figures below each section are their first builds.
+Latest refresh (2027-01-01, `scripts/refresh_places.py` run on the cloud box by add38b90, from the 2027-01-01 extract of build 20270101T111657Z: northern Pennsylvania, New York City and North Jersey, New England and upstate New York added to the areas before; DDOT's and BCDOT's racks kept from 2026-12-20), taken whole from the run's `after-build.tar`. OpenStreetMap renamed the National Archives, so its entry in place-descriptions.json took the new name and `scripts/place_descriptions.py` laid the list over places.json again. ghost-bikes.json came out the same as the file of 2027-01-01 (`scripts/refresh_ghost_bikes.py`, Overpass). The refresh ran without `--wikidata`, so the 12,384 new places have no wiki count, Wikipedia article or description, and no peak is among them: `--wikidata` needs the build's own extract, for each place's `wikidata` tag. Taken out by hand on 2027-01-02, and kept out of the next build: 16 campsites at Scout, youth, members' and residents' camps (`leave_out` in agency-campsites.json) and a cafe whose name was an email address (`build_food.EMAIL`). The dated figures below each section are their first builds.
 
 | File | Entries | Bytes | sha256 |
 |---|---|---|---|
 | water-restrooms.json | 17,837 | 1,184,586 | `ed249105291ebc3e3bd02fc48bab578d9d697bb0eea4133d1ef3e4f1a2cce115` |
-| food.json | 112,907 | 15,520,060 | `8ca3ab648505084e5293140f08323b9e1aa84e16b762c3994725f0a817e4ba28` |
+| food.json | 112,906 | 15,519,964 | `00e0ee565b701733d6fb835417b07e0d8676fdd4a75a1aa86b826bf656d4015f` |
 | places.json (one description kept, above) | 20,120 | 2,767,171 | `e0613c64e50ac92ee8e1a25bd0781e78a285e314f0795d97336eae48c54cdc5c` |
 | ghost-bikes.json (as before) | 303 | 104,866 | `da16fb39c303bd2d5ce097a63fd5e647e89e203af601650211bae164124efaa6` |
 | trail-miles.json | 403 markers | 134,585 | `7a72a9c9c7d96465a1605f8a7394a97c42432554b9133e28e5a87881c95a2793` |
 | bike-parking.json | 27,734 | 1,491,458 | `3d1b5c61f4c01e747cdff356c2279e8f7a1476042c2e702ddef46994e85ce2c3` |
-| campsites.json | 1,748 | 230,141 | `e55bdcd2b126813fa6c9fb4f741c13cacb232fdab215b5d9279d693cd6dcb447` |
+| campsites.json | 1,732 | 228,650 | `7658290f9a6b8c4b329d13b9f8b33be4f79df2fd435c68a5e1084297eacb68a4` |
 
 The refresh before it (2026-12-27, from the extract of build 20261227T015857Z) held 7,746, 48,889, 7,737, 303 (2027-01-01), 305 markers, 10,169 and 814.
 
