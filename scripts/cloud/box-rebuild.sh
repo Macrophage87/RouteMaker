@@ -1063,7 +1063,7 @@ if [ "$data_replaced" = 1 ] || ! done_already restore; then
 		[ "$other" != "$run" ] && built_not_sent "$other" || continue
 		# Not exported, and its database replaced since: nothing is left to save.
 		[ -e "${work%/*}/$other/state/export.done" ] || [ "${data_owner##*/}" = "$other" ] || [ -z "$data_owner" ] || continue
-		die "run $other is built and its result is not seen in S3 (or its beta bundle is not). To keep it, first run on the box: box-rebuild.sh $parent/$other. To give it up, delete its @reboot line (crontab -e), then ${work%/*}/$other"
+		die "run $other is built and its result is not seen in S3 (or its beta bundle is not). To keep it, start the box: it finishes the upload by itself. If it does not, run on the box: box-rebuild.sh $parent/$other. To give it up, delete its @reboot line (crontab -e), then ${work%/*}/$other"
 	done
 fi
 sf_pass

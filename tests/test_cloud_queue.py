@@ -136,10 +136,12 @@ class Box:
     def lost_after_the_first(self) -> None:
         """A reclaim between two runs: the next step, started in the background, is gone."""
         nothing = self.fake.root / "bin" / "setsid"
-        nothing.write_text("#!/bin/sh\nexit 0\n")
+        asked = self.fake.dir / "setsid-asked"  # it is started in the background
+        nothing.write_text(f"#!/bin/sh\ntouch {asked}\n")
         nothing.chmod(0o755)
         assert self.take().returncode == 0
         assert self.ended(PATH=f"{nothing.parent}:{os.environ['PATH']}").returncode == 0
+        self.until(asked.exists)
         nothing.unlink()
         assert "box-queue.sh next --from-boot" in boot_lines(self.fake)[0]
 
@@ -424,6 +426,38 @@ def test_the_box_is_off_however_the_queue_step_ends(box, how) -> None:
         )
     subprocess.run(["bash", str(BOX_QUEUE), "next"], env=box.env, capture_output=True)
     assert (box.fake.dir / "powered_off").exists() and box.lines("fired-runs.log") == []
+
+
+def test_a_plain_launch_of_a_queues_run_starts_nothing_after_it(box) -> None:
+    """Its upload failed, the queue ended, and the owner launched that run alone: that launch
+    stops the box when the run is done, so the queue must not put the next run under it."""
+    box.write()
+    assert box.take().returncode == 0
+    (box.fake.dir / "launch-marker").write_text(f"9 {FOLDER}/{box.names[0]}\n")
+    assert box.ended().returncode == 1
+    time.sleep(1)
+    assert box.lines("fired-runs.log") == [] and boot_lines(box.fake) == []
+
+
+def test_the_queue_step_leaves_a_box_on_that_another_launch_has(box) -> None:
+    box.write()
+    assert box.take().returncode == 0
+    (box.queue_dir / "list.txt").unlink()
+    (box.fake.dir / "launch-marker").write_text(f"9 {FOLDER}/cloud-other\n")
+    said = subprocess.run(
+        ["bash", str(BOX_QUEUE), "next"], env=box.env, capture_output=True, text=True
+    )
+    assert "leaving it on" in said.stdout and not (box.fake.dir / "powered_off").exists()
+
+
+def test_a_queue_whose_list_has_expired_is_over(box) -> None:
+    """S3 drops the list after 14 days, and its stop after that."""
+    box.write()
+    box.lost_after_the_first()
+    box.s3(f"queue-{ID}.txt").unlink()
+    box.boot()
+    box.until_off()
+    assert box.lines("fired-runs.log") == [] and boot_lines(box.fake) == []
 
 
 def beta_waits(box) -> Path:

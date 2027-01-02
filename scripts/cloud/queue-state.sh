@@ -18,6 +18,6 @@ run_state() {
 	[[ " $2 " == *" --beta "* ]] || return 0
 	there "$1/beta/MANIFEST.txt" || rc=$?
 	[ "$rc" = 1 ] || return "$rc"
-	step=$(q_aws s3 cp "$1/status.txt" - --only-show-errors 2>/dev/null | sed -n 's/.* step=\([a-z]*\).*/\1/p') || step=""
+	step=$(q_aws s3 cp "$1/status.txt" - --only-show-errors 2>/dev/null | sed -n 's/.* step=\([a-z-]*\).*/\1/p') || step=""
 	case "$step" in notes | keep | prune | finished) return 0 ;; *) return 3 ;; esac
 }

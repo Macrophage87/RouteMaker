@@ -52,7 +52,16 @@ ask() {
 		sleep "${CLOUD_RETRY_S:-30}"
 	done
 }
-stopped() { local url; url=$(kept url); there "${url%.txt}.stop"; }
+stopped() {
+	local url rc=0
+	url=$(kept url)
+	there "${url%.txt}.stop" || rc=$?
+	[ "$rc" = 1 ] || return "$rc"
+	# S3 drops the list before its stop, which is newer: without a list the queue is over too.
+	rc=0
+	there "$url" || rc=$?
+	case "$rc" in 1) return 0 ;; 0) return 1 ;; *) return 2 ;; esac
+}
 fetch_() { q_aws s3 cp "$1" "$2" --only-show-errors >/dev/null 2>&1 || return 2; }
 checkout_() { { "$GIT" -C "$repo" fetch --quiet --tags origin && "$GIT" -C "$repo" checkout --quiet --detach "$1"; } || return 2; }
 
@@ -89,6 +98,11 @@ stay=0
 # shellcheck disable=SC2329 # the EXIT trap
 leave() {
 	[ "$stay" = 0 ] || return 0
+	# In `carry-on` the lock is the caller's own.
+	if ! same_launch || { [ "$step" = next ] && ! flock -n "$runs/.box-rebuild.lock" true; }; then
+		note "another launch or run has the box; leaving it on"
+		return 0
+	fi
 	note "powering off"
 	${CLOUD_POWEROFF:-sudo poweroff} || true
 }
@@ -106,7 +120,8 @@ unless_stopped() {
 	exit 1
 }
 
-case "${1:-}" in
+step=${1:-}
+case "$step" in
 	begin)
 		[ $# = 3 ] || die "begin takes LIST_URL and RUN_URL"
 		mkdir -p "$dir"
@@ -134,6 +149,8 @@ case "${1:-}" in
 	ended)
 		[ $# = 3 ] || die "ended takes RUN_URL and its exit status"
 		[ "$(kept running)" = "$2" ] || exit 1
+		# A launch of this run alone, after its queue ended: that launch stops the box.
+		same_launch || exit 1
 		if [ "$3" != 0 ]; then
 			note "${2##*/} failed: the queue ends here"
 			close
@@ -205,8 +222,9 @@ case "${1:-}" in
 		q_aws s3 rm "$url/failed/REASON.txt" >/dev/null 2>&1 || true
 		# The box is this run's now: an older SSM command run again leaves it alone. And its own
 		# dead-man power-off, as launch.sh sets one: its deadline plus six hours.
-		echo "$(date +%s) $url" >"$dir/launch"
-		$SUDO tee "$marker" <"$dir/launch" >/dev/null || refuse "could not write $marker"
+		launch="$(date +%s) $url"
+		$SUDO tee "$marker" <<<"$launch" >/dev/null || refuse "could not write $marker"
+		echo "$launch" >"$dir/launch"
 		$SUDO shutdown -P "+$(((hours + 6) * 60))" "RouteMaker queue: $name's time is up" >/dev/null 2>&1 ||
 			note "WARNING: could not schedule the dead-man power-off"
 		ask checkout_ "$commit" || refuse "could not check out $commit in $repo"
