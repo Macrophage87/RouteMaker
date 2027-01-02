@@ -23,6 +23,22 @@ read, the keys of each entry and the one-way rule are in `pipeline.climb_layer`'
 
 ## Status
 
+Written on the cloud box on 2027-01-02 by `manage.py build_climbs` (add38b90), from map build 20270101T111657Z (cloud run cloud-20270101-full2; areas dc-baltimore, maryland-delaware, new-england, new-york-city, northern-pennsylvania, pennsylvania-south-jersey, southwest-florida, upstate-new-york, virginia, virginia-rest, west-virginia and western-md-pittsburgh), named from that build's extract, and taken from the run's `after-build.tar`: **155,290 climbs** (153,588 named). 66,963,020 bytes, sha256 `7c8f89bc086780ebc9b26920367925e852c16bc8bfb0552bfc91fe14757e5fed`. It goes with that map: ship it with the swap, not before.
+
+| Category | Climbs |
+| --- | --- |
+| HC | 2 |
+| 1 | 16 |
+| 2 | 1,102 |
+| 3 | 10,432 |
+| 4 | 41,810 |
+| 5 | 101,928 |
+
+The HC climbs are Whiteface Mountain's Veterans Memorial Highway and the Blue Ridge Parkway up Apple Orchard Mountain.
+The build ran before New York's state parkways were closed to bikes (#2269), so `b55e1a8c57`, a Category 5 on the Niagara Scenic Parkway, is still in the file; it is taken off by hand (`src/routemaker/climb_exclusions.py`), so the map shows 155,289.
+
+## Earlier file (2026-12-27)
+
 Written on the cloud box on 2026-12-27 by `manage.py build_climbs` (release/v0.53.0, 4136380a), from map build 20261227T015857Z (cloud run cloud-20261226-pasj; areas dc-baltimore, maryland-delaware, pennsylvania-south-jersey, southwest-florida, virginia, virginia-rest, west-virginia and western-md-pittsburgh), named from that build's extract, and taken from the run's `after-build.tar`: **75,684 climbs** (75,191 named). 34,479,960 bytes, sha256 `4c72130408c5ed5ed054712992416daa719a8b95fa1f2bf71990efa42d52036f`. It goes with that map: ship it with the swap, not before.
 
 | Category | Climbs |

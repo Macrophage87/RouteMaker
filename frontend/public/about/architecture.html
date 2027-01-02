@@ -664,7 +664,7 @@ a couple of minutes, and the page for up to half an hour, so Undo is instant.</p
 <div class="more-body">
 
 <p>Each request has a time budget, a rate limit and a cap on plans in flight, so one busy rider cannot slow
-everyone else <span class="cite">(<a href="#ref-46" aria-label="Source 46">46</a>)</span>.</p>
+everyone else <span class="cite">(<a href="#ref-47" aria-label="Source 47">47</a>)</span>.</p>
 <div class="table-wrap" tabindex="0" role="region" aria-label="Planning limits">
 <table>
 <caption>Planning limits</caption>
@@ -866,8 +866,9 @@ requests, served by the web server.</li>
 <tr><th scope="row">AlertDC <span class="cite">(<a href="#ref-38" aria-label="Source 38">38</a>)</span></th><td>Every minute, read again only when the page changed (and at least every 15 minutes)</td><td>Closures in the District, police activity and crashes included</td></tr>
 <tr><th scope="row">DDOT project advisories <span class="cite">(<a href="#ref-39" aria-label="Source 39">39</a>)</span></th><td>By hand: each week a script lists new advisories, a reviewer reads each one, and its closures ship in the next release</td><td>Closures on DDOT's big projects</td></tr>
 <tr><th scope="row">Purple Line construction updates <span class="cite">(<a href="#ref-40" aria-label="Source 40">40</a>)</span></th><td>By hand: a reviewer reads each update and notice, and its closures ship in the next release</td><td>Closures for Purple Line construction</td></tr>
-<tr><th scope="row">Fairfax County Park Authority park alerts <span class="cite">(<a href="#ref-41" aria-label="Source 41">41</a>)</span></th><td>Every hour, by the scheduled agent in the next row</td><td>Trail and bridge closures in Fairfax County's parks</td></tr>
-<tr><th scope="row">About 110 park, trail, city and county alert pages <span class="cite">(<a href="#ref-44" aria-label="Source 44">44</a>)</span></th><td>Every
+<tr><th scope="row">Posted trail hours <span class="cite">(<a href="#ref-41" aria-label="Source 41">41</a>)</span></th><td>By hand: a reviewer reads each trail's page again every six months, and changes ship in the next release</td><td>Trails closed outside their hours, such as the Zoo Loop Trail</td></tr>
+<tr><th scope="row">Fairfax County Park Authority park alerts <span class="cite">(<a href="#ref-42" aria-label="Source 42">42</a>)</span></th><td>Every hour, by the scheduled agent in the next row</td><td>Trail and bridge closures in Fairfax County's parks</td></tr>
+<tr><th scope="row">About 110 park, trail, city and county alert pages <span class="cite">(<a href="#ref-45" aria-label="Source 45">45</a>)</span></th><td>Every
 hour, day and night, a scheduled agent reads every item and closes on the live site the stretches it can place, a
 day at a time, extended while the alert stays and ended when it goes; what it cannot place is posted to the
 project's Discord for a person to check. It also reads closure notices the site's owner posts or forwards there, and the
@@ -877,10 +878,10 @@ Montgomery Parks to the Great Allegheny Passage and Southwest Florida's parks</t
 <tr><th scope="row">DC plow routes (DPW) and block conditions (DDOT)</th><td>Every 10 minutes, only when
 a plan for ice asks; between storms only the storm list</td><td>Descents on plowed DC streets count as
 clear</td></tr>
-<tr><th scope="row">DDOT TOPS permits <span class="cite">(<a href="#ref-42" aria-label="Source 42">42</a>)</span></th><td>Every hour</td><td>Plan's Potential closures layer only</td></tr>
-<tr><th scope="row">DDOT ProTrack+ capital projects <span class="cite">(<a href="#ref-43" aria-label="Source 43">43</a>)</span></th><td>Every 6 hours</td><td>Plan's Potential closures layer only</td></tr>
-<tr><th scope="row">DC Water active work zones <span class="cite">(<a href="#ref-43" aria-label="Source 43">43</a>)</span></th><td>Every 6 hours</td><td>Plan's Potential closures layer only</td></tr>
-<tr><th scope="row">WSSC Water main construction <span class="cite">(<a href="#ref-43" aria-label="Source 43">43</a>)</span></th><td>Every 6 hours</td><td>Plan's Potential closures layer only</td></tr>
+<tr><th scope="row">DDOT TOPS permits <span class="cite">(<a href="#ref-43" aria-label="Source 43">43</a>)</span></th><td>Every hour</td><td>Plan's Potential closures layer only</td></tr>
+<tr><th scope="row">DDOT ProTrack+ capital projects <span class="cite">(<a href="#ref-44" aria-label="Source 44">44</a>)</span></th><td>Every 6 hours</td><td>Plan's Potential closures layer only</td></tr>
+<tr><th scope="row">DC Water active work zones <span class="cite">(<a href="#ref-44" aria-label="Source 44">44</a>)</span></th><td>Every 6 hours</td><td>Plan's Potential closures layer only</td></tr>
+<tr><th scope="row">WSSC Water main construction <span class="cite">(<a href="#ref-44" aria-label="Source 44">44</a>)</span></th><td>Every 6 hours</td><td>Plan's Potential closures layer only</td></tr>
 <tr><th scope="row">National Park Service alerts <span class="cite">(<a href="#ref-38" aria-label="Source 38">38</a>)</span></th><td>Every 30 minutes, and hourly by the closure agent</td><td>Park notes; closures the agent can place</td></tr>
 <tr><th scope="row">Transit timetables (GTFS)</th><td>Every three days, at night</td><td>Scheduled transit times</td></tr>
 </tbody>
@@ -1076,7 +1077,7 @@ page other sites may frame. It sets no cookie, and a route that starts, ends or 
 <h3 id="apps-ride">Live ride sharing</h3>
 <p>Share ride, Share live, Group Ride and Mass Ride links from the app are end-to-end encrypted: the server passes on
 sealed dots, alerts and the leader's path and, except where it keeps the key (below), cannot read them. Nothing about
-the method is secret; only the key is <span class="cite">(<a href="#ref-45" aria-label="Source 45">45</a>)</span>.</p>
+the method is secret; only the key is <span class="cite">(<a href="#ref-46" aria-label="Source 46">46</a>)</span>.</p>
 <figure id="fig-ride-seal" class="has-narrow">
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 760 528" role="img" aria-labelledby="fig-ride-seal-t fig-ride-seal-d" focusable="false" style="min-width:547px">
@@ -1263,7 +1264,7 @@ blind stokers on tandems are part of the intended audience. Accessibility mode a
 database, and about 6,800 front-end tests in some 630 files, run in Node. A browser check drives the app in Chromium
 (through Playwright, offline, with the API mocked) for focus order, contrast and screen-reader names.</li>
 <li><strong>Route quality.</strong> A route scorecard plans the same 38 trips between public landmarks at each
-release and each map rebuild, scores them and compares them with the last run <span class="cite">(<a href="#ref-47" aria-label="Source 47">47</a>)</span>. It reports;
+release and each map rebuild, scores them and compares them with the last run <span class="cite">(<a href="#ref-48" aria-label="Source 48">48</a>)</span>. It reports;
 it does not block a release on its own.</li>
 <li><strong>Releases</strong> ship on release branches, are tested as a whole, and are tagged. Each release has
 short rider-facing notes.</li>
@@ -1312,13 +1313,14 @@ short rider-facing notes.</li>
   <li id="ref-38">Metropolitan Police Department. <a href="https://mpdc.dc.gov/newsroom">Newsroom: traffic advisories</a>. DC Homeland Security and Emergency Management Agency. <a href="https://hsema.dc.gov/">AlertDC</a>. National Park Service. <a href="https://www.nps.gov/subjects/developer/api-documentation.htm">NPS API: alerts</a>. Public domain.</li>
   <li id="ref-39">District Department of Transportation. <a href="https://projects.ddot.dc.gov/">Project sites: traffic advisories and construction updates</a>.</li>
   <li id="ref-40">Maryland Transit Administration and Purple Line Transit Partners. <a href="https://purplelinemd.com/updates">Purple Line construction updates</a>.</li>
-  <li id="ref-41">Fairfax County Park Authority. <a href="https://www.fairfaxcounty.gov/parks/park-alerts">Park Alerts</a>.</li>
-  <li id="ref-42">District Department of Transportation. <a href="https://catalog.data.gov/dataset/occupancy-permits-via-ddot-tops">Occupancy permits via DDOT TOPS</a>. CC BY 4.0.</li>
-  <li id="ref-43">District Department of Transportation. <a href="https://maps2.dcgis.dc.gov/dcgis/rest/services/DDOT/ProTrackPlusViews/MapServer/1">ProTrack+ capital projects</a>. DC GIS map service. CC BY 4.0. DC Water. <a href="https://geo.dcwater.com/arcgis/rest/services/Viewer/ActiveWorkZonesPublic/MapServer/0">Active work zones</a>. DC Water GIS map service. WSSC Water. <a href="https://gisportal.wsscwater.com/gis/rest/services/IYN/Water_Construction1/MapServer/0">Water main construction</a>. WSSC Water GIS map service.</li>
-  <li id="ref-44">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.56.0/src/core/closure_agent.py">Closure agent and its pages</a> (src/core/closure_agent.py) (v0.56.0).</li>
-  <li id="ref-45">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.56.0/frontend/src/lib/rideSeal.ts">Ride link encryption</a> (frontend/src/lib/rideSeal.ts), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.56.0/src/core/ride_presence.py">server side, src/core/ride_presence.py</a> (v0.56.0).</li>
-  <li id="ref-46">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.56.0/src/core/routing.py">Route planning and the calm search</a> (src/core/routing.py), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.56.0/src/core/refine.py">refine.py</a> (v0.56.0).</li>
-  <li id="ref-47">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.56.0/docs/SCORECARD.md">Route scorecard: 38 test trips</a> (docs/SCORECARD.md) (v0.56.0).</li>
+  <li id="ref-41">Smithsonian's National Zoo and Conservation Biology Institute. <a href="https://nationalzoo.si.edu/visit/parking-directions">Parking and Directions</a>. <a href="https://nationalzoo.si.edu/visit/hours">Hours</a>.</li>
+  <li id="ref-42">Fairfax County Park Authority. <a href="https://www.fairfaxcounty.gov/parks/park-alerts">Park Alerts</a>.</li>
+  <li id="ref-43">District Department of Transportation. <a href="https://catalog.data.gov/dataset/occupancy-permits-via-ddot-tops">Occupancy permits via DDOT TOPS</a>. CC BY 4.0.</li>
+  <li id="ref-44">District Department of Transportation. <a href="https://maps2.dcgis.dc.gov/dcgis/rest/services/DDOT/ProTrackPlusViews/MapServer/1">ProTrack+ capital projects</a>. DC GIS map service. CC BY 4.0. DC Water. <a href="https://geo.dcwater.com/arcgis/rest/services/Viewer/ActiveWorkZonesPublic/MapServer/0">Active work zones</a>. DC Water GIS map service. WSSC Water. <a href="https://gisportal.wsscwater.com/gis/rest/services/IYN/Water_Construction1/MapServer/0">Water main construction</a>. WSSC Water GIS map service.</li>
+  <li id="ref-45">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.56.0/src/core/closure_agent.py">Closure agent and its pages</a> (src/core/closure_agent.py) (v0.56.0).</li>
+  <li id="ref-46">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.56.0/frontend/src/lib/rideSeal.ts">Ride link encryption</a> (frontend/src/lib/rideSeal.ts), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.56.0/src/core/ride_presence.py">server side, src/core/ride_presence.py</a> (v0.56.0).</li>
+  <li id="ref-47">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.56.0/src/core/routing.py">Route planning and the calm search</a> (src/core/routing.py), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.56.0/src/core/refine.py">refine.py</a> (v0.56.0).</li>
+  <li id="ref-48">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.56.0/docs/SCORECARD.md">Route scorecard: 38 test trips</a> (docs/SCORECARD.md) (v0.56.0).</li>
 </ol>
 <p class="next">Next: <a href="/about/acknowledgements.html">Acknowledgements</a></p>
 </main>

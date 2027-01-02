@@ -201,6 +201,16 @@ def _sourced(text: str) -> str | None:
     return None
 
 
+def _hours(text: str) -> str | None:
+    """A trail's opening hours (`routemaker.trail_hours.hours_words`)."""
+    clock = r"(\d{1,2}(?::\d\d)? [ap]m|noon|midnight)"
+    found = re.fullmatch(rf"Open {clock} to {clock}", text)
+    if not found:
+        return None
+    opens, closes = (lang.es(said) for said in found.groups())
+    return lang.es("Open {opens} to {closes}", opens=opens, closes=closes)
+
+
 def _joined(parts: list[str], english: str) -> list[str] | None:
     """Each part worded, the longest listed run first ("a main road, so rated at least this")."""
     said, at = [], 0
@@ -223,7 +233,7 @@ def words(text: str) -> str | None:
     found = _phrase(text)
     if found is not None:
         return found
-    for special in (_sourced, _bus_lane, _credit, _road_clause):
+    for special in (_sourced, _bus_lane, _credit, _hours, _road_clause):
         found = special(text)
         if found is not None:
             return found

@@ -155,19 +155,19 @@ The file also has `"also"`, naming the Throne list as the second source.
 
 ## Status
 
-Latest refresh (2026-12-27, `scripts/refresh_places.py` run on the cloud box by release/v0.53.0 at 4136380a, from the 2026-12-27 extract of build 20261227T015857Z: Pennsylvania and South Jersey added to the areas before; DDOT's and BCDOT's racks kept from 2026-12-20), taken whole from the run's `after-build.tar`. ghost-bikes.json was then made again the same day by `scripts/refresh_ghost_bikes.py`, with the hand list's Pennsylvania and South Jersey entries. On 2027-01-01 it was made again with northern Pennsylvania, New York City and North Jersey, New England and upstate New York. The dated figures below each section are their first builds.
+Latest refresh (2027-01-01, `scripts/refresh_places.py` run on the cloud box by add38b90, from the 2027-01-01 extract of build 20270101T111657Z: northern Pennsylvania, New York City and North Jersey, New England and upstate New York added to the areas before; DDOT's and BCDOT's racks kept from 2026-12-20), taken whole from the run's `after-build.tar`. OpenStreetMap renamed the National Archives, so its entry in place-descriptions.json took the new name and `scripts/place_descriptions.py` laid the list over places.json again. ghost-bikes.json came out the same as the file of 2027-01-01 (`scripts/refresh_ghost_bikes.py`, Overpass). The refresh ran without `--wikidata`, so the 12,384 new places have no wiki count, Wikipedia article or description, and no peak is among them: `--wikidata` needs the build's own extract, for each place's `wikidata` tag. Taken out by hand on 2027-01-02, and kept out of the next build: 16 campsites at Scout, youth, members' and residents' camps (`leave_out` in agency-campsites.json) and a cafe whose name was an email address (`build_food.EMAIL`). The dated figures below each section are their first builds.
 
 | File | Entries | Bytes | sha256 |
 |---|---|---|---|
-| water-restrooms.json | 7,746 | 513,601 | `56365b81a52e54cf533e202f991e62053bc8265ea330ac1b2a84ff7ff6b448f0` |
-| food.json | 48,889 | 7,012,475 | `17c3b4dfbe5a50938db79a47ae4d7b4826bbc5a88a15e4af4b4a0cef304487c9` |
-| places.json (2026-12-27, less a DC boundary stone) | 7,737 | 1,196,355 | `95459409906030b098942d7f9e7863e90beaf73b1647101cf954dd488de4a232` |
-| ghost-bikes.json (2027-01-01, Overpass) | 303 | 104,866 | `da16fb39c303bd2d5ce097a63fd5e647e89e203af601650211bae164124efaa6` |
-| trail-miles.json | 305 markers | 118,932 | `0a907f267f37bf495f0a3b2f9663251e95bff14b522f3b90c75b6f624fe2af4b` |
-| bike-parking.json | 10,169 | 540,026 | `13575271727f9d7df7407f01651b12f6c33b54caf10570ea8256b0fc67e1c942` |
-| campsites.json | 814 | 122,561 | `0d10439b9538dd1d53e4659db348750a19c9e72006069a32535c88274eeeff62` |
+| water-restrooms.json | 17,837 | 1,184,586 | `ed249105291ebc3e3bd02fc48bab578d9d697bb0eea4133d1ef3e4f1a2cce115` |
+| food.json | 112,906 | 15,519,964 | `00e0ee565b701733d6fb835417b07e0d8676fdd4a75a1aa86b826bf656d4015f` |
+| places.json (one description kept, above) | 20,120 | 2,767,171 | `e0613c64e50ac92ee8e1a25bd0781e78a285e314f0795d97336eae48c54cdc5c` |
+| ghost-bikes.json (as before) | 303 | 104,866 | `da16fb39c303bd2d5ce097a63fd5e647e89e203af601650211bae164124efaa6` |
+| trail-miles.json | 403 markers | 134,585 | `7a72a9c9c7d96465a1605f8a7394a97c42432554b9133e28e5a87881c95a2793` |
+| bike-parking.json | 27,734 | 1,491,458 | `3d1b5c61f4c01e747cdff356c2279e8f7a1476042c2e702ddef46994e85ce2c3` |
+| campsites.json | 1,732 | 228,650 | `7658290f9a6b8c4b329d13b9f8b33be4f79df2fd435c68a5e1084297eacb68a4` |
 
-The refresh before it (2026-12-25, from the extract of build 20261225T141750Z, some files made again on 2026-12-26) held 5,623, 35,835, 4,716, 84, 203 markers, 8,827 and 488.
+The refresh before it (2026-12-27, from the extract of build 20261227T015857Z) held 7,746, 48,889, 7,737, 303 (2027-01-01), 305 markers, 10,169 and 814.
 
 Generated on the build host on 2026-10-18 for v0.9.0, from the 2026-10-09 extract
 (`<DATA_ROOT>/extracts/source.osm.pbf`), with the rules above and the v0.7.0 stands

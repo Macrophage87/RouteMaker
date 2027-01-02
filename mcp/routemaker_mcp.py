@@ -4243,6 +4243,7 @@ PIECED_SOURCES = (
     "purple_line",
     "fcpa",
     "park_alert",
+    "trail_hours",
     "protrack",
     "wssc",
     "sha",
@@ -4254,8 +4255,9 @@ def _closure_id(row: dict) -> str:
     """The closure a row is part of: a reviewer's closure comes as a row for each of its ways,
     `reviewer-{closure}-{way}`, and a DDOT project advisory's for each of its lines,
     `ddot_advisory-{closure}-{line}`, as is a Purple Line update's (`purple_line-...`), a Fairfax
-    park alert's (`fcpa-...`) and planned work's (v0.17.0: `protrack-{project}-{line}`,
-    `wssc-{main}-{line}`), and a Maryland Road Closure Reporter closure's (`sha-{closure}-{n}`)."""
+    park alert's (`fcpa-...`), a trail's opening hours' (`trail_hours-...`) and planned work's
+    (v0.17.0: `protrack-{project}-{line}`, `wssc-{main}-{line}`), and a Maryland Road Closure
+    Reporter closure's (`sha-{closure}-{n}`)."""
     zone_id = str(row.get("id") or "")
     if row.get("source") in PIECED_SOURCES:
         return re.sub(r"-\d+$", "", zone_id)

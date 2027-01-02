@@ -457,7 +457,14 @@ def forget() -> None:
 
 
 def _load(now: datetime) -> Snapshot:
-    from routemaker import ddot_advisories, deer_closures, fcpa, park_alerts, purple_line
+    from routemaker import (
+        ddot_advisories,
+        deer_closures,
+        fcpa,
+        park_alerts,
+        purple_line,
+        trail_hours,
+    )
 
     from . import closure_sources, reviewed_closures
     from .models import BikeshareFeedCache
@@ -542,6 +549,12 @@ def _load(now: datetime) -> Snapshot:
         read = park_alerts.updated()
         status[park_alerts.SOURCE] = STALE if ddot_advisories.stale(read, today) else CURRENT
         read_at[park_alerts.SOURCE] = read
+    # The trails shut at set hours every day (v0.57.0; routemaker.trail_hours), made from the clock.
+    shut = trail_hours.zones(now)
+    if shut:
+        zones.extend(shut)
+        status[trail_hours.SOURCE] = STALE if trail_hours.stale(today) else CURRENT
+        read_at[trail_hours.SOURCE] = trail_hours.updated()
     # The parks' deer-management closures (v0.12.3; routemaker.deer_closures): published
     # schedules, so notices made from the clock, with no feed to read.
     notices = [*notices, *deer_closures.notices(now)]
@@ -1397,12 +1410,15 @@ MAY_APPLY_NOTE = " No end time is given, so it may still apply on your ride day.
 def stale_note(source: str) -> str:
     """The stale label for a source: the work zones' twenty minutes, a DC source's own, or a
     hand-read file's days (`ddot_advisories.STALE_DAYS`)."""
-    from routemaker import ddot_advisories, fcpa, park_alerts, purple_line
+    from routemaker import ddot_advisories, fcpa, park_alerts, purple_line, trail_hours
 
     from . import closure_sources
 
     if source in (ddot_advisories.SOURCE, purple_line.SOURCE, fcpa.SOURCE, park_alerts.SOURCE):
         span = t("{n} days", n=ddot_advisories.STALE_DAYS)
+        return t(" This source was last read more than {span} ago.", span=span)
+    if source == trail_hours.SOURCE:
+        span = t("{n} days", n=trail_hours.STALE_DAYS)
         return t(" This source was last read more than {span} ago.", span=span)
     limit = closure_sources.STALE_AFTER_S.get(source)
     if limit is None:
@@ -1491,6 +1507,7 @@ NAMES = {
     "purple_line": "the Purple Line's construction updates",
     "fcpa": "Fairfax County's park alerts",
     "park_alert": "the park agencies' trail alerts",
+    "trail_hours": "the posted trail hours",
 }
 
 # How near the route a closure in force is drawn on its map, metres (a closure further
@@ -1557,6 +1574,18 @@ def _effect(zone: rules.Zone, plan: rules.PlanZones, on_route: set[str]) -> str:
     return rules.NO_EFFECT
 
 
+def _with_instead(
+    zone: rules.Zone, text: str, effect: str | None = None, on_foot: bool = False
+) -> str:
+    """A shut trail's effect words, then the other way there is (`trail_hours.instead`)."""
+    from routemaker import trail_hours
+
+    if effect not in (None, rules.ON_ROUTE) or on_foot:
+        return text  # a route that goes round may be on that other way already
+    other = trail_hours.instead(zone)
+    return f"{text.rstrip('.')}. {other}" if other else text
+
+
 def closure_row(
     zone: rules.Zone,
     effect: str,
@@ -1590,7 +1619,9 @@ def closure_row(
         "end": None if zone.end is None else zone.end.isoformat(),
         "effect": effect,
         "delay_s": None if delay_s is None else round(delay_s),
-        "effect_text": rules.effect_text(zone, effect, delay_s, on_foot),
+        "effect_text": _with_instead(
+            zone, rules.effect_text(zone, effect, delay_s, on_foot), effect, on_foot
+        ),
         "can_bypass": zone.kind in (rules.CLOSED, rules.UNKNOWN) and effect != rules.POSSIBLE,
         "bypassed": effect == rules.BYPASSED,
         "from_m": None if passage is None else round(passage.from_m * scale),
@@ -1675,19 +1706,24 @@ def area_rows(
 ) -> list[dict]:
     """The closures in force now with any part of their line in `box`, as the map and its card
     show them (`closure_row`, effect "none", with words for the map instead of a route's). `soon`:
-    also those that start later today or tomorrow (`rules.soon`), not permits or construction."""
+    also those that start later today or tomorrow (`rules.soon`), not permits or construction; a
+    trail's daily closing only in the hour before it (`trail_hours.closing_soon`)."""
+    from routemaker import trail_hours
+
     now = now or _now()
     west, south, east, north = box
     cx, cy = (west + east) / 2, (south + north) / 2
     rows = []
-    for zone in snapshot().zones:
+    every = snapshot().zones
+    for zone in every:
         if zone.kind not in AREA_KINDS or len(zone.line) < 2:
             continue
         possible = rules.possible(zone)
         starts = None
         if not rules.active(zone, now):
             if soon and not possible and zone.kind != rules.PENALTY:
-                starts = rules.soon(zone, now)
+                if zone.source != trail_hours.SOURCE or trail_hours.closing_soon(zone, now, every):
+                    starts = rules.soon(zone, now)
             if starts is None:
                 continue
         if possible and (not permits or zone.kind == rules.PENALTY):
@@ -1707,7 +1743,7 @@ def area_rows(
             row["soon"] = starts
             row["effect_text"] = lang.es("Open until then.")
         elif not possible:
-            row["effect_text"] = lang.es(AREA_EFFECT_TEXT[zone.kind])
+            row["effect_text"] = _with_instead(zone, lang.es(AREA_EFFECT_TEXT[zone.kind]))
         rows.append(row)
     rows.sort(
         key=lambda r: (
@@ -2014,6 +2050,10 @@ def warn_blocked(body: dict, passages) -> dict:
 
 
 def _until_words(zone: rules.Zone, future: bool = False) -> str:
+    if zone.source == rules.TRAIL_HOURS and zone.daily is not None:
+        # Its season's last day is not when it opens: it does each morning.
+        shuts, opens = rules.daily_clocks(zone)
+        return lang.es("{opens} to {closes} each day", opens=shuts, closes=opens)
     if zone.end is None:
         if zone.source == "reviewer":
             return lang.es("until a reviewer ends it")
@@ -2071,7 +2111,9 @@ def closures_on(
     zones = [
         z
         for z in found.zones
-        if z.kind in MAP_KINDS and rules.active(z, moment) and not rules.possible(z)
+        if z.kind in MAP_KINDS
+        and rules.active(z, rules.reached(z, moment, line[0]))
+        and not rules.possible(z)
     ]
     passages = rules.along(line, zones) if zones else []
     closures, bypassed, lanes = [], [], []

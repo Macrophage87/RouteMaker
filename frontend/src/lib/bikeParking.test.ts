@@ -40,7 +40,16 @@ import { COVERAGE_BBOX, SOUTHWEST_FLORIDA_BBOX, type Box, type LonLat } from "./
 // the owner, 2026-12-08), western Maryland to Pittsburgh's (western-md-pittsburgh.json), and Southwest Florida's.
 const virginia = JSON.parse(readFileSync(new URL("../../../src/config/areas/virginia.json", import.meta.url), "utf8")) as { boxes: Box[] };
 const westernMd = JSON.parse(readFileSync(new URL("../../../src/config/areas/western-md-pittsburgh.json", import.meta.url), "utf8")) as { boxes: Box[] };
-const laterAreas = ["virginia-rest", "west-virginia", "maryland-delaware", "pennsylvania-south-jersey"].flatMap(
+const laterAreas = [
+  "virginia-rest",
+  "west-virginia",
+  "maryland-delaware",
+  "pennsylvania-south-jersey",
+  "northern-pennsylvania",
+  "new-york-city",
+  "new-england",
+  "upstate-new-york",
+].flatMap(
   (name) => (JSON.parse(readFileSync(new URL(`../../../src/config/areas/${name}.json`, import.meta.url), "utf8")) as { boxes: Box[] }).boxes,
 );
 const SERVED_BOXES: readonly Box[] = [COVERAGE_BBOX, ...virginia.boxes, ...westernMd.boxes, ...laterAreas, SOUTHWEST_FLORIDA_BBOX];

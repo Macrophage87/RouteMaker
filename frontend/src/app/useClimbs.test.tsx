@@ -12,8 +12,9 @@ import { ClimbsAlongList, climbsStatusText } from "../lib/climbsLegend.ts";
 import { climbNearSpot } from "../lib/climbCard.ts";
 import type { LonLat } from "../lib/geo.ts";
 
-const all = parseClimbs(JSON.parse(readFileSync(new URL("../climb-data/climbs.json", import.meta.url), "utf8")).climbs);
+// The squares first: cut while the whole file is held too, they do not fit in the tests' memory.
 const { site } = cellSite("climbs", "climbs-5", "climbs-far");
+const all = parseClimbs(JSON.parse(readFileSync(new URL("../climb-data/climbs.json", import.meta.url), "utf8")).climbs);
 globalThis.fetch = site.fetch as typeof fetch;
 
 const map = viewMap([-77.02, 38.9], 12);
@@ -80,8 +81,8 @@ test("climbs: zoomed out only the biggest are fetched, or said to be unavailable
 
 test("climbs: the status is that of the squares this zoom draws, whatever the other zoom's last said", async () => {
   // Far from the other tests' views: these squares are not in yet.
-  const big = all.filter((c) => c.category === "1").sort((a, b) => b.lat - a.lat)[0];
-  const at: LonLat = [big.lon, big.lat + 1.2];
+  const big = all.filter((c) => c.category === "HC" || c.category === "1")[0];
+  const at: LonLat = [big.lon, big.lat - 1.2];
   map.move(at, 12);
   site.down = "";
   const screen = await render(<Climbs on={true} from="4" />);
