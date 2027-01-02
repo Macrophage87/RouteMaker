@@ -1413,6 +1413,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Also here:": "यहाँ यी पनि छन्:",
   "No way onto this ferry yet, so the route goes by land.": "हाम्रो नक्सामा यो फेरीसम्म पुग्ने बाटो अझै छैन, त्यसैले रुट स्थलमार्गबाट जान्छ।",
   "No bikes": "साइकल पाइँदैन",
+  "Eastern time": "पूर्वी समय",
+  "Central time": "केन्द्रीय समय",
   "Bike rule unclear": "साइकलको नियम स्पष्ट छैन",
   "Chosen": "छानिएको",
   "Press the chosen station again to let the plan choose.": "योजनालाई नै छान्न दिन छानिएको स्टेसन फेरि थिच्नुहोस्।",

@@ -1413,6 +1413,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Also here:": "Burada ayrıca:",
   "No way onto this ferry yet, so the route goes by land.": "Haritamızda bu feribota henüz yol yok, bu yüzden rota karadan gidiyor.",
   "No bikes": "Bisiklet yasak",
+  "Eastern time": "Doğu saati",
+  "Central time": "Merkezi saat",
   "Bike rule unclear": "Bisiklet kuralı belirsiz",
   "Chosen": "Seçildi",
   "Press the chosen station again to let the plan choose.": "Planın seçmesi için seçilen istasyona tekrar basın.",

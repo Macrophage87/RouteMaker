@@ -40,22 +40,37 @@ function decode(text: string): LonLat[] {
 }
 
 let line: LonLat[] | null = null;
+/** Each band of latitude's segments of the line, by their later point: the map's labels ask zoneAt a great many times. */
+const BANDS_A_DEGREE = 50;
+const bands = new Map<number, number[]>();
 let westEnd = 0;
 let eastEnd = 0;
 
-/** The time zone the place keeps. */
-export function zoneAt([lon, lat]: LonLat): Zone {
+function theLine(): LonLat[] {
   if (!line) {
     line = decode(LINE.line);
+    for (let i = 1; i < line.length; i += 1) {
+      const [south, north] = [line[i - 1][1], line[i][1]].sort((a, b) => a - b);
+      for (let k = Math.floor(south * BANDS_A_DEGREE); k <= Math.floor(north * BANDS_A_DEGREE); k += 1) bands.set(k, [...(bands.get(k) ?? []), i]);
+    }
     westEnd = Math.min(...line.map((p) => p[0]));
     eastEnd = Math.max(...line.map((p) => p[0]));
   }
+  return line;
+}
+
+/** Each line between two zones, for the map (app/TimeZonesOverlay.ts): a Mountain line goes here too. */
+export const zoneLines = (): { points: readonly LonLat[]; west: Zone; east: Zone }[] => [{ points: theLine(), west: CENTRAL, east: EASTERN }];
+
+/** The time zone the place keeps. */
+export function zoneAt([lon, lat]: LonLat): Zone {
+  const line = theLine();
   if (lon > eastEnd) return EASTERN;
   if (lon < westEnd) return CENTRAL;
   // Past the line's ends (Canada, the Gulf) it runs on due north and south.
   const y = Math.min(Math.max(lat, line[line.length - 1][1] + 1e-9), line[0][1] - 1e-9);
   let west = false;
-  for (let i = 1; i < line.length; i += 1) {
+  for (const i of bands.get(Math.floor(y * BANDS_A_DEGREE)) ?? []) {
     const [x1, y1] = line[i - 1];
     const [x2, y2] = line[i];
     if (y1 > y !== y2 > y && lon < x1 + ((y - y1) * (x2 - x1)) / (y2 - y1)) west = !west;

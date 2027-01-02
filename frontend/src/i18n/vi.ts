@@ -1413,6 +1413,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Also here:": "Ở đây còn có:",
   "No way onto this ferry yet, so the route goes by land.": "Bản đồ của chúng tôi chưa có đường ra phà này nên lộ trình đi đường bộ.",
   "No bikes": "Cấm xe đạp",
+  "Eastern time": "Giờ miền Đông",
+  "Central time": "Giờ miền Trung",
   "Bike rule unclear": "Quy định xe đạp chưa rõ",
   "Chosen": "Đã chọn",
   "Press the chosen station again to let the plan choose.": "Nhấn lại nhà ga đã chọn để kế hoạch chọn nó.",

@@ -275,7 +275,7 @@ import { loadPlaces, placesSaid, placesToSee, readPlacesLayer, savePlacesLayer, 
 import { CAMPSITES_UNAVAILABLE, readCampsitesLayer, saveCampsitesLayer } from "./lib/campsitesPref.ts";
 import { FoodOverlay, PlacesSheet, RepairSheet, RepairStandsOverlay } from "./app/PlacesSheets.tsx";
 import type { Crossing, FerryActionFor } from "./lib/ferries.ts";
-import { BoundaryStones, Ferries, GhostBikes, ghostRowsNear, PlanetWalk, Wilderness } from "./app/wildernessNear.ts";
+import { BoundaryStones, Ferries, GhostBikes, ghostRowsNear, PlanetWalk, TimeZones, Wilderness } from "./app/wildernessNear.ts";
 import { closeStopCard, openStopCard, setStopCardFrame } from "./app/mapOverlay.ts";
 import { ADD_AS_STOP, ADD_TO_ROUTE, ROUTE_HERE, type StopActionFor, type StopCardWords } from "./lib/stopCard.ts";
 import { setTrip } from "./lib/zones.ts";
@@ -9151,6 +9151,7 @@ export function App() {
       </Once>
       <Wilderness getMap={getMap} />
       <Ferries getMap={getMap} riding={onBike} actionFor={ferryActionFor} />
+      <TimeZones getMap={getMap} served={coverageShown} />
       <GhostBikes getMap={getMap} riding={onBike} />
       <PlanetWalk getMap={getMap} riding={onBike} actionFor={stopActionFor} />
       <BoundaryStones getMap={getMap} riding={onBike} actionFor={stopActionFor} />
