@@ -17,6 +17,7 @@ import { loopWay, loopWays, withLoopWay, type LoopView } from "../lib/loop.ts";
 import { BEST_ORDER_LABEL } from "../lib/stopOrder.ts";
 import { editingTips, emptyPlanHint, loneStartHint } from "../lib/pointText.ts";
 import { RideTypePicker } from "../RideTypePicker.tsx";
+import { TripSpeedInUse } from "./tripSpeed.ts";
 import { offersTargetDistance, type Dials } from "../lib/dials.ts";
 import { isMassRide } from "../lib/massCapacity.ts";
 import { MASS_DC_ONLY } from "../lib/dcBoundary.ts";
@@ -605,7 +606,11 @@ export const RideSection = planScoped(function RideSection(props: RideSectionPro
   // The rider's own ride type this is, if any (lib/ownRideTypes.ts): the popup is named for it.
   const matching = matchingOwn(ownList, preset, dials);
   const opens = useSettingsRequests();
-  const presetsSection = typeCard ? <RideTypePicker key="presets" preset={preset} dials={dials} onChoose={choosePreset} onReroute={onReroute} go={go} card={card} /> : null;
+  const presetsSection = typeCard ? (
+    <TripSpeedInUse.Provider key="presets" value={ridingSpeed ? { ride: rideIdOf(preset, dials), mph: ridingSpeed.mph } : null}>
+      <RideTypePicker preset={preset} dials={dials} onChoose={choosePreset} onReroute={onReroute} go={go} card={card} />
+    </TripSpeedInUse.Provider>
+  ) : null;
   // The ride type's own settings, under its button; not on the folded ride card, whose parts are one row.
   const upFront = typeCard && !card;
   // Shown there, the target distance is not said again as a chip.

@@ -614,7 +614,8 @@ export const ES: Readonly<Record<string, string>> = {
   "Always light": "Siempre claro",
   "Always dark": "Siempre oscuro",
   "Riding speed": "Velocidad",
-  "Your usual pace on the flat. The faster it is, the more time each stop costs, so your route may have fewer. Saved to your account when signed in.": "Su ritmo habitual en terreno plano. Cuanto más rápido va, más tiempo cuesta cada parada, así que su ruta puede tener menos. Se guarda en su cuenta si ha iniciado sesión.",
+  "Your usual pace on the flat. The faster it is, the more time each stop costs, so your route may have fewer.": "Su ritmo habitual en terreno plano. Cuanto más rápido va, más tiempo cuesta cada parada, así que su ruta puede tener menos.",
+  "Make default for this ride type": "Hacer predeterminada para este tipo de recorrido",
   "The app's words and the voice. Street names and agency notices stay as written. Changing it reloads the page.":
     "Las palabras de la aplicación y la voz. Los nombres de calles y los avisos de las agencias quedan como están escritos. Al cambiarlo se vuelve a cargar la página.",
   Account: "Cuenta",

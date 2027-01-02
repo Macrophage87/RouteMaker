@@ -10845,6 +10845,11 @@ Travilah quarry pit off Shady Grove Rd over nine ways tagged only `highway=track
   (`STATE_OPENED_WAYS`, by way id); the map does not draw these areas. Essex Chain
   Lakes Primitive Area is left out: its former roads are open to bicycles. The Catskills' four
   Primitive Bicycle Corridors are gaps in the shapes, so their trails stay open.
+- **New York's state parkways: 9 NYCRR 415.5 (Long Island) and 397.3 (Niagara), state rules.** From the
+  v0.57.0 rebuild the parkways those rules cover close where OpenStreetMap leaves them open
+  (`rm:no_bicycle=state_parkway`, `routemaker.state_parkways`, by name and area; about 55 mi (89 km)
+  on the 2027-01-01 map). Their ramps, paths beside them, ways tagged open to bicycles and owner access overrides
+  stay open. So does Montauk Point State Parkway, signed by the state as Bike Route 27.
 - **Pennsylvania's business-district sidewalks: 75 Pa.C.S. 3508(b), state law.** From the v0.50.0
   rebuild a sidewalk with no bicycle tag closes (`rm:no_bicycle=business_sidewalk`) when half or
   more of its length has 300 ft or more of business frontage, both sides of the street added, in

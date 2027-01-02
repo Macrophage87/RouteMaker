@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { act } from "react";
 import { choose, click, press, render, type, type Screen } from "./testSupport/render.ts";
 import { adjustable } from "./RideTypeGraph.tsx";
+import { TripSpeedInUse } from "./app/tripSpeed.ts";
 import { RideTypePicker, RideTypeTiles } from "./RideTypePicker.tsx";
 import { rideStart, startDials, type Dials } from "./lib/dials.ts";
 import { removeOwn, saveOwn } from "./lib/ownRideTypes.ts";
@@ -44,6 +45,18 @@ async function card(about: string, preset: PresetId = "default", dials: Dials = 
   return { screen, chosen };
 }
 const said = (screen: Screen) => screen.container.querySelector(".ride-graph-said")?.textContent;
+
+test("the graph is asked at the speed moved to for this trip, which is not kept", async () => {
+  const screen = await render(
+    <TripSpeedInUse.Provider value={{ ride: "default", mph: 20 }}>
+      <RideTypePicker preset="default" dials={startDials("default")} onChoose={() => {}} />
+    </TripSpeedInUse.Provider>,
+  );
+  await click(screen.button(/Change$/));
+  await click(screen.button("About Everyday"));
+  await click(screen.button("About Avoiding traffic"));
+  assert.equal(asked.at(-1)?.cycling_speed_kmh, 32.2);
+});
 
 test("a setting's (i) opens its graph, the keys and a tap choose a level, and Back gives the focus back", async () => {
   const { screen } = await card("Everyday");

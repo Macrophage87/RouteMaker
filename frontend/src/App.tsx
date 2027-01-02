@@ -156,7 +156,7 @@ import { bikeshareOf } from "./lib/bikeshare.ts";
 import { carries, easyMtbOn, fitTrailLevel, hillsWords, offersParty, partyOf, plainPreset, rideStart, seeksClimbs, stressMax, stressWords, trailsAreOff, type Bike, type Dials, type Ending } from "./lib/dials.ts";
 import { PartySize } from "./PartySize.tsx";
 import { WeightStore, defaultSplit, withWeight, type StoredWeight } from "./lib/weight.ts";
-import { keepSpeed, readSpeeds, speedFor, withSpeed } from "./lib/ridingSpeed.ts";
+import { keepSpeed, ownSpeedMph, readSpeeds, savedWords, speedFor, speedInUse, withSpeed, type TripSpeed } from "./lib/ridingSpeed.ts";
 import { stationEdit, stationMoves, stationPlaceLabel, stationPlaceName, type RailVisibility, type Station, type StationRole } from "./lib/railStations.ts";
 import { legFrom, lonLatKey, quickerWayIn, wayInChecks, wayInKey, wayInPlaces, wayInSaid, type WayInMove } from "./lib/stationWayIn.ts";
 import { RAIL_STATIONS, WMATA_SLUGS, stationEntranceForPlace } from "./lib/railData.ts";
@@ -710,7 +710,9 @@ export function App() {
   const [weight, setWeight] = useState<StoredWeight | null>(() => weightStore.current?.load() ?? null);
   // The rider's riding speed for this ride type (lib/ridingSpeed.ts): like the weight, added only to the request.
   const [ridingSpeeds, setRidingSpeeds] = useState(() => readSpeeds());
-  const ridingSpeed = speedFor(ridingSpeeds, rideInUse);
+  // Moved on the slider: this trip's, until the plan is cleared, another is opened or it is made the default.
+  const [tripSpeed, setTripSpeed] = useState<TripSpeed | null>(null);
+  const ridingSpeed = speedInUse(ridingSpeeds, tripSpeed, rideInUse);
   // The stations the rider chose from the nearest-stations lists (OWNER-DECISIONS 466a), each
   // forgotten when its point moves; added to the request only, never to the link.
   const [stationPins, setStationPins] = useState<Pins>({});
@@ -1632,8 +1634,8 @@ export function App() {
     setNotesShown(next);
   }, []);
   const [noteAsk, setNoteAsk] = useState<(NoteAsk & { at?: LonLat }) | null>(null);
-  // The notes a Clear or an opened file put away, with the points they went with, for Undo.
-  const notesCleared = useRef<{ points: readonly LonLat[]; notes: readonly RouteNote[] } | null>(null);
+  // The notes and the trip's speed a Clear or an opened file put away, with the points they went with, for Undo.
+  const notesCleared = useRef<{ points: readonly LonLat[]; notes: readonly RouteNote[]; speed: TripSpeed | null } | null>(null);
   useEffect(() => simNow()?.names.forEach(({ point, name, label }) => namer.remember(point, name, label)), [namer]);
   const rideStopName = useCallback((point: LonLat) => namer.name(point)?.name, [namer]);
   // A route's own name (a save, a shared line, a GPX file) never carries the Home's label (review privacy-2).
@@ -2911,7 +2913,10 @@ export function App() {
       if (next === undefined) return;
       // Back to the points a Clear or an opened file put away: their notes with them; forward again, without.
       const cleared = notesCleared.current;
-      if (cleared && next === cleared.points) setNotes(cleared.notes);
+      if (cleared && next === cleared.points) {
+        setNotes(cleared.notes);
+        setTripSpeed(cleared.speed);
+      }
       else if (cleared && direction === "redo" && PAGE_NOTES.list === cleared.notes) setNotes([]);
       setNotice(null);
       // A step that brings another loop state back renames the points too (OWNER-DECISIONS 374).
@@ -4287,6 +4292,7 @@ export function App() {
   const clearAll = (kept: LonLat[] = []) => {
     setConfirmedKm(null);
     setCardOpen(null);
+    setTripSpeed(null);
     // Clearing an opened file's plan puts the file away too; undo brings both back.
     const ride = rideRef.current;
     // Cleared, the next save is a new saved route.
@@ -4298,7 +4304,7 @@ export function App() {
     // state the points had.
     const startDials = modeRef.current === "plan" ? planStartDials(ride.preset, ride.dials) : ride.dials;
     // The route's notes go with its points; Undo brings them back with the points (notesCleared).
-    notesCleared.current = { points: pointsRef.current, notes: PAGE_NOTES.list };
+    notesCleared.current = { points: pointsRef.current, notes: PAGE_NOTES.list, speed: tripSpeed };
     setNotes([]);
     commit(kept, ride.imported || startDials !== ride.dials ? { ...ride, imported: null, dials: startDials } : undefined);
     // Said, and the focus to the place search, as every other removal hands it on (review a11y-1).
@@ -4325,7 +4331,7 @@ export function App() {
     VIA_MARKS.detailsAt(VIA_MARKS.nameAt(VIA_MARKS.markAt(opened, kinds.vias), kinds.names), plan.pointDetails ?? new Map());
     opened.forEach((point) => wayInKept.current.add(lonLatKey(point)));
     // A file is a new plan: the notes of the one before do not come with it (Undo brings them back, notesCleared).
-    notesCleared.current = { points: pointsRef.current, notes: PAGE_NOTES.list };
+    notesCleared.current = { points: pointsRef.current, notes: PAGE_NOTES.list, speed: tripSpeed };
     setNotes([]);
     commit(opened, { ...rideAfterImport(plan, rideRef.current), imported: plan });
     // An opened file is a saved route: it opens drawn (v0.7.0), and is not compared with the plan before it.
@@ -5180,6 +5186,7 @@ export function App() {
   /** Another plan opened in its place: the next save is a new saved route. */
   const forgetOpenRoute = () => {
     opens.current += 1;
+    setTripSpeed(null);
     openSavedRoute.current = null;
     draftOpen.current = null;
     fixedLine.current = null;
@@ -5913,6 +5920,7 @@ export function App() {
     // Another file is not the saved route on screen (a saved file reopened sets it again, openSaved).
     openSavedRoute.current = null;
     opens.current += 1;
+    setTripSpeed(null);
     openImported(plan);
     if (plan.verbatim && check) void checkThen("open", plan.verbatim.track, true, () => {});
   };
@@ -5926,6 +5934,7 @@ export function App() {
   // My routes: open as saved (the line unchanged), or export.
   const openSaved = (saved: Pick<SavedRoute, "name" | "source" | "distance_m" | "line" | "inputs" | "answer" | "gpx" | "tags" | "fixed"> & { id?: number | string; draft_until?: string | null }, said = saved.fixed ? OPENED_FIXED_SAID(saved.name) : OPENED_SAID(saved.name), check = true) => {
     const opening = (opens.current += 1);
+    setTripSpeed(null);
     // A choice from Load route's popup is for a file picked there, not a saved route.
     gpxChoice.current = null;
     // Nor are the last saved route's quiet requests, not yet sent, this one's.
@@ -8710,7 +8719,15 @@ export function App() {
           // The rider's own speed, under Hills (the owner, 2026-10-27: "next to hill speed or max grade").
           ridingSpeed: {
             mph: ridingSpeed,
-            onChange: (mph: number | null) => setRidingSpeeds((now) => keepSpeed(now, rideInUse, mph)),
+            saved: speedFor(ridingSpeeds, rideInUse),
+            onChange: (mph: number | null) => setTripSpeed({ ride: rideInUse, mph }),
+            onSave: me.signed_in
+              ? (mph: number | null) => {
+                  setRidingSpeeds((now) => keepSpeed(now, rideInUse, mph));
+                  setTripSpeed(null);
+                  announce(savedWords(mph, ownSpeedMph(preset, dials.assist)));
+                }
+              : undefined,
           },
         }}
       />

@@ -82,8 +82,11 @@ export const Slider = planScoped(function Slider(props: {
   onDraft: (value: number) => void;
   /** Let go: `settle` for a key, which waits for the keys to rest. */
   onRelease: (settle: boolean) => void;
+  /** A button in the place of the middle end, so the slider takes no more room; the focus then goes to the slider. */
+  action?: { label: string; press: () => void };
 }) {
   const id = useId();
+  const input = useRef<HTMLInputElement>(null);
   const nameId = `${id}-name`;
   const noteId = `${id}-note`;
   const saidId = `${id}-said`;
@@ -108,6 +111,7 @@ export const Slider = planScoped(function Slider(props: {
         {more && <InfoButton open={info} onToggle={() => setInfo(!info)} controls={infoId} about={props.about} />}
       </div>
       <input
+        ref={input}
         id={id}
         type="range"
         min={view.min}
@@ -126,10 +130,24 @@ export const Slider = planScoped(function Slider(props: {
         onKeyUp={() => props.onRelease(true)}
         onBlur={() => props.onRelease(false)}
       />
-      <div className="dial-ends" aria-hidden="true">
-        <span>{low}</span>
-        <span>{middle}</span>
-        <span>{high}</span>
+      <div className="dial-ends">
+        <span aria-hidden="true">{low}</span>
+        {props.action ? (
+          <button
+            type="button"
+            className="link"
+            aria-describedby={nameId}
+            onClick={() => {
+              props.action?.press();
+              input.current?.focus();
+            }}
+          >
+            {props.action.label}
+          </button>
+        ) : (
+          <span aria-hidden="true">{middle}</span>
+        )}
+        <span aria-hidden="true">{high}</span>
       </div>
       {/* The short line is shown; where it is a short form, the full sentence (behind the (i)) is the one read. */}
       {view.note && !compact && (
@@ -150,12 +168,14 @@ export const Slider = planScoped(function Slider(props: {
 
 /**
  * Riding speed as a slider (the owner, 2026-11-21: "Maybe put speed on a slider too"), 6 to 30 mph, standing at the ride
- * type's own speed (`own`) until moved. It moves freely while held and is set when let go, as the other sliders plan.
+ * type's default (the rider's, else its `own`) until moved. It moves freely while held and is set when let go, as the
+ * other sliders plan. Moved off the default, its button takes the place of the default's name.
  */
 const SpeedSlider = planScoped(function SpeedSlider({ speed, own }: { speed: RidingSpeedControl; own: number }) {
   const [draft, setDraft] = useState<number | null>(speed.mph);
   useEffect(() => setDraft(speed.mph), [speed.mph]);
   const settle = useRef<Debounce | null>(null);
+  const save = speed.onSave;
   const commit = (value: number | null) => {
     if (value !== speed.mph) speed.onChange(value);
   };
@@ -164,14 +184,15 @@ const SpeedSlider = planScoped(function SpeedSlider({ speed, own }: { speed: Rid
       label={SPEED_LABEL()}
       dial="speed"
       about="riding speed"
-      view={speedSliderView(draft, own)}
+      view={speedSliderView(draft, own, speed.saved)}
       value={draft ?? own}
+      action={save && draft !== speed.saved ? { label: t("Make default for this ride type"), press: () => save(draft) } : undefined}
       onDraft={(position) => setDraft(position === own ? null : position)}
       onRelease={(keys) => {
-        if (!keys) return commit(draft);
         settle.current ??= new Debounce(KEY_SETTLE_MS);
         const value = draft;
-        settle.current.later(() => commit(value));
+        if (keys) settle.current.later(() => commit(value));
+        else settle.current.now(() => commit(value));
       }}
     />
   );
