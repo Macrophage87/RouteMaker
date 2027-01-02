@@ -757,6 +757,17 @@ def test_harriet_tubman_is_left_out_until_its_outline_is_checked():
     assert ra.nps_unit({**tags, "name": "Monocacy National Battlefield"})
 
 
+@pytest.mark.parametrize(
+    "name", ["Pinelands National Reserve", "Upper Delaware Scenic and Recreational River"]
+)
+def test_an_outline_of_mostly_other_peoples_land_is_neither_park_service_nor_public(name):
+    tags = {"boundary": "protected_area", "operator": "National Park Service", "name": name}
+    assert not ra.nps_unit(tags)
+    assert not ra.public_land(tags)
+    forest = {"boundary": "protected_area", "name": "Wharton State Forest"}
+    assert ra.public_land(forest) and not ra.nps_unit(forest)
+
+
 def test_hiking_route_names_are_read_from_relations():
     from types import SimpleNamespace
 

@@ -443,10 +443,29 @@ PRIVATE_OWNERSHIP = frozenset({"private"})
 PRIVATE_AREA_ACCESS = frozenset({"private", "no"})
 
 
+# Areas whose OSM outline names the National Park Service, but where nearly all the land is
+# someone else's, so neither its bicycle rule nor "public land" holds inside the outline. The
+# Service's own page says 36 CFR does not apply to the Upper Delaware's private land, of which it
+# owns about 31 acres (https://www.nps.gov/upde/learn/management/lawsandpolicies.htm). New
+# Jersey's Pinelands Commission runs the Pinelands reserve, and the state forests in it offer
+# hundreds of miles of sand roads to mountain bikes
+# (https://dep.nj.gov/parksandforests/state-park/wharton-state-forest/). A state forest inside
+# has its own outline, which the park rules read.
+NOT_NPS_LAND_BY_NAME = frozenset(
+    {"pinelands national reserve", "upper delaware scenic and recreational river"}
+)
+
+
+def _name(tags) -> str:
+    return (tags.get("name") or "").strip().lower()
+
+
 def public_land(tags) -> bool:
     """A park or protected area the public may enter, as far as its own tags say: not
-    `ownership=private`, not `access=private|no`, and no easement in `protection_title`.
-    Only the track rule reads it (`track_closures`)."""
+    `ownership=private`, not `access=private|no`, and no easement in `protection_title`; nor
+    one in `NOT_NPS_LAND_BY_NAME`. Only the track rule reads it (`track_closures`)."""
+    if _name(tags) in NOT_NPS_LAND_BY_NAME:
+        return False
     if tags.get("ownership") in PRIVATE_OWNERSHIP or tags.get("access") in PRIVATE_AREA_ACCESS:
         return False
     return "easement" not in (tags.get("protection_title") or "").lower()
@@ -471,7 +490,9 @@ NPS_UNITS_BY_NAME = frozenset({"prince william forest park"})
 # Units left out by name, though OSM names the Service. Harriet Tubman Underground Railroad
 # National Historical Park: until its OSM outline is checked (owner 2026-12-13); it may take
 # in refuge land the Service does not run.
-NPS_EXCLUDED_BY_NAME = frozenset({"harriet tubman underground railroad national historical park"})
+NPS_EXCLUDED_BY_NAME = NOT_NPS_LAND_BY_NAME | {
+    "harriet tubman underground railroad national historical park"
+}
 
 
 def nps_unit(tags) -> bool:
@@ -484,7 +505,7 @@ def nps_unit(tags) -> bool:
     says. The NPS rule reads it (`nps_closures`)."""
     if tags.get("boundary") not in PARK_BOUNDARY:
         return False
-    name = (tags.get("name") or "").strip().lower()
+    name = _name(tags)
     if name in NPS_EXCLUDED_BY_NAME:
         return False
     if name in NPS_UNITS_BY_NAME:
