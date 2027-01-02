@@ -941,7 +941,7 @@ keep it), and <strong>Ride to
 the nearest dock</strong> finds the closest dock with room, or the one that adds least to the ride.
 Stopping by a dock for a while marks the bike as docked; <strong>Restart the time</strong> starts the
 count again. At the last dock the button stays until you have walked about
-300 ft [90 m] away, for a dock found full. Where the bikeshare has live counts (Capital Bikeshare, POGOH, Indego), the ride
+300 ft [90 m] away, for a dock found full. Where the bikeshare has live counts (Capital Bikeshare, Citi Bike, Bluebikes, Indego, POGOH, Reddy, Wolf Ride), the ride
 also checks the planned docks about once a minute, and as you set off and near each dock. Elsewhere, press
 <strong>Dock not working</strong> if there is no bike or no space. On the walk to the first
 dock, the card shows how many bikes of your kind are left; if it runs out of your kind of bike, the trip is planned again from a dock that has one. On the way to the
@@ -1068,7 +1068,8 @@ such as Penn Line. Other rail stations are diamonds and trolley stops a trolley,
 Tap one for its times and whether bikes may board (bus stops: with a transit ride type). Live arrivals show where the agency publishes them, marked live. Commuter rail cards, such as MARC, VRE and SEPTA Regional Rail, have a
 <strong>Timetable</strong> of today's remaining trains.</li>
 <li><strong>Bikeshare and e-bikes</strong>: docks, with the bikes, e-bikes and room at each, from each
-system's live feed {c("cabi_gbfs")}: Capital Bikeshare, POGOH in Pittsburgh and Indego in Philadelphia. Other
+system's live feed {c("cabi_gbfs")}: Capital Bikeshare, Citi Bike in New York, Bluebikes in Boston, Indego in Philadelphia, POGOH in
+Pittsburgh, Reddy in Buffalo and Wolf Ride in Stony Brook. Other
 cities' docks show without counts.</li>
 <li><strong>Places to see</strong>: museums, gardens, viewpoints and more, as brown signs. Tap +5 to see 5
 more. Tap a place for a brief description and links. Off by default.</li>

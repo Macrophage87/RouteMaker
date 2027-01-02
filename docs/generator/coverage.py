@@ -93,22 +93,22 @@ AREAS = [
     },
     {
         "key": "northern-pennsylvania", "level": 2, "name": "Northern Pennsylvania",
-        "also": "Closures from some park, trail, city and county pages. Live arrivals where the agency publishes them.",
+        "also": "Closures from some park, forest, city and township pages. Live arrivals where the agency publishes them.",
         "gaps": "Junctions are estimated.",
     },
     {
         "key": "new-york-city", "level": 2, "name": "New York City, Long Island and North Jersey",
-        "also": "Closures from some park, trail, city and county pages. Live arrivals where the agency publishes them.",
+        "also": "Closures from some park and township pages. Live arrivals where the agency publishes them.",
         "gaps": "Junctions are estimated. Live bikeshare counts only for Citi Bike and Stony Brook.",
     },
     {
         "key": "new-england", "level": 2, "name": "New England and the lower Hudson Valley",
-        "also": "Closures from some park, trail, city and county pages. Live arrivals where the agency publishes them.",
+        "also": "Closures from some park, city and town pages, and from Rhode Island's DOT. Live arrivals where the agency publishes them.",
         "gaps": "Junctions are estimated. Live bikeshare counts only for Bluebikes around Boston.",
     },
     {
         "key": "upstate-new-york", "level": 2, "name": "Upstate New York",
-        "also": "Closures from some park, trail, city and county pages. Live arrivals where the agency publishes them.",
+        "also": "Closures from some trail, park and county pages. Live arrivals where the agency publishes them.",
         "gaps": "Junctions are estimated. Live bikeshare counts only in Buffalo.",
     },
     # North Carolina to Florida: no build of their map yet.

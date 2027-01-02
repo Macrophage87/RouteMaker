@@ -1533,7 +1533,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "No route joins these points. Try moving a point or another ride type.": "እነዚህን ነጥቦች የሚያገናኝ መንገድ የለም። አንድ ነጥብ ማንቀሳቀስን፣ ወይም ሌላ የጉዞ አይነት ይሞክሩ።",
   "Planner busy": "ዕቅድ አውጪው ተጠምዷል",
   "Try again in a moment.": "ከአንድ ደቂቃ በኋላ ይሞክሩ።",
-  "RouteMaker covers Virginia and West Virginia to Maine, and Southwest Florida.": "RouteMaker ከቨርጂኒያ እና ዌስት ቨርጂኒያ እስከ ሜይን፣ እንዲሁም ደቡብ ምዕራብ ፍሎሪዳን ይሸፍናል።",
+  "RouteMaker covers Virginia and West Virginia to Maine, and Southwest Florida.": "RouteMaker ከቨርጂኒያ እና ዌስት ቨርጂኒያ እስከ ሜይን ያለውን፣ እንዲሁም ደቡብ ምዕራብ ፍሎሪዳን ይሸፍናል።",
   "Nothing found. Check the spelling, or try a street address.": "ምንም አልተገኘም። ፊደሉን ያረጋግጡ ወይም የመንገድ አድራሻ ይሞክሩ።",
   "Zoom in": "አቅርብ",
   "Zoom out": "አርቅ",
