@@ -46,5 +46,21 @@ export const JURISDICTION_IDS: ReadonlySet<string> = new Set(
     meriden milford-ct stratford-ct enfield-ct groton-ct east-providence cumberland-ri south-kingstown newport-ri
     westerly dover-nh salem-nh merrimack-nh keene lebanon-nh essex-vt rutland montpelier auburn-me
     ferguson-township
+    nc charlotte-nc raleigh greensboro-nc durham-nc winston-salem fayetteville-nc cary wilmington-nc high-point
+    concord-nc asheville chapel-hill carrboro gastonia apex-nc jacksonville-nc brevard-nc hendersonville-nc
+    wake-forest mooresville-nc davidson-nc sc charleston-sc columbia-sc north-charleston mount-pleasant-sc
+    rock-hill greenville-sc summerville-sc goose-creek hilton-head beaufort-sc greenville-county-sc
+    charleston-county-sc richland-county-sc horry-county spartanburg-county lexington-county-sc york-county-sc
+    berkeley-county-sc beaufort-county-sc anderson-county-sc pickens-county-sc ga atlanta columbus-ga augusta-ga
+    macon-ga savannah athens-ga south-fulton sandy-springs roswell-ga johns-creek alpharetta gwinnett-county
+    cobb-county dekalb-county clayton-county cherokee-county-ga chatham-county-ga forsyth-county-ga
+    henry-county-ga hall-county-ga jacksonville-fl miami tampa orlando st-petersburg hialeah port-st-lucie
+    tallahassee fort-lauderdale pembroke-pines hollywood-fl gainesville-fl miramar-fl palm-bay coral-springs
+    west-palm-beach lakeland-fl pompano-beach clearwater-fl miami-gardens davie-fl palm-coast boca-raton
+    plantation-fl deltona sunrise-fl key-west miami-beach daytona-beach pensacola alachua-county
+    brevard-county-fl broward-county escambia-county-fl hillsborough-county-fl lake-county-fl leon-county
+    marion-county-fl orange-county-fl osceola-county-fl palm-beach-county pasco-county pinellas-county
+    polk-county-fl st-johns-county st-lucie-county seminole-county-fl volusia-county clay-county-fl
+    monroe-county-fl martin-county-fl
   `.trim().split(/\s+/),
 );

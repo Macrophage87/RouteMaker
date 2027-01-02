@@ -324,6 +324,8 @@ CREDITS = sorted(
         "Half St",
         "Baltimore City",
         "City of Alexandria",
+        "City of Orlando",
+        "City of St. Petersburg",
         "Lee County",
         "Sarasota County",
     },

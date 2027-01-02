@@ -43,17 +43,21 @@ def _settings():
 
 
 def check_areas() -> None:
-    """Each joined area's outline is there and parses (the road clip reads it), and an area from
-    Pennsylvania to Maine has every area before it: its outline is cut along theirs."""
+    """Each joined area's outline is there and parses (the road clip reads it), and each area has
+    the areas its outline is cut along: from Pennsylvania to Maine every one before it, from North
+    Carolina to Florida those of `settings.JOINED_AREA_NEEDS`."""
     from routemaker import coverage
 
     joined = _settings().COVERAGE_JOINED
     order = list(_settings().KNOWN_JOINED_AREAS)
-    for n in range(order.index("pennsylvania-south-jersey"), len(order)):
-        missing = [name for name in order[:n] if name not in joined]
-        if order[n] in joined and missing:
+    needs = dict(_settings().JOINED_AREA_NEEDS)
+    for n in range(order.index("pennsylvania-south-jersey"), order.index("upstate-new-york") + 1):
+        needs[order[n]] = order[:n]
+    for area, before in needs.items():
+        missing = [name for name in before if name not in joined]
+        if area in joined and missing:
             raise Refused(
-                f"{order[n]} goes on only after {', '.join(missing)}: without them there are "
+                f"{area} goes on only after {', '.join(missing)}: without them there are "
                 "gaps where the areas meet. Name them in RM_COVERAGE_AREAS too"
             )
 

@@ -93,6 +93,15 @@ PA_URBAN_DEFAULT_MPH = {
     "tertiary": 35.0,
     "tertiary_link": 35.0,
 }
+# North Carolina's (G.S. 20-141(b)): 35 inside a city or town's limits, 55 outside, and no lower
+# figure for a street of homes, so each town posts its own. By the letter every unposted street of
+# homes would read at 35. OUR DEFAULT, NOT LAW, for those alone (OSM's residential): 25, as in
+# Maryland's table, the owner's to change. Every other class reads the law's 35. The law's line is
+# the town limit; this reads the Census urban area, as in every state.
+NC_URBAN_DEFAULT_MPH = {
+    **dict.fromkeys(MD_URBAN_DEFAULT_MPH, 35.0),
+    "residential": 25.0,
+}
 # OUR DEFAULT, NOT LAW, for a town street in New York, Connecticut and Vermont (the
 # coordinator's call, 2026-12-24, not the owner's). Their law sets one figure for every road
 # with no other limit, in town or out (55, 55 and 50), and leaves lower ones to each city, town
@@ -184,6 +193,17 @@ class StateLaw:
 # - New Hampshire: 35 in a rural residence district and on a town-maintained (class V) road
 #   outside a town's compact part. OSM does not say who maintains a road, so the junction model
 #   reads such a road at 55, as it does Virginia's and West Virginia's.
+#
+# The southeastern states (read 2027-01-02; docs/SOURCES.md has the pages). What an entry does
+# not hold:
+# - North Carolina: the sidewalk bans its towns set; the state's own bars motor vehicles only
+#   (G.S. 20-160(b)).
+# - South Carolina: sidewalks are each city's to rule on. The state's ban on driving there
+#   (56-5-3835) leaves out a device moved by human power (56-1-10(28)).
+# - Georgia: "no person shall drive any vehicle upon a sidewalk" (O.C.G.A. 40-6-144) has no
+#   exception for a bicycle, but for a rider of 12 or younger where a town allows it.
+# - Florida: the same figures hold statewide (read again in the 2026 statutes), a rider may use a
+#   sidewalk (316.2065(9)), and a town may bar it (316.2065(10)).
 # Outside town the classifier reads its own rural tables whatever the state's figure, so none of
 # these raises a gravel or quiet country road (the owner, 2026-10-13: "We shouldn't overrate
 # sparsely used rural roads").
@@ -329,6 +349,34 @@ STATE_LAW: dict[str, StateLaw] = {
             urban_default_mph=VA_WV_URBAN_DEFAULT_MPH,
             source="29-A M.R.S. 2074",
         ),
+        StateLaw(
+            "NC",
+            "North Carolina",
+            statutory_urban_mph=(35.0, 35.0),
+            statutory_other_mph=(55.0, 55.0),
+            urban_default_mph=NC_URBAN_DEFAULT_MPH,  # residential: our default, not law
+            source="N.C. G.S. 20-141(b)",
+        ),
+        StateLaw(
+            "SC",
+            "South Carolina",
+            statutory_urban_mph=(30.0, 30.0),
+            statutory_other_mph=(55.0, 55.0),
+            statutory_unpaved_mph=40.0,
+            urban_default_mph=FL_URBAN_DEFAULT_MPH,
+            source="S.C. Code 56-5-1520",
+            stop_as_yield=True,  # S.C. Code 56-5-3530 (2026 Act No. 173), from 2026-05-18
+        ),
+        StateLaw(
+            "GA",
+            "Georgia",
+            statutory_urban_mph=(30.0, 30.0),
+            statutory_other_mph=(55.0, 55.0),
+            statutory_unpaved_mph=35.0,
+            urban_default_mph=FL_URBAN_DEFAULT_MPH,
+            source="O.C.G.A. 40-6-181",
+            no_riding_sidewalks=True,  # O.C.G.A. 40-6-144
+        ),
     )
 }
 
@@ -340,7 +388,9 @@ STATE_LAW: dict[str, StateLaw] = {
 # 2017-01-09 on any way in a thickly settled or business district that is not a state highway; OSM
 # does not say which are, so a trunk road keeps the generic table's figure. Philadelphia
 # and Baltimore: the state's speeds. Both, and New York City, bar riding on sidewalks (the owner
-# chose to follow Baltimore's ban, 2026-12-24).
+# chose to follow Baltimore's ban, 2026-12-24). Charleston: the state's speeds and the city's own
+# sidewalk ban, which leaves out a sidewalk beside a road of 35 mph or more with no bike lane; no
+# field here holds that, so an untagged one closes too. A sidewalk tagged open to bikes stays open.
 # A new city is an entry here and its outline in that file.
 PLACE_LAW: dict[str, StateLaw] = {
     law.code: law
@@ -379,6 +429,13 @@ PLACE_LAW: dict[str, StateLaw] = {
             place_in="MD",
             no_riding_sidewalks=True,  # Baltimore City Code, Art. 31, 18-8
         ),
+        replace(
+            STATE_LAW["SC"],
+            code="SC-CHS",
+            name="Charleston",
+            place_in="SC",
+            no_riding_sidewalks=True,  # Charleston City Code 19-125
+        ),
     )
 }
 
@@ -389,7 +446,7 @@ US_STATE_CODES = frozenset(
     "NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY".split()
 )
 
-# A state with no entry here (Ohio, Kentucky, Tennessee, North Carolina: neighbors
+# A state with no entry here (Ohio, Kentucky, Tennessee, Alabama: neighbors
 # whose relations reach the merge only in part) is read at the classifier's generic tables: 30
 # mph in town for a class it does not know. That figure ranks it on a boundary (`boundary_rank`).
 UNKNOWN_STATE_URBAN_MPH = 30.0

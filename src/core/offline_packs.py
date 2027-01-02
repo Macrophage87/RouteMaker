@@ -340,6 +340,9 @@ def regions() -> tuple[Region, ...]:
         name = region.name if whole or region.home_name is None else region.home_name
         stands = region.replaces + tuple(r for p in parts for r in p.replaces)
         found.append(replace(region, parts=parts, name=name, replaces=stands))
+    later = {name: box for name, box in coverage.areas().items() if name != coverage.HOME}
+    # And one that has joined the home map since (`settings.JOINED_WITH`).
+    later |= {n: boxes[0] for n, boxes in coverage.joined().items() if n in AREA_PACK_NAMES}
     extra = tuple(
         Region(
             id=name,
@@ -347,8 +350,7 @@ def regions() -> tuple[Region, ...]:
             parts=(Part(_box_outline(box)),),
             far=True,
         )
-        for name, box in coverage.areas().items()
-        if name != coverage.HOME
+        for name, box in later.items()
     )
     return tuple(found) + extra
 

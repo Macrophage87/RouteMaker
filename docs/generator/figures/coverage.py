@@ -13,7 +13,9 @@ SHORT = {4: "4: live updates", 3: "3: rated junctions", 2: "2: transit", 1: "1: 
 # Where an area's number goes, off its middle where a city's name or a small area is in the way.
 MOVED = {"dc-baltimore": (-22, -8), "virginia": (-18, -22), "western-md-pittsburgh": (6, 18),
          "virginia-rest": (-60, 4), "maryland-delaware": (4, -6), "west-virginia": (-6, -26),
-         "southwest-florida": (14, -22)}
+         "southwest-florida": (14, -22), "florida": (0, 26)}
+# Only a strip of it shows at the map's foot, too thin for a number: its stripes say planned.
+UNNUMBERED = ("carolinas",)
 # On the phone map only these cities are named; the rest would crowd.
 PHONE_CITIES = ("Pittsburgh", "Baltimore", "Washington", "Richmond")
 LEFT_NAMES = ("Washington", "Charleston")
@@ -65,7 +67,7 @@ def _labels(m, areas, x, y, k, cities):
         out.append(f'<circle class="city" cx="{px}" cy="{py}" r="2.5"/>')
         out.append(text(px + (-6 if left else 6), py + 4, name, "place", "end" if left else "start"))
     for a in areas:
-        if a["key"] in m["labels"]:
+        if a["key"] in m["labels"] and a["key"] not in UNNUMBERED:
             lx, ly = m["labels"][a["key"]]
             dx, dy = MOVED.get(a["key"], (0, 0))
             out.append(_badge(round(x + (lx + dx) * k), round(y + (ly + dy) * k), a["level"]))

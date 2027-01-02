@@ -17,7 +17,7 @@ const WildernessOverlay = later(() => import("./WildernessOverlay.ts").then((m) 
 /** The zoom the areas show from (WildernessOverlay.ts WILDERNESS_MIN_ZOOM; the test holds the two equal). */
 export const NEAR_ZOOM = 8;
 /** West, south, east, north, round every area in the file: the mountains, Pine Island Sound, the Everglades, then north from
- * Pennsylvania (the test holds them to it). */
+ * Pennsylvania, then North Carolina to Florida (the test holds them to it). */
 export const WILDERNESS_BOXES = [
   [-83.7, 36.6, -78.1, 39.1],
   [-82.3, 26.4, -82, 26.9],
@@ -32,6 +32,17 @@ export const WILDERNESS_BOXES = [
   [-71.7, 43.8, -70.8, 44.4], // White Mountains
   [-70.1, 41.5, -69.9, 41.7], // Monomoy
   [-67.4, 44.8, -67.1, 45.2], // Moosehorn
+  [-84.7, 34.6, -81.8, 36.5], // the southern mountains
+  [-80, 35.5, -79.8, 35.7], // Birkhead Mountains
+  [-77.3, 34.7, -76.1, 35.5], // Croatan, Swanquarter
+  [-80.9, 32.8, -79.3, 33.9], // Congaree, Francis Marion, Cape Romain
+  [-82.6, 30.2, -81.1, 31.6], // Okefenokee, the Georgia coast
+  [-85, 29.9, -83.9, 30.3], // Apalachicola, St. Marks
+  [-83.1, 29, -83, 29.2], // Cedar Keys
+  [-82.8, 27.5, -82.5, 28.8], // Chassahowitzka, Passage Key
+  [-81.8, 29, -81.3, 29.5], // Ocala
+  [-80.5, 27.7, -80.4, 27.9], // Pelican Island
+  [-82.2, 24.4, -81.2, 24.9], // Florida Keys
 ];
 
 /** Whether the view has reached what `reached` looks for, from the first time on. */

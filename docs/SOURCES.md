@@ -90,7 +90,8 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   told only of the closure sources of the states it enters (`core.workzones.SOURCE_STATES`). The
   outlines of New Jersey, New York and the six New England states beside them are not OSM's: US Census
   Bureau TIGER/Line 2023 states, public domain, to about 0.002 degrees, read 2026-12-24, by
-  `scripts/build_state_outlines.py`.
+  `scripts/build_state_outlines.py`; those of North Carolina, South Carolina, Georgia and Florida
+  are from the same file, read 2027-01-02.
 - Also: **the Washington Monument grounds and Constitution Gardens** (v0.12.4,
   `src/routemaker/mallgrounds.py`): the grounds' two outlines and the six walk-only places
   (the Monument's plaza, the Vietnam Veterans Memorial, the Three Soldiers, the Vietnam Women's
@@ -626,6 +627,124 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   release, which links them; a Why note may cite one. DVRPC's license asks for credit
   (<https://catalog.dvrpc.org/dvrpc_data_license.html>, read 2027-01-01): Acknowledgements gives it.
 
+## State road layers, North Carolina to Florida
+
+### North Carolina and South Carolina
+
+- Off until `RM_COVERAGE_AREAS` names the state. Whole-state files fetched 2027-01-02 to the project files
+  `data/nc-2027-01-02/` and `data/sc-2027-01-02/`, each layer with its README (source, terms, count
+  against the service's, checksum, share filled, checks).
+- Read through `routemaker.state_layers.CAROLINAS` and `pipeline.agency_signals.STATE_SIGNALS`
+  (`--state-layer`), held to the state road classes. Before the first map that uses them: credit `NCDOT`,
+  `SCDOT` and FHWA HPMS in `frontend/src/lib/credits.json` and on the Acknowledgements page.
+
+| | Speed | Lanes | Counts | Signals | Shoulders |
+| --- | --- | --- | --- | --- | --- |
+| North Carolina | `ncdot-roads`, ordinances only; federal | the same; federal | the same | `ncdot-signals`, `ncdot-intersections` | the same, raters only |
+| South Carolina | `scdot-speed`; federal | `scdot-lanes`; federal | `scdot-aadt`, 2025 | `scdot-signals`, 2021, only reported | 2023, raters only |
+
+- **NCDOT's speeds**: a number in `SpeedLimitID` is a traffic ordinance, and is read (30,126 miles). "Statutory"
+  is the legal default filled in, 35 in towns and 55 outside (57,924 miles), and is not. Against OSM's limits
+  in Raleigh, Wilson and Asheville the ordinances agree on 981 of 1,084 and the filled 35s on 417 of 861.
+  The federal file's 35s and 55s are mostly the same defaults (74% and 84%), so they are left out.
+- **NCDOT's lanes** are one direction's on a divided road and both on any other, by comparison with the
+  federal file. Its **counts** are both directions together, held on one side of a divided road. All are dated
+  2025, but a station not counted that year is grown from an earlier count; most are counted every two years.
+- **NCDOT's signals**: flashers and rapid-flash beacons are left out. The intersection inventory adds 1,478
+  signals, nearly all local ones. Its page says it was made for traffic safety analysis; it holds no crash records.
+- **SCDOT's speeds** (`Regulatory`) agree with OSM's on 2,149 of 2,613. They cover few secondary roads (3,054 records).
+  Figures under 25, on 144 very short sections, are left out. Its **lanes** and **counts** are both directions together.
+- **Federal** is HPMS 2024. The 2025 edition has no more local counts: 91 sections in North Carolina, and in
+  South Carolina 184,622 of 186,543 are marked as estimates.
+- **Terms**: all but the federal files need `--accept-terms`, and the signal lists also their source True in
+  `agency_signals.LICENCE_CONFIRMED`. NCDOT states only that it is not liable for errors. SCDOT's layers state none; its
+  website (<https://www.scdot.org/disclaimer.html>, read 2027-01-02) says "You may not modify, publish,
+  transmit, display, ... create derivative works or in any way exploit, any of the content, in whole
+  or in part, without the express written permission of SCDOT".
+- **For the raters only**: paved shoulders, and street files of Raleigh, Durham, Greensboro, Columbia,
+  Greenville and Greenville County (`data/nc-sc-local-2027-01-02/`).
+- Not read: Charleston's and Charleston County's speeds (46% and 26% agree with SCDOT's), SCDOT's newer signal
+  list and Mecklenburg County's (Charlotte's) streets (their servers' robots.txt).
+
+### Georgia and Florida road data
+
+- Off until `RM_COVERAGE_AREAS` names `georgia` or `florida`. Whole-state files fetched 2027-01-02 to the
+  project files `data/ga-2027-01-02/` and `data/fl-2027-01-02/`, each layer with its README (source,
+  terms, count against the service's, checksum, share filled).
+- Before the first map that uses them: credit each publisher in `frontend/src/lib/credits.json`, on the
+  Acknowledgements page and, for Florida's, in `routemaker.open_data.INCLUDED`.
+- Read through `routemaker.state_layers.GEORGIA_FLORIDA` and
+  `pipeline.agency_signals.GEORGIA_FLORIDA_SIGNALS` (`--state-layer`); FDOT's own four layers are
+  read as before (`--fdot`, `--volume`), from the whole-state files.
+
+| | Speed | Lanes | Counts | Signals | Shoulders |
+| --- | --- | --- | --- | --- | --- |
+| Florida | FDOT; county and city files (below) | FDOT | FDOT, 2025 | FDOT, Miami-Dade, Palm Beach, Orange | FDOT, raters only |
+| Georgia | federal file, main roads; five counties, raters only | federal file, main roads | GDOT's 2025 in the federal file, main roads | none with open terms | a sample, raters only |
+
+#### Florida
+
+- **FDOT's shoulders** (`Outside_Shoulder_Type_TDA`, `Outside_Shoulder_Width_TDA`) are not read by the
+  build. The raters' records add up the paved bands (types 1 and 2) from the lane outward. FDOT counts
+  a designated bike lane and paved parking in them (RCI Handbook, chapter 7, feature 214,
+  <https://ftp.fdot.gov/public/file/f4AjZDYOkUuiQbGMNaRD6g/FDOT_RCI_Handbook_Chapter_7.pdf>).
+- **FDOT's posted speed** on a street with no sign is the legal 30 or 55, which its collectors enter (the
+  same handbook). Of the 21,556 counts, all dated 2025, 10,885 are flagged as computed from that
+  year's count (`AADTFLG` C); the rest are estimates or grown from older ones. The reader does not look
+  at the flag.
+- **Signals**: FDOT's `Traffic_Signal_Locations_TDA`, types 02, 03 (mid-block, for people on foot) and 05,
+  not beacons or emergency signals; it holds mostly state roads. Miami-Dade, Palm Beach and Orange
+  counties' lists, signals in service only. Broward's needs `--accept-terms broward-signals`: its Terms of
+  Use (<https://www.broward.org/Terms/Pages/Default.aspx>, read 2027-01-02) say "You may not reproduce,
+  distribute, display, transmit, modify ... the content of the Site without the prior written
+  permission of Broward County".
+- **License**: Florida public records, public domain ("FDOT Roadway Characteristics Inventory" above),
+  as for Lee and Sarasota.
+
+##### Florida county and city street files
+
+Read for the speed only, as Lee's and Sarasota's are: a speed fills a street of its own name that
+neither FDOT nor OpenStreetMap gives a limit. None but Hillsborough's says its figures are posted. Each
+figure was checked on 2027-01-02 by miles matched, and kept where about 70% or more agreed exactly;
+each file's default is left out.
+
+| File | Kept | Against OSM's limits | Left out |
+| --- | --- | --- | --- |
+| Hillsborough, "Posted Speed Limit" (edited 2022-11) | 25 and over | 86% of 645 mi (FDOT's: 88% of 1,069) | |
+| Miami-Dade, "Street Maintenance" | 30 and 40 on larger streets, 25 on local ones | 78%, 86% and 74% | 30 on local streets (the default), 35 (57%), 45 (49%), state roads |
+| Palm Beach, street file | county 30, 40, 45, 50; town 30, 40, 45 | 79 to 97% | 35 (65% county, 41% town), 25, private roads and special districts |
+| Orlando, street centerlines | 30 to 50 | 73 to 95% | 25 (the default, 62% of rows), 55 (17%) |
+| St. Petersburg, "StreetsData" | 25 to 45 | 79 to 99% | 30 on residential streets: Florida's limit where no sign says another (Fla. Stat. 316.183(2)) |
+
+OSM's limits are not always independent: St. Petersburg's 25s agree on 99% of 414 miles, more likely
+copied than seen.
+
+Not read: Broward's BSAP file (FDOT's speeds on state roads, class defaults elsewhere), Duval's (a 911
+file; 58% agree), Orange County's (sheriff's dispatch speeds). Pinellas County publishes none we found;
+Tampa's server refuses requests.
+
+#### Georgia
+
+Georgia lacks, as open data: posted limits on county and city streets, a statewide signal list, counts on most
+local streets, and shoulders beyond a sample.
+
+- **Federal file** (`hpms-ga`, HPMS 2024, "HPMS traffic figures" above): GDOT's speeds and lanes on the
+  main roads, as gap fillers; the speeds are nearly all on state routes. Its local "counts" are a few averages (2,250 on
+  77,825 sections) and are treated as such. The 2025 edition is no better there: 250 local sections have a count.
+- **Counts** (`gdot-hpms-counts-2025`, FHWA's `HPMS_FULL_GA_2025`, public domain as its page says): the figures
+  marked A in `aadt_vt`. No page we found explains the mark. Against the 2024 file, 74% of the B
+  figures are the older one times 1.00 to 1.03, and the A ones follow no factor, so A is read as counted in 2025.
+  Both directions together (HPMS Field Manual, item 21).
+- **GDOT's 2023 counts** (`gdot-aadt-2023`, statewide, republished by the Atlanta Regional Commission):
+  `Statistics_Type` Actual only, 15,015 of 45,979. No terms stated: `--accept-terms`.
+- **Signals**: Atlanta, DeKalb, Athens, Columbus, and the Atlanta region's 2021 list (reported only,
+  being old). None has open terms, so each needs `--accept-terms`, and its source True in
+  `agency_signals.LICENCE_CONFIRMED`.
+- **For the raters only**: speeds from Gwinnett, Coweta, Clayton, Athens-Clarke and Forsyth (no open terms), and GDOT's
+  paved shoulders on about 1,100 sampled miles (Road Inventory 2025, "as is").
+- Not used: Atlanta's, Fulton's and Columbus' speeds (33 to 48% agree), DeKalb's (one figure per road class), Augusta's (its
+  page forbids reproduction), GDOT's crash layers.
+
 ## NOAA tide predictions (the beach path)
 
 - Credit: `NOAA` (added to the map's credits if the beach path is turned back on; it is off since 2026-12-02, so the map
@@ -802,7 +921,8 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
 - Credit: `Wilderness Connect, University of Montana`
 - Dataset: **Wilderness Areas in the United States**, ArcGIS item
   `52c7896cdfab4660a595e6f6a7ef0e4d`, redrawn yearly from the agencies' own boundaries. Fetched
-  2026-12-24 by `scripts/build_wilderness.py`: the 58 areas that touch the map's areas (fetched again 2027-01-01, the same 58), simplified
+  2026-12-24 by `scripts/build_wilderness.py`: the 58 areas that touch the map's areas (fetched again 2027-01-02, with North
+  Carolina to Florida: 109), simplified
   to about 5 m in `src/core/geodata/wilderness.geojson` (the rebuild's rule,
   `restricted_areas.wilderness_closures`; its `boxes` are the map boxes asked for) and about 10 m in
   `frontend/src/amenity-data/wilderness.json` (the map).
@@ -867,8 +987,25 @@ credit required.
   United States, such as Canada, Cuba and the Bahamas.
 
 The ferry crossings (`frontend/src/amenity-data/ferries.json`, by `scripts/build_ferries.py`) are
-OpenStreetMap's, read 2027-01-01, ODbL. Operators' websites OpenStreetMap lacks are listed by hand in
-that script.
+OpenStreetMap's, read 2027-01-01 (North Carolina to Florida 2027-01-02), ODbL. Operators' websites
+OpenStreetMap lacks are listed by hand in that script.
+
+The southeastern ferries' bike rules, each on the operator's own page, read 2027-01-02:
+
+| Ferry | Bikes |
+|---|---|
+| NCDOT car ferries: Hatteras, Currituck-Knotts Island, Aurora-Bayview, Cherry Branch-Minnesott Beach, Southport-Fort Fisher (<https://www.ncdot.gov/travel-maps/ferry-tickets-services/Pages/ticket-prices.aspx>) | Yes, $2 with the rider |
+| NCDOT Cedar Island, Swan Quarter and Ocracoke (same page) | Yes, $3 with the rider |
+| NCDOT Ocracoke Express, passengers only (same page) | Yes, $1 on top of the $7.50 fare |
+| St. Johns River Ferry, Jacksonville (<https://jtafla.com/transit-services/st-johns-river-ferry/>) | Yes, $1 |
+| Savannah Belles Ferry (<https://www.catchacat.org/getting-around/savannah-belles-ferry/>) | Yes, free |
+| Cumberland Island (<https://www.nps.gov/cuis/planyourvisit/biking.htm>) | Yes, $10, 15 a trip; reserve |
+| Cape Lookout's ferries (<https://www.nps.gov/calo/planyourvisit/ferry.htm>) | Each operator's own; may charge |
+| Key West Express (<https://www.keywestexpress.net/faq/>) | Yes, $100 round trip, reserved; no e-bike, tandem or recumbent |
+
+No rule was found on the operator's page for Bald Head Island, Daufuskie, Sapelo, Fort Sumter,
+Caladesi Island, Egmont Key or Fort Matanzas. OpenStreetMap says no bikes to the Dry Tortugas, Cayo
+Costa, Sunset Key and Anclote Key. Check that the Tampa Cross-Bay Ferry still runs.
 
 ## Pennsylvania's sidewalk law (75 Pa.C.S. 3508 and 102)
 
@@ -897,6 +1034,8 @@ that script.
   shall drive any vehicle upon a sidewalk"; RSA 265:143 gives a rider a driver's duties. The
   statute does not name bicycles; the state's 2009 rider brochure cites it for "don't ride on
   sidewalks" (seen in a search summary, not opened).
+- Georgia, O.C.G.A. 40-6-144, and Charleston SC, City Code 19-125: under "Default speed limits" below,
+  read 2027-01-02.
 
 ## Maryland traffic counts (MDOT SHA)
 
@@ -1179,11 +1318,11 @@ No credit: nothing from these is used.
 - Licence: U.S. public domain.
 - Records: docs/PLAYBOOK.md, "The three reference inputs".
 - Dataset: **TIGER/Line 2024 Places** (`tl_2024_36_place`, `tl_2024_25_place`, `tl_2024_42_place`,
-  `tl_2024_24_place`): New York City (GEOID 3651000), Boston (2507000), Philadelphia (4260000) and
-  Baltimore (2404000), the cities whose own
+  `tl_2024_24_place`, `tl_2024_45_place`): New York City (GEOID 3651000), Boston (2507000),
+  Philadelphia (4260000), Baltimore (2404000) and Charleston SC (4513330), the cities whose own
   default speed limit or sidewalk ban is read inside their limits (`state_law.PLACE_LAW`, `pipeline.states.way_places`), in
-  `src/core/geodata/place-outlines.geojson` (26,320 bytes, sha256
-  `e2275d30ce167860ecf19b2123570f7d99759a6deb7e89c9377e59e698b5c059`). The TIGER/Line file, not the
+  `src/core/geodata/place-outlines.geojson` (265,636 bytes, sha256
+  `cd32aa37161e9a6400f3ad55abcdb050a63b0916fad7a3fde37238ac1820c5d0`). The TIGER/Line file, not the
   cartographic one, because its limits run over the water, so a bridge is inside. Made with
   `ogr2ogr -t_srs EPSG:4326 -where "GEOID='3651000'" -simplify 0.0001 -lco COORDINATE_PRECISION=5`, one
   feature per city with its `PLACE_LAW` code. Retrieved 2026-12-24 from
@@ -1193,7 +1332,11 @@ No credit: nothing from these is used.
   `tl_2024_42_place.zip`, 4,571,180 bytes, sha256
   `d6312bfcbffadeb20ac1843cf3ca3246a4e106a8e0fa9b3ac992a07beebf8350`;
   `tl_2024_24_place.zip`, 2,713,494 bytes, sha256
-  `5622093f62dbb5b3b6433ff9680dab796bfb9d473cdd33d60fb4af7bb5fe564c`.
+  `5622093f62dbb5b3b6433ff9680dab796bfb9d473cdd33d60fb4af7bb5fe564c`; and 2027-01-02
+  `tl_2024_45_place.zip`, 5,198,656 bytes, sha256 `af62ae0436293c3ce8e97705e8240d993a3d150c24f5e1161892cfd8adb859d6`.
+- Dataset: **TIGER/Line 2024 Counties** (`tl_2024_us_county.zip`, 83,913,260 bytes, sha256
+  `04e668d3502757c837c13444730547cd967f28a2c49aeffb873d1792ab2cb97b`, from <https://www2.census.gov/geo/tiger/TIGER2024/COUNTY/>, retrieved 2027-01-02):
+  the reports' county names (`<DATA_ROOT>/reference/counties.geojson`).
 - Dataset: **2024 cartographic boundary file, counties, 1:5,000,000**: the metro areas the open data
   download is split by (`core.open_data_export`), joined from whole counties by
   `scripts/build_metro_areas.py` in `src/core/geodata/metro-areas.geojson` (588,547 bytes, sha256
@@ -1203,13 +1346,13 @@ No credit: nothing from these is used.
 - Dataset: **2023 cartographic boundary files, places and counties, 1:500,000**, with the 2020
   population base of the city estimates (`sub-est2023.csv`, 6,714,548 bytes, sha256
   `493161c5f342e587b10fcbfbfca6768f8b828c80ff9ac2283ef16225ccd653e9`, from
-  <https://www2.census.gov/programs-surveys/popest/datasets/2020-2023/cities/totals/>): the 43
-  major cities besides the District from Virginia to Maine and in Florida, those of 100,000
+  <https://www2.census.gov/programs-surveys/popest/datasets/2020-2023/cities/totals/>): the 44
+  major cities besides the District from Florida to Maine, those of 100,000
   people or more and 3,500 or more a square mile (`core.city_limits`), whose signals take the
   cities' shorter waits (`routemaker.junction_delay`; the owner, 2026-11-08). Written by
   `scripts/build_city_boundaries.py`, simplified to 0.0001 degrees with the topology kept and
-  snapped to 1e-5 degrees, in `src/core/geodata/city-boundaries.geojson` (120,488 bytes, sha256
-  `e80039644aac1d1810fda83306c43a8785129164eae32d4dd4eb892091e7aeea`). Retrieved 2026-12-24:
+  snapped to 1e-5 degrees, in `src/core/geodata/city-boundaries.geojson` (132,135 bytes, sha256
+  `07b1a9471c2a0a2235cc6294bc9a51b5ec785c45ed571b61fe9ff10983c8fe64`). Retrieved 2026-12-24:
   `cb_2023_us_place_500k.zip`, 22,856,787 bytes, sha256
   `27562072c8e7890cafa6b3ac7a44e5e394b34da210501b48500052bc56b8a18d`, and
   `cb_2023_us_county_500k.zip`, 11,630,077 bytes,
@@ -1233,7 +1376,8 @@ No credit: nothing from these is used.
   Virginia and West Virginia (`cb_2023_<10, 12, 24, 51, 54>_place_500k`; Delaware's added
   2026-12-22), county subdivisions for Pennsylvania
   (`cb_2023_42_cousub_500k`), and, retrieved 2026-12-24, for New Jersey, New York and New England
-  (`cb_2023_<09, 23, 25, 33, 34, 36, 44, 50>_cousub_500k` and `cb_2023_36_place_500k`). The outlines of the cities and towns with a 311 website of their own,
+  (`cb_2023_<09, 23, 25, 33, 34, 36, 44, 50>_cousub_500k` and `cb_2023_36_place_500k`), and, retrieved
+  2027-01-02, places for North Carolina, South Carolina and Georgia (`cb_2023_<37, 45, 13>_place_500k`). The outlines of the cities and towns with a 311 website of their own,
   for the 311 log (`core.report_log.town`), in `src/core/geodata/report311-towns.geojson`, by
   `scripts/build_report311_towns.py`. Retrieved 2026-12-21 from
   <https://www2.census.gov/geo/tiger/GENZ2023/shp/>. The websites themselves are listed in
@@ -3502,9 +3646,10 @@ Where no limit is posted, junction cost reads the state's own law
 (`routemaker.stress.statutory_default_mph`). The rating reads DC's figures directly; in
 the states' towns it reads figures by road class
 (`MD_URBAN_DEFAULT_MPH`, `VA_WV_URBAN_DEFAULT_MPH`, `FL_URBAN_DEFAULT_MPH`,
-`PA_URBAN_DEFAULT_MPH`) drawn from these laws:
+`PA_URBAN_DEFAULT_MPH`, `NC_URBAN_DEFAULT_MPH`) drawn from these laws:
 
-Each law's page was read 2026-12-16; the northeastern states' and cities' 2026-12-24.
+Each law's page was read 2026-12-16; the northeastern states' and cities' 2026-12-24; the
+southeastern states' and Charleston's, and Florida's again (2026 statutes, unchanged), 2027-01-02.
 
 - DC: 20 mph on all streets, 15 in alleys (DDOT, "Speeding laws, fines and safety tips",
   <https://ddot.dc.gov/page/speeding-laws-fines-and-safety-tips>).
@@ -3545,6 +3690,28 @@ Each law's page was read 2026-12-16; the northeastern states' and cities' 2026-1
   outside the compact part, not held).
 - Maine: 29-A M.R.S. 2074 (<https://legislature.maine.gov/statutes/29-A/title29-Asec2074.html>): 25 in a
   business or residential district or built-up portion, 45 elsewhere.
+- North Carolina: G.S. 20-141(b)
+  (<https://www.ncleg.gov/EnactedLegislation/Statutes/HTML/BySection/Chapter_20/GS_20-141.html>): 35 inside a city or
+  town's limits, 55 outside, with no lower figure for a street of homes. RouteMaker reads an unposted
+  residential street at 25: our default, not law (`NC_URBAN_DEFAULT_MPH`). Sidewalks: the state bars
+  motor vehicles only (G.S. 20-160(b)).
+- South Carolina: Code 56-5-1520 (<https://www.scstatehouse.gov/code/t56c005.php>): 30 in an urban
+  district, 55 elsewhere, 40 on an unpaved road. A rider may take a stop sign as a yield (56-5-3530,
+  2026 Act No. 173, from 2026-05-18). Sidewalks: no state ban on a bicycle (56-5-3835, 56-1-10(28)).
+- Georgia: O.C.G.A. 40-6-181: 30 in an urban or residential district, 35 on an unpaved county road, 55
+  elsewhere. No vehicle, a bicycle included, may be driven on a sidewalk (40-6-144; 40-1-1), but a town
+  may let riders of 12 or younger. Read in an unofficial copy of the code of November 2022
+  (<https://unicourt.github.io/cic-code-ga/>); the official one opens in a browser only, so a person
+  should confirm both sections there.
+- Charleston SC: City Code 19-125, in the police department's pamphlet
+  (<https://charleston-sc.gov/DocumentCenter/View/3291>): no riding on sidewalks, but for children of 12
+  or younger on wheels of 24 inches or less, a shared path 8 ft or wider, and a sidewalk beside a road
+  of 35 mph or more with no bike lane (that last one is not held: an untagged one closes).
+- Southeastern city laws not held, for a person to open (they are on code sites we do not read by
+  script, or pages that refused us): Atlanta's 25 mph default; sidewalk rules in Columbia, Charlotte,
+  Raleigh, Durham, Asheville, Greensboro, Wilmington, Eden (13-29) and Murphy (90.046) NC; Tampa
+  (25-185), Orlando (10.15), Miami, Miami Beach, Fort Lauderdale, Jacksonville, Gainesville and Key
+  West. St. Petersburg allows riding on any sidewalk.
 - New York, Connecticut and Vermont set no town figure. RouteMaker reads an unposted town street
   there by its size, 25, 30 or 35, and 30 for junctions: our default, not law
   (`NO_TOWN_LAW_URBAN_MPH`).
@@ -3612,6 +3779,27 @@ Everywhere else goes to the state's page.
 Which applies to a spot: inside DC from DC's boundary (core/geodata/dc-boundary.geojson); elsewhere
 from the county or city the self-hosted Photon names for the spot (OpenStreetMap's administrative
 boundaries; core/report_log.py).
+
+North Carolina to Florida (`carolinas`, `georgia`, `florida`; off until built): 3 state road departments and 113
+counties and cities, read 2027-01-02. The aim is every county of 250,000 people or more that keeps roads (US Census
+Bureau counts), every city of 100,000 or more, and some smaller towns many people ride in. North Carolina's
+counties keep no roads, so a place there outside a listed city goes to NCDOT. Florida's state entry now names all
+seven FDOT districts. Consolidated governments (Athens-Clarke, Augusta-Richmond, Macon-Bibb, Columbus,
+Jacksonville) go by the Census outline, which leaves out the small towns inside them.
+
+Still for a person to open, as they refuse or bar automated reading (their addresses are from a web search or a
+link on the place's own site):
+
+- States: GDOT's report page (linked from dot.ga.gov).
+- North Carolina: Raleigh, Durham.
+- South Carolina: the City of Charleston's request form, and Spartanburg, York and Berkeley counties.
+- Florida: Pembroke Pines, Hollywood, Davie, and Brevard, Lake, Leon and Seminole counties.
+
+Atlanta's entry is the city's own page, which links ATL311; ATL311 itself bars automated reading. The SeeClickFix
+portals of Davidson, Charleston County, Clayton County and Daytona Beach were not opened: each address is the one
+the place's own site links. Not added: Fulton County, Georgia, whose Public Works page has no way to report a road
+problem; Huntersville, Greenville and Boone, North Carolina, the City of Spartanburg, South Carolina, and Decatur,
+Georgia, whose report pages refused or showed no form. Roads there go to the county or the state.
 
 ## WMATA service announcements (facts, no credit)
 
@@ -3721,3 +3909,17 @@ boundaries; core/report_log.py).
   listed, their pages refusing automated reading: Massachusetts DCR's parks, New Jersey's state
   parks, the Allegheny, White Mountain and Green Mountain National Forests, Raystown Lake and New
   York City's parks. Trails there get no link. Links only.
+- **North Carolina to Florida trail land managers** (off until built): 105 entries (58 in `carolinas`, 17 in
+  `georgia`, 30 in `florida`), each linked to its manager's own page (county tourism's for Gaston County's park and
+  a trail club's for Blankets Creek, which it runs), read 2027-01-02. The outlines are OpenStreetMap's, read the same day
+  from the public Overpass server at overpass.openstreetmap.fr, except Balm Boyette, the University of West Florida
+  and Fire Mountain, which have none and go by their trails' names;
+  `src/core/geodata/land-managers-<area>.json`, written by `scripts/build_land_managers.py`. Still for a person to
+  open, as these sites refuse or bar automated reading (found by a web search): the Forest Service's biking pages for
+  North Carolina, South Carolina, Chattahoochee-Oconee and Florida; Florida State Parks' pages (Jonathan Dickinson,
+  Cross Florida Greenway, Alafia River, Oleta River, San Felasco, Wekiwa Springs, Maclay Gardens); and the Florida
+  Forest Service's (Withlacoochee, Little Big Econ). Not listed, with no manager's page found on where
+  bikes may go: Chicopee Woods, Pyne Road Park, North Cooper Lake Park, Walter B. Williams Park and The Ridge in
+  Georgia; The Hulk in Horry County, South Carolina; W. Kerr Scott Reservoir in North Carolina; Amelia Earhart Park,
+  Malabar Scrub, Starkey Wilderness Park, Point Washington State Forest and the Escambia, Perdido and Guana river
+  wildlife areas in Florida. Trails there get no link. Links only.

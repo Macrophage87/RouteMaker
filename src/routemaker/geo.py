@@ -156,7 +156,8 @@ TALL_AREA_DEG = 5.0
 def _cone(box: Sequence[float]):
     """`xy(lon, lat)` in metres on a cone through the box (Lambert's conformal conic, on the
     sphere): every angle is kept, and a distance is off by the same small share in every
-    direction, at most 0.24 percent from 36.5 to 47.5 N (measured against haversine). x and y
+    direction: at most 0.24 percent from 36.5 to 47.5 N, 0.46 from the Florida Keys to Maryland
+    (24.45 to 39.72 N) and 1.1 from the Keys to Maine (measured against haversine). x and y
     run east and north at the box's middle meridian and turn by up to a few degrees away from
     it, so compare bearings with each other, never with a compass."""
     west, south, east, north = box

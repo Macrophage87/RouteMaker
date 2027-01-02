@@ -19,7 +19,8 @@ from routemaker import coverage, deer_closures, describe
 
 KNOWN_AREAS = (*config_settings.KNOWN_COVERAGE_AREAS, *config_settings.KNOWN_JOINED_AREAS)
 # An area on purpose without a page for the closure agent to read, with why.
-NO_CLOSURE_PAGES: dict[str, str] = {}
+# Carolina to Florida: closure pages come at level 4 (docs/OPERATIONS.md, "When the map grows").
+NO_CLOSURE_PAGES = dict.fromkeys(("carolinas", "georgia", "florida"), "not at level 4 yet")
 # Only what has its sample trip, or its name and states: the test of each list names the rest once.
 TRIPS = [a for a in KNOWN_AREAS if a in AREAS]
 FEEDS = [f for f in workzones.FEEDS if f in workzones.NAMES and f in workzones.SOURCE_STATES]
@@ -28,10 +29,8 @@ every_area = pytest.mark.parametrize("area", TRIPS)
 
 @pytest.fixture(autouse=True)
 def every_area_served(settings) -> None:
-    settings.COVERAGE_AREAS = dict(config_settings.KNOWN_COVERAGE_AREAS)
-    settings.COVERAGE_JOINED = {
-        n: config_settings._joined_area(n) for n in config_settings.KNOWN_JOINED_AREAS
-    }
+    separate, joined = config_settings._areas_named(KNOWN_AREAS)
+    settings.COVERAGE_AREAS, settings.COVERAGE_JOINED = separate, joined
 
 
 def ends(area: str) -> list[list[float]]:
@@ -51,8 +50,8 @@ def test_every_area_has_a_sample_trip() -> None:
 
 
 @every_area
-def test_the_trip_is_covered_by_its_own_area(area: str) -> None:
-    joined = area in config_settings.KNOWN_JOINED_AREAS
+def test_the_trip_is_covered_by_its_own_area(area: str, settings) -> None:
+    joined = area in settings.COVERAGE_JOINED
     RouteIn(points=ends(area), preset="default")
     assert coverage.one_area(ends(area)) == (coverage.HOME if joined else area)
     for point in ends(area):

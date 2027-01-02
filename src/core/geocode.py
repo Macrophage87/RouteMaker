@@ -153,6 +153,9 @@ STATE_NAMES = {
     "vt": "Vermont",
     "nh": "New Hampshire",
     "me": "Maine",
+    "nc": "North Carolina",
+    "sc": "South Carolina",
+    "ga": "Georgia",
 }
 # How many stations that ask takes.
 STATION_ASK_LIMIT = 3
