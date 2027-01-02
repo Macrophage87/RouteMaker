@@ -1430,6 +1430,7 @@
      "date": "2024-01-23"
     }
    ],
+   "last_seen": "2023-05",
    "sources": [
     {
      "url": "https://streetcarsuburbs.news/39247/college-park/bicycle-advocates-roll-out-2024-agenda/",
@@ -1437,8 +1438,7 @@
      "says": "Photograph of the ghost bike, captioned as his memorial at Route 210 and Fort Washington Road."
     }
    ],
-   "notes": "The corner of the junction is not given.",
-   "last_seen": "2023-05"
+   "notes": "The corner of the junction is not given."
   },
   {
    "id": "ghost-kenneth-walker",
@@ -6532,15 +6532,6 @@
    "lon": -73.214685,
    "approximate": true,
    "placement": "Pine and Locust Streets, Burlington, where the ghost bike was put; the memorial was moved in September 2026 to 645 Pine Street, about 170 m south, and no page says whether the bike went too",
-   "about": "Remembered for her kindness and a knack for art, killed while riding at Pine and Locust Streets, Burlington, on July 16, 2026.",
-   "links": [
-    {
-     "url": "https://www.sevendaysvt.com/news/vigil-and-ride-for-teen-cyclist-killed-in-crash-draws-hundreds/",
-     "title": "Vigil and Ride for Teen Cyclist Killed in Crash Draws Hundreds",
-     "publisher": "Seven Days",
-     "date": "2026-08-12"
-    }
-   ],
    "last_seen": "2026-08",
    "sources": [
     {
@@ -6554,7 +6545,7 @@
      "says": "September 9, 2026: the roadside memorial was moved to in front of the retaining wall at 645 Pine Street"
     }
    ],
-   "notes": "WCAX says the memorial of flowers and other items moved to 645 Pine Street (Census: 44.461380, -73.214683, about 170 m south) and does not say whether the bike went with it. A minor: no age given."
+   "notes": "WCAX says the memorial of flowers and other items moved to 645 Pine Street (Census: 44.461380, -73.214683, about 170 m south) and does not say whether the bike went with it. A minor: no age given. No text or link: every page found gives the age of a minor."
   },
   {
    "id": "ghost-sean-hayes",
@@ -6810,15 +6801,6 @@
    "lat": 40.725483,
    "lon": -74.045403,
    "placement": "Sixth Street and Jersey Avenue, Jersey City; the US Census geocoder's corner",
-   "about": "Killed while riding a bike at Jersey Avenue and Sixth Street, Jersey City, on June 13, 2025.",
-   "links": [
-    {
-     "url": "https://hudpost.com/bikejc-leads-jersey-citys-world-day-of-remembrance-ride-honoring-traffic-victims/",
-     "title": "BikeJC Leads Jersey City’s World Day of Remembrance Ride Honoring Traffic Victims",
-     "publisher": "HudPost",
-     "date": "2025-11-19"
-    }
-   ],
    "last_seen": "2025-11",
    "sources": [
     {
@@ -6832,7 +6814,7 @@
      "says": "Community members placed the white bike at the corner weeks after he was killed"
     }
    ],
-   "notes": "A child: the Patch page's headline gives his age, so it is a source only, not a link."
+   "notes": "A child: the Patch page's headline gives his age, so it is a source only, not a link. No text or link: every page found gives the age of a minor."
   },
   {
    "id": "ghost-peggy-mcgeary",
@@ -9660,6 +9642,7 @@
    "status": "unverified",
    "lat": 40.75443,
    "lon": -74.1672748,
+   "approximate": true,
    "placement": "McCarter Highway and Gouverneur Street, Newark, New Jersey; the crossing in OpenStreetMap",
    "about": "A 20-year-old NJIT student from Paterson, killed while biking at McCarter Highway and Gouverneur Street in Newark in September 2018.",
    "links": [
@@ -9691,6 +9674,7 @@
    "status": "unverified",
    "lat": 40.718755,
    "lon": -74.164294,
+   "approximate": true,
    "placement": "Adams and Thomas Streets, Ironbound, Newark, New Jersey; the US Census geocoder's corner",
    "about": "A 42-year-old Newark man, killed while bicycling at Adams and Thomas Streets in July 2018.",
    "links": [
