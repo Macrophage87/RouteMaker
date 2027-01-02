@@ -14,6 +14,7 @@ from django.db import connection
 
 from core import stress_tiles
 from pipeline import bike_network as bn
+from pipeline.schema import ROUTE_LONG_BICYCLE
 from routemaker import sidewalks
 
 LON, LAT = -77.03, 38.90
@@ -345,8 +346,24 @@ class TestZoomedOut:
         insert(staging, 1, (0, 0), (2, 0), bike_popular=3)  # 174 m
         insert(staging, 2, (0, 5), (23, 5), bike_popular=3)  # 2,000 m
         stats = bn.mark_strays(staging)
-        assert found(staging, "stray_zoom") == {1: 11, 2: 0}
+        assert found(staging, "stray_zoom") == {1: 11, 2: 9}  # a street waits for zoom 10
         assert stats[11] == 1
+
+    def test_zoom_9_draws_only_the_trails_of_3_miles(self, segment_schemas) -> None:
+        """Stephen, 2027-01-02, picked "Trails of 3+ miles"."""
+        _, staging = segment_schemas
+        # Each on a long bicycle route, as the zoomed-out tiles keep a run under 5 miles.
+        path = {"tier": 1, "facility": "path", "is_trail_class": True, "trail_run_m": 2000}
+        path["trail_route"] = ROUTE_LONG_BICYCLE
+        # Trail A, 5,200 m in two parts with a gap of 690 m, filled by a bit with its own name.
+        insert(staging, 1, (0, 0), (30, 0), trail_name="A", **path)
+        insert(staging, 2, (38, 0), (68, 0), trail_name="A", **path)
+        insert(staging, 3, (30, 0), (38, 0), trail_name="B", **path)
+        # A side trail of 2,000 m, and a street of 6,000 m.
+        insert(staging, 4, (10, 0), (10, 18), trail_name="C", **path)
+        insert(staging, 5, (0, 30), (70, 30), bike_popular=3)
+        bn.mark_strays(staging)
+        assert found(staging, "stray_zoom") == {1: 0, 2: 0, 3: 0, 4: 9, 5: 9}
 
     def test_a_bit_left_out_at_zoom_10_but_joined_at_zoom_11(self, segment_schemas) -> None:
         _, staging = segment_schemas
@@ -407,7 +424,7 @@ class TestZoomedOut:
         insert(staging, 5, (23, 20), (46, 20), bike_popular=3)
         bn.mark_strays(staging)
         marks = found(staging, "stray_zoom")
-        assert {way: marks[way] for way in (1, 2, 4, 5)} == {1: 11, 2: 11, 4: 0, 5: 0}
+        assert {way: marks[way] for way in (1, 2, 4, 5)} == {1: 11, 2: 11, 4: 0, 5: 9}
 
     def test_a_join_passes_through_a_small_piece_and_a_small_pair_is_not_joined(
         self, segment_schemas
@@ -454,7 +471,7 @@ class TestZoomedOut:
         assert found(staging) == {1: 0, 2: 0, 3: 4, 4: 0, 5: 4, 6: 0}
         assert stats == {"connecting ways": 1, "minor trails": 1}
         bn.mark_strays(staging)
-        assert set(found(staging, "stray_zoom").values()) == {0}
+        assert set(found(staging, "stray_zoom").values()) <= {0, 9}  # drawn from zoom 10
 
     def test_minor_trails_joined_by_a_street_stay_zoomed_out(self, segment_schemas) -> None:
         _, staging = segment_schemas

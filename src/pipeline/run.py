@@ -94,6 +94,7 @@ from . import (
     census_setting,
     checkpoint,
     chunks,
+    commuter_streets,
     conflation,
     context_store,
     count_checks,
@@ -7083,6 +7084,7 @@ def build_handlers(
                 bike_network.mark(schema)
             ),
             "main ways of the trail network (rows by zoom)": lambda: bike_network.mark_main(schema),
+            "commuter streets, rows raised": lambda: commuter_streets.apply(schema),
             "zoomed-out stray bits left out (rows by zoom)": lambda: bike_network.mark_strays(
                 schema
             ),

@@ -7081,7 +7081,9 @@ Tests: `lib/sidebar.test.ts`.
   include it") and 3 a dead end of 800 m or less off it, sidewalks not counted ("all these
   cul-de-sacs") wait for z14; 3 only where the ladder would not draw the way anyway. Zoomed out,
   `segment.stray_zoom` (9, 10 or 11, `bike_network.mark_strays`) leaves out of the tiles at that zoom
-  and wider a piece of what the map draws there under a mile long ("These bits too"). At z12 and z13 `stray_zoom`
+  and wider a piece of what the map draws there under a mile long ("These bits too"), and around DC the lines few commuters would ride
+  (`pipeline.commuter_streets`, `fixtures/commuter-streets/README.md`). At z7-9 it leaves out all
+  but the trails of 3 miles or more (`LONG_TRAIL_MIN_M`; Stephen, 2027-01-02: "Trails of 3+ miles"). At z12 and z13 `stray_zoom`
   12 or 13 (`bike_network.mark_street_strays`) does the same for a piece of what that zoom draws
   under 800 m (half a mile) in all, counting ways within about 25 m as joined: the tile carries it
   as `overview` 2 (the owner, 2026-12-27: "these tiny little bits that show up on higher zooms").

@@ -1027,9 +1027,8 @@ times. They show from zoom 7, drawn above the main roads; further out, only the 
 (the East Coast Greenway and the US Bicycle Routes). The
 busiest bike corridors and long calm streets show there too, the long trails are named from zoom 10,
 and the well-known corridors at zoom 10 and 11. In the country, long calm roads show from zoom 10
-and the rest, fire roads too, from zoom 11. Further out than zoom 10, only named trails, the busiest
-corridors and roads closed to cars at set times are drawn. A busier bikeshare street that is not a path, a protected lane,
-a named corridor or a road closed to cars at set times waits for zoom 12, so the opening view stays clear. From zoom 12 all other paths and roads join them, with busy roads drawn faint until zoom 14 (one with its bike way mapped beside it waits for zoom 15 and stays faint).
+and the rest, fire roads too, from zoom 11. Further out than zoom 10, {next_map("0.57.0", "only named trails, the busiest corridors and roads closed to cars at set times are drawn", "only trails of 3 mi [5 km] or more are drawn")}. A busier bikeshare street that is not a path, a protected lane,
+a named corridor or a road closed to cars at set times waits for zoom 12, so the opening view stays clear.{next_map("0.57.0", "", " Around DC, zoom 10 and 11 also show the calm streets the most commuters would ride and leave out little-used lines.")} From zoom 12 all other paths and roads join them, with busy roads drawn faint until zoom 14 (one with its bike way mapped beside it waits for zoom 15 and stays faint).
 In a city the map builds up as a road map does for cars. Off-road paths, protected lanes, the busier
 <a href="/about/stress.html#popular">popular bike corridors</a> and long calm streets come first, at zoom 12.
 Painted lanes and the other corridors follow at zoom 13. Every other street and busy road waits for

@@ -35,7 +35,7 @@ from array import array
 from collections import defaultdict
 from collections.abc import Iterable
 
-from . import stage_timing
+from . import commuter_streets, stage_timing
 from .schema import (
     BIKE_POPULAR_COLUMN,
     CALM_ROAD_MAX_TIER,
@@ -57,6 +57,7 @@ from .schema import (
     SEPARATE_BIKEWAY_COLUMN,
     STRAY_ZOOM_COLUMN,
     TRAIL_NAME_COLUMN,
+    TRAIL_RUN_COLUMN,
     validate_schema_name,
 )
 
@@ -550,6 +551,50 @@ LONG_TRAILS_MAX_ZOOM = 10
 
 STRAY_MIN_M = 1609.344  # a mile
 
+# THE WIDEST TRAILS VIEW. Zoom 9 and further out draws only the trails of LONG_TRAIL_MIN_M or more
+# (Stephen, 2027-01-02: "have options for more trimming at say zoom 9 or so"; of the three shown he
+# picked "Trails of 3+ miles"). A trail's length is that of its ways of one name, those within
+# LONG_TRAIL_GAP_DEG of each other counted together, so a gap at a road or a bridge does not cut it
+# short; a short bit under another name that fills such a gap stays (the C&O towpath), and no bit
+# of a long trail is a stray there. The top corridors on streets and the car-free
+# roads wait for zoom 10. The gap is our default, unmeasured.
+LONG_TRAIL_ZOOM = 9
+LONG_TRAIL_MIN_M = 3 * 1609.344
+LONG_TRAIL_GAP_DEG = 0.03  # about 2 miles
+
+_SHORT_TRAILS = """
+WITH drawn AS MATERIALIZED (
+    SELECT s.id, s.geometry, ST_Length(s.geometry::geography) AS m, {trail} AS trail,
+        COALESCE(s.{run}, 0) AS run
+    FROM {schema}.segment AS s
+    WHERE s.map_class = 'road' AND ({where})
+        AND ({drawn_from}) = 12 AND {opening_view} AND s.{column} = 0
+), pieces AS (
+    SELECT *, ST_ClusterDBSCAN(geometry, eps := %(gap)s, minpoints := 1)
+            OVER (PARTITION BY trail) AS piece,
+        ST_ClusterDBSCAN(geometry, eps := %(touch)s, minpoints := 1)
+            OVER (PARTITION BY trail) AS bit
+    FROM drawn WHERE trail IS NOT NULL
+), lengths AS MATERIALIZED (
+    SELECT id, geometry, trail, bit, m,
+        greatest(run, sum(m) OVER (PARTITION BY trail, piece)) >= %(long)s AS long
+    FROM pieces
+), between AS (
+    -- A short bit that runs from one place on the long trails to another, under its own name.
+    SELECT b.trail, b.bit
+    FROM (SELECT trail, bit, ST_Collect(geometry) AS g, sum(m) AS m
+          FROM lengths WHERE NOT long GROUP BY trail, bit) AS b
+    JOIN lengths AS l ON l.long AND ST_DWithin(l.geometry, b.g, %(touch)s)
+    GROUP BY b.trail, b.bit, b.m
+    HAVING ST_Length(ST_BoundingDiagonal(ST_Collect(ST_ClosestPoint(b.g, l.geometry)))::geography)
+        >= b.m / 2
+)
+UPDATE {schema}.segment AS s SET {column} = %(zoom)s
+FROM drawn AS d LEFT JOIN lengths AS l USING (id)
+WHERE s.id = d.id AND (l.long OR EXISTS (
+    SELECT 1 FROM between AS b WHERE b.trail = l.trail AND b.bit = l.bit)) IS NOT TRUE
+"""
+
 # The zoomed-out ways in pieces under STRAY_MIN_M, or of connectors alone (minor trails aside).
 # Ways the map hides there (`_drawn_from`, `_opening_view`: orphans, sidewalks, ramps, a busy
 # road beside its own bikeway) and ways already left out nearer in anchor nothing.
@@ -580,6 +625,8 @@ def mark_strays(schema: str) -> dict[int, int]:
     STRAY_MIN_M is left out at z11 and below (11); else one the z10 map draws in such a piece
     is left out at z7-10 (10), and one the z9 map does, at z7-9 (9). So is a piece of
     connectors alone. The owner, 2026-10-23, circling short bits at zoom 10-11: "These bits too".
+    First, at each zoom, the lines few commuters would ride (`commuter_streets.hide`) and, at
+    LONG_TRAIL_ZOOM, all but the long trails (_SHORT_TRAILS).
     Returns the rows at each zoom, for the log."""
     from django.db import connection
 
@@ -598,25 +645,45 @@ def mark_strays(schema: str) -> dict[int, int]:
             (10, stress_tiles.TRAILS),
             (9, stress_tiles.TRAILS),
         ):
+            hidden = commuter_streets.hide(cursor, schema, zoom)
             where, _ = stress_tiles.zoomed_out_where(level, optional)
             # The country roads that zoom draws join its bits up, and their own scraps are strays.
             rural = stress_tiles.rural_roads(level, optional)
             if rural and zoom >= level.rural_min_zoom:
                 where = f"{where} OR {rural}"
+            drawn = {
+                "schema": schema,
+                "where": where,
+                "column": STRAY_ZOOM_COLUMN,
+                "drawn_from": _drawn_from(optional, "true", corridors=True),
+                "opening_view": _opening_view(zoom),
+            }
+            if zoom == LONG_TRAIL_ZOOM:
+                cursor.execute(
+                    _SHORT_TRAILS.format(
+                        trail=stress_tiles.trail_name_rule(True, False),
+                        run=TRAIL_RUN_COLUMN,
+                        **drawn,
+                    ),
+                    {
+                        "gap": LONG_TRAIL_GAP_DEG,
+                        "long": LONG_TRAIL_MIN_M,
+                        "touch": TOUCH_DEG,
+                        "zoom": zoom,
+                    },
+                )
+                stats[zoom] = hidden + cursor.rowcount
+                continue
             cursor.execute(
                 _STRAYS.format(
-                    schema=schema,
-                    where=where,
-                    column=STRAY_ZOOM_COLUMN,
+                    **drawn,
                     overview=OVERVIEW_COLUMN,
-                    drawn_from=_drawn_from(optional, "true", corridors=True),
-                    opening_view=_opening_view(zoom),
                     connector=OVERVIEW_CONNECTOR,
                     minor=_MINOR_TRAIL_SQL,
                 ),
                 {"touch": TOUCH_DEG, "stray_min": STRAY_MIN_M, "zoom": zoom},
             )
-            stats[zoom] = cursor.rowcount
+            stats[zoom] = hidden + cursor.rowcount
     return stats
 
 

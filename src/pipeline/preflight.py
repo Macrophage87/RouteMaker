@@ -237,7 +237,7 @@ def check_census(directory: Path) -> None:
 def check_fixtures() -> None:
     """The checked-in files CLASSIFY_STRESS, INJECT_TAGS, WRITE_SEGMENTS and VALIDATE_SEGMENTS
     read, each through its own loader (they refuse a broken file there, hours in)."""
-    from pipeline import known_roads, major_corridors
+    from pipeline import commuter_streets, known_roads, major_corridors
     from routemaker import bike_lanes, corridors, hazards, lane_overrides, speed_corrections
 
     loaders: dict[str, Callable] = {
@@ -247,6 +247,7 @@ def check_fixtures() -> None:
         "lane overrides": lane_overrides.load,
         "hazards": hazards.load,
         "major corridors": major_corridors.load,
+        "commuter streets": commuter_streets.load,
         "known roads": lambda: known_roads.load(_settings().REBUILD_KNOWN_ROADS),
     }
     bad = []
