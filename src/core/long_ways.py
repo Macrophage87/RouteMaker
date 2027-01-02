@@ -206,14 +206,16 @@ def find_ways(
     *,
     day_mi: float = DAY_MI,
     searching: Callable[[str], None] | None = None,
+    searched: Callable[[], None] | None = None,
 ) -> list[Way]:
     """Up to `SHOWN` ways from the first of `points` to the last, best first, named, with towns
     about `day_mi` apart. `searching(key)` is called before each search, which its caller may
-    write down first, and may raise to end the work.
+    write down first, and may raise to end the work; `searched()` after each, found or not, before
+    the way is rated.
 
     Raises what `routing.whole_way` does where the rider's own way cannot be found, and NoRoute
     where no way could be rated. Where a later search fails, its way is left out."""
-    shown = _best(list(search(points, preset_name, dials, searching)))
+    shown = _best(list(search(points, preset_name, dials, searching, searched)))
     if not shown:
         raise routing.NoRoute("no way between these points could be rated")
     for one in shown:
@@ -230,6 +232,7 @@ def search(
     preset_name: str,
     dials: routing.Dials,
     searching: Callable[[str], None] | None = None,
+    searched: Callable[[], None] | None = None,
 ) -> Iterator[Found]:
     """The recipe's ways, each as it is found and rated (one that cannot be rated is left out)."""
     if not rides(preset_name, dials):
@@ -245,14 +248,18 @@ def search(
             searching(key)
         costing = routing.ride_costing(preset_name, dial, hills, False, dials)
         traces: dict = {}
-        found = routing.whole_way(
-            [start, *through, end],
-            costing,
-            avoid_ferries=dials.avoid_ferries,
-            walls=walls,
-            left_out=left_out,
-            traces=traces,
-        )
+        try:
+            found = routing.whole_way(
+                [start, *through, end],
+                costing,
+                avoid_ferries=dials.avoid_ferries,
+                walls=walls,
+                left_out=left_out,
+                traces=traces,
+            )
+        finally:
+            if searched is not None:
+                searched()
         left_out = found.left_out
         began = routing.clock()
         read = _rated(found.trip, [start, end], preset_name, dials, stress, hills, costing, traces)
@@ -287,18 +294,6 @@ def search(
             return
         if read is not None:
             yield _found(key, found, *read, rate_s, how.get("through", ()))
-
-
-def score(
-    trip: dict, points: Sequence[Sequence[float]], preset_name: str, dials: routing.Dials
-) -> float | None:
-    """A planned trip's one figure (`total_m`), read whole as a way's is, to set beside it; None
-    where it cannot be read."""
-    dials = dataclasses.replace(dials, when=WHEN)
-    stress, hills = _sliders(preset_name, dials)
-    costing = routing.ride_costing(preset_name, stress, hills, False, dials)
-    read = _rated(trip, [_place(p) for p in points], preset_name, dials, stress, hills, costing, {})
-    return None if read is None else read[1]
 
 
 def _sliders(preset_name: str, dials: routing.Dials) -> tuple[int, int]:

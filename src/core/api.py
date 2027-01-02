@@ -12728,8 +12728,9 @@ class LongTripIn(Schema):
         default="",
         max_length=16,
         description=(
-            '"picked": the start is a place the rider typed or picked, their Home or a Favorite.'
-            " Anything else is refused (`location_start`): never the rider's location."
+            '"picked": the start and the end are places the rider typed or picked, their Home or a'
+            ' Favorite, never their location. "start": only the start is, which is refused'
+            " (`location_end`), as is anything else (`location_start`)."
         ),
     )
     day_mi: float = Field(
@@ -12771,6 +12772,10 @@ LONG_TRIP_REFUSALS = {
     "location_start": (
         400,
         "Pick a start from search or the map. Very long trips can't start from your location.",
+    ),
+    "location_end": (
+        400,
+        "Pick an end from search or the map. Very long trips can't end at your location.",
     ),
     "ride_type": (400, "This ride type can't plan over 124 mi (200 km) yet. Everyday can."),
     "two_points": (400, "Over 124 mi (200 km), use just a start and an end."),
@@ -12857,7 +12862,8 @@ def long_trip_start(request, body: LongTripIn):
         body.names,
         plan.preset,
         _bike_dials(plan),
-        picked_start=body.places == "picked",
+        picked_start=body.places in ("picked", "start"),
+        picked_end=body.places == "picked",
         language=plan.lang,
         day_mi=body.day_mi,
         always_pick=body.always_pick,

@@ -241,7 +241,7 @@ class TestPage:
         text = re.sub(r"<[^>]+>", " ", body).replace("&#x27;", "'").replace("’", "'")
         for claim in (
             "Where this site offers trips over 124 mi (200 km), the server plans one",
-            "a place you typed or picked, your Home or a Favorite, never from your live location",
+            "at places you typed or picked, your Home or a Favorite, never at your live location",
             "until 7 days after planning finishes, stops or waits for you to pick a way",
             "Cancel deletes them at once. They are left out of backups.",
             "Trips over 124 mi (200 km): their places, night stops, settings (your weight's total",

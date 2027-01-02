@@ -78,6 +78,14 @@ class TestPage:
         assert "<form" not in body
         assert escape(account_deletion.BANNED) in body
 
+    @pytest.mark.parametrize("on", [True, False])
+    def test_very_long_trips_are_named_only_where_the_site_plans_them(
+        self, client, settings, on
+    ) -> None:
+        settings.LONG_TRIPS = on
+        text = client.get("/delete-account").content.decode()
+        assert ("Your trips over 124 mi, planned or being planned." in text) is on
+
     def test_signed_out_post_deletes_nothing(self, client) -> None:
         user = make_user()
         assert delete(client, None).status_code in (401, 403)

@@ -3354,6 +3354,13 @@ class LongTrip(models.Model):
     def __str__(self) -> str:
         return f"long trip {self.pk} ({self.state})"
 
+    @classmethod
+    def drop_expired(cls) -> int:
+        """Delete every trip past its time; how many. Here, not in core.long_trips, so that the
+        small worker can without loading the routing code."""
+        _, rows = cls.objects.filter(expires_at__lte=timezone.now()).delete()
+        return rows.get(cls._meta.label, 0)
+
 
 class LongTripStretch(models.Model):
     """A planned stretch of a `LongTrip`, kept until they are joined."""
@@ -3364,7 +3371,7 @@ class LongTripStretch(models.Model):
     plain = models.BooleanField(default=False)
     took_s = models.FloatField(default=0.0)
     distance_m = models.FloatField()
-    # {"answer": the planner's, "trip": the router's}, zlib over JSON.
+    # The planner's answer, zlib over JSON.
     answer = models.BinaryField()
 
     class Meta:

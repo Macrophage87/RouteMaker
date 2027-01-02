@@ -962,7 +962,14 @@ def test_a_nightly_backup_restores_though_the_extensions_made_their_schemas(
     psql(BETA_DB, "create extension postgis; create extension postgis_topology")
     nightly = tmp_path / "nightly.dump"
     subprocess.run(["pg_dump", "-d", BETA_DB, "--format=custom", "-f", str(nightly)], check=True)
-    psql(BETA_DB, "insert into app_user (name) values ('after the backup')")
+    psql(
+        BETA_DB,
+        "insert into app_user (name) values ('after the backup');"
+        "create table long_trip (id serial primary key, plan text);"
+        "create table long_trip_stretch (id serial primary key, trip_id int references long_trip);"
+        "insert into long_trip (plan) values ('home'); insert into long_trip_stretch (trip_id)"
+        " values (1)",
+    )
     stub = tmp_path / "checkout" / "scripts" / "beta" / "beta-compose.sh"
     stub.write_text(STUB.replace(r"postgis\napi\nworker\n", r"postgis\n"))  # the app is stopped
     try:
@@ -976,7 +983,23 @@ def test_a_nightly_backup_restores_though_the_extensions_made_their_schemas(
         assert psql(BETA_DB, "select string_agg(name, ',' order by id) from app_user") == (
             "beta rider,beta admin"
         )
-        assert segments("live") == ["old road"]
+        assert segments("live") == ["old road"] and "WARNING" not in done.stderr
+        # The copy set aside is whole, but holds no rider's very long trips.
+        aside = psql(
+            "postgres",
+            f"select datname from pg_database where datname like '{BETA_DB}\\_before\\_%'",
+        )
+        assert psql(aside, "select count(*) from app_user") == "3"
+        for table in ("long_trip", "long_trip_stretch"):
+            assert psql(aside, f"select count(*) from {table}") == "0"
+        # Put back in its turn: a database from before those tables is set aside without a word.
+        done = subprocess.run(
+            ["bash", str(SCRIPT), "--env-file", str(tmp_path / "checkout" / ".env"),
+             "restore-dump", str(nightly)],
+            capture_output=True, text=True, check=False, timeout=300,
+            env={**os.environ, "RECEIVE_DATA_REPO": str(tmp_path / "checkout")},
+        )  # fmt: skip
+        assert done.returncode == 0 and "WARNING" not in done.stderr, done.stderr
     finally:
         kept = psql(
             "postgres",

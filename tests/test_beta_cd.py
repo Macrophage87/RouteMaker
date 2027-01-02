@@ -1318,6 +1318,31 @@ def test_the_long_trips_planner_stops_and_starts_with_the_api_and_worker(beta: B
     )
 
 
+@pytest.mark.parametrize("rolled_back", [False, True])
+def test_the_long_trips_planner_starts_after_the_routers(beta: Beta, rolled_back: bool) -> None:
+    """A search under way when its router is recreated or restarted is lost."""
+    _long_trips(beta)
+    beta.agent("run", **DEPLOYS)
+    assert "deployed: v0.2.0" in beta.status()
+    before = len(beta.calls())
+    beta.release(
+        "v0.3.0",
+        {
+            "compose.yaml": "services: {valhalla-standard: {mem_limit: 1g}}\n",
+            "valhalla/valhalla-standard.json": _vjson(logging__color=True),
+            **({"scripts/beta/smoke-test.sh": STUB_SMOKE_FAILS} if rolled_back else {}),
+        },
+    )
+    done = beta.agent("run", **DEPLOYS)
+    assert ("rolled-back" if rolled_back else "deployed: v0.3.0") in beta.status(), done.stdout
+    routers = ("up -d photon", "restart valhalla")
+    passes = beta.calls()[before:].split("up -d api worker\n")[1:]
+    assert len(passes) == 1 + rolled_back
+    for calls in passes:
+        for call in routers:
+            assert calls.rindex(call) < calls.index("up -d longtrips")
+
+
 @pytest.mark.parametrize(("flag", "limit_rc"), [("", 0), ("0", 0), ("1", 1)])
 def test_the_long_trips_planner_is_not_started_without_the_flag_or_the_shared_limit(
     beta: Beta, flag: str, limit_rc: int

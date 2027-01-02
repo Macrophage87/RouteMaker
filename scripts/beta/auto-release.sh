@@ -225,7 +225,7 @@ running_routers() {
 	echo
 }
 # The very long trips' planner (`longtrips`, docs/BETA-RUNBOOK.md "Very long trips"): started after the
-# api and worker only with LONG_TRIPS=1 in .env, the routers' shared limit in force and a checkout that
+# api, worker and routers only with LONG_TRIPS=1 in .env, the routers' shared limit in force and a checkout that
 # has it. Never a reason a release fails: without it the trips only wait.
 long_trips_up() {
 	[ "$(env_value LONG_TRIPS)" = 1 ] && grep -q '^  longtrips:' "$RM_SRC/compose.beta.yaml" || return 0
@@ -1016,7 +1016,7 @@ rollback() { # old-sha old-short
 				fi
 				;;
 			restore-index) restore_frontend "$(cat "$cd_dir/run-index" 2>/dev/null)" || { say "FAILED: put the old front end's top-level files back (index.html, beta-build.txt)"; ok=0; } ;;
-			start-app) { step "start the api and worker" bc up -d api worker </dev/null && long_trips_up && wait_healthy && sync_rows; } || ok=0 ;;
+			start-app) { step "start the api and worker" bc up -d api worker </dev/null && wait_healthy && sync_rows; } || ok=0 ;;
 			# Recreated: the four only. The release rolled back to may be one whose compose gives the trail
 			# routers their old 768M caps, over the budget, so a rollback never starts or recreates them;
 			# nothing here stops them either, that is done by hand (docs/BETA-RUNBOOK.md, rollback A).
@@ -1044,6 +1044,8 @@ rollback() { # old-sha old-short
 			smoke) { wait_healthy && smoke; } || { say "FAILED: the smoke tests on the previous release"; ok=0; } ;;
 		esac
 	done
+	# After the routers, as a deploy starts it.
+	case " $(xargs <<<"$plan") " in *" start-app "*) long_trips_up ;; esac
 	[ "$ok" = 1 ]
 }
 
@@ -1213,7 +1215,6 @@ deploy() { # tag new-sha gate-file
 		mark started "start the api and worker" || return 1
 		step "start the api and worker" bc up -d api worker </dev/null || return 1
 	fi
-	long_trips_up
 	# The routers to recreate or restart: the four, and each trail router whose tiles are there.
 	# Road Bike's router is the one a short host leaves stopped (BETA-RUNBOOK.md, the memory
 	# threshold): a stopped one without room for its startup peak is dropped from the list, so
@@ -1271,6 +1272,8 @@ deploy() { # tag new-sha gate-file
 	sync_rows
 	# Before the smoke tests, which then plan on warm routers. warm-routers.sh skips a name twice.
 	[ "${#warm[@]}" = 0 ] || warm_routers "${warm[@]}"
+	# After the routers are recreated, restarted and warm: a whole search they are stopped under is lost.
+	long_trips_up
 	step "migrations check" bc exec -T api ./manage.py migrate --check </dev/null || return 1
 	step "collectstatic" bc exec -T api ./manage.py collectstatic --noinput </dev/null || return 1
 	# A new tile format leaves every tile cold: the smoke test's tile is drawn first (it can run

@@ -27,6 +27,7 @@ from __future__ import annotations
 import time
 from html import escape
 
+from django.conf import settings
 from django.contrib.auth import logout as django_logout
 from django.db import transaction
 from django.db.models import Q, Value
@@ -61,7 +62,6 @@ BY_DELETED = "by an account since deleted"
 TITLE = "Delete your RouteMaker account"
 DELETED = [
     "Your saved routes and their earlier versions",
-    "Your trips over 124 mi, planned or being planned",
     "Your settings kept with the account, and My Go, including Home",
     "Your 311 log",
     "Your survey count",
@@ -70,6 +70,8 @@ DELETED = [
     "Your suggestions and hazard reports still waiting for review, and your agree or disagree "
     "on other riders' suggestions",
 ]
+# Listed second, only where the site plans them (settings.LONG_TRIPS).
+LONG_TRIPS_LINE = "Your trips over 124 mi, planned or being planned"
 # Listed only where riders can connect Garmin, or for an account that has (core.garmin).
 GARMIN_LINE = (
     "Your Garmin connection: Garmin is told, and the app leaves your Garmin Connect account"
@@ -268,7 +270,8 @@ def _deleted(user=None) -> list[str]:
     if wahoo.offered() or (user is not None and WahooLink.objects.filter(user=user).exists()):
         services.append(WAHOO_LINE)
     # Beside the other connected services, before the suggestions line.
-    return [*DELETED[:-1], *services, DELETED[-1]]
+    trips = [LONG_TRIPS_LINE] if settings.LONG_TRIPS else []
+    return [DELETED[0], *trips, *DELETED[1:-1], *services, DELETED[-1]]
 
 
 def _explanation(signed_in: bool = False, user=None) -> str:

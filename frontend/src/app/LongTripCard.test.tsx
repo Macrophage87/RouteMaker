@@ -192,7 +192,7 @@ test("a trip gone from the server says so, with Close", async () => {
   assert.deepEqual(buttons(screen), ["Close"]);
 });
 
-test("never from the live location; from Home or a favorite, yes", async () => {
+test("never from or to the live location; from Home or a favorite, yes", async () => {
   const here = await card(null, { plan: plan({ located: [HOME], places: [HOME] }) });
   assert.deepEqual(here.posts(), []);
   assert.deepEqual(lines(here.screen), ["Pick a start from search or the map. Very long trips can't start from your location."]);
@@ -201,11 +201,20 @@ test("never from the live location; from Home or a favorite, yes", async () => {
   const unknown = await card(null, { plan: plan({ isPicked: () => false }) });
   assert.deepEqual(unknown.posts(), [], "a link's start may be anyone's location");
   await unknown.screen.unmount();
-  const home = await card(null, { plan: plan({ isPicked: () => false, places: [[-77.0401, 38.9]] }) });
+  const home = await card(null, { plan: plan({ isPicked: () => false, places: [[-77.0401, 38.9], BOSTON] }) });
   assert.equal(home.posts().length, 1);
+  await home.screen.unmount();
+  sessionStorage.clear();
+  for (const end of [{ located: [BOSTON] }, { isPicked: (point: LonLat) => point === HOME }]) {
+    const there = await card(null, { plan: plan(end) });
+    assert.deepEqual(there.posts(), []);
+    assert.deepEqual(lines(there.screen), ["Pick an end from search or the map. Very long trips can't end at your location."]);
+    assert.deepEqual(buttons(there.screen), []);
+    await there.screen.unmount();
+  }
 });
 
-test("signed out: Sign in, a link; the start picked is remembered for the way back", async () => {
+test("signed out: Sign in, a link; the start and end picked are remembered for the way back", async () => {
   const out = await card(null, { plan: plan(), signedIn: false });
   assert.deepEqual(out.posts(), []);
   assert.deepEqual(lines(out.screen), ["Sign in to plan over 124 mi."]);

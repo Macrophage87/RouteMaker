@@ -25,12 +25,13 @@ const finished = {
 };
 const TOO_LONG = "the route is longer than 124 mi (200 km) in straight lines, which is too long to plan in one request; split it into shorter parts";
 
-function site({ on = true, home = false, trips = [] as unknown[] } = {}) {
+function site({ on = true, home = false, end = true, trips = [] as unknown[] } = {}) {
   const saved: any[] = [];
   const answer: Answer = (path, body: any) => {
     if (path === "/api/coverage") return { type: "Feature", properties: {}, geometry: { type: "Polygon", coordinates: [[[-83, 36], [-66, 36], [-66, 48], [-83, 48], [-83, 36]]] } };
     if (path === "/api/me") return { signed_in: true };
     if (path === "/api/me/go") return { open_in: "last", ride: null, home: home ? { lon: HOME[0], lat: HOME[1], label: "1 Main St" } : null };
+    if (path === "/api/me/places") return { places: end ? [{ lon: BOSTON[0], lat: BOSTON[1], label: "Boston" }] : [] };
     if (path === "/api/closures/check") return { closures: [], unchecked: null };
     if (path === "/api/route") return new Response(JSON.stringify({ error: TOO_LONG, ...(on ? { code: "very_long" } : {}) }), { status: 400 });
     if (path === "/api/me/routes" && body) return saved.push(body), { id: 1, name: body.name, source: "plan", distance_m: body.distance_m, created_at: "2027-01-02T00:00:00Z", updated_at: "2027-01-02T00:00:00Z", tags: [], fixed: body.fixed };
@@ -61,18 +62,22 @@ test("Go: one line and Open Plan, which keeps the trip", async () => {
   await page.until(() => /Over 124 mi is planned in Plan, from a start you pick\./.test(page.text()));
   assert.equal(page.all("button", "Try again").length, 0);
   await press(page, "Open Plan");
-  // From Home, which counts as picked: one press away, and not pressed for the rider.
+  // From Home to a favorite, which count as picked: one press away, and not pressed for the rider.
   await page.until(() => page.all("button", "Plan this trip")[0]);
   assert.match(page.text(), /Home to /);
   assert.equal(started(page).length, 0);
   assert.equal(planned(page), 1);
 });
 
-test("a link from a start the rider never picked starts nothing and says what to do", async () => {
+test("a link whose start or end the rider never picked starts nothing and says what to do", async () => {
   const page = await openApp({ mode: "plan", hash: HASH, answer: site().answer });
   await page.until(() => /Pick a start from search or the map\. Very long trips can't start from your location\./.test(page.text()));
   assert.equal(page.all("button", "Plan this trip").length, 0);
   assert.equal(started(page).length, 0);
+  await page.unmount();
+  const there = await openApp({ mode: "plan", hash: HASH, answer: site({ home: true, end: false }).answer });
+  await there.until(() => /Pick an end from search or the map\. Very long trips can't end at your location\./.test(there.text()));
+  assert.equal(there.all("button", "Plan this trip").length, 0);
 });
 
 test("Plan this trip sends the plan as Route would, and the card follows it; Route has nothing more to ask", async () => {

@@ -21,7 +21,7 @@ import {
   readTrip,
   readTripRoute,
   refusedSaid,
-  rememberStart,
+  rememberPicked,
   retryTrip,
   startRefusal,
   startTrip,
@@ -178,8 +178,9 @@ export const LongTripCard = planScoped(function LongTripCard({ id, plan, names, 
   const cancel = () => void press("cancel", () => cancelTrip(id!).then((a) => (!a.ok && a.code === "gone" ? { ok: true as const, got: null } : a)), forget);
   const open = () =>
     void press("open", () => readTripRoute(id!), (route) => {
-      // Accepted as a start once: the opened route's own may start the next.
-      if (route.inputs.points[0]) rememberStart(route.inputs.points[0]);
+      // Accepted once: the opened route's own start and end may be the next one's.
+      const points = route.inputs.points;
+      if (points.length > 1) rememberPicked([points[0], points[points.length - 1]]);
       onOpen(route, shown?.names ?? []);
     });
 

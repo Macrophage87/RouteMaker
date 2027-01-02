@@ -28,8 +28,8 @@ comes from:
 - Trips over the planner's limit: core.long_trips and core.models.LongTrip (KEPT, 7 days after the
   trip's state last changed; the rider's weight and speed are among its dials,
   core.long_trips.DIALS), offered only with settings.LONG_TRIPS, so the text says "where this site
-  offers trips over 124 mi". The start is one the rider typed or picked: the page says so
-  (core.api LongTripIn.places), and an assistant's is a name, never coordinates
+  offers trips over 124 mi". The start and the end are ones the rider typed or picked: the page
+  says so (core.api LongTripIn.places), and an assistant's are names, never coordinates
   (mcp/routemaker_mcp.py plan_long_trip).
 - Shared links: core.shared_routes (keeping, no weight, owner only) and core.share_preview (Home
   left out of the preview).
@@ -267,8 +267,8 @@ SECTIONS: list[tuple[str, str]] = [
         )
         + _p(
             "Where this site offers trips over 124 mi (200 km), the server plans one while you are "
-            "away, so you can close the page. It can start only from a place you typed or picked, "
-            "your Home or a Favorite, never from your live location."
+            "away, so you can close the page. It can start and end only at places you typed or "
+            "picked, your Home or a Favorite, never at your live location."
         )
         + _p(
             "The trip’s places, night stops and route are kept with your account until 7 days "

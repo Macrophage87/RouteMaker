@@ -1191,8 +1191,7 @@ def degraded_guild_sweep(timestamp: int) -> None:
     import logging
 
     from core.connector import drop_stale_drafts
-    from core.long_trips import drop_expired
-    from core.models import apply_due_instance_admin_removals
+    from core.models import LongTrip, apply_due_instance_admin_removals
     from core.revocation import gateway_has_ever_reported, mark_degraded_guilds
     from core.runs import record
 
@@ -1213,7 +1212,7 @@ def degraded_guild_sweep(timestamp: int) -> None:
         # next six-hourly membership sweep. Outside the gate too.
         drafts = drop_stale_drafts()
         # The `longtrips` runner drops these each minute; here for when it is not running.
-        trips = drop_expired()
+        trips = LongTrip.drop_expired()
         run.detail = (
             f"{detail}; applied {removals} due instance-admin removals; "
             f"dropped {drafts} assistant-app drafts and {trips} very long trips"

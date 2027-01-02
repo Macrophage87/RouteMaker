@@ -9,7 +9,7 @@ The trip's own row is the queue. Its states:
 `finding` searches for whole ways (`long_ways.find_ways`) and `pick` waits for the rider, unless
 one way was found. `planning` plans the picked way stretch by stretch, each by the planner that
 plans any route, between cuts on the way's line. The stretches are then held to the whole trip's
-length, joined (`core.long_trip_join`) and scored whole.
+length and joined (`core.long_trip_join`).
 
 Each finished stretch is saved, so a deploy or a crash loses one at most. Riders' own plans go
 first: the runner stops before each router call while one runs (`Watch`).
@@ -138,26 +138,30 @@ def create(
     dials: routing.Dials,
     *,
     picked_start: bool,
+    picked_end: bool,
     language: str = "en",
     day_mi: float = long_ways.DAY_MI,
     always_pick: bool = False,
     reuse: bool = False,
     test: bool = False,
 ) -> dict:
-    """Start a trip from the first of `points` to the last; its {"id", "state"}. `picked_start`:
-    the start is a place the rider typed or picked, never their location. `day_mi`: how far apart
-    the towns on each way are. `always_pick`: wait for `pick` though only one way is found (a
-    caller that adds night stops). `reuse`: answer the newest trip kept for the same places and
-    settings, in any state, where there is one (a caller that sends the same call again). `test`:
-    an assistant's trip that only checks the app: never in `listed`, and counted apart from the
-    rider's own.
+    """Start a trip from the first of `points` to the last; its {"id", "state"}. `picked_start` and
+    `picked_end`: that point is a place the rider typed or picked, never their location. `day_mi`:
+    how far apart the towns on each way are. `always_pick`: wait for `pick` though only one way is
+    found (a caller that adds night stops). `reuse`: answer the newest trip kept for the same places
+    and settings, in any state, where there is one (a caller that sends the same call again).
+    `test`: an assistant's trip that only checks the app: never in `listed`, and counted apart from
+    the rider's own.
 
-    Raises Refused: location_start, ride_type, two_points, not_long, too_long, two_open,
-    queue_full or too_many. The points are the caller's to check against the map's area."""
+    Raises Refused: location_start, location_end, ride_type, two_points, not_long, too_long,
+    two_open, queue_full or too_many. The points are the caller's to check against the map's
+    area."""
     from .api import MAX_SPAN_M
 
     if not picked_start:
         raise Refused("location_start")
+    if not picked_end:
+        raise Refused("location_end")
     if len(points) != 2 or dials.vias:
         raise Refused("two_points")
     if not long_ways.rides(preset, dials):
@@ -212,7 +216,8 @@ def get(user, key: str) -> dict | None:
 
 
 def pick(user, key: str, way: int, nights: Sequence[dict] = ()) -> dict:
-    """Plan a trip by its way number `way`, through `nights` ([{"point", "name"}]) in order.
+    """Plan a trip by its way number `way`, through `nights` ([{"point", "name"}]) in order. Nights
+    one after the other at one place (`long_ways.SAME_PLACE_M`) are kept as one stop.
 
     Raises Refused: not_found, not_ready (not waiting for a pick), way, or nights with the `index`
     of the one too far from the way or out of order (None: over NIGHTS_MAX)."""
@@ -223,17 +228,20 @@ def pick(user, key: str, way: int, nights: Sequence[dict] = ()) -> dict:
         raise Refused("way")
     if len(nights) > NIGHTS_MAX:
         raise Refused("nights")
+    kept: list[dict] = []
+    # Which of `nights` each kept one is, for a refusal to name.
+    asked: list[int] = []
+    for index, night in enumerate(nights):
+        point, name = [float(v) for v in night["point"][:2]], _named(night.get("name"))
+        if kept and metres_between(kept[-1]["point"], point) < long_ways.SAME_PLACE_M:
+            kept[-1]["name"] = kept[-1]["name"] or name
+            continue
+        kept.append({"point": point, "name": name})
+        asked.append(index)
     try:
-        cuts = _cuts(trip.ways[way], [night["point"] for night in nights])
+        cuts = _cuts(trip.ways[way], [night["point"] for night in kept])
     except long_ways.NightRefused as refused:
-        raise Refused("nights", refused.index) from None
-    kept = [
-        {
-            "point": [float(v) for v in night["point"][:2]],
-            "name": _named(night.get("name")),
-        }
-        for night in nights
-    ]
+        raise Refused("nights", asked[refused.index]) from None
     if not _move(trip, State.PICK, State.PLANNING, picked=way, nights=kept, cuts=cuts, asked=[]):
         raise Refused("not_ready")
     return _said(_own(user, key))
@@ -285,12 +293,6 @@ def route(user, key: str) -> dict:
         "gpx": "",
         "tags": [],
     }
-
-
-def drop_expired() -> int:
-    """Delete every trip past its time; how many."""
-    _, rows = LongTrip.objects.filter(expires_at__lte=timezone.now()).delete()
-    return rows.get(LongTrip._meta.label, 0)
 
 
 def _named(name) -> str:
@@ -384,7 +386,7 @@ def _said(trip: LongTrip, lines: bool = True) -> dict:
         "nights": trip.nights,
         # {"distance_m", "climb_m", "busy_m", "plain"}; empty until done. `plain`: the stretches
         # not searched for calmer streets.
-        "totals": {k: v for k, v in trip.totals.items() if k != "total_m"},
+        "totals": trip.totals,
         "ways": [],
         **({"test": True} if trip.plan.get("test") else {}),
     }
@@ -550,7 +552,7 @@ class Runner:
         """One look at the queue; whether there was work."""
         if time.monotonic() - self._swept >= SWEEP_S:
             self._swept = time.monotonic()
-            if count := drop_expired():
+            if count := LongTrip.drop_expired():
                 logger.info("long trips: %d expired", count)
         if not settings.LONG_TRIPS or not self._only_one():
             return False
@@ -655,12 +657,14 @@ def _find(trip: LongTrip, watch: Watch) -> None:
     if trip.asked:
         raise Failed("stopped")
     held: list | None = None
+    free_until = -math.inf
 
     def give_back() -> None:
-        nonlocal held
+        nonlocal held, free_until
         slot, held, watch.own_long = held, None, False
         if slot:
             ratelimit.release(slot)
+            free_until = time.monotonic() + SLOT_GAP_S
 
     def take() -> bool:
         nonlocal held
@@ -669,10 +673,7 @@ def _find(trip: LongTrip, watch: Watch) -> None:
         return held is not None
 
     def searching(key: str) -> None:
-        if held:
-            give_back()
-            until = time.monotonic() + SLOT_GAP_S
-            watch.wait(lambda: time.monotonic() >= until, 2 * SLOT_GAP_S)
+        watch.wait(lambda: time.monotonic() >= free_until, 2 * SLOT_GAP_S)
         if not watch.wait(_memory_free, AWAY_S):
             raise Failed("busy")
         watch.wait(lambda: not ratelimit.riders_planning(), QUIET_S)
@@ -688,6 +689,8 @@ def _find(trip: LongTrip, watch: Watch) -> None:
             _dials(trip),
             day_mi=plan["day_mi"],
             searching=searching,
+            # The slot is the search's alone: rating the way takes as long, on small requests.
+            searched=give_back,
         )
     except routing.PlanCancelled:
         raise
@@ -707,26 +710,6 @@ def _find(trip: LongTrip, watch: Watch) -> None:
 
 
 # --- Planning ---
-
-
-class _FinalTrips(FollowUp):
-    """Keeps the router's trip behind each final answer on the standard graph: Fast may make two
-    and answer with either."""
-
-    def __init__(self) -> None:
-        super().__init__(budget_s=STRETCH_BUDGET_S)
-        self.finals: list[dict] = []
-
-    def final(self, variant, trip, ctx, deadline) -> None:
-        super().final(variant, trip, ctx, deadline)
-        self.finals.append(trip)
-
-    def behind(self, answered: dict) -> dict:
-        return min(
-            self.finals,
-            key=lambda t: abs(routing._trip_length_m(t) - answered["distance_m"]),
-            default={},
-        )
 
 
 def _plan(trip: LongTrip, watch: Watch) -> None:
@@ -767,10 +750,9 @@ def _heading(trip: LongTrip, line: list, along: list[float], n: int) -> float | 
     return bearing_lonlat(place, long_ways._at(line, along, at_m + HEADING_M))
 
 
-def _planned(trip: LongTrip, watch: Watch, n: int, end: int, quick: bool) -> tuple[dict, dict]:
-    """The planner's answer from cut `n` to cut `end` and the router's trip behind it, through a
-    router that is away for a while. Raises NoRoute, TooLong or DeadlineExceeded where there is no
-    answer to be had."""
+def _planned(trip: LongTrip, watch: Watch, n: int, end: int, quick: bool) -> dict:
+    """The planner's answer from cut `n` to cut `end`, through a router that is away for a while.
+    Raises NoRoute, TooLong or DeadlineExceeded where there is no answer to be had."""
     line = routing.decode_polyline6(trip.ways[trip.picked]["line"])
     dials = dataclasses.replace(
         _dials(trip),
@@ -784,13 +766,12 @@ def _planned(trip: LongTrip, watch: Watch, n: int, end: int, quick: bool) -> tup
     away_until = time.monotonic() + AWAY_S
     step_s = AWAY_FIRST_S
     while True:
-        finals = _FinalTrips()
+        budget = FollowUp(budget_s=STRETCH_BUDGET_S)
         try:
-            with lang.speaking(trip.plan["lang"]), routing.following_up(finals):
-                answered = routing.plan_onward(
+            with lang.speaking(trip.plan["lang"]), routing.following_up(budget):
+                return routing.plan_onward(
                     points, trip.plan["preset"], dials=dials, quick=quick, candidates=False
                 )
-            return answered, finals.behind(answered)
         except routing.RouterTimedOut as error:
             raise routing.DeadlineExceeded(str(error)) from None
         except routing.RouterUnavailable:
@@ -802,12 +783,12 @@ def _planned(trip: LongTrip, watch: Watch, n: int, end: int, quick: bool) -> tup
             step_s = min(2 * step_s, AWAY_STEP_S)
 
 
-def _or_none(trip: LongTrip, watch: Watch, n: int, end: int) -> tuple[dict, dict, bool] | None:
-    """(answer, router's trip, whether it is the router's own way) from cut `n` to cut `end`; None
-    where there is neither."""
+def _or_none(trip: LongTrip, watch: Watch, n: int, end: int) -> tuple[dict, bool] | None:
+    """(answer, whether it is the router's own way) from cut `n` to cut `end`; None where there is
+    neither."""
     for quick in (False, True):
         try:
-            return *_planned(trip, watch, n, end, quick), quick
+            return _planned(trip, watch, n, end, quick), quick
         except routing.PlanCancelled:
             raise
         except (routing.NoRoute, routing.TooLong, routing.DeadlineExceeded) as error:
@@ -835,19 +816,17 @@ def _plan_plain(trip: LongTrip, watch: Watch, n: int) -> None:
     """Put the router's own way back on stretch `n`."""
     row = trip.stretches.defer("answer").get(n=n)
     try:
-        answered, ridden = _planned(trip, watch, n, n + 1, quick=True)
+        answered = _planned(trip, watch, n, n + 1, quick=True)
     except routing.PlanCancelled:
         raise
     except (routing.NoRoute, routing.TooLong, routing.DeadlineExceeded):
         # There is none to put back: the stretch stays as it is, and is not asked about again.
         trip.stretches.filter(n=n).update(plain=True)
         return
-    _save(trip, n, answered, ridden, True, row.took_s, trip.cuts)
+    _save(trip, n, answered, True, row.took_s, trip.cuts)
 
 
-def _save(
-    trip: LongTrip, n: int, answered: dict, ridden: dict, plain: bool, took_s: float, cuts: list
-) -> None:
+def _save(trip: LongTrip, n: int, answered: dict, plain: bool, took_s: float, cuts: list) -> None:
     """Keep a stretch, and the cuts it leaves, together, where the trip is still there."""
     from .api import _clean_answer
 
@@ -866,18 +845,18 @@ def _save(
                 "plain": plain or bool(answer["provisional"]),
                 "took_s": took_s,
                 "distance_m": answer["distance_m"],
-                "answer": _packed({"answer": answer, "trip": ridden}),
+                "answer": _packed(answer),
             },
         )
         here.update(cuts=cuts)
 
 
 def _stretches(trip: LongTrip):
-    """Each stretch's row with its answer and the router's trip, one in memory at a time."""
+    """Each stretch's row with its answer, one in memory at a time."""
     for row in trip.stretches.order_by("n").iterator(chunk_size=1):
-        kept = _unpacked(row.answer)
+        answer = _unpacked(row.answer)
         row.answer = None
-        yield row, kept["answer"], kept["trip"]
+        yield row, answer
 
 
 def _to_settle(trip: LongTrip) -> list[int]:
@@ -887,7 +866,7 @@ def _to_settle(trip: LongTrip) -> list[int]:
     way = trip.ways[trip.picked]
     rows, retraced, gains = [], set(), []
     before: list | None = None
-    for row, answer, _ in _stretches(trip):
+    for row, answer in _stretches(trip):
         rows.append(row)
         line = answer["geometry"]["coordinates"]
         a_m, b_m = trip.cuts[row.n][0], trip.cuts[row.n + 1][0]
@@ -939,23 +918,15 @@ def _retraced(before: list, after: list) -> bool:
 
 
 def _finish(trip: LongTrip) -> None:
-    """The stretches as one route, scored whole."""
+    """The stretches as one route."""
     from .api import _clean_answer
 
-    plan, way = trip.plan, trip.ways[trip.picked]
-    parts, legs, plain = [], [], 0
-    summary = {"length": 0.0, "time": 0.0}
-    for row, answer, ridden in _stretches(trip):
+    parts, plain = [], 0
+    for row, answer in _stretches(trip):
         parts.append(answer)
         plain += row.plain
-        if legs is not None and ridden:
-            legs += ridden.get("legs") or []
-            for key in summary:
-                summary[key] += float((ridden.get("summary") or {}).get(key) or 0.0)
-        else:
-            legs = None
     nights = [cut[3] is not None for cut in trip.cuts[1:-1]]
-    with lang.speaking(plan["lang"]):
+    with lang.speaking(trip.plan["lang"]):
         joined = long_trip_join.join(parts, nights)
     whole, problem = _clean_answer(joined)
     # As joined: the schema would write back the empty fields left out to make it fit.
@@ -965,26 +936,20 @@ def _finish(trip: LongTrip) -> None:
     if not long_trip_join.fits(answer):
         logger.warning("long trips: one is too large to save")
     del parts, joined, whole
-    total_m = None
-    if legs:
-        whole = {"legs": legs, "summary": summary, "units": "kilometers"}
-        total_m = long_ways.score(whole, plan["points"], plan["preset"], _dials(trip))
     stress = answer["stress_m"]
     totals = {
         "distance_m": answer["distance_m"],
         "climb_m": answer["climb_m"],
         "busy_m": sum(stress[tier] for tier in ("3", "4", "5")),
         "plain": plain,
-        "total_m": total_m,
     }
     with transaction.atomic():
         if not _move(trip, State.PLANNING, State.DONE, answer=_packed(answer), totals=totals):
             raise Gone
         trip.stretches.all().delete()
     logger.info(
-        "long trips: done, %d stretches, %d plain, %.0f mi, score %s of its way's",
+        "long trips: done, %d stretches, %d plain, %.0f mi",
         len(nights) + 1,
         plain,
         answer["distance_m"] / MI,
-        "unread" if total_m is None else f"{100 * total_m / way['total_m']:.0f}%",
     )

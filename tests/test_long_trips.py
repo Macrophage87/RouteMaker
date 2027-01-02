@@ -7,6 +7,7 @@ from __future__ import annotations
 import dataclasses
 import io
 import logging
+import sys
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -76,7 +77,7 @@ def locks_let_go(monkeypatch):
 
 
 def start(user, **fields) -> str:
-    asked = {"picked_start": True, **fields}
+    asked = {"picked_start": True, "picked_end": True, **fields}
     return long_trips.create(user, [START, END], ["Home", "Bay"], "default", DIALS, **asked)["id"]
 
 
@@ -101,7 +102,6 @@ class Planner:
         self.dials: list[routing.Dials] = []
         self.says = says
         monkeypatch.setattr(routing, "plan_onward", self)
-        monkeypatch.setattr(long_ways, "score", lambda *args: 1000.0)
 
     def __call__(self, points, preset, dials=None, quick=False, candidates=True, **_):
         routing.check_cancel()
@@ -156,6 +156,7 @@ def stretches(trip) -> list[tuple[int, bool]]:
     ("code", "fields"),
     [
         ("location_start", {"picked_start": False}),
+        ("location_end", {"picked_end": False}),
         ("two_points", {"points": [START, (-76, 39), END]}),
         ("ride_type", {"preset": "gravel"}),
         ("not_long", {"points": [START, (-75.0, 39.0)]}),
@@ -163,7 +164,7 @@ def stretches(trip) -> list[tuple[int, bool]]:
     ],
 )
 def test_a_trip_that_cannot_be_planned_is_refused(user, code, fields):
-    asked = {"points": [START, END], "preset": "default", "picked_start": True, **fields}
+    asked = {"points": [START, END], "preset": "default", **fields}
     with pytest.raises(Refused) as refused:
         long_trips.create(
             user,
@@ -171,7 +172,8 @@ def test_a_trip_that_cannot_be_planned_is_refused(user, code, fields):
             ["A", "B"],
             asked["preset"],
             DIALS,
-            picked_start=asked["picked_start"],
+            picked_start=asked.get("picked_start", True),
+            picked_end=asked.get("picked_end", True),
         )
     assert refused.value.code == code
     assert not LongTrip.objects.exists()
@@ -230,8 +232,10 @@ def test_an_expired_trip_is_gone_and_deleted(user):
     assert not LongTrip.objects.exists()
 
 
-def test_the_worker_deletes_expired_trips_too(user):
+def test_the_worker_deletes_expired_trips_without_the_routing_code(user, monkeypatch):
     start(user)
+    # An import of it fails, as the small worker has no room for it.
+    monkeypatch.setitem(sys.modules, "core.long_trips", None)
     LongTrip.objects.update(expires_at=timezone.now() - timedelta(seconds=1))
     procrastinate.degraded_guild_sweep(0)
     assert not LongTrip.objects.exists()
@@ -241,7 +245,6 @@ def test_deleting_the_account_deletes_its_trips(user):
     planning(user)
     account_deletion.delete_account(user)
     assert not LongTrip.objects.exists()
-    assert "Your trips over 124 mi, planned or being planned" in account_deletion.DELETED
 
 
 def test_nights_are_cuts_and_a_far_one_is_refused(user):
@@ -258,6 +261,23 @@ def test_nights_are_cuts_and_a_far_one_is_refused(user):
         assert (refused.value.code, refused.value.index) == ("nights", index)
     with pytest.raises(Refused, match="way"):
         long_trips.pick(user, trip.key, 1)
+
+
+def test_nights_running_at_one_place_are_one_stop(user, monkeypatch):
+    Planner(monkeypatch)
+    camp, by_it = [-76.0, 39.0], [-76.0, 39.0005]
+    town = {"point": [-75.2, 39.0], "name": "To\0wn"}
+    trip = planning(user, [{"point": camp}, {"point": by_it, "name": "Ca\0mp"}, town])
+    assert trip.nights == [{"point": camp, "name": "Ca mp"}, {**town, "name": "To wn"}]
+    work()
+    route = long_trips.route(user, trip.key)
+    assert len(route["inputs"]["points"]) - 1 == len(route["answer"]["leg_ends"]) == 3
+    # A refusal names the night as it was asked for.
+    LongTrip.objects.update(state="pick")
+    with pytest.raises(Refused) as refused:
+        nights = [{"point": camp}, {"point": by_it}, {"point": [-75.5, 39.9]}]
+        long_trips.pick(user, trip.key, 0, nights)
+    assert refused.value.index == 2
 
 
 # --- The whole flow ----------------------------------------------------------------------------
@@ -303,9 +323,6 @@ def test_a_trip_from_start_to_my_routes(router):  # noqa: F811
     assert said["done"] == said["of"] >= 5
     assert said["totals"]["distance_m"] == pytest.approx(metres(NORTH), rel=0.01)
     assert not LongTripStretch.objects.exists()
-    # Scored whole, as its way was: the same road comes to the same figure.
-    trip = LongTrip.objects.get()
-    assert trip.totals["total_m"] == pytest.approx(trip.ways[north]["total_m"], rel=0.02)
 
     route = long_trips.route(user, key)
     assert route["fixed"] is True and route["name"] == "Home to Bay"
@@ -642,10 +659,11 @@ def test_a_search_waits_for_memory_and_gives_the_long_slot_back(user, monkeypatc
     monkeypatch.setattr(long_trips, "_memory_free", lambda: next(free))
     held = []
 
-    def finding(*args, searching, **kwargs):
+    def finding(*args, searching, searched, **kwargs):
         for key in ("own", "dial 40"):
             searching(key)
             held.append(ratelimit.running(ratelimit.LONG_ROUTING_IN_FLIGHT))
+            searched()
         raise routing.NoRoute("none")
 
     monkeypatch.setattr(long_ways, "find_ways", finding)
@@ -654,6 +672,52 @@ def test_a_search_waits_for_memory_and_gives_the_long_slot_back(user, monkeypatc
     assert held == [1, 1] and next(free, None) is None
     assert ratelimit.running(ratelimit.LONG_ROUTING_IN_FLIGHT) == 0
     assert long_trips.get(user, key)["error"] == "no_way"
+
+
+@pytest.mark.usefixtures("corridors", "no_closures")
+def test_the_long_slot_is_held_through_a_search_and_not_its_rating(router, user):  # noqa: F811
+    fake = atlas()
+    held = {"route": [], "trace_attributes": []}
+
+    def watched(endpoint, answers):
+        def asked(payload):
+            held[endpoint].append(ratelimit.running(ratelimit.LONG_ROUTING_IN_FLIGHT))
+            return answers(payload)
+
+        return asked
+
+    for endpoint in held:
+        fake.answers[endpoint] = watched(endpoint, fake.answers[endpoint])
+    router(fake)
+    key = start(user)
+    work()
+    assert long_trips.get(user, key)["state"] == "pick"
+    assert set(held["route"]) == {1} and set(held["trace_attributes"]) == {0}
+
+
+@pytest.mark.usefixtures("corridors", "no_closures")
+def test_a_trip_is_joined_without_the_router(router, user, monkeypatch):  # noqa: F811
+    """Its stretches planned, a router away or restarting costs it nothing."""
+    fake = router(corridor_router())
+    key = start(user)
+    work()
+    long_trips.pick(user, key, 0)
+    trip = LongTrip.objects.get()
+    runner = Runner()
+    while trip.stretches.count() < len(trip.cuts) - 1 or long_trips._to_settle(trip):
+        assert runner.turn()
+        trip.refresh_from_db()
+    runner._lock.close()
+
+    def away(_payload):
+        raise routing.RouterUnavailable("gone")
+
+    monkeypatch.setattr(long_trips, "AWAY_S", 0.0)
+    fake.answers = dict.fromkeys(fake.answers, away)
+    asked = len(fake.calls)
+    work()
+    assert long_trips.get(user, key)["state"] == "done"
+    assert len(fake.calls) == asked
 
 
 def test_memory_free_is_read_from_the_host(tmp_path, monkeypatch):

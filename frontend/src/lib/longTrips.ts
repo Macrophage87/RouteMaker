@@ -3,7 +3,7 @@
  * calls, who may start one, and its words. Loaded on first use, with Plan's card (app/LongTripCard.tsx) and Load route's
  * rows: nothing here runs until the planner answers `very_long`, or a signed-in rider opens Load route.
  *
- * A trip starts only from a place the rider picked, their Home or a favorite, never from their live location
+ * A trip starts and ends only at places the rider picked, their Home or a favorite, never at their live location
  * (`startRefusal`). The words are Plan's, in English and Spanish (tEs).
  */
 import { LONGEST_M } from "./api.ts";
@@ -139,7 +139,7 @@ export interface LongPlan {
 
 /** A saved place as a plan's point, which a link rounds (our default). */
 const SAME_PLACE_M = 30;
-const PICKED_KEY = "routemaker.long-trip-start";
+const PICKED_KEY = "routemaker.long-trip-picked";
 const TRIPS_KEY = "routemaker.long-trips";
 
 const read = (key: string): unknown => {
@@ -157,21 +157,23 @@ const write = (key: string, value: unknown) => {
   }
 };
 
-/** Keeps, in this tab alone, that a start was picked: the sign-in's trip to Discord and back, or a reload, forgets the
- * page's own marks. */
-export const rememberStart = (point: readonly number[]) => write(PICKED_KEY, [point[0], point[1]]);
+/** Keeps, in this tab alone, that a trip's start and end were picked: the sign-in's trip to Discord and back, or a
+ * reload, forgets the page's own marks. */
+export const rememberPicked = (points: readonly (readonly number[])[]) => write(PICKED_KEY, points.map(([lon, lat]) => [lon, lat]));
 
 /** Why this plan cannot be a long trip, or null: what the page knows before the server is asked. */
 export function startRefusal(plan: LongPlan, signedIn: boolean): string | null {
-  const [start] = plan.points;
   const kept = read(PICKED_KEY);
-  const near = (to: unknown) => Array.isArray(to) && haversineM(start, to as unknown as LonLat) <= SAME_PLACE_M;
-  const picked = !plan.located.includes(start) && (plan.isPicked(start) || plan.places.some(near) || near(kept));
-  if (picked) rememberStart(start);
+  const known = [...plan.places, ...(Array.isArray(kept) ? (kept as LonLat[]) : [])];
+  const isPicked = (point: LonLat) => !plan.located.includes(point) && (plan.isPicked(point) || known.some((place) => haversineM(point, place) <= SAME_PLACE_M));
+  const ends = [plan.points[0], plan.points[plan.points.length - 1]];
+  const picked = ends.filter(isPicked);
+  if (picked.length) rememberPicked(picked);
   const body = JSON.parse(plan.body) as Record<string, unknown>;
   if (plan.points.length > 2 || body.follow || body.straight_legs) return "two_points";
   if (body.loop === true) return "loop";
-  if (!picked) return "location_start";
+  if (!isPicked(ends[0])) return "location_start";
+  if (!isPicked(ends[1])) return "location_end";
   return signedIn ? null : "signed_out";
 }
 
@@ -198,6 +200,8 @@ export function refusedSaid(code: string, body?: string): string {
   switch (code) {
     case "location_start":
       return tEs("Pick a start from search or the map. Very long trips can't start from your location.");
+    case "location_end":
+      return tEs("Pick an end from search or the map. Very long trips can't end at your location.");
     case "two_points":
       return tEs("Over {distance}, use just a start and an end.", { distance });
     case "loop":
@@ -223,7 +227,7 @@ export function refusedSaid(code: string, body?: string): string {
   }
 }
 /** The refusals a second try may get past, as they stand. */
-export const mayRetry = (code: string): boolean => !["location_start", "two_points", "loop", "signed_out", "ride_type", "too_long", "not_long"].includes(code);
+export const mayRetry = (code: string): boolean => !["location_start", "location_end", "two_points", "loop", "signed_out", "ride_type", "too_long", "not_long"].includes(code);
 
 export const tripTitle = (names: readonly string[]): string => defaultRouteName(names[0], names[names.length - 1]);
 

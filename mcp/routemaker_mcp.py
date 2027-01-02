@@ -8649,7 +8649,12 @@ LONG_TRIP_TOOLS = (
                     "maxLength": 200,
                     "description": "A place or address the rider named; never where they are now.",
                 },
-                "end": POINT_SCHEMA,
+                "end": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "As start: a place or address, never where the rider is now.",
+                },
                 "preset": {
                     "type": "string",
                     "enum": list(LONG_TRIP_PRESETS),
@@ -8766,6 +8771,8 @@ COORDINATES_RE = re.compile(r"(?=.*\d)[\s\d.,;+°'\"NSEW\[\]()-]*")
 # site says are left, or this long where it does not say. Our defaults, unmeasured.
 LONG_TRIP_RETRY_S = (30, 300)
 LONG_TRIP_LOOK_S = 60
+# core.long_ways.SAME_PLACE_M: nights this near are one stop.
+SAME_PLACE_MI = 0.1 / 1.609344
 # Why a trip stopped (core/long_trips.py Failed).
 LONG_TRIP_ERRORS = {
     "no_way": "no way was found between these places",
@@ -11123,18 +11130,19 @@ class Server:
                 trip = self.api.long_trip("POST", f"/{trip['id']}/retry")
             return self._long_trip_out(trip)
         start, end = args["start"], args["end"]
-        if not isinstance(start, str) or COORDINATES_RE.fullmatch(start):
-            raise ToolError(
-                "start is a place name or address the rider gave, not coordinates: a very long"
-                " trip never starts from the rider's location"
-            )
+        for which, place in (("start", start), ("end", end)):
+            if not isinstance(place, str) or COORDINATES_RE.fullmatch(place):
+                raise ToolError(
+                    f"{which} is a place name or address the rider gave, not coordinates: a very"
+                    " long trip never starts or ends at the rider's location"
+                )
         taken: list[dict] = []
         points = self._points([start, end], taken)
         preset = str(args.get("preset") or "default")
         asked = {key: args.get(key) for key in LONG_TRIP_TOOLS[0]["inputSchema"]["properties"]}
         body = {
             "plan": request_body(points, [], preset, self._options(asked, preset)),
-            "names": [start, end if isinstance(end, str) else ""],
+            "names": [start, end],
             "places": "picked",
             # The rider may add night stops to the only way there is.
             "always_pick": True,
@@ -11180,7 +11188,8 @@ class Server:
 
     @staticmethod
     def _nights(way: dict, asked: list) -> list[dict]:
-        """The night stops as the site takes them; one named as a town on the way is there."""
+        """The night stops as the site takes them; one named as a town on the way is there, and a
+        second night running at one place is the same stop, as the site keeps it."""
         towns = {town["name"].casefold(): town["point"] for town in way["towns"]}
         nights = []
         for n, night in enumerate(asked, start=1):
@@ -11189,7 +11198,10 @@ class Server:
             if point is None:
                 raise ToolError(f"night {n}: {name} is not one of the way's towns; give lon_lat")
             lon, lat = point
-            nights.append({"point": [finite(lon), finite(lat)], "name": name})
+            point = [finite(lon), finite(lat)]
+            if nights and haversine_mi(nights[-1]["point"], point) < SAME_PLACE_MI:
+                continue
+            nights.append({"point": point, "name": name})
         return nights
 
     # cancel_long_trip

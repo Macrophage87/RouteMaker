@@ -676,6 +676,10 @@ if [ "$command_name" = restore-dump ]; then
 	done
 	psql_on postgres -1 -c "alter database \"$pgdatabase\" rename to \"$kept\"" -c "alter database \"$fresh\" rename to \"$pgdatabase\"" >/dev/null ||
 		die "the swap failed (above) and was rolled back: $pgdatabase is unchanged, and the restored copy is $fresh"
+	# The kept copy is a whole one, but very long trips go when their rider cancels or deletes them, and
+	# after 7 days (core.long_trips): no copy outlives that. Absent from a release before them.
+	psql_on "$kept" -c "do \$\$ begin if to_regclass('public.long_trip') is not null then truncate public.long_trip, public.long_trip_stretch; end if; end \$\$" >/dev/null ||
+		note "WARNING: the very long trips in $kept could not be emptied (above); drop it once the beta works"
 	note "restored. The database as it was is kept as $kept; the release agent drops it after 6.5 days (while it is paused or BROKEN, only once a newer one is kept; scripts/beta/auto-release.sh), or drop it sooner once the beta works: scripts/beta/beta-compose.sh exec -T postgis dropdb -U $pguser $kept"
 	note "Start the stack on the release this dump belongs to: scripts/beta/beta-compose.sh up -d api worker"
 	exit 0

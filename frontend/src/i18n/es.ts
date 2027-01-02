@@ -2804,6 +2804,7 @@ export const ES: Readonly<Record<string, string>> = {
   "Plan this trip": "Planificar este viaje",
   "Open route": "Abrir ruta",
   "Pick a start from search or the map. Very long trips can't start from your location.": "Elige un inicio en la búsqueda o en el mapa. Los viajes muy largos no pueden empezar en tu ubicación.",
+  "Pick an end from search or the map. Very long trips can't end at your location.": "Elige un final en la búsqueda o en el mapa. Los viajes muy largos no pueden terminar en tu ubicación.",
   "Over {distance}, use just a start and an end.": "A más de {distance}, usa solo un inicio y un final.",
   "Over {distance}, choose One way.": "A más de {distance}, elige Solo ida.",
   "Sign in to plan over {distance}.": "Inicia sesión para planificar más de {distance}.",

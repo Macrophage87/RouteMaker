@@ -103,6 +103,7 @@ def test_a_trip_from_start_to_its_route(monkeypatch):
     [
         (400, "location_start", {"places": "location"}),
         (400, "location_start", {"places": ""}),
+        (400, "location_end", {"places": "start"}),
         (400, "ride_type", {"plan": {"preset": "gravel"}}),
         (400, "two_points", {"plan": {"points": [list(START), [-76.0, 39.0], list(END)]}}),
         (400, "two_points", {"plan": {"loop": True}}),
@@ -285,11 +286,24 @@ def test_off_there_is_nothing_there_and_route_says_no_more_than_before(settings)
 # --- The connector -----------------------------------------------------------------------------
 
 GLENMONT = "Glenmont Metro"
-ASK = {"start": GLENMONT, "end": list(END)}
+# Places only these tests' search knows.
+PLACES = {"Bay": END, "Near": (-76.0, 39.0)}
+ASK = {"start": GLENMONT, "end": "Bay"}
 
 
 @pytest.fixture
-def assistant():
+def assistant(monkeypatch):
+    point = MODULE.Server._point
+
+    monkeypatch.setattr(
+        MODULE.Server,
+        "_point",
+        lambda self, value, *rest: (
+            PLACES[value]
+            if isinstance(value, str) and value in PLACES
+            else point(self, value, *rest)
+        ),
+    )
     mine, tokens, _ = tokens_for()
 
     def ask(tool, /, **arguments):
@@ -333,7 +347,7 @@ def test_an_assistant_plans_a_trip_in_steps(assistant, monkeypatch):
     )
     assert assistant("pick_long_way", trip_id=one["trip_id"], way=1)["state"] == "finding"
     plan = LongTrip.objects.get().plan
-    assert plan["names"] == [GLENMONT, ""] and plan["day_mi"] == 45 and plan["always_pick"]
+    assert plan["names"] == [GLENMONT, "Bay"] and plan["day_mi"] == 45 and plan["always_pick"]
     assert plan["dials"] == {"stress": 80}
 
     found(one["trip_id"], whole_line(), ways=2, named_for="trail", name="South Trail", towns=TOWNS)
@@ -381,6 +395,15 @@ def test_an_assistant_plans_a_trip_in_steps(assistant, monkeypatch):
     assert SavedRoute.objects.get().fixed is True
 
 
+def test_an_assistant_s_two_nights_in_one_town_are_one_stop(assistant):
+    key = assistant("plan_long_trip", **ASK)["trip_id"]
+    found(key, whole_line(), towns=TOWNS)
+    pick = {"trip_id": key, "way": 1, "nights": [{"name": "Chester"}, {"name": "Chester"}]}
+    for _ in range(2):  # the same call again is about the same trip
+        assert assistant("pick_long_way", **pick)["state"] == "planning"
+    assert [night["name"] for night in LongTrip.objects.get().nights] == ["Chester"]
+
+
 def test_a_finished_trip_over_a_link_s_usual_size_still_has_its_link(assistant, monkeypatch):
     from core import shared_routes
 
@@ -416,17 +439,18 @@ def test_a_trip_that_stopped_is_tried_again_only_when_asked(assistant):
     assert "stopped" in assistant("plan_long_trip", trip_id=key, again=True)
 
 
-def test_an_assistant_never_starts_from_coordinates(assistant):
-    for start in ([-77.05, 39.06], "39.06, -77.05", "39.06° N 77.05° W"):
-        assert "never starts from the rider's location" in assistant(
-            "plan_long_trip", start=start, end=list(END)
-        )
-    assert "missing argument 'start'" in assistant("plan_long_trip", end=list(END))
+def test_an_assistant_never_starts_or_ends_at_coordinates(assistant):
+    for at in ([-77.05, 39.06], "39.06, -77.05", "39.06° N 77.05° W"):
+        for which in ("start", "end"):
+            said = assistant("plan_long_trip", **{**ASK, which: at})
+            assert "never starts or ends at the rider's location" in said
+            assert said.startswith(f"{which} is a place name")
+    assert "missing argument 'start'" in assistant("plan_long_trip", end="Bay")
     assert not LongTrip.objects.exists()
 
 
 def test_refusals_say_what_to_do(assistant):
-    near = {"start": GLENMONT, "end": [-76.0, 39.0]}
+    near = {"start": GLENMONT, "end": "Near"}
     assert "Use plan_route" in assistant("plan_long_trip", **near)
     assert "trailmaxxing" in assistant("plan_long_trip", **ASK, preset="gravel")
     assert "plan_long_trip" in assistant("plan_route", points=[GLENMONT, list(END)])
