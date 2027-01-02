@@ -26,7 +26,7 @@ from __future__ import annotations
 import csv
 import gzip
 import logging
-from collections.abc import Collection, Iterable, Mapping
+from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import replace
 from pathlib import Path
 
@@ -41,6 +41,8 @@ from routemaker.stress import (
     level_of,
     rural_floor,
 )
+
+from . import tree_batch
 
 logger = logging.getLogger(__name__)
 
@@ -129,6 +131,26 @@ def _roads(
     return roads
 
 
+def _all_chances(
+    asked: Sequence, stress_by_way, tags_of, urban_ways, setting_by_way, traffic, roads
+) -> Iterator[list[float]]:
+    """How likely the model finds each level (`StreetModel.chances`) for each of `asked`, in order,
+    read for many at once (`pipeline.tree_batch`). In this process: forked workers would copy
+    the memory of every way they read, for little time."""
+    features = roads.features
+
+    def facts(way) -> list[float]:
+        i = way.osm_id
+        tags, census = tags_of.get(i, way.tags), setting_by_way.get(i)
+        group = _group(way, tags, stress_by_way[i], i in urban_ways, census, traffic.get(i))
+        unit = features.from_map(group)
+        if others := roads.others(i, group):
+            unit["other_stretches"] = features.what_they_say(others)
+        return features.street(unit)
+
+    return tree_batch.streets().chances(facts(way) for way in asked)
+
+
 def apply(
     ways: Iterable,
     stress_by_way: dict[int, StressResult],
@@ -159,11 +181,9 @@ def apply(
         if model.reads(tags_of.get(way.osm_id, way.tags).get("highway")):
             asked.append(way)
     roads = _roads(asked, ways, stress_by_way, tags_of, urban_ways, setting_by_way, {})
-    for way in asked:
+    found = _all_chances(asked, stress_by_way, tags_of, urban_ways, setting_by_way, {}, roads)
+    for way, chances in zip(asked, found, strict=True):
         rated, tags = stress_by_way[way.osm_id], tags_of.get(way.osm_id, way.tags)
-        urban, census = way.osm_id in urban_ways, setting_by_way.get(way.osm_id)
-        group = _group(way, tags, rated, urban, census, None)
-        chances = model.chances(group, roads.others(way.osm_id, group))
         level = first(way) or street_model.best_level(chances)
         # The formula's reasons ("a main road, so rated at least this") are not the model's.
         read_as = ", ".join(rated.rule.split(", ")[:2])
@@ -175,7 +195,7 @@ def apply(
             rule=f"{read_as}, {ESTIMATED_RULE}",
             estimate_miss=round(street_model.expected_miss(chances, level), 3),
         )
-        stress_by_way[way.osm_id] = rural_floor(estimated, tags, urban=urban)
+        stress_by_way[way.osm_id] = rural_floor(estimated, tags, urban=way.osm_id in urban_ways)
     paths = 0
     for way in ways if first_pass else ():
         rated, tags = stress_by_way.get(way.osm_id), tags_of.get(way.osm_id, way.tags)
@@ -210,7 +230,6 @@ def with_traffic(
     """How far off each estimate may be, again, now that the uncounted roads have their traffic
     estimates (made after every level is set, so none sets one). The level stays."""
     ways = list(ways)
-    model = street_model.model()
     asked = [
         way
         for way in ways
@@ -218,14 +237,12 @@ def with_traffic(
         and getattr(stress_by_way.get(way.osm_id), "estimate_miss", None) is not None
     ]
     roads = _roads(asked, ways, stress_by_way, tags_of, urban_ways, setting_by_way, traffic)
-    for way in asked:
-        rated, tags = stress_by_way[way.osm_id], tags_of.get(way.osm_id, way.tags)
-        census, urban = setting_by_way.get(way.osm_id), way.osm_id in urban_ways
-        group = _group(way, tags, rated, urban, census, traffic[way.osm_id])
+
+    found = _all_chances(asked, stress_by_way, tags_of, urban_ways, setting_by_way, traffic, roads)
+    for way, chances in zip(asked, found, strict=True):
+        rated = stress_by_way[way.osm_id]
         level = int(rated.tier) + (0.5 if rated.half else 0.0)
-        miss = street_model.expected_miss(
-            model.chances(group, roads.others(way.osm_id, group)), level
-        )
+        miss = street_model.expected_miss(chances, level)
         stress_by_way[way.osm_id] = replace(rated, estimate_miss=round(miss, 3))
 
 
@@ -272,7 +289,7 @@ def side_paths(
     ways = list(ways)
     wanted = {street for found in side_streets.values() for street in found.metres_by_way}
     own_tags = {w.osm_id: tags_of.get(w.osm_id, w.tags) for w in ways if w.osm_id in wanted}
-    estimated, rated_ones = 0, []
+    asked, units, rated_ones = [], [], []
     for way in ways:
         found, rated = side_streets.get(way.osm_id), stress_by_way.get(way.osm_id)
         if found is None or rated is None or rated.tier is None:
@@ -291,7 +308,12 @@ def side_paths(
         plain = first or flat or rated.rule.startswith(BESIDE_BUSY_ROAD_RULE)
         if rated.adjustment is not None or way.osm_id in pinned or not plain:
             continue
-        chances = model.chances(unit)
+        asked.append(way)
+        units.append(model.features.side_path(unit))
+    # No street is a side path, so none that `_side_path` read is set here.
+    for way, chances in zip(asked, tree_batch.paths().chances(units), strict=True):
+        rated = stress_by_way[way.osm_id]
+        first = ESTIMATED_RULE in rated.rule
         level = level_of(rated) if first else street_model.best_path_level(chances)
         stress_by_way[way.osm_id] = replace(
             rated,
@@ -300,5 +322,4 @@ def side_paths(
             rule=rated.rule if first else f"{rated.rule}, {ESTIMATED_RULE}",
             estimate_miss=round(street_model.expected_miss(chances, level), 3),
         )
-        estimated += 1
-    return estimated, rated_ones
+    return len(asked), rated_ones

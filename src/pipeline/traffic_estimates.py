@@ -33,17 +33,19 @@ import gzip
 import json
 import logging
 import math
+import pickle
 import time
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import NamedTuple
 
 from routemaker import agency_roads, divided, facility, hpms, mdot_aadt
 from routemaker.streets import street_key
 from routemaker.tags import open_to_cars
 
-from . import conflation
+from . import conflation, forked
 from .chunks import STATE_FIPS
 
 logger = logging.getLogger(__name__)
@@ -229,9 +231,18 @@ def _tiles(coordinates: Iterable[Sequence[float]], margin: float) -> list[tuple[
     ]
 
 
+class _Placed(NamedTuple):
+    """What `lookup` reads of a way."""
+
+    osm_id: int
+    tags: Mapping[str, str]
+    coordinates: Sequence[tuple[float, float]]
+
+
 def lookup_by_tile(ways: Sequence, lines: Iterable[bytes], wanted: set[int]) -> dict[int, dict]:
     """`lookup`, one tile at a time so its memory is one tile's: each wanted way is answered by
-    the tile its middle point is in, matched with the roads and lines within `MARGIN` of it."""
+    the tile its middle point is in, matched with the roads and lines within `MARGIN` of it. The
+    tiles are shared out to the rebuild's forked workers (`conflation.WORKERS`)."""
     roads = matchable(ways)
     home: dict[tuple[int, int], set[int]] = defaultdict(set)
     for way in roads:
@@ -248,12 +259,37 @@ def lookup_by_tile(ways: Sequence, lines: Iterable[bytes], wanted: set[int]) -> 
         for tile in _tiles(way.coordinates, MARGIN):
             if tile in lines_in:
                 roads_in[tile].append(way)
+    tiles = sorted(lines_in)
+    fork = forked.will_fork(len(tiles), conflation.WORKERS, 2)
+    if fork:
+        # A tile's roads as one string of bytes: a worker that read the ways themselves would copy
+        # the pages they lie on (`pipeline.forked`).
+        for tile in tiles:
+            placed = [_Placed(w.osm_id, w.tags, w.coordinates) for w in roads_in[tile]]
+            roads_in[tile] = pickle.dumps(placed, pickle.HIGHEST_PROTOCOL)
+
+    def answers(start: int, stop: int) -> list[dict[int, dict]]:
+        found = []
+        for tile in tiles[start:stop]:
+            features = [feature(json.loads(line)) for line in lines_in.pop(tile)]
+            near = roads_in.pop(tile, ())
+            found.append(lookup(pickle.loads(near) if fork else near, features, home[tile]))
+        return found
+
     out: dict[int, dict] = {}
     alike: dict[tuple, dict] = {}
-    for tile in sorted(lines_in):
-        features = [feature(json.loads(line)) for line in lines_in.pop(tile)]
-        for way_id, found in lookup(roads_in.pop(tile, ()), features, home[tile]).items():
-            out[way_id] = alike.setdefault(tuple(found.items()), found)
+    # A tile to a slice: a city's takes far longer than most.
+    for part in forked.map_slices(
+        answers,
+        len(tiles),
+        conflation.WORKERS,
+        min_items=2,
+        deadline=conflation.DEADLINE,
+        slices_per_worker=len(tiles),
+    ):
+        for found in part:
+            for way_id, row in found.items():
+                out[way_id] = alike.setdefault(tuple(row.items()), row)
     return out
 
 

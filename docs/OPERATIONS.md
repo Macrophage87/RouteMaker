@@ -3844,7 +3844,7 @@ being eight slow passes:
   node id in the source (a minted node must be above it).
 - **The writes can run side by side,** up to **`REBUILD_EXTRACT_WRITERS`** at a
   time (in `.env`; unset means **1**, our default, not yet measured on a box; the
-  cloud box sets 2). With more than one, each write runs in a fresh process of its
+  cloud box sets one for each 32 GB of the rebuild's memory cap, never under 2). With more than one, each write runs in a fresh process of its
   own, which exits when the write is done, and the rebuild works out the next
   variant's tags while earlier ones are written. `1` writes them one after another
   in the rebuild's own process, as before.
@@ -3855,8 +3855,8 @@ same share one dict (`extract.TagSets`, a few thousand distinct sets for million
 ways), and each writer gets the mapping packed as two arrays, 12 bytes a way
 (`extract.WayTagTable`). Measured on synthetic data of the rebuild's shape with two
 writers, the whole write step adds about 0.35 KB a way over what the rebuild already
-holds, down from about 2.3 KB a way with a fresh dict per way (2026-12-22); not yet
-measured on a box.
+holds, down from about 2.3 KB a way with a fresh dict per way (2026-12-22). On the box,
+two writers added about 6 GB for 10.6 million ways (2027-01-01).
 
 None of this changes a file: each variant extract is the same, byte for byte, as
 the one the old writer wrote, whatever the number of writers. tests/test_extract_writer_equivalence.py
@@ -3890,11 +3890,11 @@ Each graph is built by one `valhalla_build_tiles` run. There are eight (standard
 no-trail, ebike, weekend, offroad, mtb, paved, paved-weekend), and
 **`REBUILD_GRAPH_PARALLELISM`** of them are built at once (in `.env`; unset means
 **1**, one after another, as before the setting existed; the cloud box's `.env` sets
-**2**, our default there, unmeasured, written by `scripts/cloud/box-rebuild.sh`). How many threads each run uses is
+one for each 22 GB of the rebuild's memory cap, never under **2**, our default, written by `scripts/cloud/box-rebuild.sh`). How many threads each run uses is
 `mjolnir.concurrency` in that variant's
 `<DATA_ROOT>/tiles/<variant>/<build id>/build-config.json`, and the rebuild
 writes it from **`REBUILD_TILE_CONCURRENCY`** (in `.env`; unset means **4**,
-the serving configs' own `"concurrency": 4`). So the cloud box runs two builds of 4
+the serving configs' own `"concurrency": 4`). So a cloud box at 2 runs two builds of 4
 threads each, 8 threads in all, and a host that sets neither runs one build of 4.
 
 ### Building several graphs at once
@@ -3903,8 +3903,9 @@ About half of a tile build is Valhalla's parse, which runs on one thread whateve
 the thread count, so one build at a time leaves most of a multi-core box idle. A
 benchmark of the 3.9.1 binaries on small public extracts (4 vCPUs) built two graphs
 at once, 2 threads each, 1.3 times as fast as the same two one after another, and
-four at once, 1 thread each, 1.7 times. The cloud box's 2 at once has not been
-measured on a production rebuild.
+four at once, 1 thread each, 1.7 times. On the 2027-01-01 build (10.6 million ways, 2 at
+once on 16 vCPUs) nine graphs took 6,626 s, each using about 1.1 cores, so most of the box
+sat idle.
 
 What happens, in order:
 
@@ -3941,10 +3942,9 @@ Each command of a parallel build is started in a process group of its own, and a
 kill is a `SIGKILL` to that whole group, so a command that started children of its
 own does not leave them running, holding its output open.
 
-**Memory is the limit, not cores.** Each build is an estimated 4 to 7 GB at 2 to 4
-threads on the production extracts (not yet recorded per graph), on top of what the
-rebuild's own process still holds. Two at once is meant for the 44 GB cap on the cloud
-box; 4 at once needs a box with about 64 GB and a higher cap. **A rebuild on the PC, in
+**Memory is the limit, not cores.** Two builds at once took about 10 GB for 10.6 million
+ways, 5 GB each, on top of the 30 GB the rebuild's own process still held. Two at once is
+meant for the 44 GB cap on the cloud box, 4 for 96 GB. **A rebuild on the PC, in
 the `rebuild` container's 8G limit, should leave `REBUILD_GRAPH_PARALLELISM` unset (or
 1)**: two builds at once there are likely past the limit. A rebuild that dies with
 `exited -9` (the out-of-memory killer) in BUILD_TILES should drop to 1 before it
@@ -4120,8 +4120,9 @@ one core, one after another, while the box's other cores sat idle.
 Now each matcher cuts the way list into slices and measures them in forked worker
 processes, **`REBUILD_CONFLATION_WORKERS`** of them at a time (in `.env`; unset means
 **1**, the old single-process matching, so a host with a tight memory limit such as
-the PC's 8 GB rebuild never forks unless someone sets it). The cloud box sets **2**, our
-default (unmeasured), in its own `.env` (`scripts/cloud/box-rebuild.sh`). The count is
+the PC's 8 GB rebuild never forks unless someone sets it). The cloud box sets one for each
+16 GB of the rebuild's memory cap, never under **2**, our default, in its own `.env`
+(`scripts/cloud/box-rebuild.sh`). The count is
 never more than the cores the host gives the rebuild (Python's `os.process_cpu_count`,
 which honors a container's CPU limit to a pinned set of cores). The answers are put
 back together in the order of the way list, so the result is the same as before bit
@@ -4134,12 +4135,21 @@ two attempts of one job resumes from the checkpoint as usual. A layer with fewer
 
 Memory: a forked worker starts with the rebuild's memory shared, not copied. It copies
 only the pages it writes to, and Python writes to every object it reads (the reference
+The same workers also do three other pieces of work, each with the serial answer
+(`tests/test_placed.py`, `tests/test_traffic_estimates.py`): which sidewalks run beside a road
+(`placed.beside_roads`) and each way's facility class (`run.facility_kinds`) in INJECT_TAGS, and
+the traffic estimates, a map tile at a time (`traffic_estimates.lookup_by_tile`), in
+WRITE_SEGMENTS. What they read is packed before the fork, as for the matchers. The trained
+street model stays in the rebuild's own process, where its trees are read for 256 streets
+at once (`pipeline.tree_batch`): its workers would have copied most of the ways' memory.
+
 count). So before it forks, the rebuild packs what the workers read of the ways (ids,
 lines, names) into flat arrays, which stay shared (`conflation.WayView`, since v0.47.0).
 What is still copied are the pages of the agency records near each worker's ways; on top
-come the lines the worker has made ready to measure and its own answers. Matching street
-blocks (`conflate_blocks`), a worker keeps at most 5,000 ready lines
-(`conflation.PREPARED_LINES_KEPT`, our default): its ways come in order of place, so it
+come the lines the worker has made ready to measure and its own answers. A
+worker keeps at most 5,000 ready lines
+(`conflation.PREPARED_LINES_KEPT`, our default; since v0.57.0 when matching counts too, where
+it cut the workers' extra memory from 830 to 370 MB on 100,000 made-up ways and 33,000 lines): its ways come in order of place, so it
 empties a full table and goes on. On 283,000 real ways and 115,000 made-up blocks at 2
 workers that cut the extra memory from about 740 to 340 MB, for 2 to 3 s more on 37 (2026-12-24). All of it is
 held only while a matcher runs, and it is released when the workers exit. On the
@@ -4149,7 +4159,7 @@ now) and its observed peak 16.6 GB with the serial matching. Measured on
 2026-12-11: the first
 three-area build (dc-baltimore, virginia, southwest-florida) at 4 workers went over the 26 GB
 cap in `conflate_volume`. The rebuild held about 9.8 GB and each worker was killed at about
-10.7 GB resident, so every attempt failed at the same step. The box now starts 2 workers
+10.7 GB resident, so every attempt failed at the same step. The box then started 2 workers
 (`--conflation-workers`), and that build was refired with 2 workers and
 `--rebuild-memory 36G`. The default is 44G since v0.48.0 (our default): the 2026-12-23 build stages
 peaked at 23.2 GB, and the next map has about 1.4 times the roads. If a rebuild is short of memory while matching, give
@@ -12210,10 +12220,13 @@ the defaults, so build those here.
    restore the next start would skip.
 
    **The rebuild's parallel stages.** `box-rebuild.sh` also writes
-   `REBUILD_GRAPH_PARALLELISM=2`, `REBUILD_CONFLATION_WORKERS=2` and
-   `REBUILD_EXTRACT_WRITERS=2` into the box's `.env`, beside `REBUILD_TILE_CONCURRENCY`.
-   Each is our default (unmeasured; 4 conflation workers went over the 26G cap on the
-   2026-12-11 three-area build, see "Conflation workers"); `--graph-parallelism N`, `--conflation-workers N` and
+   `REBUILD_GRAPH_PARALLELISM`, `REBUILD_CONFLATION_WORKERS` and
+   `REBUILD_EXTRACT_WRITERS` into the box's `.env`, beside `REBUILD_TILE_CONCURRENCY`: one for
+   each 22, 16 and 32 GB of `--rebuild-memory`, never under 2, and no more graphs or writers than
+   a quarter of the vCPUs, or workers than half. So 2 each at 44G, and 4, 6 and 3 at 96G on 16
+   vCPUs. Our default, sized from the 10.6-million-way build, where at 2 each a graph took about
+   5 GB and a writer 3 GB; the larger numbers are not yet measured on a box. Give `--rebuild-memory`
+   about 9 GB for each million ways, or lower these; `--graph-parallelism N`, `--conflation-workers N` and
    `--extract-writers N` change them for a run. Only the box sets them: unset, as on the
    beta and at home (with its 8G rebuild cap), each is 1, the serial path. Each stage
    reads its own setting once the change that parallelizes that stage is in; until

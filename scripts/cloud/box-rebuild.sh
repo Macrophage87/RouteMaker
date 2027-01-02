@@ -185,15 +185,14 @@
 #                          roads; the pre-flight refuses a cap that leaves PostGIS less
 #                          than its 4G and the system 2G
 #   --tile-threads N       REBUILD_TILE_CONCURRENCY [4]
-#   --graph-parallelism N  REBUILD_GRAPH_PARALLELISM [2]
-#   --conflation-workers N REBUILD_CONFLATION_WORKERS [2]
-#   --extract-writers N    REBUILD_EXTRACT_WRITERS [2]
-#                          These three are our default (unmeasured), and only the box sets
-#                          them: unset anywhere else, each is 1, the serial path. Measured
-#                          2026-12-11: 4 conflation workers went over the 26G cap on the
-#                          dc-baltimore + virginia + southwest-florida build (parent about
-#                          9.8 GB, each worker killed at about 10.7 GB); that build was
-#                          refired with 2 workers and --rebuild-memory 36G
+#   --graph-parallelism N  REBUILD_GRAPH_PARALLELISM [one per 22G of --rebuild-memory]
+#   --conflation-workers N REBUILD_CONFLATION_WORKERS [one per 16G]
+#   --extract-writers N    REBUILD_EXTRACT_WRITERS [one per 32G]
+#                          Never under 2, and no more graphs or writers than a quarter of the
+#                          box's vCPUs, or workers than half: 2 each at 44G, and 4, 6 and 3 at
+#                          96G on 16 vCPUs. Our default (not yet measured on a box; how it was
+#                          sized: docs/OPERATIONS.md, "Rebuilding on the cloud box"). Only the
+#                          box sets them: unset anywhere else, each is 1, the serial path
 #   --deadline-hours N     give up on the job after N hours of waiting, 1 to 720 [24]; also
 #                          each attempt's budget (REBUILD_TIMEOUT_S), as the box has no
 #                          nightly backup to end before. Past 24, the box's own
@@ -284,9 +283,8 @@ orig_args=("$@")
 build_dir="$HOME/rm-build"
 repo_url=https://github.com/Macrophage87/RouteMaker.git
 data_root=/srv/routemaker/data
-# Our default (unmeasured): the box's parallel settings (docs/OPERATIONS.md, "Rebuilding on
-# the cloud box"); unset anywhere else, each is 1.
-graph_parallelism=2 conflation_workers=2 extract_writers=2
+# Empty: sized from the box (`workers_for`).
+graph_parallelism="" conflation_workers="" extract_writers=""
 rebuild_memory=44G tile_threads=4 stop=1 url="" deadline_hours=24 refire=0 beta_bundle=0
 from_boot=0 preflight_only=0 disk_gb=0 rate_areas=""
 fresh=0 contours=0 photon=0 basemap=0 census=0 notes=0 contours_memory=auto
@@ -365,9 +363,9 @@ mib_of() { case "$1" in *G) echo $((${1%G} * 1024)) ;; *M) echo "${1%M}" ;; esac
 [ "$contours_memory" = auto ] || [ "$(mib_of "$contours_memory")" -ge 2048 ] ||
 	die "--contours-memory must be at least 2G; 2G was already too little on the Blue Ridge"
 [[ "$tile_threads" =~ ^[1-9][0-9]?$ ]] || die "--tile-threads must be a whole number of at least 1"
-[[ "$graph_parallelism" =~ ^[1-9][0-9]?$ ]] || die "--graph-parallelism must be a whole number of at least 1"
-[[ "$conflation_workers" =~ ^[1-9][0-9]?$ ]] || die "--conflation-workers must be a whole number of at least 1"
-[[ "$extract_writers" =~ ^[1-9][0-9]?$ ]] || die "--extract-writers must be a whole number of at least 1"
+[[ "${graph_parallelism:-2}" =~ ^[1-9][0-9]?$ ]] || die "--graph-parallelism must be a whole number of at least 1"
+[[ "${conflation_workers:-2}" =~ ^[1-9][0-9]?$ ]] || die "--conflation-workers must be a whole number of at least 1"
+[[ "${extract_writers:-2}" =~ ^[1-9][0-9]?$ ]] || die "--extract-writers must be a whole number of at least 1"
 [[ "$deadline_hours" =~ ^[1-9][0-9]{0,2}$ ]] && [ "$deadline_hours" -le 720 ] ||
 	die "--deadline-hours must be a whole number from 1 to 720"
 
@@ -1320,11 +1318,17 @@ set_env RM_COVERAGE_AREAS "$areas"
 # run_rebuild_now ignores it.
 set_env WEEKLY_REBUILD_PAUSED 1
 set_env REBUILD_TILE_CONCURRENCY "$tile_threads"
-# The rebuild's parallel stages, turned up on the box only (our default, unmeasured; options
-# above). Each stays 1, the serial path, wherever this script does not run.
-set_env REBUILD_GRAPH_PARALLELISM "$graph_parallelism"
-set_env REBUILD_CONFLATION_WORKERS "$conflation_workers"
-set_env REBUILD_EXTRACT_WRITERS "$extract_writers"
+# The rebuild's parallel stages, turned up on the box only (our default; options above). Each
+# stays 1, the serial path, wherever this script does not run.
+workers_for() { # <GiB of the rebuild's cap for each> <vCPUs for each>
+	local n=$(($(mib_of "$rebuild_memory") / 1024 / $1))
+	[ "$n" -le $((box_cpus / $2)) ] || n=$((box_cpus / $2))
+	[ "$n" -ge 2 ] || n=2
+	echo "$n"
+}
+set_env REBUILD_GRAPH_PARALLELISM "${graph_parallelism:-$(workers_for 22 4)}"
+set_env REBUILD_CONFLATION_WORKERS "${conflation_workers:-$(workers_for 16 2)}"
+set_env REBUILD_EXTRACT_WRITERS "${extract_writers:-$(workers_for 32 4)}"
 # The rebuild's budget per attempt. Unset it is 8 hours, and a prep that runs past that is
 # abandoned with no checkpoint. The beta's 23-hour ceiling is the nightly backup's window,
 # which the box does not have (REBUILD_ON_CLOUD_BOX lifts it; config.settings), so an

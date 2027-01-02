@@ -1503,6 +1503,25 @@ def test_the_box_turns_up_the_parallel_stages_in_its_env(fake, home) -> None:
     assert env["REBUILD_TILE_CONCURRENCY"] == "4"
 
 
+@pytest.mark.parametrize(
+    ("gib", "cpus", "cap", "graphs", "conflation", "writers"),
+    [
+        (128, 16, "96G", "4", "6", "3"),
+        (128, 8, "96G", "2", "4", "2"),  # the vCPUs are the limit
+        (256, 32, "192G", "8", "12", "6"),
+        (64, 16, "44G", "2", "2", "2"),  # the memory is
+        (64, 8, "20480M", "2", "2", "2"),
+    ],
+)
+def test_a_larger_box_turns_the_parallel_stages_up_further(
+    fake, home, gib, cpus, cap, graphs, conflation, writers
+) -> None:
+    _, env = _box_settings(fake, home, gib * 1024 * 1024, cpus, "--rebuild-memory", cap)
+    assert env["REBUILD_GRAPH_PARALLELISM"] == graphs
+    assert env["REBUILD_CONFLATION_WORKERS"] == conflation
+    assert env["REBUILD_EXTRACT_WRITERS"] == writers
+
+
 def test_the_parallel_stages_take_options(fake, home) -> None:
     _, env = _box_settings(
         fake,
