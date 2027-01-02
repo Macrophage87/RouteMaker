@@ -746,6 +746,8 @@ CLIMBS = f"""<h2 id="climbs">The Climbs layer</h2>
 <p>The Climbs layer marks every categorized climb a bike may ride, with a symbol at its top. The number
 is its category, from 5 (smallest) to 1, then HC (the biggest). The shape shows how steep it is, and the color what
 it is ridden on. Mountain Goat turns the layer on and uses the same climbs.</p>
+<p>The Mount Washington Auto Road is closed to bikes except at its yearly events. Its marker is hollow, over a striped
+barrier. Tap it for the dates. No route uses it.</p>
 <figure id="fig-climbs" class="has-narrow">
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 800 276" role="img" aria-labelledby="fig-climbs-t fig-climbs-d" focusable="false" style="min-width:576px">
@@ -832,7 +834,9 @@ the nearest town within 3 mi [5 km], else just its category, such as "Category 4
 <p>The climbs data built on January 2, 2027 has 155,290 climbs. Southwest Florida has none: nothing there is long or
 steep enough for Category 5. Most are small: two in three are Category 5. Sixteen reach
 Category 1, in the mountains of Virginia, West Virginia and New England, and two are HC. Climbs on ways the National Park Service's bike rule closes (see
-<a href="/about/routing.html#nps-bikes">Routing</a>), such as fire roads in Shenandoah, are not in the list.</p>
+<a href="/about/routing.html#nps-bikes">Routing</a>), such as fire roads in Shenandoah, are not in the list.
+The Mount Washington Auto Road, a third HC climb, is kept by hand and is not in these counts: 7.5 mi [12.0 km] at
+11.9%, 4,692 ft [1,430 m].</p>
 <div class="table-wrap" tabindex="0" role="region" aria-label="Climbs by category, with an example of each">
 <table>
 <caption>Climbs by category, with an example of each</caption>

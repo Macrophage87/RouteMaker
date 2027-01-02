@@ -52,6 +52,8 @@ function sitePlaces(features) {
  */
 const biggestFirst = (size) => () => (row) => `${sortable(9_999_999 - row[size], 5)}|${row.id}`;
 
+const EVENT_CLIMBS = "climb-data/event-climbs.json";
+
 const line = (row) => ({ type: "LineString", coordinates: row.line });
 
 /**
@@ -60,7 +62,8 @@ const line = (row) => ({ type: "LineString", coordinates: row.line });
  * test of a row. The closed sites are two layers because gated communities are
  * drawn only from zoom 14 and the rest from zoom 10 (lib/restrictedSites.ts); the climbs because Category 5, most of
  * them, shows only when a rider asks for it (lib/climbs.ts climbCells). HC and Category 1 are also in a layer of their
- * own, each in its summit's cell alone, for the map zoomed out (lib/climbs.ts CLIMBS_FAR_CELLS).
+ * own, each in its summit's cell alone, for the map zoomed out (lib/climbs.ts CLIMBS_FAR_CELLS). `handKept` is a second
+ * file whose rows join the first's: the climbs closed to bikes except at events, which no map build finds.
  */
 export const CELL_LAYERS = [
   {
@@ -85,11 +88,12 @@ export const CELL_LAYERS = [
       return (row) => gated.has(siteOf(row));
     },
   },
-  { name: "climbs", file: "climb-data/climbs.json", rows: (doc) => doc.climbs, geometry: line, places: biggestFirst("r"), pick: () => (row) => row.c !== "5" },
-  { name: "climbs-5", file: "climb-data/climbs.json", rows: (doc) => doc.climbs, geometry: line, places: biggestFirst("r"), pick: () => (row) => row.c === "5" },
+  { name: "climbs", file: "climb-data/climbs.json", handKept: EVENT_CLIMBS, rows: (doc) => doc.climbs, geometry: line, places: biggestFirst("r"), pick: () => (row) => row.c !== "5" },
+  { name: "climbs-5", file: "climb-data/climbs.json", handKept: EVENT_CLIMBS, rows: (doc) => doc.climbs, geometry: line, places: biggestFirst("r"), pick: () => (row) => row.c === "5" },
   {
     name: "climbs-far",
     file: "climb-data/climbs.json",
+    handKept: EVENT_CLIMBS,
     rows: (doc) => doc.climbs,
     geometry: (row) => ({ type: "Point", coordinates: [row.x, row.y] }),
     places: biggestFirst("r"),

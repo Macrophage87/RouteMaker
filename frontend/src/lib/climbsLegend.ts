@@ -14,6 +14,7 @@ import { t, tEs } from "./i18n.ts";
 import { formatDistance } from "./format.ts";
 import {
   CLIMB_CAUTION,
+  CLIMB_CLOSED_COLOUR,
   CLIMB_COLOUR,
   CLIMBS_LINE_MIN_ZOOM,
   CLIMB_SURFACES,
@@ -28,8 +29,8 @@ import {
   SHAPE_WORDS,
   type ClimbAlong,
   type ClimbCategory,
+  type ClimbLook,
   type ClimbShape,
-  type ClimbSurface,
   type ClimbsStatus,
 } from "./climbs.ts";
 
@@ -53,7 +54,7 @@ export const CLIMB_LEGEND: ReadonlyArray<{ shape: ClimbShape; label: string }> =
 ];
 
 /** The legend's swatch: the map's own shape, as an SVG of its inked pixels, with a sample number. */
-export function ClimbSwatch({ shape, number = "4", surface = "road" }: { shape: ClimbShape; number?: string; surface?: ClimbSurface }): ReactElement {
+export function ClimbSwatch({ shape, number = "4", surface = "road" }: { shape: ClimbShape; number?: string; surface?: ClimbLook }): ReactElement {
   const raster = climbIcon(shape, 1, undefined, surface);
   const colours = new Map<string, string>();
   for (let y = 0; y < raster.height; y++) {
@@ -70,7 +71,7 @@ export function ClimbSwatch({ shape, number = "4", surface = "road" }: { shape: 
     ...[...colours].map(([fill, path], k) => h("path", { key: k, d: path, fill })),
     h(
       "text",
-      { key: "n", x: raster.width / 2, y: raster.height / 2, fill: "#ffffff", fontSize: 11, fontWeight: 600, textAnchor: "middle", dominantBaseline: "central" },
+      { key: "n", x: raster.width / 2, y: raster.height / 2, fill: surface === "closed" ? CLIMB_CLOSED_COLOUR : "#ffffff", fontSize: 11, fontWeight: 600, textAnchor: "middle", dominantBaseline: "central" },
       number,
     ),
   );
@@ -181,7 +182,7 @@ export function ClimbsAlongList({ items, headingId, level = "h4" }: AlongProps):
         h(
           "li",
           { key: item.climb.id },
-          h(ClimbSwatch, { shape: climbShapeOf(item), number: item.climb.category }),
+          h(ClimbSwatch, { shape: climbShapeOf(item), number: item.climb.category, surface: item.climb.event ? "closed" : "road" }),
           h("span", null, climbAlongText(item)),
         ),
       ),
