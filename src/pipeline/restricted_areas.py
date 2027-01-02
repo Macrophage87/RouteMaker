@@ -2246,7 +2246,10 @@ NPS_PARK_RULES: dict[str, NpsParkRule] = {
     # North Carolina to Florida, each page read 2027-01-02. A park whose rule is 4.30 as it
     # stands (its roads and parking areas open to cars, and no trail) needs no entry: the Blue
     # Ridge Parkway ("No trails or administrative roads"), Kings Mountain, Cowpens, Ninety Six,
-    # Moores Creek, Fort Pulaski, Canaveral, Biscayne, De Soto, Carl Sandburg and others.
+    # Moores Creek, Fort Pulaski, Canaveral, Biscayne, De Soto, Carl Sandburg and others. Nor do
+    # Congaree and Kennesaw Mountain, which allow paved roads only: their unpaved roads are
+    # gated ones, closed already, and the strict flag would reach a county's gravel road that an
+    # outline takes in. The Chattahoochee's designated routes are tagged for bicycles in OSM.
     "great smoky mountains national park": NpsParkRule(
         name="Great Smoky Mountains National Park",
         kind="park",
@@ -2297,14 +2300,6 @@ NPS_PARK_RULES: dict[str, NpsParkRule] = {
         # routes open for off-road motor vehicle use".
         orv_trails=True,
     ),
-    "congaree national park": NpsParkRule(
-        name="Congaree National Park",
-        kind="park",
-        url="https://www.nps.gov/cong/learn/management/compendium.htm",
-        checked="2027-01-02",
-        # Paved roads and parking areas only: no trail, boardwalk or unpaved administrative road.
-        closes_unpaved_roads=True,
-    ),
     "cumberland island national seashore": NpsParkRule(
         name="Cumberland Island National Seashore",
         kind="park",
@@ -2350,14 +2345,6 @@ NPS_PARK_RULES: dict[str, NpsParkRule] = {
         note="Its Green Trail is open only from the visitor center to Glenn-Kelly Road, which OSM "
         "does not mark off, so it stays closed (err closed). Lookout Mountain's outline is "
         "mapped as a plain park, so nothing is judged there.",
-    ),
-    "kennesaw mountain national battlefield park": NpsParkRule(
-        name="Kennesaw Mountain National Battlefield Park",
-        kind="park",
-        url="https://www.nps.gov/kemo/planyourvisit/bicyclinginformation.htm",
-        checked="2027-01-02",
-        # Open paved roads, and the paved multi-use trail (never judged, being paved).
-        closes_unpaved_roads=True,
     ),
 }
 

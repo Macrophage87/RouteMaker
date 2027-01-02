@@ -591,10 +591,8 @@ def test_every_rule_names_its_source_and_the_date_it_was_checked():
         "big cypress national preserve",
         "great smoky mountains national park",
         "cape lookout national seashore",
-        "congaree national park",
         "cumberland island national seashore",
         "chickamauga and chattanooga national military park",
-        "kennesaw mountain national battlefield park",
     }
     for key, rule in ra.NPS_PARK_RULES.items():
         assert rule.name.lower() == key
@@ -792,13 +790,6 @@ def in_park(name, box, tags, coords):
             "Cape Lookout National Seashore",
             (-76.40, 34.75),
             {"highway": "path", "surface": "sand"},
-            False,
-        ),
-        # Paved roads only, so a gravel road open to cars closes too.
-        (
-            "Congaree National Park",
-            (-80.80, 33.80),
-            {"highway": "unclassified", "surface": "gravel"},
             False,
         ),
         (
