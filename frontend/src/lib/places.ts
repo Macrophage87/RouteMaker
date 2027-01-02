@@ -214,7 +214,7 @@ export const PLACES_SOURCE_ID = "places-to-see";
 export const PLACES_LAYER = "places-to-see";
 /**
  * The owner, 2026-10-17: "For places to see, have these shown at a fairly wide zoom, probably as wide as possible."
- * So from the map's widest zoom (MapView's minZoom, 7), as signs that split as the map zooms in (lib/placeSigns.ts).
+ * So from zoom 7, the map's widest until 2027-01-02, as signs that split as the map zooms in (lib/placeSigns.ts).
  */
 export const PLACES_MIN_ZOOM = 7;
 export const PLACES_PREF_KEY = "routemaker.placesLayer";

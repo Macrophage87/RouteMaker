@@ -1597,7 +1597,7 @@ api that read it are safe before it. Every street shows on the Mass Ride map fro
 only the long calm roads do, because those tiles are the ride layer (391, 402a), which carries no
 busy road; trails, paths and alleys never.
 
-Below zoom 7 (the map's widest) nothing of the overlay is drawn; from zoom 7 the long trails are, with z10's bars (the owner, 2026-10-21: "Let's have trails show up at the same zoom as roads", then "Long trails as far out as roads"). The Mass Ride tiles still start at zoom 10 (`core.mass_tiles.MIN_ZOOM`). The map asks for nothing past
+From zoom 2 to 6 the overlay is the national bike routes alone, the East Coast Greenway and the US Bicycle Routes, one line whatever their stress (`core.stress_tiles.SPINES`; Stephen, 2027-01-02). How far out the map zooms follows the areas served (`frontend/src/lib/widestZoom.ts`): about zoom 3.5 on a phone for Florida to Maine. From zoom 7 the long trails are, with z10's bars (the owner, 2026-10-21: "Let's have trails show up at the same zoom as roads", then "Long trails as far out as roads"). The Mass Ride tiles still start at zoom 10 (`core.mass_tiles.MIN_ZOOM`). The map asks for nothing past
 z14 (the source's `maxzoom`): it draws z15-16 from the z14 tile, whose 4,096
 units a side are half a pixel each at z16. z15-16 are still served, for the
 contract.
@@ -1800,8 +1800,8 @@ the timed closures (`cardinality(car_free_when) > 0`).
 
 **The tile cache.** A tile, once drawn, is kept in the `stress_tile_cache`
 table (`core/tile_cache.py`, migration `core.0009`) under its ETag and z/x/y,
-and served from there without a draw. Every tile the map asks for - z7-14,
-each one the coverage box reaches, 11,086 tiles and about 66 MB (measured before z7-9 were added; those 18 tiles are not yet measured), empty ones included
+and served from there without a draw. Every tile the map asks for - z2-14,
+each one the coverage box reaches, 11,091 tiles over DC to Baltimore and about 66 MB (measured before z2-9 were added; those 23 tiles are not yet measured), empty ones included
 so their requests are lookups too - is drawn ahead after every promotion (the
 owner, 2026-09-28: "It takes a very long time to load those roads.", where:
 "Zoomed in (street level)"; OWNER-DECISIONS 63). The weekly rebuild does it
@@ -1812,7 +1812,7 @@ oldest out first. Rows for an older table or tile format are deleted by the
 next pre-draw or eviction. The table is left out of the nightly dump; it
 refills itself.
 
-**The zoomed-out tiles** (z7-11, `core/far_tiles.py`) are drawn in the background, never in time on
+**The zoomed-out tiles** (z2-11, `core/far_tiles.py`) are drawn in the background, never in time on
 request over a city: each one drawn from the live table reads the whole table twice (2.7 GB for a
 1.4 GB table, on a made-up table of 1.4 million segments, 2026-12-24), and the beta's database has
 1 GiB. So the table is read once, 32 MB at a time, into a temporary table of the ways these tiles

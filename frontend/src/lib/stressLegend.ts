@@ -47,6 +47,7 @@ import {
   mtbLevelPaint,
   legendWidths,
   LONG_TRAILS_MAX_ZOOM,
+  SPINE_WIDTHS,
   MTB_UNRATED_KEY,
   setShown,
   showAllIn,
@@ -132,7 +133,7 @@ export const CAR_FREE_NOTE = tEs(
 /** The notice for the zoom the map is at, when the overlay is shown; null when there is none. */
 export function stressZoomNotice(zoom: number | null, shown: boolean): string | null {
   if (zoom === null || !shown) return null;
-  if (zoom < STRESS_ZOOMS.min) return tEs("Zoom in to see traffic-free paths, trails and traffic stress.");
+  if (zoom < STRESS_ZOOMS.min) return tEs("Only national bike routes show this far out. Zoom in for trails and traffic stress.");
   if (zoom < STRESS_ZOOMS.quiet) return `${tEs("Zoom in for more trails, and traffic stress on every road.")} ${ZOOMED_OUT}`;
   return null;
 }
@@ -840,6 +841,7 @@ export const GO_KEY_WORDS: Readonly<Record<number, string>> = {
 };
 /** The edges the map draws beside a line (2026-12-24, the newcomer review): rows to read, not to press, so Layers stays short. */
 const GO_KEY_FACILITIES: Readonly<Record<string, string>> = { path: t("Off-road path"), protected: t("Protected bike lane"), lane: t("Painted bike lane") };
+export const GO_KEY_SPINES = t("National bike route");
 export const GO_KEY_STATION = t("Metro station: its color is the line");
 
 export function GoMapKey({ stations, stationColours, levels = true, zoom = null }: { stations: boolean; stationColours: readonly string[]; levels?: boolean; zoom?: number | null }): ReactElement | null {
@@ -848,6 +850,7 @@ export function GoMapKey({ stations, stationColours, levels = true, zoom = null 
   const id = useId();
   if (!levels && !stations) return null;
   const tiers = levels ? currentTiers().filter((tier) => tier.tier in GO_KEY_WORDS) : [];
+  const national = zoom !== null && zoom < STRESS_ZOOMS.min;
   const all = currentTiers();
   const widths = legendWidths(all);
   return h(
@@ -879,7 +882,11 @@ export function GoMapKey({ stations, stationColours, levels = true, zoom = null 
     h(
       "ul",
       { className: "legend go-key" },
-      ...(levels ? FACILITIES : []).map((facility) => {
+      // All the map draws that far out (stressStyle.js spineLayers), so in place of the paths and lanes.
+      levels && national
+        ? row("spines", h("svg", { width: SVG_WIDTH, height: 14, "aria-hidden": "true" }, line(7, facilityColour(FACILITIES[0]), SPINE_WIDTHS.at(-1)!)), GO_KEY_SPINES, GO_KEY_SPINES)
+        : null,
+      ...(levels && !national ? FACILITIES : []).map((facility) => {
         const words = GO_KEY_FACILITIES[facility.facility];
         return row(facility.facility, h(GoFacilitySwatch, { facility, tier: all[0], widths, zoom }), words, words);
       }),

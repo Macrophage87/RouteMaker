@@ -35,7 +35,7 @@ export const SEAS: ReadonlyArray<{ name: string; shore: readonly Point[] }> = [
 /** The name's middle this far off the shore, and this far from the next one, in screen pixels at the whole zoom. The accessibility switch's larger name is about 80 px from middle to edge. */
 const OFF_SHORE_PX = 90;
 const APART_PX = 250;
-/** The map's widest zoom (MapView's minZoom), and the last with its own points: past it a street view shows little sea. */
+/** The first zoom with points of its own, as further out they would sit on the land, and the last: past it a street view shows little sea. */
 const ZOOMS = { min: 7, max: 12 } as const;
 
 /** Where a sea's name goes at a whole zoom: points along its shore, each moved out to sea. */
@@ -78,6 +78,7 @@ export function seaNameLayer(ocean: Record<string, unknown>): Record<string, unk
     ...look,
     id: SEA_NAME_LAYER_ID,
     source: SEA_NAME_SOURCE_ID,
+    minzoom: ZOOMS.min,
     // Each whole zoom has its own points.
     filter: ["==", ["get", "zoom"], ["max", ZOOMS.min, ["min", ZOOMS.max, ["floor", ["zoom"]]]]],
     // Moved up or down a line where a beach town's name is in the way, rather than dropped.

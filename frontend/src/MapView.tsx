@@ -30,6 +30,7 @@ import { Protocol } from "pmtiles";
 // file by `import.meta.url`, which a bundle does not preserve; Vite builds it
 // as an asset of its own here and the map is told where it is.
 import maplibreWorkerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
+import { syncWidestZoom, widestZoom } from "./lib/widestZoom.ts";
 import { MAX_BOUNDS_PAD, coverageEnvelope, haversineM, type LonLat } from "./lib/geo.ts";
 import { loadRatedMap, routeArmsAt, ratedMapAsk, ratedMapCardBody, ratedMapDot, ratedMapName, ratedMapShown, type RatedMapJunction } from "./lib/ratedMap.ts";
 import { constrainAbovePanel } from "./lib/coveredConstrain.ts";
@@ -638,8 +639,6 @@ const PICK_UP_BUZZ_MS = 15;
 const INFO_REPEAT_MS = 800;
 /** A right-button press that moved this far rotated the map: its contextmenu is not a request. */
 const RIGHT_DRAG_PX = 5;
-/** The map's widest zoom. */
-const MIN_ZOOM = 7;
 /** How long an unanswered stress endpoint is left before it is asked again. */
 const STRESS_RECHECK_MS = 60_000;
 
@@ -833,12 +832,14 @@ export function MapView(props: Props) {
     // How far the map pans: around every area the API serves (lib/geo.ts coverageEnvelope; App sets the areas and
     // the map's maxBounds again once GET /api/coverage answers), padded.
     const [west, south, east, north] = coverageEnvelope();
+    // How far out it zooms: until all of that is in view (lib/widestZoom.ts).
+    const widest = widestZoom([west, south, east, north], container.current.clientWidth, container.current.clientHeight);
     const map = new maplibregl.Map({
       container: container.current,
       style: style as maplibregl.StyleSpecification,
       center: openingCentre(props.openAt, props.openNear),
       zoom: props.openAt ? AT_ZOOM : OPENING_ZOOM,
-      minZoom: MIN_ZOOM,
+      minZoom: widest,
       maxZoom: MAP_MAX_ZOOM,
       maxBounds: [
         [west - MAX_BOUNDS_PAD, south - MAX_BOUNDS_PAD],
@@ -850,7 +851,7 @@ export function MapView(props: Props) {
         const [w, s, e, n] = coverageEnvelope();
         const { center: next, zoom: z } = constrainAbovePanel(center, zoom, {
           bounds: [w - MAX_BOUNDS_PAD, s - MAX_BOUNDS_PAD, e + MAX_BOUNDS_PAD, n + MAX_BOUNDS_PAD],
-          minZoom: MIN_ZOOM,
+          minZoom: mapRef.current?.getMinZoom() ?? widest,
           maxZoom: MAP_MAX_ZOOM,
           height: box?.clientHeight ?? 0,
           covered: callbacks.current.coveredBelow?.() ?? 0,
@@ -879,6 +880,7 @@ export function MapView(props: Props) {
     });
     mapRef.current = map;
     map.once("idle", mapDrawn);
+    map.on("resize", () => syncWidestZoom(map));
     let disposed = false;
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: false }), "top-right");
     // The compass only while the map is turned (intuitiveness review, 2026-11-21): one fewer button the rest of the time.

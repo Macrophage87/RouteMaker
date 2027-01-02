@@ -1988,6 +1988,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Mostly {level}, up to {top} in {distance}.": "Chủ yếu {level}, lên tới {top} sau {distance}.",
   "Trail": "Đường mòn",
   "Protected bike lane": "Làn xe đạp có rào chắn",
+  "National bike route": "Tuyến xe đạp quốc gia",
   "Painted bike lane": "Làn xe đạp sơn vạch",
   "{kind} here, for {distance}.": "{kind} ở đây, dài {distance}.",
   "{kind} in {distance}, for {length}.": "{kind} sau {distance}, dài {length}.",

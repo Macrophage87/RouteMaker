@@ -1987,6 +1987,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Mostly {level}, up to {top} in {distance}.": "મોટે ભાગે {level}, {distance} પછી {top} સુધી.",
   "Trail": "ટ્રેલ",
   "Protected bike lane": "સુરક્ષિત બાઇક લેન",
+  "National bike route": "રાષ્ટ્રીય સાઇકલ રૂટ",
   "Painted bike lane": "પટ્ટો દોરેલી બાઇક લેન",
   "{kind} here, for {distance}.": "અહીં {kind}, {distance} સુધી.",
   "{kind} in {distance}, for {length}.": "{distance} પછી {kind}, {length} સુધી.",

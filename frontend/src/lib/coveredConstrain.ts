@@ -36,8 +36,8 @@ const TILE_SIZE = 512;
 /** The map always keeps at least this much showing above a panel, whatever the panel's height. */
 export const MIN_SHOWN_PX = 120;
 
-const mercX = (lng: number) => (180 + lng) / 360;
-const mercY = (lat: number) => (180 - (180 / Math.PI) * Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360))) / 360;
+export const mercX = (lng: number) => (180 + lng) / 360;
+export const mercY = (lat: number) => (180 - (180 / Math.PI) * Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360))) / 360;
 const lngOf = (x: number) => x * 360 - 180;
 const latOf = (y: number) => (360 / Math.PI) * Math.atan(Math.exp(((180 - y * 360) * Math.PI) / 180)) - 90;
 

@@ -110,7 +110,8 @@ test("only the mountain-bike class moves: each routable filter differs from the 
     const hidden = stressFilters(when, false, false);
     const routable = stressFilters(when, false, false, true);
     for (const [id, filter] of Object.entries(hidden)) {
-      if (isMtbLayerId(id)) continue;
+      // The national routes' line, past the trails, has no trail in it to hide.
+      if (isMtbLayerId(id) || id === "facility-spines") continue;
       // The cut sits after the ride time's drawn-at clause, ahead of the layer's own clauses.
       const plain = routable[id] as unknown[];
       assert.deepEqual(filter, [plain[0], plain[1], mtbHides, ...plain.slice(2)], id);

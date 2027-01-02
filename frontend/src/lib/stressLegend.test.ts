@@ -69,7 +69,7 @@ test("from zoom 12, where every street shows (the owner, 2026-10-17: \"Both from
   assert.equal(stressZoomNotice(STRESS_ZOOMS.quiet, true), null);
   assert.equal(stressZoomNotice(13.5, true), null);
   assert.equal(stressZoomNotice(16, true), null);
-  assert.equal(stressZoomNotice(STRESS_ZOOMS.min - 0.5, true), "Zoom in to see traffic-free paths, trails and traffic stress.");
+  assert.equal(stressZoomNotice(STRESS_ZOOMS.min - 0.5, true), "Only national bike routes show this far out. Zoom in for trails and traffic stress.");
 });
 
 test("with the overlay off, or before the map has a zoom, there is no notice", () => {

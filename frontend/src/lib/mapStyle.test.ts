@@ -43,9 +43,9 @@ test("the stress tiles are the contract's path, absolute, within its zooms", () 
   const source = stressSource(ORIGIN);
   assert.deepEqual(source.tiles.map(httpUrl), [`${ORIGIN}/tiles/stress/{z}/{x}/{y}.pbf`]);
   assert.ok(source.tiles.every((url) => url.startsWith(`${STRESS_PROTOCOL}://`)));
-  // SHARED API CONTRACT: served for z 7-16; the map asks for z7-14 and
+  // SHARED API CONTRACT: served for z 2-16; the map asks for z2-14 and
   // draws z15-16 from the z14 tile (every one of them drawn ahead).
-  assert.equal(source.minzoom, 7);
+  assert.equal(source.minzoom, 2);
   assert.equal(source.maxzoom, 14);
   assert.equal(STRESS_SOURCE_ID.length > 0, true);
 });
@@ -70,9 +70,9 @@ test("the licence notices are linked from the credits", () => {
 
 test("the stress source starts and ends where the zoom levels say", () => {
   const source = stressSource("https://example.test");
-  assert.equal(source.minzoom, STRESS_ZOOMS.min);
+  assert.equal(source.minzoom, STRESS_ZOOMS.spines);
   assert.equal(source.maxzoom, STRESS_ZOOMS.max);
-  assert.ok(STRESS_ZOOMS.min < STRESS_ZOOMS.quiet);
+  assert.ok(STRESS_ZOOMS.spines < STRESS_ZOOMS.min && STRESS_ZOOMS.min < STRESS_ZOOMS.quiet);
   assert.ok(STRESS_ZOOMS.quiet <= STRESS_ZOOMS.max);
 });
 
@@ -86,5 +86,5 @@ test("the map asks for no stress tile past z14: z15-16 are drawn from it (owner,
   // until the owner, 2026-10-17: "Show traffic stress a couple more zoom levels up", then,
   // of the busy roads and every street, "Both from 12".
   assert.equal(STRESS_ZOOMS.quiet, 12);
-  assert.deepEqual(Object.keys(STRESS_ZOOMS), ["min", "quiet", "max"]);
+  assert.deepEqual(Object.keys(STRESS_ZOOMS), ["spines", "min", "quiet", "max"]);
 });

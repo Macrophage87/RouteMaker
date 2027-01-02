@@ -46,6 +46,7 @@ import {
   type RailStatus,
 } from "./lib/railClosures.ts";
 import { onSharedTick } from "./lib/sharedTick.ts";
+import { syncWidestZoom } from "./lib/widestZoom.ts";
 import { COVERAGE_BBOX, MAX_BOUNDS_PAD, MAX_POINTS, addPoint, coverageEnvelope, haversineM, holdLinked, insideCoverage, knownOutside, setCoverageRings, settleCoverage, type LonLat } from "./lib/geo.ts";
 import { formatDistance, unitsFirstDeep } from "./lib/format.ts";
 import { chooseUnits, switchUnitsInRide, units, unitsReloadOwed } from "./lib/units.ts";
@@ -8951,6 +8952,7 @@ export function App() {
                 [w - MAX_BOUNDS_PAD, s - MAX_BOUNDS_PAD],
                 [e + MAX_BOUNDS_PAD, n + MAX_BOUNDS_PAD],
               ]);
+              syncWidestZoom(map);
               // A spot link's place, now known to be off this map: the map opens as usual.
               if (OPEN_AT && knownOutside(OPEN_AT)) {
                 map.jumpTo({ center: DC_CENTRE, zoom: OPENING_ZOOM });
