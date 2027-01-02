@@ -869,8 +869,25 @@ credit required.
   United States, such as Canada, Cuba and the Bahamas.
 
 The ferry crossings (`frontend/src/amenity-data/ferries.json`, by `scripts/build_ferries.py`) are
-OpenStreetMap's, read 2027-01-01, ODbL. Operators' websites OpenStreetMap lacks are listed by hand in
-that script.
+OpenStreetMap's, read 2027-01-01 (North Carolina to Florida 2027-01-02), ODbL. Operators' websites
+OpenStreetMap lacks are listed by hand in that script.
+
+The southeastern ferries' bike rules, each on the operator's own page, read 2027-01-02:
+
+| Ferry | Bikes |
+|---|---|
+| NCDOT car ferries: Hatteras, Currituck-Knotts Island, Aurora-Bayview, Cherry Branch-Minnesott Beach, Southport-Fort Fisher (<https://www.ncdot.gov/travel-maps/ferry-tickets-services/Pages/ticket-prices.aspx>) | Yes, $2 with the rider |
+| NCDOT Cedar Island, Swan Quarter and Ocracoke (same page) | Yes, $3 with the rider |
+| NCDOT Ocracoke Express, passengers only (same page) | Yes, $1 on top of the $7.50 fare |
+| St. Johns River Ferry, Jacksonville (<https://jtafla.com/transit-services/st-johns-river-ferry/>) | Yes, $1 |
+| Savannah Belles Ferry (<https://www.catchacat.org/getting-around/savannah-belles-ferry/>) | Yes, free |
+| Cumberland Island (<https://www.nps.gov/cuis/planyourvisit/biking.htm>) | Yes, $10, 15 a trip; reserve |
+| Cape Lookout's ferries (<https://www.nps.gov/calo/planyourvisit/ferry.htm>) | Each operator's own; may charge |
+| Key West Express (<https://www.keywestexpress.net/faq/>) | Yes, $100 round trip, reserved; no e-bike, tandem or recumbent |
+
+No rule was found on the operator's page for Bald Head Island, Daufuskie, Sapelo, Fort Sumter,
+Caladesi Island, Egmont Key or Fort Matanzas. OpenStreetMap says no bikes to the Dry Tortugas, Cayo
+Costa, Sunset Key and Anclote Key. Check that the Tampa Cross-Bay Ferry still runs.
 
 ## Pennsylvania's sidewalk law (75 Pa.C.S. 3508 and 102)
 
@@ -899,6 +916,8 @@ that script.
   shall drive any vehicle upon a sidewalk"; RSA 265:143 gives a rider a driver's duties. The
   statute does not name bicycles; the state's 2009 rider brochure cites it for "don't ride on
   sidewalks" (seen in a search summary, not opened).
+- Georgia, O.C.G.A. 40-6-144, and Charleston SC, City Code 19-125: under "Default speed limits" below,
+  read 2027-01-02.
 
 ## Maryland traffic counts (MDOT SHA)
 
@@ -1197,6 +1216,9 @@ No credit: nothing from these is used.
   `tl_2024_24_place.zip`, 2,713,494 bytes, sha256
   `5622093f62dbb5b3b6433ff9680dab796bfb9d473cdd33d60fb4af7bb5fe564c`; and 2027-01-02
   `tl_2024_45_place.zip`, 5,198,656 bytes, sha256 `af62ae0436293c3ce8e97705e8240d993a3d150c24f5e1161892cfd8adb859d6`.
+- Dataset: **TIGER/Line 2024 Counties** (`tl_2024_us_county.zip`, 83,913,260 bytes, sha256
+  `04e668d3502757c837c13444730547cd967f28a2c49aeffb873d1792ab2cb97b`, from <https://www2.census.gov/geo/tiger/TIGER2024/COUNTY/>, retrieved 2027-01-02):
+  the reports' county names (`<DATA_ROOT>/reference/counties.geojson`).
 - Dataset: **2024 cartographic boundary file, counties, 1:5,000,000**: the metro areas the open data
   download is split by (`core.open_data_export`), joined from whole counties by
   `scripts/build_metro_areas.py` in `src/core/geodata/metro-areas.geojson` (588,547 bytes, sha256
