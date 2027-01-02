@@ -10719,6 +10719,11 @@ https://mt-washington.com/faq/).
   The Auto Road's ways, foot to summit: 290550838 90113715 290550835 290550832 1211919720 1211919721
   1211919723 1211919719 828959300 962675648 962675647 1322664023 828959301 828959299 18848737 1063340734.
 
+**Hiking trails** (since 2027-01-02). A climb averaging 10% or more, mostly on trails with no sign
+that bikes ride them, is left out (`routemaker.hiking_climbs`). The signs are read from the extract
+(`climb_layer.unridden_ways`): one more pass over its relations and one over its trails. The
+command prints how many trails had none. No trail is closed by it.
+
 **Bridges and tunnels** (since 2026-11-08, hunt finding E3). The tiles are bare earth, so the
 ground under a high bridge is the valley floor, and the file of 2026-10-12 may have climbs whose
 foot is on a bridge deck (two Cat 5s start 130-220 m from the Duke Ellington and Taft bridges).

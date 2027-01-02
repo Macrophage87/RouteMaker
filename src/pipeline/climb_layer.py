@@ -19,7 +19,9 @@ What it reads:
   a quarry, a landfill or an industrial area closes at the rebuild
   (`pipeline.restricted_areas.works_closures`, owner report 2026-10-12); until a rebuild
   carries that, a climb found on one is listed by hand (`routemaker.climb_exclusions`)
-  and never written.
+  and never written. A steep trail with no sign that bikes ride it is a hiking trail and
+  carries no climb (`routemaker.hiking_climbs`, 2027-01-02; `unridden_ways` reads its tags
+  and routes from the extract).
 - **The ground**: the same 3DEP one-arcsecond HGT tiles the routers read
   (`<DATA_ROOT>/elevation/N38/N38W077.hgt`; `pipeline.elevation`), bilinear between posts.
   The tiles are bare earth, so on a bridge or in a tunnel (the extract's `bridge=*` and
@@ -85,9 +87,10 @@ from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
 
-from routemaker import climb_categories, climb_exclusions, structures
+from routemaker import climb_categories, climb_exclusions, hiking_climbs, structures
 from routemaker.climb_categories import Climb
 from routemaker.facility import SHARED_PREFIXES, sidepath_street
+from routemaker.trailaccess import NO_ROUTES
 
 from . import climb_names
 from .elevation import HGT_1ARCSEC_SIDE, TileName, tile_for
@@ -201,6 +204,8 @@ class SegmentLine:
     # A bridge or a tunnel (OSM `bridge=*` or `tunnel=*`, read from the extract by
     # `climb_names.read_extract`): its ground is read straight across (`level_structures`).
     structure: bool = False
+    # A trail with no sign that bikes ride it (`unridden_ways`).
+    unridden: bool = False
 
 
 @dataclass(slots=True)
@@ -550,6 +555,9 @@ def climbs_on_stroke(
                 parts = sorted({s.part for s in used})
                 if not _rideable(stroke, segments, parts, reverse):
                     continue
+                unridden = _share(used, stroke, segments, lambda s: s.unridden)
+                if hiking_climbs.is_hike(climb.grade_pct, unridden):
+                    continue
                 a = piece[climb.start_index].along_m
                 b = piece[climb.end_index].along_m
                 line = _line_between(stroke, min(a, b), max(a, b))
@@ -623,6 +631,30 @@ def with_structures(segments: Sequence[SegmentLine], ways: set[int]) -> list[Seg
     """The segments with the ways the extract tags as a bridge or a tunnel
     (`climb_names.Gazetteer.structures`) marked as one."""
     return [replace(s, structure=True) if s.key[0] in ways else s for s in segments]
+
+
+def unridden_ways(pbf: Path | str, way_ids: Iterable[int]) -> set[int]:
+    """Those of `way_ids` that are trails with no sign that bikes ride them
+    (`hiking_climbs.unridden`), from the extract's tags and route relations."""
+    import osmium
+
+    from .route_relations import read_routes
+
+    wanted = set(way_ids)
+    routes = read_routes(pbf)
+    trails = osmium.filter.TagFilter(*(("highway", h) for h in hiking_climbs.TRAIL_HIGHWAYS))
+    out: set[int] = set()
+    for way in osmium.FileProcessor(str(pbf), osmium.osm.WAY).with_filter(trails):
+        if way.id in wanted and hiking_climbs.unridden(
+            {tag.k: tag.v for tag in way.tags}, routes.get(way.id, NO_ROUTES)
+        ):
+            out.add(way.id)
+    return out
+
+
+def with_unridden(segments: Sequence[SegmentLine], ways: set[int]) -> list[SegmentLine]:
+    """The segments with the trails `unridden_ways` found marked as such."""
+    return [replace(s, unridden=True) if s.key[0] in ways else s for s in segments]
 
 
 def document(found: Sequence[Found], built: datetime | None = None) -> dict:

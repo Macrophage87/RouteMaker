@@ -226,7 +226,7 @@ def is_natural_surface(tags: dict[str, str]) -> bool:
     return (tags.get("surface") or "") in NATURAL_SURFACES
 
 
-def _scale(tags: dict[str, str]) -> int | None:
+def mtb_scale(tags: dict[str, str]) -> int | None:
     known = [
         g for key in singletrack.SCALE_KEYS if (g := singletrack.grade(tags.get(key))) is not None
     ]
@@ -280,35 +280,35 @@ def upstream_open(tags: dict[str, str]) -> bool:
     return highway == "path"
 
 
-def _kept_by_class(tags: dict[str, str]) -> bool:
+def kept_by_class(tags: dict[str, str]) -> bool:
     """A sidewalk, crossing or sidepath: never touched."""
     return facility._sidewalk_or_crossing(tags) or bool(
         {tags.get(key) for key in facility.CROSSING_KEYS} & {"sidewalk", "crossing"}
     )
 
 
-def _hard_or_loose(tags: dict[str, str]) -> bool:
+def hard_or_loose(tags: dict[str, str]) -> bool:
     return is_hard_surface(tags) or (tags.get("surface") or "") in LOOSE_EXEMPT_SURFACES
 
 
 def has_exemption(tags: dict[str, str], routes: WayRoutes) -> bool:
-    if _hard_or_loose(tags) or routes.keeping_route:
+    if hard_or_loose(tags) or routes.keeping_route:
         return True
     if tags.get("smoothness") in SMOOTH_ENOUGH or tags.get("tracktype") in TRACKTYPE_FIRM:
         return True
     width = width_m(tags)
     if width is not None and width >= 2.0:
         return True
-    return _scale(tags) == 0
+    return mtb_scale(tags) == 0
 
 
 def is_mtb_class(tags: dict[str, str], routes: WayRoutes = NO_ROUTES) -> bool:
     """The mountain-bike class; rated singletrack is singletrack's own."""
     if tags.get("highway") not in CANDIDATE_HIGHWAY:
         return False
-    if _kept_by_class(tags) or singletrack.is_singletrack(tags):
+    if kept_by_class(tags) or singletrack.is_singletrack(tags):
         return False
-    if _hard_or_loose(tags) or routes.keeping_route:
+    if hard_or_loose(tags) or routes.keeping_route:
         return False
     if tags.get("tracktype") in TRACKTYPE_FIRM:
         return False
@@ -317,7 +317,7 @@ def is_mtb_class(tags: dict[str, str], routes: WayRoutes = NO_ROUTES) -> bool:
         return False
     # mtb:scale of 1 or more is not asked here: such a way that is not paved or
     # gravel is rated singletrack, which returned above and is closed everywhere.
-    scale = _scale(tags)
+    scale = mtb_scale(tags)
     if tags.get("smoothness") in BAD_SMOOTHNESS or tags.get("sac_scale") in DEMANDING_SAC_SCALE:
         return True
     if tags.get("smoothness") in SMOOTH_ENOUGH or scale == 0:
@@ -346,7 +346,7 @@ def _unsurfaced_wild_trail(tags: dict[str, str], routes: WayRoutes, in_park: boo
         return False
     if not (in_park or routes.hiking) or routes.bicycle_route:
         return False
-    return _says_nothing_of_surface(tags) and _scale(tags) is None
+    return _says_nothing_of_surface(tags) and mtb_scale(tags) is None
 
 
 def _says_nothing_of_surface(tags: dict[str, str]) -> bool:
@@ -362,7 +362,7 @@ def verdict(
     """The rm:no_bicycle reason these rules give a way, or None. First match
     wins. singletrack, cbd_sidewalk, zoo and dismount are decided elsewhere and
     take precedence."""
-    if not upstream_open(tags) or _kept_by_class(tags):
+    if not upstream_open(tags) or kept_by_class(tags):
         return None
     bicycle = tags.get("bicycle")
     if bicycle == "dismount":
