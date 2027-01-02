@@ -149,8 +149,9 @@ speed, set <strong>Riding speed</strong> (under the ride type in Plan, or in Rid
 route as well as its time. The faster you ride, the more a stop or a slow turn costs beside the riding itself, so a fast
 rider's route may stop less, sometimes on busier streets. Climbs still slow you and junction waits still
 count, so the route's time, its arrival time and the ride's times to go all follow it, and Own Bike + transit ranks
-and times its trips at it. Mass Ride and the share bikes keep their own pace. Each ride type keeps its own, on this device
-and in your account when signed in. A speed set before version 0.56 applies to each ride type until you change it there. It is never in a plan's link, so someone opening your link gets the route and times at
+and times its trips at it. Mass Ride and the share bikes keep their own pace. Moving it changes this trip only:
+clearing the plan, opening another or reloading the page goes back to the ride type's default. Signed in, <strong>Make default</strong>, under the slider, keeps a speed
+for that ride type, in your account and on this device. A speed set before version 0.56 is every ride type's default until you make another there. It is never in a plan's link, so someone opening your link gets the route and times at
 their own speed; a saved route or a Featured routes post keeps the times it was planned with.</p>
 
 <p><strong>Grade.</strong> The engine multiplies the flat pace by a fixed factor for each stretch's

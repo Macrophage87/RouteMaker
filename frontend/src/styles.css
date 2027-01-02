@@ -1969,6 +1969,17 @@ dialog.ride-types::backdrop {
   color: var(--text-muted);
 }
 
+/* In the line of the ends, which it makes no taller: it reaches up under the slider's thumb and down into the gap. */
+.dial-ends > button.link {
+  min-height: 30px;
+  margin: -7px 0;
+  padding: 0 12px;
+  font-size: inherit;
+}
+.dial-ends > button.link::before {
+  inset: 2px 0;
+}
+
 .dials fieldset.when {
   border: 0;
   padding: 0;

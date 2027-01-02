@@ -3,7 +3,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { act } from "react";
 import { openApp, openPoints, plannedRoute, type Answer, type Page } from "./testSupport/openApp.ts";
-import { choose, click, nameOf } from "./testSupport/render.ts";
+import { setWidth } from "./testSupport/rideCardPage.ts";
+import { choose, click, nameOf, type as typeIn } from "./testSupport/render.ts";
 
 const FOUR = "#p=-77.05000,38.90000;-77.04000,38.91000;-77.03000,38.90500;-77.02000,38.92000&preset=default&v=2";
 
@@ -188,6 +189,60 @@ test("a speed kept for one ride type plans that ride type only", async () => {
   };
   assert.equal(await sent("cargo"), 12.9);
   assert.equal(await sent("road-bike"), undefined);
+});
+
+/** Cargo, its default 8 mph, in the whole app at a computer's size: a phone folds the ride type's settings once a route is drawn. */
+async function cargoSpeed(t: { after: (done: () => void) => void }, answer = site()) {
+  const was = window.innerWidth;
+  setWidth(1280);
+  t.after(() => setWidth(was));
+  const page = await openApp({ mode: "plan", stored: { "routemaker.speeds": '{"cargo":8}' }, hash: FOUR.replace("default", "cargo"), answer });
+  const sent = () => bodies(page, "/api/route").at(-1)?.cycling_speed_kmh;
+  await page.until(() => sent() === 12.9);
+  const dial = () => page.container.querySelector<HTMLElement>('.ride-type-settings [data-dial="speed"]')!;
+  return {
+    page,
+    sent,
+    slider: () => dial().querySelector("input")!,
+    make: () => dial().querySelector<HTMLButtonElement>(".dial-ends button"),
+    move: async (mph: string) => {
+      const slider = (await page.until(dial)).querySelector("input")!;
+      await typeIn(slider, mph);
+      await act(async () => void slider.dispatchEvent(new window.Event("pointerup", { bubbles: true }) as unknown as Event));
+    },
+    stored: () => JSON.parse(localStorage.getItem("routemaker.speeds") ?? "null"),
+  };
+}
+
+test("a speed moved on the slider plans this trip and is kept only by Make default", async (t) => {
+  const { page, sent, make, move, stored } = await cargoSpeed(t);
+  await move("12");
+  await press(page, "Update route");
+  await page.until(() => sent() === 19.3);
+  assert.deepEqual(stored(), { cargo: 8 });
+  await openLink(page, FOUR.replace("default", "cargo").replace("38.92000", "38.93000"));
+  await page.until(() => sent() === 12.9);
+  await move("12");
+  await click(await page.until(make));
+  assert.deepEqual(stored(), { cargo: 12 });
+  await press(page, "Update route");
+  await page.until(() => sent() === 19.3);
+});
+
+test("clearing the plan goes back to the default speed, and Undo brings the trip's back", async (t) => {
+  const { page, slider, move } = await cargoSpeed(t);
+  await move("12");
+  await press(page, /^Clear/);
+  await page.until(() => slider().value === "8");
+  await press(page, /^Undo/);
+  await page.until(() => slider().value === "12");
+});
+
+test("signed out, a moved speed has no Make default", async (t) => {
+  const { slider, make, move } = await cargoSpeed(t, site((path) => (path === "/api/me" ? { signed_in: false } : undefined)));
+  await move("12");
+  assert.equal(slider().value, "12");
+  assert.equal(make(), null);
 });
 
 test("a RouteMaker file opened again has its stop's name and details; another app's description of a point is left out", async () => {

@@ -9,7 +9,7 @@ import { FEET_PER_METRE, formatDistance, formatFeet, formatShortFeet, formatSpee
 import { t } from "./i18n.ts";
 import { rideIdOf, type PresetId } from "./presets.ts";
 import { SEEK_PER_PCT } from "./ridePriorities.ts";
-import { readSpeeds, speedFor, takesRiderSpeed, withSpeed } from "./ridingSpeed.ts";
+import { readSpeeds, speedInUse, takesRiderSpeed, withSpeed, type TripSpeed } from "./ridingSpeed.ts";
 import { metricFirst } from "./units.ts";
 
 export type GraphId = "traffic" | "hills" | "surface" | "turns" | "bends" | "waits";
@@ -56,10 +56,10 @@ export const QUOTED = {
   leanDeg: 15,
 };
 
-/** The figures at these settings, or null where they did not come. */
-export async function loadFigures(preset: PresetId, dials: Dials, signal?: AbortSignal): Promise<RideFigures | null> {
+/** The figures at these settings, or null where they did not come. `trip`: this trip's speed, on its ride type. */
+export async function loadFigures(preset: PresetId, dials: Dials, trip: TripSpeed | null, signal?: AbortSignal): Promise<RideFigures | null> {
   try {
-    const own = takesRiderSpeed(preset) ? withSpeed(dials, speedFor(readSpeeds(), rideIdOf(preset, dials))) : dials;
+    const own = takesRiderSpeed(preset) ? withSpeed(dials, speedInUse(readSpeeds(), trip, rideIdOf(preset, dials))) : dials;
     const response = await fetch("/api/ride-figures", {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },

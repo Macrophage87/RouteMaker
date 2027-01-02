@@ -18,7 +18,7 @@ async function plan(preset: PresetId, start: Dials = startDials(preset), props: 
     const [mph, setMph] = useState(seen.mph);
     seen.dials = dials;
     seen.mph = mph;
-    const ridingSpeed = startMph === undefined ? undefined : { mph, onChange: setMph };
+    const ridingSpeed = startMph === undefined ? undefined : { mph, saved: startMph, onChange: setMph };
     return <RideSection preset={preset} dials={dials} choosePreset={() => {}} commitDials={setDials} route={null} typeCard popout ridingSpeed={ridingSpeed} {...section} />;
   }
   const screen = await render(<Page />);
@@ -125,7 +125,7 @@ test("a key pressed just before the ride type changes sets the one it was presse
   function Page() {
     const [preset, setPreset] = useState<PresetId>("road-bike");
     pick.ride = setPreset;
-    return <RideSection preset={preset} dials={startDials(preset)} choosePreset={() => {}} commitDials={() => {}} route={null} typeCard popout ridingSpeed={{ mph: null, onChange: (mph) => set.push([preset, mph]) }} />;
+    return <RideSection preset={preset} dials={startDials(preset)} choosePreset={() => {}} commitDials={() => {}} route={null} typeCard popout ridingSpeed={{ mph: null, saved: null, onChange: (mph) => set.push([preset, mph]) }} />;
   }
   await render(<Page />);
   const slider = () => document.querySelector<HTMLInputElement>('.ride-type-settings input[type="range"]')!;
@@ -135,6 +135,43 @@ test("a key pressed just before the ride type changes sets the one it was presse
   assert.equal(slider().value, "9");
   await act(async () => void (await new Promise((done) => setTimeout(done, KEY_SETTLE_MS + 50))));
   assert.deepEqual(set, [["road-bike", 17]]);
+});
+
+test("signed in, a moved speed offers Make default in the line under the slider, and only then", async () => {
+  const made: (number | null)[] = [];
+  function Page() {
+    const [mph, setMph] = useState<number | null>(null);
+    const [saved, setSaved] = useState<number | null>(null);
+    const onSave = (to: number | null) => {
+      made.push(to);
+      setSaved(to);
+      setMph(to);
+    };
+    return <RideSection preset="road-bike" dials={startDials("road-bike")} choosePreset={() => {}} commitDials={() => {}} route={null} typeCard popout ridingSpeed={{ mph, saved, onChange: setMph, onSave }} />;
+  }
+  await render(<Page />);
+  const row = document.querySelector<HTMLElement>('.ride-type-settings [data-dial="speed"]')!;
+  const slider = row.querySelector<HTMLInputElement>("input")!;
+  const make = () => row.querySelector<HTMLButtonElement>(".dial-ends button");
+  assert.equal(make(), null);
+  await slide(slider, "20");
+  assert.equal(make()?.textContent, "Make default");
+  assert.deepEqual(made, [], "moving it keeps nothing");
+  await click(make()!);
+  assert.deepEqual(made, [20]);
+  assert.equal(make(), null);
+  assert.match(row.querySelector(".dial-ends")?.textContent ?? "", /Default: 20 mph/);
+  assert.equal(document.activeElement, slider, "the button is gone, so the focus is on the slider");
+  await slide(slider, "16");
+  await click(make()!);
+  assert.deepEqual(made, [20, null], "back at the ride type's own, that is the default again");
+});
+
+test("signed out, a moved speed offers no Make default", async () => {
+  const { seen, onPage } = await plan("road-bike", startDials("road-bike"), { mph: null });
+  await slide(onPage('input[type="range"]')[0], "20");
+  assert.equal(seen.mph, 20);
+  assert.equal(onPage(".dial-ends button").length, 0);
 });
 
 test("Riding speed comes after the ride type's own settings", async () => {
