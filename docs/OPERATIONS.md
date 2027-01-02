@@ -9597,8 +9597,9 @@ the credit's extra reads (a join over the traced pieces) no longer apply.
   starts after it and every call's own timeout is what is left of it; the last 6 s are kept for the
   answer's traces and the whole route's junctions (`refine.LONG_FINAL_RESERVE_S`), and 3 s for the
   stress join and the answer (`ANSWER_RESERVE_S`), so a plan that runs its whole budget is answered at
-  about 50 s, 10 s inside gunicorn's kill. The slowest measured is Union Station to Baltimore Penn, target 47 mi: 29.2 s (before items 267-271). A leg whose time share is
-  under 6 s is not searched and keeps the router's route; the plan says so (`calm_search.long.skipped`,
+  about 50 s, 10 s inside gunicorn's kill. The slowest measured is Union Station to Baltimore Penn, target 47 mi: 29.2 s (before items 267-271). The worst
+  legs are searched first, each for at least about 7.2 s (`refine.LONG_LEG_MIN_S`); once less than that is left,
+  the rest keep the router's route, and the plan says so (`calm_search.long.skipped`,
   `limited: "time"`). Cold routers (graph tiles not in cache) are the risk: the 5 to 6 whole-trip and
   leg /route calls are first, and a cold 40 km route took 33 s on the earlier probe, which would leave
   the plan the router's own route and `limited: "time"`.

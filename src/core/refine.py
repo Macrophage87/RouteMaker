@@ -5503,11 +5503,12 @@ def red_reserve_s(length_m: float) -> float:
 # A leg's share of its time that goes to the exclusion rounds; the rest is the
 # seek's.
 LONG_SEARCH_SHARE = 0.7
-# A leg is searched only if its time share is at least this (seconds): enough that its
-# rounds' part (LONG_SEARCH_SHARE) holds a whole round, the least a round starts with
-# (audit round 3, S31). Under it no round could run and the seek's part is too short to
-# ask anything after its table read, so the leg could change nothing; it is skipped,
-# keeps the router's route, and its time goes to the legs after it.
+# The least time share a leg is searched with (seconds): enough that its rounds' part
+# (LONG_SEARCH_SHARE) holds a whole round, the least a round starts with (audit round 3,
+# S31). Under it no round could run and the seek's part is too short to ask anything after
+# its table read, so the leg could change nothing. A leg whose share by weight is less is
+# given this much; once less than this is left, the legs still to come are skipped and keep
+# the router's route.
 LONG_LEG_MIN_S = REFINE_ROUND_MIN_S / LONG_SEARCH_SHARE + 0.1
 # What a leg's weight counts a metre of LTS 4 or Avoid as, against a metre of
 # LTS 3 (the order the search ranks by, in a weight).
@@ -6914,15 +6915,17 @@ def _start_leg(
 ) -> tuple[Context, Future] | None:
     """Start leg `j`'s search (`refine_long`), the `turn`th in `order`, with its share of
     the time left: by its weight among the legs not yet started, times the legs searched at
-    once (`slots`), never past `search_stop`. None where the share is under LONG_LEG_MIN_S
-    (the leg is skipped). Its context and the future of its info: with one leg at a time,
+    once (`slots`), and at least LONG_LEG_MIN_S, so the worst legs, first in `order`, are
+    searched until the time runs out; never past `search_stop`. None where less than that is
+    left (the leg is skipped). Its context and the future of its info: with one leg at a time,
     searched here on the request's thread and already settled (what it raises, raised), as
     before the legs could run at once; with more, on the pool under `watch`."""
     now = routing.clock()
     rest = sum(weights[i] for i in order[turn:])
-    share = (search_stop - now) * min(1.0, slots * weights[j] / rest)
-    if share < LONG_LEG_MIN_S:
+    left = search_stop - now
+    if left < LONG_LEG_MIN_S:
         return None
+    share = max(LONG_LEG_MIN_S, left * min(1.0, slots * weights[j] / rest))
     cap = None
     if ctx.ceiling_m is not None:
         cap = _trip_m(firsts[j]) + slack
