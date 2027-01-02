@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build, createServer } from "vite";
 import { CELL_LAYERS, cellsTouched, splitLayer } from "./mapCells.mjs";
-import { buildMapCells, mapCells } from "./mapCellsPlugin.mjs";
+import { buildMapCells, layerDoc, mapCells } from "./mapCellsPlugin.mjs";
 import { GATED_KIND } from "./restrictedSites.ts";
 import { appWorker } from "../sw/swPlugin.mjs";
 
@@ -44,7 +44,7 @@ const touched = (type, coordinates) => [...cellsTouched({ type, coordinates })].
 test("joining a file's cells gives back its rows, unchanged and in order", () => {
   for (const file of new Set(CELL_LAYERS.map((layer) => layer.file))) {
     const layers = CELL_LAYERS.filter((layer) => layer.file === file);
-    let source = [...layers[0].rows(JSON.parse(readFileSync(join(SRC, file), "utf8")))];
+    let source = [...layers[0].rows(layerDoc(SRC, layers[0]))];
     // Climbs of one gain and intervals of one length, to the meter, are by id.
     const size = { "climb-data/climbs.json": "r", "interval-data/intervals.json": "l" }[file];
     if (size) source.sort((a, b) => b[size] - a[size] || (a.id < b.id ? -1 : 1));
@@ -71,7 +71,7 @@ test("a row added to a file renames only the cells it is in", () => {
     food: [{ id: "n1", x: far[0], y: far[1] }],
   };
   for (const layer of CELL_LAYERS) {
-    const rows = layer.rows(JSON.parse(readFileSync(join(SRC, layer.file), "utf8")));
+    const rows = layer.rows(layerDoc(SRC, layer));
     const names = manifest.layers[layer.name].cells;
     const after = splitLayer({ ...layer, rows: () => [...added[layer.name], ...rows] }, null).cells;
     assert.deepEqual([...after].filter(([key, text]) => !names[key] || files.get(names[key]) !== text).map(([key]) => key), [[...cellsTouched({ type: "Point", coordinates: far })][0]], layer.name);

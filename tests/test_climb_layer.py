@@ -171,6 +171,18 @@ class TestClimbsOnAStroke:
         segments = [seg(1, (0, 0), (1200, 0))]
         assert cl.climbs_on_stroke(self.stroke(segments), segments, Nothing()) == []
 
+    def test_a_steep_trail_no_bike_rides_is_no_climb(self):
+        """The owner, 2027-01-02: hiking trails come off the climbs list."""
+
+        def found(grade, first):
+            segments = [seg(1, (0, 0), (first, 0)), seg(2, (first, 0), (1200, 0))]
+            segments = cl.with_unridden(segments, {1})
+            return cl.climbs_on_stroke(self.stroke(segments), segments, Ramp(grade))
+
+        assert found(0.12, 900) == []
+        assert len(found(0.08, 900)) == 1  # not steep
+        assert len(found(0.12, 300)) == 1  # mostly on the other way
+
 
 class Valley:
     """Level ground at 60 m with a V-shaped valley 35 m deep between x=750 and x=1020 (the
@@ -182,6 +194,36 @@ class Valley:
         if abs(x - mid) < half:
             return 60.0 - 35.0 * (1 - abs(x - mid) / half)
         return 60.0 + 0.012 * max(0.0, min(x, 2220.0) - 1020.0)
+
+
+def test_a_signed_piece_of_a_trail_speaks_for_its_others_nearby():
+    def marked(name, metres, signed=frozenset({1})):
+        segments = [
+            seg(1, (0, 0), (900, 0), name="Wild Oak Trail"),
+            seg(2, (metres, 0), (metres + 900, 0), name=name),
+        ]
+        return cl.with_unridden(segments, {2}, signed)[1].unridden
+
+    assert not marked("Wild Oak Trail", 900)
+    assert marked("Wild Oak Trail", 900, signed=frozenset())
+    assert marked("Lynn Trail", 900)
+    assert marked("Wild Oak Trail", 20_000)  # the same name elsewhere
+
+
+def test_trail_signs_reads_tags_and_routes_from_the_extract(tmp_path):
+    osmium = pytest.importorskip("osmium")
+    from osmium.osm.mutable import Node, Relation, Way
+
+    path = tmp_path / "x.osm.pbf"
+    writer = osmium.SimpleWriter(str(path))
+    writer.add_node(Node(id=1, location=east(0)))
+    writer.add_node(Node(id=2, location=east(10)))
+    for way_id, highway in ((1, "path"), (2, "path"), (3, "path"), (4, "track")):
+        writer.add_way(Way(id=way_id, nodes=[1, 2], tags={"highway": highway}))
+    route = {"type": "route", "route": "mtb"}
+    writer.add_relation(Relation(id=1, members=[("w", 2, "")], tags=route))
+    writer.close()
+    assert cl.trail_signs(path, {1, 2, 4}) == ({1}, {2})
 
 
 class TestBridges:
@@ -264,6 +306,13 @@ class TestFile:
         assert cl._simplify(line, 5.0) == [line[0], line[-1]]
         bent = [east(0), east(500, 50), east(1000)]
         assert cl._simplify(bent, 5.0) == bent
+
+
+def test_the_bundled_file_has_no_moat_mountain_hike():
+    ids = {c["id"] for c in json.loads(BUNDLED.read_text())["climbs"]}
+    # Moat Mountain (three), Red Ridge, Welch-Dickey (two) and Equinox's Summit Trail.
+    assert not ids & {"73d58b260a", "a3b5dd4716", "3864f6faa1", "c3aab874ae"}
+    assert not ids & {"d152eec92d", "24027bef9e", "655511ff92"}
 
 
 def test_bundled_file_is_well_formed():

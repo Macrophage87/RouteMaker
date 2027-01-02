@@ -156,7 +156,7 @@ COPY --chown=root:root fixtures/survey ./fixtures/survey
 # The Climbs layer's file, which the hill seek reads at request time
 # (src/core/hillseek.py, FOLLOWUP-HILL-SEEK). Without it Mountain Goat's climb
 # search compares the router's own alternatives only, as before, and says so.
-COPY --chown=root:root frontend/src/climb-data/climbs.json ./frontend/src/climb-data/climbs.json
+COPY --chown=root:root frontend/src/climb-data/climbs.json frontend/src/climb-data/event-climbs.json ./frontend/src/climb-data/
 # The Intervals layer's file, which /api/intervals-near reads (src/core/intervals_near.py).
 COPY --chown=root:root frontend/src/interval-data/intervals.json ./frontend/src/interval-data/intervals.json
 # The site's own MCP connector (src/core/connector.py, v0.10.0) runs the assistant's module from

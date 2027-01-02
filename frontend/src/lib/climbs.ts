@@ -20,7 +20,7 @@
 import { EXCLUDED_CLIMB_IDS } from "./climbExclusions.ts";
 import { formatClimb, formatDistance, formatFeet, formatMilesSpelled, unitsFirstDeep } from "./format.ts";
 import type { LonLat } from "./geo.ts";
-import { tEs } from "./i18n.ts";
+import { language, locale, tEs } from "./i18n.ts";
 import { hexToRgb, rasterise, type Raster, type Rgb } from "./stationIcons.ts";
 
 export type ClimbCategory = "5" | "4" | "3" | "2" | "1" | "HC";
@@ -48,6 +48,14 @@ export interface Climb {
   surface?: ClimbSurface;
   /** Most of it on roads rated LTS 3 or higher (the file's `b`). */
   busy?: boolean;
+  /** Closed to bikes except on these days, from the hand-kept climb-data/event-climbs.json. */
+  event?: ClimbEvent;
+}
+
+/** The days a road otherwise closed to bikes is ridden ("2027-06-19"), and the page that says so. */
+export interface ClimbEvent {
+  days: Array<{ day: string; rain?: string }>;
+  url: string;
 }
 
 /**
@@ -66,6 +74,11 @@ export const CLIMB_SURFACES: ReadonlyArray<{ surface: ClimbSurface; code: string
 const SURFACE_BY_CODE = new Map(CLIMB_SURFACES.filter((s) => s.code).map((s) => [s.code as string, s.surface]));
 export const climbSurfaceOf = (c: Pick<Climb, "surface">): ClimbSurface => c.surface ?? "road";
 export const climbSurfaceColour = (surface: ClimbSurface): string => CLIMB_SURFACES.find((s) => s.surface === surface)!.colour;
+
+/** How a climb is drawn: in its surface's colour, or as closed (climbIcon), in the winter closure sign's slate. */
+export type ClimbLook = ClimbSurface | "closed";
+export const CLIMB_CLOSED_COLOUR = "#334155";
+export const climbLook = (c: Pick<Climb, "surface" | "event">): ClimbLook => (c.event ? "closed" : climbSurfaceOf(c));
 
 export type ClimbsStatus = "loading" | "ready" | "empty" | "unavailable";
 
@@ -256,6 +269,20 @@ export const CLIMBS_FAR_CELLS = "climbs-far";
 /** From here in, every climb near the view is loaded (climbCells): Category 2 starts here. */
 export const CLIMBS_NEAR_ZOOM = climbMinZoom("2");
 
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const isDay = (value: unknown): value is string => typeof value === "string" && DAY.test(value);
+
+/** A row's `open` and `url`; null where they cannot be read. */
+function climbEvent(open: unknown, url: unknown): ClimbEvent | null {
+  if (!Array.isArray(open) || typeof url !== "string" || !url.startsWith("https://")) return null;
+  const days: ClimbEvent["days"] = [];
+  for (const o of open as Array<Record<string, unknown>>) {
+    if (!isDay(o?.day) || (o.rain !== undefined && !isDay(o.rain))) return null;
+    days.push(o.rain === undefined ? { day: o.day } : { day: o.day, rain: o.rain as string });
+  }
+  return { days, url };
+}
+
 /** The climbs of the file's rows, in their order, each checked against the scale's floor. */
 export function parseClimbs(rows: readonly unknown[]): Climb[] {
   const out: Climb[] = [];
@@ -275,6 +302,12 @@ export function parseClimbs(rows: readonly unknown[]): Climb[] {
     const surface = typeof raw.s === "string" ? SURFACE_BY_CODE.get(raw.s) : undefined;
     if (surface) climb.surface = surface;
     if (raw.b === 1) climb.busy = true;
+    if (raw.open !== undefined) {
+      const event = climbEvent(raw.open, raw.url);
+      // Never drawn as a climb open to bikes.
+      if (!event) continue;
+      climb.event = event;
+    }
     out.push(climb);
   }
   return out;
@@ -303,6 +336,28 @@ export function climbNameSaid(name: string): string {
   if ((m = /^(.+?) up (.+)$/.exec(name))) return tEs("{road} up {hill}", { road: m[1], hill: m[2] });
   if ((m = /^(.+) to (.+ (?:Gap|Pass|Notch|Saddle))$/.exec(name))) return tEs("{road} to {hill}", { road: m[1], hill: m[2] });
   return name;
+}
+
+const newYorkDay = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" });
+
+/**
+ * "Closed to bikes except at events: June 19 (rain date June 20) and July 11, 2027": the days still to come, or that
+ * the next are not out. "" for a climb open to bikes.
+ */
+export function climbClosedWords(c: Pick<Climb, "event">, now: Date = new Date()): string {
+  if (!c.event) return "";
+  const today = newYorkDay.format(now);
+  const left = c.event.days.filter((d) => (d.rain ?? d.day) >= today);
+  if (left.length === 0) return tEs("Closed to bikes except at events. Next dates not out yet");
+  const lang = locale(language() === "es" ? "es" : "en");
+  const say = (day: string, year: boolean) =>
+    new Date(`${day}T00:00:00Z`).toLocaleDateString(lang, { timeZone: "UTC", month: "long", day: "numeric", ...(year ? { year: "numeric" } : {}) });
+  const words = left.map(({ day, rain }, i) => {
+    // The year once, after the last day of it; before a rain date, it would read as the rain date's.
+    const year = left[i + 1]?.day.slice(0, 4) !== day.slice(0, 4);
+    return rain ? tEs("{day} (rain date {rain})", { day: say(day, year), rain: say(rain, false) }) : say(day, year);
+  });
+  return tEs("Closed to bikes except at events: {days}", { days: new Intl.ListFormat(lang).format(words) });
 }
 
 /** The climb's length in words, miles first: "2.1 miles (3.4 km)", "1.0 mile (1.6 km)" (format.ts). */
@@ -335,8 +390,9 @@ export const SHAPE_STEEPNESS: Record<ClimbShape, string> = {
  * them named, by a combination of road names and mountain names"; pipeline.climb_names): "Foxville Road up
  * Catoctin Mountain, Category 2 climb, 7.5 miles (12.1 km) at 3.0%".
  */
-export function climbNamedLabel(c: Pick<Climb, "name" | "category" | "lengthM" | "gradePct">): string {
-  return c.name ? `${climbNameSaid(c.name)}, ${climbLabel(c)}` : climbLabel(c);
+export function climbNamedLabel(c: Pick<Climb, "name" | "category" | "lengthM" | "gradePct" | "event">): string {
+  const label = c.name ? `${climbNameSaid(c.name)}, ${climbLabel(c)}` : climbLabel(c);
+  return c.event ? `${label}. ${climbClosedWords(c)}` : label;
 }
 
 /** The details after the name: the gain, the surface, the roads' stress. */
@@ -503,7 +559,7 @@ export const CLIMB_ICON_PX = 24;
 /** The road climbs' colour, and the one the legend's number and line samples use (CLIMB_SURFACES has the rest). */
 export const CLIMB_COLOUR = "#9d174d";
 const WHITE = "#ffffff";
-export const climbIconId = (shape: ClimbShape, surface: ClimbSurface = "road") => `climb-${shape}-${surface}`;
+export const climbIconId = (shape: ClimbShape, surface: ClimbLook = "road") => `climb-${shape}-${surface}`;
 /** The base map's glyphs include this face (scripts/fetch_basemap.sh), as railLayer.ts's labels use. */
 export const CLIMB_FONT = "Noto Sans Medium";
 
@@ -514,14 +570,29 @@ export function inShape(shape: ClimbShape, x: number, y: number, r: number): boo
   return Math.abs(x) + Math.abs(y) <= r * 1.12;
 }
 
-/** The marker's shape: filled in its surface's colour inside a white edge; the number is drawn over it as text. */
-export function climbIcon(shape: ClimbShape, pixelRatio = 2, cssSize = CLIMB_ICON_PX, surface: ClimbSurface = "road"): Raster {
+/**
+ * The marker's shape: filled in its surface's colour inside a white edge; the number is drawn over it as text. A climb
+ * closed to bikes is hollow, over a barrier's striped board as the closure signs have, so it is not told by color alone.
+ */
+export function climbIcon(shape: ClimbShape, pixelRatio = 2, cssSize = CLIMB_ICON_PX, surface: ClimbLook = "road"): Raster {
   const size = Math.round(cssSize * pixelRatio);
   const c = size / 2;
   const r = size / 2 - 0.5;
   const edge = 1.5 * pixelRatio;
-  const fill: Rgb = hexToRgb(climbSurfaceColour(surface));
   const white: Rgb = hexToRgb(WHITE);
+  if (surface === "closed") {
+    const slate: Rgb = hexToRgb(CLIMB_CLOSED_COLOUR);
+    return rasterise(size, pixelRatio, (x, y): Rgb | null => {
+      const [dx, dy] = [(x - c) / pixelRatio, (y - c) / pixelRatio];
+      if (Math.abs(dx) <= 9 && dy >= 6 && dy <= 11.5) {
+        if (Math.abs(dx) > 8 || dy < 7 || dy > 10.5) return white;
+        return (dx + dy + 40) % 5 < 1.6 ? white : slate;
+      }
+      if (!inShape(shape, x - c, y - c, r)) return null;
+      return inShape(shape, x - c, y - c, r - edge) ? white : slate;
+    });
+  }
+  const fill: Rgb = hexToRgb(climbSurfaceColour(surface));
   return rasterise(size, pixelRatio, (x, y): Rgb | null => {
     if (!inShape(shape, x - c, y - c, r)) return null;
     return inShape(shape, x - c, y - c, r - edge) ? fill : white;
@@ -530,7 +601,7 @@ export function climbIcon(shape: ClimbShape, pixelRatio = 2, cssSize = CLIMB_ICO
 
 export interface ClimbSummitFeature {
   type: "Feature";
-  properties: { id: string; c: ClimbCategory; shape: ClimbShape; rank: number; label: string; s: ClimbSurface; b: boolean };
+  properties: { id: string; c: ClimbCategory; shape: ClimbShape; rank: number; label: string; s: ClimbLook; b: boolean };
   geometry: { type: "Point"; coordinates: LonLat };
 }
 
@@ -539,7 +610,7 @@ export function climbSummits(climbs: readonly Climb[]): { type: "FeatureCollecti
     type: "FeatureCollection",
     features: climbs.map((c) => ({
       type: "Feature",
-      properties: { id: c.id, c: c.category, shape: climbShape(c.gradePct), rank: CLIMB_CATEGORIES.indexOf(c.category), label: climbNamedLabel(c), s: climbSurfaceOf(c), b: c.busy === true },
+      properties: { id: c.id, c: c.category, shape: climbShape(c.gradePct), rank: CLIMB_CATEGORIES.indexOf(c.category), label: climbNamedLabel(c), s: climbLook(c), b: c.busy === true },
       geometry: { type: "Point", coordinates: [c.lon, c.lat] },
     })),
   };
@@ -550,7 +621,7 @@ export function climbLines(climbs: readonly Climb[]) {
     type: "FeatureCollection" as const,
     features: climbs.map((c) => ({
       type: "Feature" as const,
-      properties: { id: c.id, c: c.category, rank: climbRank(c.category), s: climbSurfaceOf(c), b: c.busy === true },
+      properties: { id: c.id, c: c.category, rank: climbRank(c.category), s: climbLook(c), b: c.busy === true },
       geometry: { type: "LineString" as const, coordinates: c.line },
     })),
   };
@@ -565,10 +636,11 @@ export function climbLineLayer(): Record<string, unknown> {
     layout: { "line-join": "round", "line-cap": "butt" },
     // Dashed, so the climb's line is never read as one more stress tier (every tier is solid).
     paint: {
-      "line-color": ["match", ["get", "s"], ...CLIMB_SURFACES.filter((s) => s.surface !== "road").flatMap((s) => [s.surface, s.colour]), CLIMB_COLOUR],
+      "line-color": ["match", ["get", "s"], ...CLIMB_SURFACES.filter((s) => s.surface !== "road").flatMap((s) => [s.surface, s.colour]), "closed", CLIMB_CLOSED_COLOUR, CLIMB_COLOUR],
       "line-width": ["interpolate", ["linear"], ["zoom"], CLIMBS_LINE_MIN_ZOOM, 3, 16, 5],
       "line-opacity": 0.85,
-      "line-dasharray": [1, 1],
+      // Shorter dashes, farther apart, where the road is closed to bikes.
+      "line-dasharray": ["match", ["get", "s"], "closed", ["literal", [0.5, 1.5]], ["literal", [1, 1]]],
     },
   };
 }
@@ -590,7 +662,7 @@ export function climbMarkerLayer(): Record<string, unknown> {
       // The bigger climb wins where two summits meet (HC ranks 0); the list has them all.
       "symbol-sort-key": ["get", "rank"],
     },
-    paint: { "text-color": WHITE },
+    paint: { "text-color": ["match", ["get", "s"], "closed", CLIMB_CLOSED_COLOUR, WHITE] },
   };
 }
 
@@ -639,7 +711,7 @@ export function addClimbs(
 ): boolean {
   if (map.getSource(CLIMBS_SOURCE_ID)) return false;
   for (const shape of CLIMB_SHAPES) {
-    for (const { surface } of CLIMB_SURFACES) {
+    for (const surface of [...CLIMB_SURFACES.map((s) => s.surface), "closed"] as ClimbLook[]) {
       if (map.hasImage(climbIconId(shape, surface))) continue;
       const { pixelRatio: ratio, ...image } = climbIcon(shape, pixelRatio, CLIMB_ICON_PX, surface);
       map.addImage(climbIconId(shape, surface), image, { pixelRatio: ratio });

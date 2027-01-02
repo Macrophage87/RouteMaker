@@ -19,7 +19,9 @@ What it reads:
   a quarry, a landfill or an industrial area closes at the rebuild
   (`pipeline.restricted_areas.works_closures`, owner report 2026-10-12); until a rebuild
   carries that, a climb found on one is listed by hand (`routemaker.climb_exclusions`)
-  and never written.
+  and never written. A steep trail with no sign that bikes ride it is a hiking trail and
+  carries no climb (`routemaker.hiking_climbs`, 2027-01-02; `trail_signs` reads its tags
+  and routes from the extract).
 - **The ground**: the same 3DEP one-arcsecond HGT tiles the routers read
   (`<DATA_ROOT>/elevation/N38/N38W077.hgt`; `pipeline.elevation`), bilinear between posts.
   The tiles are bare earth, so on a bridge or in a tunnel (the extract's `bridge=*` and
@@ -85,9 +87,10 @@ from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
 
-from routemaker import climb_categories, climb_exclusions, structures
+from routemaker import climb_categories, climb_exclusions, hiking_climbs, structures
 from routemaker.climb_categories import Climb
 from routemaker.facility import SHARED_PREFIXES, sidepath_street
+from routemaker.trailaccess import NO_ROUTES
 
 from . import climb_names
 from .elevation import HGT_1ARCSEC_SIDE, TileName, tile_for
@@ -201,6 +204,8 @@ class SegmentLine:
     # A bridge or a tunnel (OSM `bridge=*` or `tunnel=*`, read from the extract by
     # `climb_names.read_extract`): its ground is read straight across (`level_structures`).
     structure: bool = False
+    # A trail with no sign that bikes ride it (`trail_signs`).
+    unridden: bool = False
 
 
 @dataclass(slots=True)
@@ -550,6 +555,9 @@ def climbs_on_stroke(
                 parts = sorted({s.part for s in used})
                 if not _rideable(stroke, segments, parts, reverse):
                     continue
+                unridden = _share(used, stroke, segments, lambda s: s.unridden)
+                if hiking_climbs.is_hike(climb.grade_pct, unridden):
+                    continue
                 a = piece[climb.start_index].along_m
                 b = piece[climb.end_index].along_m
                 line = _line_between(stroke, min(a, b), max(a, b))
@@ -623,6 +631,61 @@ def with_structures(segments: Sequence[SegmentLine], ways: set[int]) -> list[Seg
     """The segments with the ways the extract tags as a bridge or a tunnel
     (`climb_names.Gazetteer.structures`) marked as one."""
     return [replace(s, structure=True) if s.key[0] in ways else s for s in segments]
+
+
+def trail_signs(pbf: Path | str, way_ids: Iterable[int]) -> tuple[set[int], set[int]]:
+    """Of `way_ids`, the trails with no sign that bikes ride them (`hiking_climbs.unridden`) and
+    those whose own tags or routes say they do (`bike_sign`), from the extract."""
+    import osmium
+
+    from .route_relations import read_routes
+
+    wanted = set(way_ids)
+    routes = read_routes(pbf)
+    trails = osmium.filter.TagFilter(*(("highway", h) for h in hiking_climbs.TRAIL_HIGHWAYS))
+    unridden: set[int] = set()
+    signed: set[int] = set()
+    for way in osmium.FileProcessor(str(pbf), osmium.osm.WAY).with_filter(trails):
+        if way.id not in wanted:
+            continue
+        tags = {tag.k: tag.v for tag in way.tags}
+        on = routes.get(way.id, NO_ROUTES)
+        if hiking_climbs.bike_sign(tags, on):
+            signed.add(way.id)
+        elif hiking_climbs.unridden(tags, on):
+            unridden.add(way.id)
+    return unridden, signed
+
+
+# A trail's signed piece speaks for its others of the same name in the same or a touching square
+# of this size: 1 to 3 miles. Our default, unmeasured.
+NAMESAKE_DEG = 0.02
+
+
+def _squares(segment: SegmentLine) -> set[tuple[int, int]]:
+    return {(int(x // NAMESAKE_DEG), int(y // NAMESAKE_DEG)) for x, y in segment.coords}
+
+
+def with_unridden(
+    segments: Sequence[SegmentLine], unridden: set[int], signed: set[int] = frozenset()
+) -> list[SegmentLine]:
+    """The segments with the trails no bike rides marked (`trail_signs`), less those with a
+    signed piece of the same name nearby."""
+    near: dict[str, set[tuple[int, int]]] = defaultdict(set)
+    for s in segments:
+        if s.name and s.key[0] in signed:
+            for x, y in _squares(s):
+                near[s.name.casefold()].update(
+                    (x + i, y + j) for i in (-1, 0, 1) for j in (-1, 0, 1)
+                )
+    # By way, not segment: a way's segments stand or fall together.
+    spoken_for = {
+        s.key[0]
+        for s in segments
+        if s.name and s.key[0] in unridden and _squares(s) & near.get(s.name.casefold(), set())
+    }
+    left = unridden - spoken_for
+    return [replace(s, unridden=True) if s.key[0] in left else s for s in segments]
 
 
 def document(found: Sequence[Found], built: datetime | None = None) -> dict:

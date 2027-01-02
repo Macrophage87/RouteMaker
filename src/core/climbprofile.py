@@ -24,7 +24,7 @@ from collections import OrderedDict
 from routemaker import compact
 from routemaker import profile as profile_rules
 
-from . import hillseek, routing
+from . import event_climbs, hillseek, routing
 
 logger = logging.getLogger(__name__)
 
@@ -55,7 +55,10 @@ class Unavailable(Exception):
 
 
 def find(climb_id: str) -> hillseek.Climb | None:
-    """The climb of that id in the file, or None. Raises Unavailable without a file."""
+    """The climb of that id in the file, or None. Raises Unavailable without a file.
+    A climb open only at events (`core.event_climbs`) is found too."""
+    if climb_id in event_climbs.load():
+        return event_climbs.load()[climb_id][0]
     climbs = hillseek.load()
     if climbs is None:
         raise Unavailable("there is no climbs file")
@@ -115,6 +118,11 @@ def profile(climb: hillseek.Climb) -> dict | None:
 
     None where no router has a way up it or none gave heights; raises Unavailable
     where the router did not answer (not kept, so the next ask tries again)."""
+    if climb.id in event_climbs.load():
+        # Closed to bicycles, so no router has a way up it: its heights are in its file.
+        heights = event_climbs.load()[climb.id][1]
+        leg = {"summary": {"length": climb.length_m / 1000}, "elevation": heights}
+        return body_of(climb, {"legs": [leg]})
     key = (climb.id, hash(climb.line))
     if key in _kept:
         _kept.move_to_end(key)

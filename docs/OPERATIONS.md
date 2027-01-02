@@ -10784,6 +10784,30 @@ own extract, `/data/extracts/source.osm.pbf`, which the `rebuild` container moun
 and deploy the front end as usual. `tests/test_climb_layer.py::test_bundled_file_is_well_formed`
 and `climbs.test.ts` check the committed file.
 
+**Climbs open only at events** (the owner, 2027-01-02, of the Mount Washington Auto Road: "I'd put
+that HC climb on there, but mark it as a seasonal closure with a message to the specific dates").
+A road closed to bikes except at events is kept by hand in
+`frontend/src/climb-data/event-climbs.json`, which no build rewrites. The map draws it as closed, its
+card says the days, and no route, hill seek or climbs search uses it. It has one climb, the Auto
+Road: its organizer names the only days cyclists may ride it, and bars riding down
+(https://www.mwarbh.org/race-information, read 2027-01-02; the road's own rule is at
+https://mt-washington.com/faq/).
+
+- **Each year, once the organizer posts the new dates** (the 2027 ones were up by January 2, 2027), change `open`:
+  one `{"day": "2027-06-19", "rain": "2027-06-20"}` per event, `rain` only where there is a rain date.
+  Past days drop off the card by themselves; after the last it says the next dates are not out yet.
+- **To add a climb or measure one again:** `scripts/build_event_climb.py` prints its entry and its
+  heights from its OpenStreetMap ways and the elevation tiles. Add `open`, `url` and the heights.
+  The card always says "No riding down." (`CLIMB_NO_DESCENT`); change that first for a road that allows it.
+  The Auto Road's ways, foot to summit: 290550838 90113715 290550835 290550832 1211919720 1211919721
+  1211919723 1211919719 828959300 962675648 962675647 1322664023 828959301 828959299 18848737 1063340734.
+
+**Hiking trails** (since 2027-01-02). A climb averaging 10% or more, mostly on trails with no sign
+that bikes ride them, is left out (`routemaker.hiking_climbs`). The signs are read from the extract
+(`climb_layer.trail_signs`): one more pass over its relations and one over its trails. A trail's signed piece also speaks for its
+others of the same name nearby. The
+command prints how many trails had none. No trail is closed by it.
+
 **Bridges and tunnels** (since 2026-11-08, hunt finding E3). The tiles are bare earth, so the
 ground under a high bridge is the valley floor, and the file of 2026-10-12 may have climbs whose
 foot is on a bridge deck (two Cat 5s start 130-220 m from the Duke Ellington and Taft bridges).

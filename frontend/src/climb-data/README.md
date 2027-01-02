@@ -9,6 +9,7 @@ because the repository's `.gitignore` ignores every directory of that name.
 | File | What | Source | Licence | Credit on the map |
 | --- | --- | --- | --- | --- |
 | `climbs.json` | every categorised climb on the routable network (Cat 5 to HC) | the live segment table (OpenStreetMap, via the rebuild) and USGS 3DEP one-arcsecond elevation, by `manage.py build_climbs` (`pipeline.climb_layer`) | **ODbL 1.0** (a produced work of the OSM data); 3DEP is public domain | the map's existing "© OpenStreetMap contributors (ODbL)" and "USGS 3DEP" |
+| `event-climbs.json` | climbs on roads closed to bikes except at events, kept by hand with their days (docs/OPERATIONS.md, "Climbs open only at events"); cut into the same squares | OpenStreetMap and USGS 3DEP, by `scripts/build_event_climb.py`; the days from the page in each entry's `url` | as above | as above |
 
 The api reads the same file (v0.6.0): Mountain Goat's hill seek routes through the climbs in it and
 names those a route rides (`src/core/hillseek.py`, FOLLOWUP-HILL-SEEK), so `docker/api.Dockerfile`
@@ -23,19 +24,25 @@ read, the keys of each entry and the one-way rule are in `pipeline.climb_layer`'
 
 ## Status
 
-Written on the cloud box on 2027-01-02 by `manage.py build_climbs` (add38b90), from map build 20270101T111657Z (cloud run cloud-20270101-full2; areas dc-baltimore, maryland-delaware, new-england, new-york-city, northern-pennsylvania, pennsylvania-south-jersey, southwest-florida, upstate-new-york, virginia, virginia-rest, west-virginia and western-md-pittsburgh), named from that build's extract, and taken from the run's `after-build.tar`: **155,290 climbs** (153,588 named). 66,963,020 bytes, sha256 `7c8f89bc086780ebc9b26920367925e852c16bc8bfb0552bfc91fe14757e5fed`. It goes with that map: ship it with the swap, not before.
+Written on the cloud box on 2027-01-02 by `manage.py build_climbs` (add38b90), from map build 20270101T111657Z (cloud run cloud-20270101-full2; areas dc-baltimore, maryland-delaware, new-england, new-york-city, northern-pennsylvania, pennsylvania-south-jersey, southwest-florida, upstate-new-york, virginia, virginia-rest, west-virginia and western-md-pittsburgh), named from that build's extract, and taken from the run's `after-build.tar`: **155,290 climbs** (153,588 named). It goes with that map: ship it with the swap, not before.
 
 | Category | Climbs |
 | --- | --- |
 | HC | 2 |
-| 1 | 16 |
-| 2 | 1,102 |
-| 3 | 10,432 |
-| 4 | 41,810 |
-| 5 | 101,928 |
+| 1 | 13 |
+| 2 | 1,050 |
+| 3 | 10,251 |
+| 4 | 41,320 |
+| 5 | 101,636 |
+
+Then, the same day, 1,018 hiking trails were taken out by the rule `build_climbs` now applies
+(`src/routemaker/hiking_climbs.py`), leaving **154,272 climbs** (152,587 named), counted above.
+66,465,410 bytes, sha256 `d79ad60c72d5916328b648ec012bbbf7380162b25224b0c0449c74a9c0c15a5b`. The
+build's table was not at hand, so each climb on a path was matched to the OpenStreetMap ways under
+its line, from extracts of 2027-01-01, and only whole lines were removed.
 
 The HC climbs are Whiteface Mountain's Veterans Memorial Highway and the Blue Ridge Parkway up Apple Orchard Mountain.
-The build ran before New York's state parkways were closed to bikes (#2269), so `b55e1a8c57`, a Category 5 on the Niagara Scenic Parkway, is still in the file; it is taken off by hand (`src/routemaker/climb_exclusions.py`), so the map shows 155,289.
+The build ran before New York's state parkways were closed to bikes (#2269), so `b55e1a8c57`, a Category 5 on the Niagara Scenic Parkway, is still in the file; it is taken off by hand (`src/routemaker/climb_exclusions.py`), so the map shows 154,271.
 
 ## Earlier file (2026-12-27)
 
