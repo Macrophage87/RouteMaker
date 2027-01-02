@@ -1533,7 +1533,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "No route joins these points. Try moving a point or another ride type.": "ไม่มีเส้นทางที่เชื่อมจุดเหล่านี้ ลองย้ายจุด หรือเปลี่ยนประเภทการปั่น",
   "Planner busy": "ตัววางแผนไม่ว่าง",
   "Try again in a moment.": "ลองอีกครั้งในอีกสักครู่",
-  "RouteMaker covers DC, Maryland, Delaware, Virginia, West Virginia, most of Pennsylvania, South Jersey and Southwest Florida.": "RouteMaker ครอบคลุม DC แมริแลนด์ เดลาแวร์ เวอร์จิเนีย เวสต์เวอร์จิเนีย พื้นที่ส่วนใหญ่ของเพนซิลเวเนีย นิวเจอร์ซีย์ตอนใต้ และฟลอริดาตะวันตกเฉียงใต้",
+  "RouteMaker covers Virginia and West Virginia to Maine, and Southwest Florida.": "RouteMaker ครอบคลุมตั้งแต่เวอร์จิเนียและเวสต์เวอร์จิเนียไปจนถึงเมน และฟลอริดาตะวันตกเฉียงใต้",
   "Nothing found. Check the spelling, or try a street address.": "ไม่พบ ตรวจตัวสะกดหรือลองที่อยู่ถนน",
   "Zoom in": "ซูมเข้า",
   "Zoom out": "ซูมออก",

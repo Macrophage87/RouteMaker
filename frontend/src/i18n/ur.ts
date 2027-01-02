@@ -1532,7 +1532,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "No route joins these points. Try moving a point or another ride type.": "کوئی روٹ ان پوائنٹس کو نہیں ملاتا۔ کوئی پوائنٹ ہلائیں یا رائیڈ کی دوسری قسم آزمائیں۔",
   "Planner busy": "پلانر مصروف ہے",
   "Try again in a moment.": "ذرا دیر میں دوبارہ کوشش کریں۔",
-  "RouteMaker covers DC, Maryland, Delaware, Virginia, West Virginia, most of Pennsylvania, South Jersey and Southwest Florida.": "RouteMaker میں DC، میری لینڈ، ڈیلاویئر، ورجینیا، ویسٹ ورجینیا، پنسلوانیا کا زیادہ تر حصہ، ساؤتھ جرسی اور جنوب مغربی فلوریڈا شامل ہیں۔",
+  "RouteMaker covers Virginia and West Virginia to Maine, and Southwest Florida.": "RouteMaker میں ورجینیا اور ویسٹ ورجینیا سے مین تک کا علاقہ، اور جنوب مغربی فلوریڈا شامل ہیں۔",
   "Nothing found. Check the spelling, or try a street address.": "کچھ نہیں ملا۔ ہجے چیک کریں، یا سڑک کا پتہ لکھیں۔",
   "Zoom in": "زوم اِن",
   "Zoom out": "زوم آؤٹ",

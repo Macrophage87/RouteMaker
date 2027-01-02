@@ -1,7 +1,7 @@
 {
   "name": "RouteMaker",
   "short_name": "RouteMaker",
-  "description": "Plan bike routes in DC, Maryland, Delaware, Virginia, West Virginia, most of Pennsylvania, South Jersey and Southwest Florida. No sign-in needed.",
+  "description": "Plan bike routes from Virginia and West Virginia to Maine, and in Southwest Florida. No sign-in needed.",
   "id": "/",
   "start_url": "/",
   "scope": "/",

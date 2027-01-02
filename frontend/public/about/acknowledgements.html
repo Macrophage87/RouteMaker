@@ -281,7 +281,7 @@ limits of the trails' hiker-biker campsites</td><td>U.S. public domain (NPS); fa
 <tr><th scope="row"><a href="https://wilderness.net/">Wilderness Connect, University of Montana</a></th><td>Federal
 Wilderness areas on the map</td><td>Free for any use; credit requested</td></tr>
 <tr><th scope="row"><a href="https://doi.org/10.5066/P96WBCHS">U.S. Geological Survey, PAD-US 4.1</a></th><td>New York
-State's wilderness in the Adirondacks and Catskills, once the map reaches upstate New York</td><td>U.S. public domain</td></tr>
+State's wilderness in the Adirondacks and Catskills</td><td>U.S. public domain</td></tr>
 <tr><th scope="row"><a href="https://www.wikidata.org/">Wikidata</a></th><td>Which places to see show first, and the Wikipedia
 link on a place's card</td><td>CC0</td></tr>
 <tr><th scope="row"><a href="https://www.naturalearthdata.com/">Natural Earth</a></th><td>Shores outside the United States, past the
@@ -292,7 +292,7 @@ map's edge</td><td>Public domain</td></tr>
 <tr><th scope="row"><a href="https://www.census.gov/geographies/mapping-files/time-series/geo/tiger-line-file.html">U.S. Census Bureau TIGER/Line</a></th><td>Urban areas (for default speeds), counties (for change reports), state and county lines (for the
 areas of the fallback maps, the maps saved for offline use), and 2020 blocks' people and homes (for the road panel's Setting line, how built up a place is)</td><td>U.S. public domain</td></tr>
 <tr><th scope="row"><a href="https://www2.census.gov/geo/tiger/GENZ2023/shp/">U.S. Census Bureau cartographic boundary file</a></th><td>Places and counties, 2023, 1:500,000, with the 2020 population: the limits of the major cities, where signals take the cities' shorter waits. Places and Pennsylvania's county subdivisions, 2023: the towns
-whose own 311 website takes a problem you log. Counties, 2023: the maps on <a href="/about/coverage.html">Where it works</a>. States, 2023: the shore past the map's edge. Counties, 2024: the metro areas our data download is split by, from the next map update</td><td>U.S. public domain</td></tr>
+whose own 311 website takes a problem you log. Counties, 2023: the maps on <a href="/about/coverage.html">Where it works</a>. States, 2023: the shore past the map's edge. Counties, 2024: the metro areas our data download is split by</td><td>U.S. public domain</td></tr>
 <tr><th scope="row"><a href="https://lehd.ces.census.gov/data/">U.S. Census Bureau LEHD Origin-Destination Employment Statistics (LODES)</a></th><td>Jobs per square mile, 2023, with homes per square mile from the 2020 Census: quoted in the Why line of a street with no traffic count, and, with the 2020 Census's people, the road panel's
 Setting line</td><td>U.S. public domain</td></tr>
 <tr><th scope="row"><a href="https://www.mapillary.com/">Mapillary</a></th><td>Street photos in the road panel</td><td>CC BY-SA 4.0</td></tr>
@@ -312,15 +312,13 @@ Setting line</td><td>U.S. public domain</td></tr>
 <li>A new set comes with each map update. The GeoPackage opens in QGIS and ArcGIS Pro; each CSV opens in a spreadsheet
 (its first line is the license, so skip one line); the GeoJSON files suit web maps (every layer but the roads, which
 are too large for it). The README in each download explains every field.</li>
-<li>From the next map update, there is one set of files for each metro area and the
+<li>There is one set of files for each metro area and the
 country around it.</li>
-<li>From the next map update, each data release has a DOI on
+<li>Each data release has a DOI on
 <a href="https://zenodo.org/">Zenodo</a>, so you can cite the exact version. The release page links to it.</li>
 <li>License: <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a>, as it is built on OpenStreetMap:
 credit the sources and share what you derive from it under the same license.</li>
-<li>Each set also has our trained rating models. They rate no street today. They estimate
-junctions our raters have not reached. From the next map update they also estimate streets and side paths no rater has
-read.</li>
+<li>Each set also has our trained rating models. They estimate junctions, streets and side paths our raters have not reached.</li>
 <li>Every level is RouteMaker's own, reviewed across the whole map. Each road says how its level was set and
 whether each agency that rates it agrees (Maryland's State Highway Administration among them), and its Why note cites
 their figures where they differ.</li>
@@ -329,7 +327,7 @@ their figures where they differ.</li>
 <a href="https://www.arcgis.com/home/item.html?id=fc3c7b650076475ba9a4b0232f6d8655">Maryland's stress ratings</a> and
 <a href="https://www.arcgis.com/home/item.html?id=dc571b56e48a4f4292986c97a119e88a">Maryland's scenic byways</a>, Arlington's
 <a href="https://services1.arcgis.com/JrtUzVcH8S2wnzVH/arcgis/rest/services/Bike_Comfort_Index/FeatureServer/0">Bike
-Comfort Index</a>, Capital Bikeshare's trip data
+Comfort Index</a>, state and local road records with no open license (each release's sources.csv lists them), Capital Bikeshare's trip data
 (<a href="https://capitalbikeshare.com/data-license-agreement">its license</a> forbids it), and live closures, which
 change by the hour.</li>
 <li>Nothing from rides, riders or accounts is in it.</li>
@@ -357,11 +355,11 @@ change by the hour.</li>
 <tr><th scope="row"><a href="https://www.vre.org/">Virginia Railway Express</a></th><td>VRE timetables and live arrivals</td><td>VRE developer terms</td></tr>
 <tr><th scope="row"><a href="https://www3.septa.org/developer/">SEPTA</a></th><td>Subway, trolley, bus and Regional Rail timetables, with live arrivals except on the L and B</td><td><a href="https://www3.septa.org/developer/">SEPTA's developer terms</a></td></tr>
 <tr><th scope="row"><a href="https://developer.njtransit.com/">NJ TRANSIT</a></th><td>Train, light rail and bus timetables, and live train and bus arrivals, obtained from NJ TRANSIT; may not be real time</td><td><a href="https://developer.njtransit.com/terms/">NJ TRANSIT's developer terms</a></td></tr>
-<tr><th scope="row"><a href="https://www.mta.info/developers">Metropolitan Transportation Authority</a></th><td>New York's subway, bus, LIRR and Metro-North timetables and live arrivals, once the map reaches New York; may not be real time</td><td><a href="https://www.mta.info/developers/terms-and-conditions">MTA's developer terms</a></td></tr>
-<tr><th scope="row"><a href="https://www.mass.gov/massdot-developers-data-sources">MassDOT</a></th><td>Timetables and live arrivals of the MBTA and most Massachusetts agencies, once the map reaches New England</td><td><a href="https://www.mass.gov/doc/developers-license-agreement-11132009/download">MassDOT Developers License Agreement</a></td></tr>
-<tr><th scope="row"><a href="https://www.pvta.com/">PVTA</a></th><td>Springfield's bus timetables, once the map reaches New England</td><td><a href="https://www.pvta.com/bus_service/real_time_data.php">PVTA's agreement</a></td></tr>
-<tr><th scope="row"><a href="https://www.cttransit.com/about/developers">CTtransit</a></th><td>Connecticut's state bus and train timetables, and live bus arrivals, once the map reaches New England</td><td><a href="https://www.cttransit.com/about/developers/terms-of-use">CTtransit's terms</a></td></tr>
-<tr><th scope="row"><a href="https://www.cdta.org/">CDTA</a></th><td>Albany's bus timetables, once the map reaches upstate New York</td><td>CDTA's developer license</td></tr>
+<tr><th scope="row"><a href="https://www.mta.info/developers">Metropolitan Transportation Authority</a></th><td>New York's subway, bus, LIRR and Metro-North timetables and live arrivals; may not be real time</td><td><a href="https://www.mta.info/developers/terms-and-conditions">MTA's developer terms</a></td></tr>
+<tr><th scope="row"><a href="https://www.mass.gov/massdot-developers-data-sources">MassDOT</a></th><td>Timetables and live arrivals of the MBTA and most Massachusetts agencies</td><td><a href="https://www.mass.gov/doc/developers-license-agreement-11132009/download">MassDOT Developers License Agreement</a></td></tr>
+<tr><th scope="row"><a href="https://www.pvta.com/">PVTA</a></th><td>Springfield's bus timetables</td><td><a href="https://www.pvta.com/bus_service/real_time_data.php">PVTA's agreement</a></td></tr>
+<tr><th scope="row"><a href="https://www.cttransit.com/about/developers">CTtransit</a></th><td>Connecticut's state bus and train timetables, and live bus arrivals</td><td><a href="https://www.cttransit.com/about/developers/terms-of-use">CTtransit's terms</a></td></tr>
+<tr><th scope="row"><a href="https://www.cdta.org/">CDTA</a></th><td>Albany's bus timetables</td><td>CDTA's developer license</td></tr>
 <tr><th scope="row"><a href="https://github.com/Macrophage87/RouteMaker/blob/v0.56.0/docs/SOURCES.md#added-2026-12-18-the-bus-agencies-and-pittsburghs-rail">Bus agencies, Pittsburgh Regional Transit, Hampton Roads Transit and PATCO</a></th><td>Bus, light rail,
 subway and incline timetables, live arrivals where the agency publishes them, and bike rules; each plan names its
 agency</td><td>Each agency's own; not yet read one by one</td></tr>

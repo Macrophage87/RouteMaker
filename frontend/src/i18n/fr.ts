@@ -1533,7 +1533,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "No route joins these points. Try moving a point or another ride type.": "Aucun itinéraire ne relie ces points. Déplacez un point ou essayez un autre type de sortie.",
   "Planner busy": "Calculateur occupé",
   "Try again in a moment.": "Réessayez dans un instant.",
-  "RouteMaker covers DC, Maryland, Delaware, Virginia, West Virginia, most of Pennsylvania, South Jersey and Southwest Florida.": "RouteMaker couvre DC, le Maryland, le Delaware, la Virginie, la Virginie-Occidentale, la majeure partie de la Pennsylvanie, le sud du New Jersey et le sud-ouest de la Floride.",
+  "RouteMaker covers Virginia and West Virginia to Maine, and Southwest Florida.": "RouteMaker couvre la zone allant de la Virginie et de la Virginie-Occidentale jusqu'au Maine, ainsi que le sud-ouest de la Floride.",
   "Nothing found. Check the spelling, or try a street address.": "Rien trouvé. Vérifiez l'orthographe, ou essayez une adresse.",
   "Zoom in": "Zoom avant",
   "Zoom out": "Zoom arrière",

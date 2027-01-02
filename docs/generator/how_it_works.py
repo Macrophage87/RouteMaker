@@ -21,7 +21,7 @@ c = REFS.c
 
 
 INTRO = f"""
-<p class="lead">RouteMaker plans bike routes in DC, Maryland, Delaware, Virginia, West Virginia, most of Pennsylvania, South Jersey and Southwest Florida. Its routes keep
+<p class="lead">RouteMaker plans bike routes from Virginia and West Virginia to Maine, and in Southwest Florida. Its routes keep
 you away from heavy traffic. It rates every road and path for how stressful its traffic feels on a bike,
 then looks for the route with the least stress for the kind of ride you chose.</p>
 
