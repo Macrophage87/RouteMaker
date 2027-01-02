@@ -6,6 +6,12 @@ import { buildMapCells } from "../lib/mapCellsPlugin.mjs";
 
 export function cellSite(...names: string[]) {
   const cut = buildMapCells(new URL("..", import.meta.url).pathname, CELL_LAYERS.filter((layer) => names.includes(layer.name)));
+  // As bytes: as text they fill the tests' memory.
+  const files = new Map<string, Uint8Array<ArrayBuffer>>();
+  for (const [name, text] of cut.files) {
+    files.set(name, new TextEncoder().encode(text));
+    cut.files.delete(name);
+  }
   /** The squares asked for, in order, without the manifest. */
   const asked: string[] = [];
   /** `down`: the files that fail, by part of their name. */
@@ -16,9 +22,9 @@ export function cellSite(...names: string[]) {
       const name = String(url).split("/").pop()!;
       if (site.down !== null && name.includes(site.down)) throw new TypeError("Failed to fetch");
       // `cells-test.json`: the address `virtual:map-cells` has in a test.
-      if (name.startsWith("cells-")) return new Response(cut.files.get(cut.manifestFile));
+      if (name.startsWith("cells-")) return new Response(files.get(cut.manifestFile));
       asked.push(name);
-      const text = cut.files.get(name);
+      const text = files.get(name);
       return new Response(text ?? "", { status: text === undefined ? 404 : 200 });
     },
   };

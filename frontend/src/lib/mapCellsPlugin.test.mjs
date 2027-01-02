@@ -12,20 +12,25 @@ import { GATED_KIND } from "./restrictedSites.ts";
 import { appWorker } from "../sw/swPlugin.mjs";
 
 const SRC = fileURLToPath(new URL("../", import.meta.url));
-const { files, manifestFile } = buildMapCells(SRC);
+/** Every square of the real files, by name, kept as bytes: as text they fill the tests' memory. */
+const { files, manifestFile } = (() => {
+  const cut = buildMapCells(SRC);
+  const held = new Map([...cut.files].map(([name, text]) => [name, Buffer.from(text)]));
+  return { files: { get: (name) => held.get(name)?.toString(), keys: () => held.keys() }, manifestFile: cut.manifestFile };
+})();
 const manifest = JSON.parse(files.get(manifestFile));
 
 const temp = mkdtempSync(join(tmpdir(), "map-cells-"));
 after(() => rmSync(temp, { recursive: true, force: true }));
 
-/** A layer's rows by place, from all its cells; a row in several cells must be the same in each. */
-function joined(name, into = new Map()) {
+/** A layer's rows by place, from all its cells, each as `keep` makes it; a row in several cells must be the same in each. */
+function joined(name, into = new Map(), keep = (row) => row) {
   for (const file of Object.values(manifest.layers[name].cells)) {
     const { at, rows } = JSON.parse(files.get(file));
     assert.equal(at.length, rows.length);
     at.forEach((place, i) => {
-      if (into.has(place)) assert.deepEqual(rows[i], into.get(place));
-      else into.set(place, rows[i]);
+      if (into.has(place)) assert.deepEqual(keep(rows[i]), into.get(place));
+      else into.set(place, keep(rows[i]));
     });
   }
   return into;
@@ -39,16 +44,18 @@ const touched = (type, coordinates) => [...cellsTouched({ type, coordinates })].
 test("joining a file's cells gives back its rows, unchanged and in order", () => {
   for (const file of new Set(CELL_LAYERS.map((layer) => layer.file))) {
     const layers = CELL_LAYERS.filter((layer) => layer.file === file);
-    const rows = new Map();
-    for (const layer of layers) joined(layer.name, rows);
-    const source = [...layers[0].rows(JSON.parse(readFileSync(join(SRC, file), "utf8")))];
+    let source = [...layers[0].rows(JSON.parse(readFileSync(join(SRC, file), "utf8")))];
     // Climbs of one gain and intervals of one length, to the meter, are by id.
     const size = { "climb-data/climbs.json": "r", "interval-data/intervals.json": "l" }[file];
     if (size) source.sort((a, b) => b[size] - a[size] || (a.id < b.id ? -1 : 1));
+    // As JSON, so -0 is 0, and the file's rows and the cells' fit in the tests' memory together.
+    source = source.map((row) => JSON.stringify(row));
+    const rows = new Map();
+    for (const layer of layers) joined(layer.name, rows, JSON.stringify);
     const sorted = [...rows].sort(([a], [b]) => (a < b ? -1 : 1));
     assert.equal(sorted.length, source.length, file);
-    // Row by row: a diff of the whole list runs out of memory. As JSON, so -0 is 0.
-    sorted.forEach(([, row], i) => assert.equal(JSON.stringify(row), JSON.stringify(source[i]), `${file}, row ${i}`));
+    // Row by row: a diff of the whole list runs out of memory.
+    sorted.forEach(([, row], i) => assert.equal(row, source[i], `${file}, row ${i}`));
   }
 });
 
@@ -65,10 +72,9 @@ test("a row added to a file renames only the cells it is in", () => {
   };
   for (const layer of CELL_LAYERS) {
     const rows = layer.rows(JSON.parse(readFileSync(join(SRC, layer.file), "utf8")));
-    const cut = (all) => splitLayer({ ...layer, rows: () => all }, null).cells;
-    const before = cut(rows);
-    const after = cut([...added[layer.name], ...rows]);
-    assert.deepEqual([...after].filter(([key, text]) => before.get(key) !== text).map(([key]) => key), [[...cellsTouched({ type: "Point", coordinates: far })][0]], layer.name);
+    const names = manifest.layers[layer.name].cells;
+    const after = splitLayer({ ...layer, rows: () => [...added[layer.name], ...rows] }, null).cells;
+    assert.deepEqual([...after].filter(([key, text]) => !names[key] || files.get(names[key]) !== text).map(([key]) => key), [[...cellsTouched({ type: "Point", coordinates: far })][0]], layer.name);
   }
 });
 
@@ -134,10 +140,20 @@ test("a geometry that cannot be placed stops the build", () => {
 });
 
 test("cutting the same files again gives the same files", () => {
-  const again = buildMapCells(SRC);
-  assert.equal(again.manifestFile, manifestFile);
-  assert.deepEqual([...again.files.keys()], [...files.keys()]);
-  for (const [name, text] of files) assert.ok(again.files.get(name) === text, name);
+  // A file at a time: two copies of every square do not fit in the tests' memory.
+  const layers = {};
+  const names = [];
+  for (const file of new Set(CELL_LAYERS.map((layer) => layer.file))) {
+    const again = buildMapCells(SRC, CELL_LAYERS.filter((layer) => layer.file === file));
+    const cut = JSON.parse(again.files.get(again.manifestFile));
+    assert.equal(cut.zoom, manifest.zoom);
+    Object.assign(layers, cut.layers);
+    again.files.delete(again.manifestFile);
+    names.push(...again.files.keys());
+    for (const [name, text] of again.files) assert.ok(files.get(name) === text, name);
+  }
+  assert.equal(JSON.stringify({ zoom: manifest.zoom, layers }), files.get(manifestFile));
+  assert.deepEqual([...names, manifestFile], [...files.keys()]);
 });
 
 test("a change to one row renames its cell and the manifest only", () => {

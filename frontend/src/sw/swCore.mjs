@@ -55,7 +55,7 @@ export const SKIP_WAITING = "SKIP_WAITING";
 
 /**
  * Assets left out of the precache, so an install does not download them: the federal land (about 87 KB compressed;
- * lib/federalLand.ts), which only Mass Ride uses (review fe-perf-6), the Campsites layer's file (about 19 KB
+ * lib/federalLand.ts), which only Mass Ride uses (review fe-perf-6), the Campsites layer's file (about 55 KB
  * compressed; lib/campsites.ts), loaded when the layer is turned on or a ride or Roam starts, the Wilderness
  * areas (about 103 KB compressed; app/wildernessNear.ts), loaded when the map first reaches one, the ghost
  * bikes (app/GhostBikesOverlay.ts), loaded when it is first close in, the ferries (app/FerriesOverlay.ts),

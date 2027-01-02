@@ -714,7 +714,9 @@ def test_the_committed_file_keeps_to_the_rules() -> None:
     assert len([p for p in points if "Boggs" in p.get("n", "")]) == 1
     for lon, lat in ((-76.19, 39.69), (-77.86, 37.67), (-80.01, 41.05)):
         assert _near(points, lon, lat) == []
-    assert not [n for n in named if mod.A_PITCH.match(n) or n.endswith(" Loop")]
+    assert not [n for n in named if mod.A_PITCH.match(n)]
+    # A loop joins its campground; these two are all OSM names at theirs (PA and upstate New York).
+    assert {n for n in named if n.endswith(" Loop")} == {"Big Loop", "Dragonfly Loop"}
     # The forest is a pin at its headquarters, with its permit.
     green_ridge = [p for n, p in named.items() if n.startswith("Green Ridge")]
     (forest,) = [p for p in green_ridge if p["x"] < -78]  # Michaux in Pennsylvania has one too
