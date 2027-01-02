@@ -301,6 +301,23 @@ def test_a_trail_from_pennsylvania_to_maine_links_its_land_manager() -> None:
     assert more_links.link_for("Bear Swamp Trail", area="upstate-new-york", point=otsego) is None
 
 
+def test_a_trail_from_north_carolina_to_florida_links_its_land_manager() -> None:
+    for area, point, system, site in (
+        ("carolinas", (-82.62, 35.19), "DuPont State Recreational Forest", "ncagr.gov"),
+        ("carolinas", (-81.845, 34.87), "Croft State Park", "southcarolinaparks.com"),
+        ("georgia", (-84.71, 34.03), "Allatoona Creek Park", "cobbcounty.gov"),
+        ("florida", (-82.115, 27.77), "Alafia River State Park", "floridastateparks.org"),
+    ):
+        link = more_links.link_for(None, area=area, point=point)
+        assert link is not None and link["system"] == system
+        assert site in link["url"]
+    # Balm Boyette has no outline on OpenStreetMap: only its own trails' names place it.
+    balm = (-82.207, 27.78)
+    assert more_links.link_for(None, area="florida", point=balm) is None
+    nessie = more_links.link_for("Baby Nessie", area="florida", point=balm)
+    assert nessie is not None and nessie["system"] == "Balm Boyette"
+
+
 def test_the_trail_panel_never_gives_more_in_a_joined_area(settings) -> None:
     from config import settings as config_settings
     from core import segment_info

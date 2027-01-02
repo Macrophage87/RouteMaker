@@ -3730,3 +3730,17 @@ Georgia, whose report pages refused or showed no form. Roads there go to the cou
   listed, their pages refusing automated reading: Massachusetts DCR's parks, New Jersey's state
   parks, the Allegheny, White Mountain and Green Mountain National Forests, Raystown Lake and New
   York City's parks. Trails there get no link. Links only.
+- **North Carolina to Florida trail land managers** (off until built): 105 entries (58 in `carolinas`, 17 in
+  `georgia`, 30 in `florida`), each linked to its manager's own page (county tourism's for Gaston County's park and
+  a trail club's for Blankets Creek, which it runs), read 2027-01-02. The outlines are OpenStreetMap's, read the same day
+  from the public Overpass server at overpass.openstreetmap.fr, except Balm Boyette, the University of West Florida
+  and Fire Mountain, which have none and go by their trails' names;
+  `src/core/geodata/land-managers-<area>.json`, written by `scripts/build_land_managers.py`. Still for a person to
+  open, as these sites refuse or bar automated reading (found by a web search): the Forest Service's biking pages for
+  North Carolina, South Carolina, Chattahoochee-Oconee and Florida; Florida State Parks' pages (Jonathan Dickinson,
+  Cross Florida Greenway, Alafia River, Oleta River, San Felasco, Wekiwa Springs, Maclay Gardens); and the Florida
+  Forest Service's (Withlacoochee, Little Big Econ). Not listed, with no manager's page found on where
+  bikes may go: Chicopee Woods, Pyne Road Park, North Cooper Lake Park, Walter B. Williams Park and The Ridge in
+  Georgia; The Hulk in Horry County, South Carolina; W. Kerr Scott Reservoir in North Carolina; Amelia Earhart Park,
+  Malabar Scrub, Starkey Wilderness Park, Point Washington State Forest and the Escambia, Perdido and Guana river
+  wildlife areas in Florida. Trails there get no link. Links only.
