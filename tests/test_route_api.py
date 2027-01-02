@@ -1115,7 +1115,9 @@ class TestStressBreakdown:
         def trace(payload):
             if payload["shape_match"] == "edge_walk":
                 raise routing.RouterRefused(400, 443, "no edge walk")
-            return trace_answer(line, [(101, 0, 2, km)])
+            asked = routing.decode_polyline6(payload["encoded_polyline"])
+            length = routing._line_length_m(asked) / 1000.0
+            return trace_answer(asked, [(101, 0, len(asked) - 1, length)])
 
         fake = router(
             FakeRouter({"route": route_answer([(line, km, [1.0, 1.0])]), "trace_attributes": trace})
@@ -1125,6 +1127,31 @@ class TestStressBreakdown:
         asked = [p for url, p in fake.calls if url.endswith("trace_attributes")]
         assert [p["shape_match"] for p in asked][:2] == ["edge_walk", "map_snap"]
         assert response.json()["unrated_m"] == 0
+
+    def test_a_spot_no_match_takes_leaves_its_own_miles_unrated(
+        self, client, segments, router
+    ) -> None:
+        """A long leg is traced in windows: the rest of it keeps its stress."""
+        line = [(-77.05, LAT), (-75.5, LAT), (-74.0, LAT)]  # about 264 km, three windows
+
+        def trace(payload):
+            asked = routing.decode_polyline6(payload["encoded_polyline"])
+            if asked[0][0] < -75.5 < asked[-1][0]:
+                raise routing.RouterRefused(400, 443, "no match")
+            length = routing._line_length_m(asked) / 1000.0
+            return trace_answer(asked, [(101, 0, len(asked) - 1, length)])
+
+        router(
+            FakeRouter(
+                {"route": route_answer([(line, 264.0, [1.0, 1.0])]), "trace_attributes": trace}
+            )
+        )
+        body = post(client, good_body()).json()
+        assert body["unrated_m"] == pytest.approx(88_000.0, rel=0.02)
+        assert body["unread_m"] == 0 and body["provisional"] is False
+        assert body["stress_m"]["unknown"] == pytest.approx(body["unrated_m"], abs=1)
+        rated = sum(v for k, v in body["stress_m"].items() if k != "unknown")
+        assert rated == pytest.approx(176_000.0, rel=0.02)
 
     def test_a_leg_past_200_km_is_never_asked_the_plain_snap(
         self, client, segments, router
