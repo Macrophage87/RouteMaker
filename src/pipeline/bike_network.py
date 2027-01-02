@@ -551,20 +551,27 @@ LONG_TRAILS_MAX_ZOOM = 10
 
 STRAY_MIN_M = 1609.344  # a mile
 
-# THE WIDEST TRAILS VIEW. Zoom 9 and further out draws only the trails of LONG_TRAIL_MIN_M or more
-# (Stephen, 2027-01-02: "have options for more trimming at say zoom 9 or so"; of the three shown he
-# picked "Trails of 3+ miles"). A trail's length is that of its ways of one name, those within
-# LONG_TRAIL_GAP_DEG of each other counted together, so a gap at a road or a bridge does not cut it
-# short; a short bit under another name that fills such a gap stays (the C&O towpath), and no bit
-# of a long trail is a stray there. The top corridors on streets and the car-free
-# roads wait for zoom 10. The gap is our default, unmeasured.
-LONG_TRAIL_ZOOM = 9
-LONG_TRAIL_MIN_M = 3 * 1609.344
+# THE WIDEST TRAILS VIEW. Zoom 9 and further out draws only the longer trails, by zoom
+# (LONG_TRAIL_MIN_MI). Stephen, 2027-01-02: "have options for more trimming at say zoom 9 or so",
+# and of the three shown the pick was "Trails of 3+ miles"; then "Perhaps trim to just the longer
+# trails at even higher zooms", read as further out. The 6 and 10 are our default, unmeasured.
+# A trail's length is that of its ways of one name ("Trail", "Towpath" or "Path" at its end aside,
+# so the C&O is one), those within LONG_TRAIL_GAP_DEG of each other counted together, so a gap at a
+# road or a bridge does not cut it short. Its stretches on a street stay drawn and count (Stephen,
+# the same day: "Some have short road sections, but should still be counted"), up to as much
+# again as its path (LONG_TRAIL_WITH_ROAD), so a downtown street with a stretch of cycle track is no
+# trail. A short bit under another name that fills such a gap stays, if no more than half of it is
+# road, and no bit of a long trail is a stray there. The top corridors on streets and the car-free
+# roads wait for zoom 10. The gap and the road share are our default, unmeasured.
+LONG_TRAIL_MIN_MI = {9: 3, 8: 6, 7: 10}
 LONG_TRAIL_GAP_DEG = 0.03  # about 2 miles
+LONG_TRAIL_WITH_ROAD = 2
 
 _SHORT_TRAILS = """
 WITH drawn AS MATERIALIZED (
-    SELECT s.id, s.geometry, ST_Length(s.geometry::geography) AS m, {trail} AS trail,
+    SELECT s.id, s.geometry, ST_Length(s.geometry::geography) AS m,
+        regexp_replace(s.{name}, ' (Trail|Towpath|Path)$', '') AS trail,
+        ({trail}) IS NOT NULL AS is_trail,
         COALESCE(s.{run}, 0) AS run
     FROM {schema}.segment AS s
     WHERE s.map_class = 'road' AND ({where})
@@ -576,15 +583,20 @@ WITH drawn AS MATERIALIZED (
             OVER (PARTITION BY trail) AS bit
     FROM drawn WHERE trail IS NOT NULL
 ), lengths AS MATERIALIZED (
-    SELECT id, geometry, trail, bit, m,
-        greatest(run, sum(m) OVER (PARTITION BY trail, piece)) >= %(long)s AS long
-    FROM pieces
+    SELECT id, geometry, trail, bit, m, is_trail,
+        greatest(max(run) FILTER (WHERE is_trail) OVER w,
+                 least(sum(m) OVER w,
+                     %(with_road)s * COALESCE(sum(m) FILTER (WHERE is_trail) OVER w, 0)))
+            >= %(long)s IS TRUE AS long
+    FROM pieces WINDOW w AS (PARTITION BY trail, piece)
 ), between AS (
     -- A short bit that runs from one place on the long trails to another, under its own name.
     SELECT b.trail, b.bit
-    FROM (SELECT trail, bit, ST_Collect(geometry) AS g, sum(m) AS m
-          FROM lengths WHERE NOT long GROUP BY trail, bit) AS b
-    JOIN lengths AS l ON l.long AND ST_DWithin(l.geometry, b.g, %(touch)s)
+    FROM (SELECT trail, bit, ST_Collect(geometry) AS g, sum(m) AS m,
+                 ST_Expand(ST_Extent(geometry)::geometry, %(touch)s) AS box
+          FROM lengths WHERE NOT long GROUP BY trail, bit
+          HAVING sum(m) <= %(with_road)s * sum(m) FILTER (WHERE is_trail)) AS b
+    JOIN lengths AS l ON l.long AND l.geometry && b.box AND ST_DWithin(l.geometry, b.g, %(touch)s)
     GROUP BY b.trail, b.bit, b.m
     HAVING ST_Length(ST_BoundingDiagonal(ST_Collect(ST_ClosestPoint(b.g, l.geometry)))::geography)
         >= b.m / 2
@@ -626,7 +638,7 @@ def mark_strays(schema: str) -> dict[int, int]:
     is left out at z7-10 (10), and one the z9 map does, at z7-9 (9). So is a piece of
     connectors alone. The owner, 2026-10-23, circling short bits at zoom 10-11: "These bits too".
     First, at each zoom, the lines few commuters would ride (`commuter_streets.hide`) and, at
-    LONG_TRAIL_ZOOM, all but the long trails (_SHORT_TRAILS).
+    zoom 9 and further out, all but the long trails (_SHORT_TRAILS: 9, 8 and 7).
     Returns the rows at each zoom, for the log."""
     from django.db import connection
 
@@ -644,8 +656,12 @@ def mark_strays(schema: str) -> dict[int, int]:
             (11, stress_tiles.TRAILS_NEAR),
             (10, stress_tiles.TRAILS),
             (9, stress_tiles.TRAILS),
+            (8, stress_tiles.TRAILS),
+            (7, stress_tiles.TRAILS),
         ):
-            hidden = commuter_streets.hide(cursor, schema, zoom)
+            long_mi = LONG_TRAIL_MIN_MI.get(zoom)
+            # The long-trail rule leaves every street out by itself.
+            hidden = 0 if long_mi else commuter_streets.hide(cursor, schema, zoom)
             where, _ = stress_tiles.zoomed_out_where(level, optional)
             # The country roads that zoom draws join its bits up, and their own scraps are strays.
             rural = stress_tiles.rural_roads(level, optional)
@@ -658,17 +674,19 @@ def mark_strays(schema: str) -> dict[int, int]:
                 "drawn_from": _drawn_from(optional, "true", corridors=True),
                 "opening_view": _opening_view(zoom),
             }
-            if zoom == LONG_TRAIL_ZOOM:
+            if long_mi:
                 cursor.execute(
                     _SHORT_TRAILS.format(
+                        name=TRAIL_NAME_COLUMN,
                         trail=stress_tiles.trail_name_rule(True, False),
                         run=TRAIL_RUN_COLUMN,
                         **drawn,
                     ),
                     {
                         "gap": LONG_TRAIL_GAP_DEG,
-                        "long": LONG_TRAIL_MIN_M,
+                        "long": long_mi * 1609.344,
                         "touch": TOUCH_DEG,
+                        "with_road": LONG_TRAIL_WITH_ROAD,
                         "zoom": zoom,
                     },
                 )
@@ -782,7 +800,7 @@ def mark_street_strays(schema: str) -> dict[int, int]:
 def remark_strays(schema: str) -> dict[int, int]:
     """Both passes again, from nothing, on a map already built and waiting in staging
     (`manage.py mark_stray_bits`), all or nothing. A table built before zoom 12-13 were marked has
-    a check that refuses 12 and 13, so it is replaced."""
+    a check that refuses 12 and 13, and one before zoom 7 and 8 refuses those, so it is replaced."""
     from django.db import connection, transaction
 
     from .writers import refuse_live_schema
@@ -795,12 +813,13 @@ def remark_strays(schema: str) -> dict[int, int]:
                 f"ALTER TABLE {schema}.segment "
                 f"DROP CONSTRAINT IF EXISTS segment_{STRAY_ZOOM_COLUMN}_check, "
                 f"ADD CONSTRAINT segment_{STRAY_ZOOM_COLUMN}_check "
-                f"CHECK ({STRAY_ZOOM_COLUMN} IN (0, 9, 10, 11, 12, 13))"
+                f"CHECK ({STRAY_ZOOM_COLUMN} IN (0, 7, 8, 9, 10, 11, 12, 13))"
             )
             cursor.execute(
                 f"UPDATE {schema}.segment SET {STRAY_ZOOM_COLUMN} = 0 "
                 f"WHERE {STRAY_ZOOM_COLUMN} <> 0"
             )
+        commuter_streets.show(schema)
         return mark_strays(schema) | mark_street_strays(schema)
 
 

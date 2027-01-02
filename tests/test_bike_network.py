@@ -349,21 +349,49 @@ class TestZoomedOut:
         assert found(staging, "stray_zoom") == {1: 11, 2: 9}  # a street waits for zoom 10
         assert stats[11] == 1
 
-    def test_zoom_9_draws_only_the_trails_of_3_miles(self, segment_schemas) -> None:
-        """Stephen, 2027-01-02, picked "Trails of 3+ miles"."""
+    def test_the_widest_views_draw_only_the_longer_trails(self, segment_schemas) -> None:
+        """Stephen, 2027-01-02, picked "Trails of 3+ miles" for zoom 9, then asked for "just the
+        longer trails" further out: 6 miles at zoom 8 and 10 at zoom 7."""
         _, staging = segment_schemas
         # Each on a long bicycle route, as the zoomed-out tiles keep a run under 5 miles.
         path = {"tier": 1, "facility": "path", "is_trail_class": True, "trail_run_m": 2000}
         path["trail_route"] = ROUTE_LONG_BICYCLE
         # Trail A, 5,200 m in two parts with a gap of 690 m, filled by a bit with its own name.
-        insert(staging, 1, (0, 0), (30, 0), trail_name="A", **path)
-        insert(staging, 2, (38, 0), (68, 0), trail_name="A", **path)
+        insert(staging, 1, (0, 0), (30, 0), trail_name="A Trail", **path)
+        insert(staging, 2, (38, 0), (68, 0), trail_name="A Towpath", **path)
         insert(staging, 3, (30, 0), (38, 0), trail_name="B", **path)
+        # Trail A's way on along a street, 870 m.
+        insert(staging, 6, (68, 0), (78, 0), trail_name="A Trail", bike_popular=3)
         # A side trail of 2,000 m, and a street of 6,000 m.
         insert(staging, 4, (10, 0), (10, 18), trail_name="C", **path)
-        insert(staging, 5, (0, 30), (70, 30), bike_popular=3)
+        insert(staging, 5, (0, 30), (70, 30), trail_name="K", bike_popular=3)
+        # A downtown street from one end of trail A to the other, with 90 m of its own path.
+        insert(staging, 7, (0, 0), (0, 10), trail_name="Q", bike_popular=3)
+        insert(staging, 8, (0, 10), (1, 10), trail_name="Q", **path)
+        insert(staging, 9, (1, 10), (60, 0), trail_name="Q", bike_popular=3)
         bn.mark_strays(staging)
-        assert found(staging, "stray_zoom") == {1: 0, 2: 0, 3: 0, 4: 9, 5: 9}
+        marks = {1: 8, 2: 8, 3: 8, 4: 9, 5: 9, 6: 8, 7: 9, 8: 9, 9: 9}
+        assert found(staging, "stray_zoom") == marks
+
+    @pytest.mark.parametrize(
+        ("path_end", "road_end", "left_out_at"),
+        [(50, 60, 8), (50, 50, 9), (20, 90, 9), (100, 120, 7), (170, 190, 0)],
+        ids=["3.2 mi with its road", "2.7 mi", "mostly road", "6.5 mi", "10.3 mi"],
+    )
+    def test_a_trails_road_section_counts_toward_its_length(
+        self, segment_schemas, path_end, road_end, left_out_at
+    ) -> None:
+        """Stephen, 2027-01-02: "Some have short road sections, but should still be counted"."""
+        _, staging = segment_schemas
+        path = {"tier": 1, "facility": "path", "is_trail_class": True, "trail_run_m": 2000}
+        path["trail_route"] = ROUTE_LONG_BICYCLE
+        insert(staging, 1, (0, 0), (path_end, 0), trail_name="A", **path)
+        marks = {1: left_out_at}
+        if road_end > path_end:
+            insert(staging, 2, (path_end, 0), (road_end, 0), trail_name="A", bike_popular=3)
+            marks[2] = left_out_at
+        bn.mark_strays(staging)
+        assert found(staging, "stray_zoom") == marks
 
     def test_a_bit_left_out_at_zoom_10_but_joined_at_zoom_11(self, segment_schemas) -> None:
         _, staging = segment_schemas
@@ -387,7 +415,12 @@ class TestZoomedOut:
     def test_a_trail_joined_by_its_named_sidewalk_stays(self, segment_schemas) -> None:
         """The map draws a named trail's sidewalk (Key Bridge)."""
         _, staging = segment_schemas
-        trail = {"facility": "path", "is_trail_class": True, "trail_name": "T", "trail_run_m": 9000}
+        trail = {
+            "facility": "path",
+            "is_trail_class": True,
+            "trail_name": "T",
+            "trail_run_m": 17000,
+        }
         insert(staging, 1, (0, 0), (9, 0), tier=1, **trail)
         insert(staging, 2, (9, 0), (11, 0), tier=1, **trail)
         insert(staging, 3, (11, 0), (20, 0), tier=1, **trail)

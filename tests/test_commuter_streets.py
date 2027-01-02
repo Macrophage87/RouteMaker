@@ -35,7 +35,7 @@ def test_a_way_in_two_lists_is_refused(tmp_path) -> None:
 class TestMarks:
     def run(self, schema, monkeypatch, **lists) -> dict:
         monkeypatch.setattr(cs, "load", lambda: streets(**lists))
-        cs.apply(schema)
+        cs.show(schema)
         bn.mark_strays(schema)
         return found(schema, "stray_zoom")
 

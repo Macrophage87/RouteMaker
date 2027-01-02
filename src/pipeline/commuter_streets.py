@@ -4,8 +4,9 @@ Stephen, 2027-01-02: "using LODES data, if everyone in a metro area were to bike
 calm routes, what's the most intersecting routes" ... "it does give a good idea of what should be
 shown first in crowded" maps. Each metro worked out so has a file in `fixtures/commuter-streets/`
 (its README says how it was made): the busiest connecting streets, drawn from zoom 10 or 11 as
-the top popular corridors are (`bike_popular` 3, `apply`), and the little-used lines left out
-there (`stray_zoom`, `hide`). Anywhere with no file keeps the map's other rules. Display only:
+the top popular corridors are (`bike_popular` 3, `show`), and the little-used lines left out
+there (`stray_zoom`, `hide`). Being top corridors, the shown streets also draw from zoom 12 in a
+city. Anywhere with no file keeps the map's other rules. Display only:
 routing reads neither column.
 """
 
@@ -47,7 +48,7 @@ def load(directory: Path = FIXTURE_DIR) -> Streets:
     )
 
 
-def apply(schema: str) -> int:
+def show(schema: str) -> int:
     """Put the shown streets in the top popular class. After `bike_network.mark_main`: counted as
     drawn there, a street beside a trail made the trail a side path (the Marvin Gaye Trail).
     Returns the rows raised."""
@@ -68,7 +69,8 @@ def apply(schema: str) -> int:
 
 def hide(cursor, schema: str, zoom: int) -> int:
     """Leave out at `zoom` and further out the little-used lines, and the shown streets that first
-    draw one zoom nearer. Never a named trail, nor a line that is a top corridor of its own.
+    draw one zoom nearer. A little-used line that the map names as a trail, or that is a top
+    corridor, stays.
     `bike_network.mark_strays` calls it before it judges that zoom's stray bits."""
     from .schema import BIKE_POPULAR_COLUMN, STRAY_ZOOM_COLUMN, TRAIL_NAME_COLUMN
 
