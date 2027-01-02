@@ -202,6 +202,7 @@ VOLUME_SOURCES = {
     "vtrans": "VTrans traffic counts",
     "nhdot": "NHDOT traffic counts",
     "mainedot": "MaineDOT traffic counts",
+    "gdot": "Georgia DOT traffic counts",
 }
 
 # Where a classifier input came from (`segment.attr_sources`).
@@ -213,6 +214,11 @@ ATTR_SOURCES = {
     "fdot-rci": "FDOT Roadway Characteristics Inventory",
     "fl-lee": "Lee County road centerlines",
     "fl-sarasota": "Sarasota County street file",
+    "fl-hillsborough": "Hillsborough County posted speed limits",
+    "fl-miami-dade": "Miami-Dade County street file",
+    "fl-palm-beach": "Palm Beach County road centerlines",
+    "fl-orlando": "City of Orlando street file",
+    "fl-st-pete": "City of St. Petersburg street file",
     "vdot": "VDOT posted speed limits and lane inventory",
     "penndot": "PennDOT Roadway Management System",
     "penndot-local": "PennDOT local roads",
@@ -227,9 +233,11 @@ ATTR_SOURCES = {
     "nps-ncr-roads": "NCR Road Centerlines (National Park Service, National Capital Region)",
 }
 # The sources whose speed is the city's record for the street rather than a posted sign.
-CITY_RECORDED = frozenset({"alexandria-transport-streets"})
+CITY_RECORDED = frozenset({"alexandria-transport-streets", "fl-orlando", "fl-st-pete"})
 # And the county's.
-COUNTY_RECORDED = frozenset({"fl-lee", "fl-sarasota"})
+COUNTY_RECORDED = frozenset(
+    {"fl-lee", "fl-sarasota", "fl-hillsborough", "fl-miami-dade", "fl-palm-beach"}
+)
 
 FACILITY_WORDS = {
     "path": "Traffic-free path",
@@ -1740,6 +1748,7 @@ VOLUME_SHORT = {
     "vtrans": "VTrans",
     "nhdot": "NHDOT",
     "mainedot": "MaineDOT",
+    "gdot": "Georgia DOT",
 }
 
 # Why a way is closed to bicycles, in a few words: "Not allowed, military area".
@@ -2050,6 +2059,11 @@ ATTR_SHORT = {
     "fdot-rci": "FDOT road record",
     "fl-lee": "Lee County road record",
     "fl-sarasota": "Sarasota County road record",
+    "fl-hillsborough": "Hillsborough County road record",
+    "fl-miami-dade": "Miami-Dade County road record",
+    "fl-palm-beach": "Palm Beach County road record",
+    "fl-orlando": "City of Orlando street record",
+    "fl-st-pete": "City of St. Petersburg street record",
     "vdot": "VDOT road record",
     "penndot": "PennDOT road record",
     "penndot-local": "PennDOT road record",

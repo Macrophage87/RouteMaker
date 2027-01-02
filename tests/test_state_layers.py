@@ -428,3 +428,164 @@ def test_a_file_is_known_by_its_layers_name(tmp_path) -> None:
     path = layer(tmp_path, "penndot-roadwayadmin")
     twice = install(tmp_path, "--state-layer", path, "--penndot", path)
     assert twice.returncode == 2 and "replace --penndot" in twice.stderr
+
+
+# -- Georgia and Florida (the fields and values read 2027-01-02)
+
+
+@pytest.mark.parametrize(
+    "name, kept, dropped",
+    [
+        (
+            "hillsborough-posted-speed",
+            [{"STREET": "Lithia Pinecrest Rd", "Speed_Limi": 45}],
+            [{"STREET": "Lithia Pinecrest Rd", "Speed_Limi": 0}],
+        ),
+        (
+            "miami-dade-streets",
+            [
+                {"SNAME": "SW 72ND AVE", "SPEEDLIMIT": 40, "CLASS": "3", "MAINTCODE": "CO"},
+                {"SNAME": "SW 64TH CT", "SPEEDLIMIT": 25, "CLASS": "5", "MAINTCODE": "CO"},
+            ],
+            [
+                # The local streets' default, one that agrees on half its miles, a state road.
+                {"SNAME": "SW 64TH CT", "SPEEDLIMIT": 30, "CLASS": "5", "MAINTCODE": "CO"},
+                {"SNAME": "SW 72ND AVE", "SPEEDLIMIT": 45, "CLASS": "3", "MAINTCODE": "CO"},
+                {"SNAME": "SW 8TH ST", "SPEEDLIMIT": 40, "CLASS": "2", "MAINTCODE": "SR"},
+            ],
+        ),
+        (
+            "palm-beach-streets",
+            [{"STREET": "Jog Rd", "SPEED_LIM": 45, "RESP_AUTH": "COUNTY"}],
+            [
+                {"STREET": "Jog Rd", "SPEED_LIM": 35, "RESP_AUTH": "COUNTY"},
+                {"STREET": "Any Ln", "SPEED_LIM": 30, "RESP_AUTH": "PRI"},
+                {"STREET": "Any St", "SPEED_LIM": 50, "RESP_AUTH": "MUN"},
+            ],
+        ),
+        (
+            "orlando-streets",
+            [{"FullStreetName": "EDGEWATER DR", "Speed": 35}],
+            [{"FullStreetName": "ANY ST", "Speed": 25}, {"FullStreetName": "I 4", "Speed": 55}],
+        ),
+        (
+            "st-pete-streets",
+            [
+                {"FULLNAME": "CENTRAL AVE", "SPEEDLIMIT": "30", "ROADTYPE": "ARTERIAL"},
+                {"FULLNAME": "4TH AVE N", "SPEEDLIMIT": "25", "ROADTYPE": "RESIDENTIAL"},
+            ],
+            [{"FULLNAME": "4TH AVE N", "SPEEDLIMIT": "30", "ROADTYPE": "RESIDENTIAL"}],
+        ),
+    ],
+)
+def test_florida_s_street_files_fill_gaps_without_their_defaults(
+    tmp_path, name, kept, dropped
+) -> None:
+    files = [feature(ROAD, **properties) for properties in [*kept, *dropped]]
+    install(tmp_path, "--state-layer", layer(tmp_path, name, *files))
+    rows = installed(tmp_path, "roadway.json")
+    speed = S.FLORIDA_STREETS[name].speed
+    assert [r["facts"]["speed_mph"] for r in rows] == [{A.REPORTED: int(p[speed])} for p in kept]
+    # Matched apart from the state's own record, which covers some of the same streets.
+    assert {r["layer"] for r in rows} == {S.ROADS[name].agency} <= A.GAP_AGENCIES
+    assert all(r["facts"]["name"] for r in rows)
+
+
+def test_a_florida_county_s_limit_yields_to_osm_s_and_needs_the_street_s_name(tmp_path) -> None:
+    record = feature(ROAD, STREET="Bloomingdale Ave", Speed_Limi=45)
+    install(tmp_path, "--state-layer", layer(tmp_path, "hillsborough-posted-speed", record))
+    blocks = ReferenceData.load_road_blocks(tmp_path / "data" / "reference" / "roadway.json")
+
+    def limit(**tags) -> str | None:
+        way = _Way(highway="secondary", **tags)
+        way.name = tags["name"]
+        found, _ = road_facts_by_way([way], [(1, way.coordinates, False)], blocks)
+        overlay = overlay_road_facts([way], found).get(1)
+        return (overlay.tags if overlay else way.tags).get("maxspeed")
+
+    assert limit(name="Bloomingdale Avenue") == "45 mph"
+    assert limit(name="Bloomingdale Avenue", maxspeed="40 mph") == "40 mph"
+    assert limit(name="Bell Shoals Road") is None
+
+
+def test_georgia_s_counts_are_the_ones_counted_that_year(tmp_path) -> None:
+    def road(aadt: int, mark: str = "A", kind: int = 2, system: int = 4) -> dict:
+        return feature(
+            ROAD, aadt=aadt, aadt_vt=mark, data_year=2025, facility_type=kind, f_system=system
+        )
+
+    assert counts(
+        tmp_path, "gdot-hpms-counts-2025",
+        road(8100), road(9100, mark="B"), road(700, kind=4), road(2250, system=7),
+        road(0), road(5100, kind=1),
+    ) == [(8100, 2025), (5100, 2025)]  # fmt: skip
+
+
+def test_georgia_s_2023_counts_need_their_terms_accepted(tmp_path) -> None:
+    def road(aadt: int, kind: str = "Actual", error: str = "NO ERROR") -> dict:
+        return feature(ROAD, AADT=aadt, YEAR=2023, Statistics_Type=kind, LOC_ERROR=error)
+
+    refused = install(tmp_path, "--state-layer", layer(tmp_path, "gdot-aadt-2023", road(8100)))
+    assert refused.returncode == 2 and "--accept-terms gdot-aadt-2023" in refused.stderr
+    assert counts(
+        tmp_path, "gdot-aadt-2023",
+        road(8100), road(9100, "Estimated"), road(900, "Calculated"),
+        road(700, error="ZERO LENGTH EXTENT"),
+    ) == [(8100, 2023)]  # fmt: skip
+
+
+def test_georgia_s_and_florida_s_signals(tmp_path) -> None:
+    def point(lon: float, **properties) -> dict:
+        return feature([lon, 27.0], "Point", **properties)
+
+    table, kinds = "ENG.SIGNAL_DATA.", "ENG.SIGNAL_TYPE_DESC_LOOKUP.SIG_TYP_DESC"
+    files = [
+        layer(
+            tmp_path, "fdot-signals",
+            *(point(-80 - n / 100, FID=n, VALUE_=f"0{n}") for n in range(1, 6)),
+            point(-80.1, FID=6, VALUE_="N/A"),
+        ),
+        layer(
+            tmp_path, "miami-dade-signals",
+            point(-80.2, ASSETID="4", ASSETTYPE=1, CNSTRSTAT=3),
+            point(-80.3, ASSETID="5", ASSETTYPE=1, CNSTRSTAT=6),
+            point(-80.4, ASSETID="6", ASSETTYPE=2, CNSTRSTAT=3),
+        ),
+        layer(
+            tmp_path, "palm-beach-signals",
+            *(
+                feature(
+                    [[-80.05, 26.0 + n / 100]], "MultiPoint",
+                    **{f"{table}INT_NO": n, f"{table}SIGNAL_STATUS": status, kinds: kind},
+                )
+                for n, status, kind in (
+                    (1, "ACTIVE", "FULL SIGNAL"),
+                    (2, "MAINTAINED BY OTHERS", "MID BLOCK PEDESTRIAN SIGNAL"),
+                    (3, "PROPOSED", "FULL SIGNAL"),
+                    (4, "ACTIVE", "SCHOOL ZONE FLASHERS"),
+                )
+            ),
+        ),
+        layer(
+            tmp_path, "orange-signals",
+            point(-81.3, FID=1, Type="Orlando traffic signal"),
+            point(-81.4, FID=2, Type="Flashing Beacon"),
+        ),
+        layer(
+            tmp_path, "atlanta-signals",
+            point(-84.3, GLOBALID="a", PHB="Yes"), point(-84.4, GLOBALID="b", PHB=None),
+        ),
+    ]  # fmt: skip
+    refused = install(tmp_path, "--state-layer", *files)
+    assert refused.returncode == 2 and "--accept-terms atlanta-signals" in refused.stderr
+    install(tmp_path, "--state-layer", *files, "--accept-terms", "atlanta-signals")
+    assert [(r["id"], r["kind"]) for r in installed(tmp_path, "signals.json")] == [
+        ("fdot:2", "signal"), ("fdot:3", "hawk"), ("fdot:5", "signal"),
+        ("fl-miami-dade:4", "signal"),
+        ("fl-palm-beach:1", "signal"), ("fl-palm-beach:2", "hawk"),
+        ("fl-orange:1", "signal"),
+        ("ga-atlanta:a", "hawk"), ("ga-atlanta:b", "signal"),
+    ]  # fmt: skip
+    # Florida's are public records; Atlanta's are not read until the owner confirms its terms.
+    read = agency_signals.load(tmp_path / "data" / "reference" / "signals.json")
+    assert {s.source for s in read} == {"fdot", "fl-miami-dade", "fl-palm-beach", "fl-orange"}

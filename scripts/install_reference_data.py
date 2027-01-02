@@ -217,6 +217,7 @@ SOURCE_TIERS = {
     "vtrans": "state",
     "nhdot": "state",
     "mainedot": "state",
+    "gdot": "state",
     # Derived from OSM's own tagging rather than surveyed by anyone.
     "osm": "osm",
 }

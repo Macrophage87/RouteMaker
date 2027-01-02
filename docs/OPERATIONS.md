@@ -5126,6 +5126,24 @@ Massachusetts, Rhode Island and, without their own layers, New York, Vermont, Ne
 Maine have no counts here, so the rebuild warns of uncounted squares there; their roads get the federal
 estimate, which no level reads.
 
+### Road data, Georgia and Florida
+
+Only for a build with `georgia` or `florida` in `RM_COVERAGE_AREAS` (docs/SOURCES.md, "Georgia and
+Florida road data"). Add these to the run above, which writes each file whole. In place of the southwest
+box's FDOT files, give the whole-state ones from `data/fl-2027-01-02/`: same names, same options (`--fdot`
+for speed, lanes and bike lanes; `--volume ... --volume-source fdot --aadt-property AADT`).
+
+```sh
+    $(for layer in hillsborough-posted-speed miami-dade-streets palm-beach-streets orlando-streets \
+        st-pete-streets gdot-hpms-counts-2025; do
+        echo "--state-layer /data/reference/inputs/$layer/$layer.geojson.gz"; done) \
+    $(for layer in fdot-signals miami-dade-signals palm-beach-signals orange-signals; do
+        echo "--state-layer /data/reference/inputs/$layer/$layer.geojson"; done) \
+    --state-layer /data/reference/inputs/hpms-ga/hpms-ga.jsonl.gz \
+    --hpms /data/reference/inputs/hpms-ga/hpms-ga.jsonl.gz \
+    --hpms /data/reference/inputs/hpms-fl/hpms-fl.jsonl.gz \
+```
+
 ## When the map grows to a new area
 
 The five levels of support (the owner, 2026-12-23), shown to riders on the help page Where it works:
