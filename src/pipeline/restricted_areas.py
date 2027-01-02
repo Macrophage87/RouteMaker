@@ -303,6 +303,22 @@ SECURED_AREAS = {
     # (`SECURED_PUBLIC_WAYS`).
     "w736540664": "Sykesville correctional land",
 }
+# The same, in areas not built yet (OSM's outlines and tags read 2027-01-02): closed by the same
+# rule, but with no floor in `REBUILD_SENTINEL_SECURED_MIN_CLOSED`, so a build without the area
+# passes. After an area's first build, move its entry up and give it a floor from
+# secured-closures.csv.
+SECURED_AREAS_NEW = {
+    # The Department of Energy's Savannah River Site: "closed to the public"
+    # (https://www.fs.usda.gov/r08/savannah-river/recreation/tours), "restricted to badged
+    # personnel" (https://www.srs.gov/general/tour/index.htm). Mapped as a protected area; its main
+    # roads are `access=private`, but about 60 mi of tracks and small roads have no tag. SC 125 and
+    # US 278 are numbered public roads and stay open.
+    "r20818263": "Savannah River Site",
+    # Kennedy Space Center: a badge for anyone past the gates
+    # (https://www.nasa.gov/centers/kennedy/business/business_visit.html). OSM tags the outline
+    # `access=yes`, its main roads private, and its service roads and the Crawlerway not at all.
+    "r8013130": "Kennedy Space Center",
+}
 # Not listed, because a military outline already holds every way inside them (the
 # military rule closes them): the National Security Agency (r16132525,
 # `landuse=government`, inside Fort George G Meade), the FBI Academy (w1229063221,
@@ -316,8 +332,10 @@ SECURED_AREAS = {
 # visitor centre and Greenbelt Rd (the owner keeps them open, 446). The Jessup
 # complex's (w1000668306) takes in Brock Bridge Rd's bridge, the county road through
 # Jessup (446b). The Sykesville land's (w736540664) takes in Slacks Rd, the Carroll
-# County road through it (447, owner to confirm). A way renumbered upstream closes
-# (err closed).
+# County road through it (447, owner to confirm). The Savannah River Site's outline takes in
+# roads along its north edge, which OSM leaves open to all (one tagged `bicycle=yes`), and Kennedy
+# Space Center's the roads to its visitor complex and refuge, tagged `access=permissive` (both
+# the owner to confirm). A way renumbered upstream closes (err closed).
 SECURED_PUBLIC_WAYS = {
     521217842: "Good Luck Road",
     1413238483: "Good Luck Road",
@@ -330,6 +348,22 @@ SECURED_PUBLIC_WAYS = {
     1021005795: "Slacks Road (Sykesville)",
     1021005796: "Slacks Road (its bridge, Sykesville)",
     110346455: "Slacks Road (its bridge, Sykesville)",
+    12092252: "State Highway 1 (Savannah River Site, north edge)",
+    743755844: "State Highway 1 (Savannah River Site, north edge)",
+    650060283: "State Highway 1 (Savannah River Site, north edge)",
+    650060284: "State Highway 1 (its link at SC 19)",
+    650062908: "State Highway 1 (its link at SC 125)",
+    12083880: "Main Street (Jackson SC)",
+    12093413: "Main Street (Jackson SC)",
+    12098092: "Main Street (Jackson SC)",
+    12087447: "Mount Beulah Road (Savannah River Site, north edge)",
+    81164844: "NASA Parkway West (to the visitor complex)",
+    1108956892: "NASA Parkway West (to the visitor complex)",
+    1175221541: "NASA Parkway West (to the visitor complex)",
+    168662379: "NASA Parkway West (to the visitor complex)",
+    47653719: "Kennedy Parkway North (the refuge's end)",
+    134713252: "Kennedy Parkway North (the refuge's end)",
+    168662785: "Kennedy Parkway North (the refuge's end)",
 }
 # The public way in to the Goddard Visitor Center (OWNER-DECISIONS 446, the owner: "For
 # goddard, there's a visitor center, but other than that it's closed to the public"),
@@ -390,7 +424,7 @@ def is_secured_area(tags, osm: str = "") -> bool:
     Center: `government=aerospace access=private`). An `access=private` alone, on a
     gated subdivision, an office park or a private lot, is no government area and
     is not caught."""
-    if (osm and osm in SECURED_AREAS) or prison_area(tags):
+    if osm in SECURED_AREAS or osm in SECURED_AREAS_NEW or prison_area(tags):
         return True
     return _shut_government_area(tags)
 
@@ -450,9 +484,18 @@ PRIVATE_AREA_ACCESS = frozenset({"private", "no"})
 # (https://catalog.data.gov/dataset/upde-corridor-segments). New Jersey's Pinelands Commission
 # runs the Pinelands reserve, and the state says Wharton State Forest in it has hundreds of miles
 # of sand roads for mountain biking
-# (https://dep.nj.gov/parksandforests/state-park/wharton-state-forest/).
+# (https://dep.nj.gov/parksandforests/state-park/wharton-state-forest/). Of the Timucuan
+# preserve in Jacksonville "Federal ownership amounts to 8,430 acres, just 18%"; the rest is state
+# and city parks and over 300 private owners'
+# (https://www.nps.gov/places/timucuan-ecological-and-historical-preserve.htm). So its foot
+# trails on the Service's own land are left to their own tags.
 NOT_NPS_LAND_BY_NAME = frozenset(
-    {"pinelands national reserve", "upper delaware scenic and recreational river"}
+    {
+        "pinelands national reserve",
+        "upper delaware scenic and recreational river",
+        "timucuan ecological & historic preserve",
+        "timucuan ecological and historic preserve",
+    }
 )
 
 
@@ -486,7 +529,16 @@ def _names_nps(value: str | None) -> bool:
 # Units the Service runs that OSM maps with no `operator`/`owner` naming it, by name (lower
 # case). Prince William Forest Park: OSM's boundary (r22864840) carries no operator (the
 # owner, 2026-12-13: "Add Prince William Forest by name"; an OSM fix is drafted for him).
-NPS_UNITS_BY_NAME = frozenset({"prince william forest park"})
+# Three in Georgia the same way (read in OSM 2027-01-02): Chickamauga Battlefield (w391694531),
+# Andersonville (r7837273) and Fort Frederica (r11083578).
+NPS_UNITS_BY_NAME = frozenset(
+    {
+        "prince william forest park",
+        "chickamauga and chattanooga national military park",
+        "andersonville national historic site",
+        "fort frederica national monument",
+    }
+)
 # Units left out by name, though OSM names the Service. Harriet Tubman Underground Railroad
 # National Historical Park: until its OSM outline is checked (owner 2026-12-13); it may take
 # in refuge land the Service does not run.
@@ -1227,7 +1279,8 @@ def prison_street(tags) -> bool:
 
 def _secured_label(area) -> str:
     osm = getattr(area, "osm", "")
-    return SECURED_AREAS.get(osm) or getattr(area, "name", "") or osm or "unnamed secured area"
+    listed = SECURED_AREAS.get(osm) or SECURED_AREAS_NEW.get(osm)
+    return listed or getattr(area, "name", "") or osm or "unnamed secured area"
 
 
 def secured_closures(
@@ -1252,7 +1305,8 @@ def secured_closures(
     # mapped inside it (Jessup) does not open its roads.
     prisons, others = [], []
     for area in areas:
-        by_rule = getattr(area, "prison", False) and getattr(area, "osm", "") not in SECURED_AREAS
+        listed = getattr(area, "osm", "") in SECURED_AREAS.keys() | SECURED_AREAS_NEW.keys()
+        by_rule = getattr(area, "prison", False) and not listed
         (prisons if by_rule else others).append(area)
     strict = _Shapes(others) if others else None
     lenient = _Shapes(prisons) if prisons else None
@@ -2224,6 +2278,109 @@ NPS_PARK_RULES: dict[str, NpsParkRule] = {
         "4wd_only designated/yes/permissive), an ORV route relation, or a name with 'ORV' "
         "or 'Grade'; the Service publishes no ORV trail layer we could find (2026-12-13), and "
         "keeps its secondary ORV trails closed, which OSM may not show.",
+    ),
+    # North Carolina to Florida, each page read 2027-01-02. A park whose rule is 4.30 as it
+    # stands (its roads and parking areas open to cars, and no trail) needs no entry: the Blue
+    # Ridge Parkway ("No trails or administrative roads"), Kings Mountain, Cowpens, Ninety Six,
+    # Moores Creek, Fort Pulaski, Canaveral, Biscayne, De Soto, Carl Sandburg and others. Nor do
+    # Congaree and Kennesaw Mountain, which allow paved roads only: their unpaved roads are
+    # gated ones, closed already, and the strict flag would reach a county's gravel road that an
+    # outline takes in. The Chattahoochee's designated routes are tagged for bicycles in OSM.
+    "great smoky mountains national park": NpsParkRule(
+        name="Great Smoky Mountains National Park",
+        kind="park",
+        url="https://www.nps.gov/grsm/learn/management/compendium.htm",
+        checked="2027-01-02",
+        # "When closed seasonally to motor vehicles, remain open" to bicycles: these roads. And
+        # the Gatlinburg and Oconaluftee River trails, and the graveled parts of the Deep Creek
+        # and Indian Creek trails.
+        routes=(
+            NpsRoute(
+                "the park roads open to bicycles when closed to cars for the season",
+                (
+                    "heintooga",
+                    "kuwohi road",
+                    "clingmans dome road",
+                    "forge creek road",
+                    "balsam mountain road",
+                    "straight fork road",
+                    "little greenbrier road",
+                    "parson branch road",
+                    "rich mountain road",
+                    "roaring fork motor nature trail",
+                    "upper tremont road",
+                    "cades cove loop",
+                ),
+                ((-84.01, 35.42, -83.03, 35.85),),
+            ),
+            NpsRoute(
+                "the Gatlinburg and Oconaluftee River trails",
+                ("gatlinburg trail", "oconaluftee river trail"),
+                ((-84.01, 35.42, -83.03, 35.85),),
+            ),
+            NpsRoute(
+                "the graveled parts of the Deep Creek and Indian Creek trails",
+                ("deep creek trail", "indian creek trail"),
+                ((-83.48, 35.45, -83.38, 35.54),),
+            ),
+        ),
+        note="Past their gravel OSM tags the Deep Creek and Indian Creek trails bicycle=no (read "
+        "2027-01-02), which this table never reopens.",
+    ),
+    "cape lookout national seashore": NpsParkRule(
+        name="Cape Lookout National Seashore",
+        kind="park",
+        url="https://www.nps.gov/calo/planyourvisit/ferry.htm",
+        checked="2027-01-02",
+        # "Bicycle use is allowed on North Core Banks and South Core Banks, on designated
+        # routes open for off-road motor vehicle use".
+        orv_trails=True,
+    ),
+    "cumberland island national seashore": NpsParkRule(
+        name="Cumberland Island National Seashore",
+        kind="park",
+        url="https://www.nps.gov/cuis/planyourvisit/biking.htm",
+        checked="2027-01-02",
+        # "Bikes can be ridden on roads that are not marked private", "north on the main park
+        # road" (Grand Avenue, which the wilderness outline covers), on no trail, and nowhere
+        # else in the wilderness: the other roads named here are south of it.
+        routes=(
+            NpsRoute(
+                "Cumberland Island's main road",
+                ("grand avenue",),
+                ((-81.50, 30.71, -81.40, 30.98),),
+            ),
+            NpsRoute(
+                "Cumberland Island's roads south of the wilderness",
+                ("coleman avenue", "stafford beach road", "old house road"),
+                ((-81.50, 30.71, -81.40, 30.815),),
+            ),
+        ),
+        note="The beach between Dungeness and Sea Camp is open to bicycles; "
+        "no way is mapped there.",
+    ),
+    "chickamauga and chattanooga national military park": NpsParkRule(
+        name="Chickamauga and Chattanooga National Military Park",
+        kind="park",
+        url="https://www.nps.gov/chch/learn/management/superintendents-compendium.htm",
+        checked="2027-01-02",
+        routes=(
+            NpsRoute(
+                "Chickamauga's administrative roads open to bicycles",
+                (
+                    "dalton ford",
+                    "thedford ford",
+                    "dyer service",
+                    "mullis",
+                    "snodgrass",
+                    "vittetoe",
+                ),
+                ((-85.30, 34.88, -85.20, 34.96),),
+            ),
+        ),
+        note="Its Green Trail is open only from the visitor center to Glenn-Kelly Road, which OSM "
+        "does not mark off, so it stays closed (err closed). Lookout Mountain's outline is "
+        "mapped as a plain park, so nothing is judged there.",
     ),
 }
 

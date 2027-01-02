@@ -8748,7 +8748,8 @@ by the military rule.
 - **Inside and open:** inside as for a base (at least `INSIDE_FRACTION` of the way's
   length). Open only for an approved override's bicycle permission, a numbered public road,
   a public road the outline takes in (`SECURED_PUBLIC_WAYS`: Good Luck Rd, Soil
-  Conservation Rd, Brock Bridge Rd's bridge at Jessup, Slacks Rd at Sykesville), the
+  Conservation Rd, Brock Bridge Rd's bridge at Jessup, Slacks Rd at Sykesville, and the
+  Savannah River Site's and Kennedy Space Center's edge roads), the
   public way in to the Goddard Visitor Center (`SECURED_VISITOR_WAYS`, 446) and a way
   signed for bicycles; and, in a prison no other compound holds, a named public street
   (`prison_street`), listed for the owner to check, as an industrial area's is, because a

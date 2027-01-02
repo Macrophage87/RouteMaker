@@ -5230,7 +5230,9 @@ area goes to level 4, add its closure sources:
   state; a state new to the home map needs its outline in `src/core/geodata/state-outlines.geojson`,
   feed or not, or a ride there is told of Maryland's feeds.
 - **Closure feeds** (`core.closure_sources`) and the NPS units in the area
-  (`routemaker.nps_units.UNITS`).
+  (`routemaker.nps_units.UNITS`). Codes to add from North Carolina to Florida, each page opened
+  2027-01-02: caha, calo, carl, fora, grsm, guco, mocr, wrbr; chpi, cong, cowp, fosu, kimo, nisi, reer;
+  ande, chat, chch, cuis, fofr, fopu, jica, kemo, malu, ocmu; bisc, cana, casa, drto, foma, guis, timu.
 - **The worker's outbound hosts**: "The closure agent on the worker" below, docs/BETA-RUNBOOK.md
   "Outbound hosts" and deploy/beta/env.beta.template.
 - **docs/SOURCES.md**: each new page or feed.
@@ -5308,7 +5310,9 @@ wilderness area; it doesn't check the rest.
   (`pipeline.agency_signals`), or one entry in `routemaker.state_layers.ROADS`, which takes all
   three. Without them OSM's tags stand.
 - **Closed sites:** bases and prisons (`amenity=prison`) close by rule. List by hand in
-  `restricted_areas.SECURED_AREAS` only a fenced campus whose roads would look open;
+  `restricted_areas.SECURED_AREAS` only a fenced campus whose roads would look open (in
+  `SECURED_AREAS_NEW` until the area's first build gives its floor: the Savannah River Site and Kennedy
+  Space Center are there, each with the roads to keep open in `SECURED_PUBLIC_WAYS`, the owner to confirm);
   `landuse=government` closes by rule only with an `access` tag that shuts it. Read `military-closures.csv` and `secured-closures.csv` after the
   first build for public roads cut, or left open inside a prison, then add closure floors.
 - **National parks:** each park's own bicycle rule (`restricted_areas.NPS_PARK_RULES`); without one
@@ -6568,6 +6572,24 @@ the first host to run it is the first test of it.
        --data-root /data --extract /data/extracts/source.osm.pbf \
        --urban-areas /data/reference/inputs/tl_2024_us_uac20.geojson </dev/null
    ```
+
+   **For the North Carolina to Florida trial** both files are made already, cut to every area from
+   Maine to Florida (1,438 urban areas, 889 counties; the preflight's area, law, urban and wilderness
+   checks pass on them, with the trial's list and the whole one). Before the reference folder is packed:
+
+   ```sh
+   from=/mnt/project-files/data/southeast-census-2027-01-02
+   for f in urban-areas counties; do
+     cat "$from/$f.geojson.xz".* | xz -dc > reference/$f.geojson
+   done
+   (cd reference && grep -E ' (urban-areas|counties).geojson$' "$from/SHA256SUMS" | sha256sum -c)
+   ```
+
+   The old `urban-areas.json` beside them is not read then. Blocks and jobs need no step: launch with
+   `--census` and the box fetches them for each state (North Carolina to Florida add about 1.1 GB;
+   each address answered 2027-01-02). To cut the two again, use the command above with
+   `--counties /data/reference/inputs/tl_2024_us_county.geojson` as well, made the same way from
+   `tl_2024_us_county.zip` (docs/SOURCES.md, "U.S. Census Bureau").
 
    **The road panel's Setting line (optional, v0.27.0).** People, homes and jobs
    within half a mile of each way go to `setting.json`; without it the line says
@@ -10738,8 +10760,10 @@ Travilah quarry pit off Shady Grove Rd over nine ways tagged only `highway=track
   Prince William Forest Park is a unit though OSM gives it no operator
   (`NPS_UNITS_BY_NAME`; an OSM fix is drafted for the owner), and Harriet Tubman Underground
   Railroad National Historical Park is left out until its OSM outline is checked
-  (`NPS_EXCLUDED_BY_NAME`). Also left out, from the next map: the Pinelands National Reserve
-  and the Upper Delaware Scenic and Recreational River, whose outlines are nearly all state or
+  (`NPS_EXCLUDED_BY_NAME`). Chickamauga Battlefield, Andersonville and Fort Frederica are units by
+  name too (2027-01-02). Also left out, from the next map: the Pinelands National Reserve,
+  the Upper Delaware Scenic and Recreational River and Jacksonville's Timucuan preserve (the Service
+  owns 18% of it), whose outlines are nearly all state or
   private land (`NOT_NPS_LAND_BY_NAME`, with sources). For the same reason the outline alone
   does not keep a farm track open there. The Appalachian National Scenic Trail is a trail corridor unit
   (`NPS_TRAIL_CORRIDOR_UNITS`): only the trail itself (a way whose name, or a hiking route
@@ -10822,7 +10846,12 @@ Travilah quarry pit off Shady Grove Rd over nine ways tagged only `highway=track
     closed elsewhere. Other named ways are left to the rule; the dry run lists the named ways
     it leaves closed and the levee miles it opens. The Service
     publishes no ORV trail layer we found (2026-12-13), and keeps its secondary ORV trails
-    closed, which OSM may not show. **The park table is the place to add a park's designations**, with the page and the
+    closed, which OSM may not show. From North Carolina to Florida (pages read 2027-01-02): the
+    Great Smoky Mountains' seasonal roads, its Gatlinburg and Oconaluftee River trails and the
+    graveled parts of Deep Creek and Indian Creek; Cape Lookout's off-road vehicle routes;
+    Cumberland Island's main road and its named roads south of the wilderness; Chickamauga's administrative
+    roads. The other parks there keep 4.30 as it stands. The Blue Ridge Parkway has no entry: its rule
+    adds nothing to 4.30. **The park table is the place to add a park's designations**, with the page and the
     date read; an owner's `bicycle=yes` access override or an OSM edit from the park's
     published rule answers a single way.
   - **The NPS National Capital Region's road data** (`pipeline.nps_roads`; docs/SOURCES.md):
@@ -10901,6 +10930,13 @@ Travilah quarry pit off Shady Grove Rd over nine ways tagged only `highway=track
   (`rm:no_bicycle=state_parkway`, `routemaker.state_parkways`, by name and area; about 55 mi (89 km)
   on the 2027-01-01 map). Their ramps, paths beside them, ways tagged open to bicycles and owner access overrides
   stay open. So does Montauk Point State Parkway, signed by the state as Bike Route 27.
+- **Freeways from North Carolina to Florida: no rule added.** The law bars bicycles from freeways in North
+  Carolina (19A NCAC 02E .0409), South Carolina (56-5-3860, unless a local ordinance opens one that is
+  not an interstate) and Florida (316.091), and in Georgia where signed (40-6-51). OpenStreetMap maps those
+  as motorways or `motorroad=yes`, closed already, and its toll causeways are mostly open to bicycles.
+  Read 2027-01-02 in Wilmington, Charleston, Savannah, Jacksonville, Miami and Tampa. Ask the agency
+  about these, left open with no `bicycle` tag: Jacksonville's Arlington Expressway, Savannah's
+  Talmadge Bridge (US 17) and the Garcon Point Bridge near Pensacola.
 - **Pennsylvania's business-district sidewalks: 75 Pa.C.S. 3508(b), state law.** From the v0.50.0
   rebuild a sidewalk with no bicycle tag closes (`rm:no_bicycle=business_sidewalk`) when half or
   more of its length has 300 ft or more of business frontage, both sides of the street added, in
@@ -10912,10 +10948,12 @@ Travilah quarry pit off Shady Grove Rd over nine ways tagged only `highway=track
   one it is walked. The log counts them ("business-district sidewalks"). Turn it on for another
   state with `no_riding_business_sidewalks` on its `routemaker.state_law` entry.
 - **Every sidewalk, where the law bars riding on them all: Baltimore, New York City,
-  Philadelphia and, by our reading, New Hampshire** (`no_riding_sidewalks` on the state's or city's entry; `rm:no_bicycle=
+  Philadelphia, Georgia, Charleston SC and, by our reading, New Hampshire** (`no_riding_sidewalks` on the state's or city's entry; `rm:no_bicycle=
   banned_sidewalk`). The same sidewalks stay open and the same ones are walked. The log counts them
   ("sidewalks closed everywhere by law"). Not held: town bans we know of but have no boundary or
-  code text for (State College, Princeton, Haddonfield, Ithaca and others).
+  code text for (State College, Princeton, Haddonfield, Ithaca and others; the southeastern ones are in
+  docs/SOURCES.md, "Default speed limits"). Charleston's law leaves open a sidewalk beside a road of
+  35 mph or more with no bike lane; no field holds that, so an untagged one closes too.
 - Now, without a rebuild: `routemaker.climb_exclusions.EXCLUDED` lists a climb by id with its
   reason and source, and the builder, the hill seek (`core.hillseek.parse`) and the map
   (`frontend/src/lib/climbExclusions.ts`, the same ids) all drop it, so the committed file need not
