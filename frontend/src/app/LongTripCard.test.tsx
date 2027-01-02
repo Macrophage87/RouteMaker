@@ -196,7 +196,7 @@ test("the rider picks a way: each by its name and figures, then it is planned an
   assert.equal(checked(), 0);
   const [teal, orange, purple] = ["#1b9e77", "#d95f02", "#7570b3"];
   assert.deepEqual(seen.map.drawn(), [[0, teal, true], [1, orange, false], [2, purple, false]], "every way in its color, the chosen one marked");
-  assert.deepEqual(screen.all("radio").map((r) => r.closest("label")!.style.getPropertyValue("--way")), [teal, orange, purple], "and its box in the same");
+  assert.deepEqual(screen.all("radio").map((r) => r.closest("label")!.style.getPropertyValue("--way-light")), [teal, orange, purple], "and its box in the same");
   assert.equal(seen.map.ferries(), 1);
   await click(screen.all("radio")[1]);
   await settle();

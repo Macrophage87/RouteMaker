@@ -102,9 +102,10 @@ export const cancelTrip = (id: string) => ask<null>("DELETE", `/${id}`);
 export const readTripRoute = (id: string) => ask<SavedRoute>("GET", `/${id}/route`);
 
 /** Each way's color, on the map and in its box, in the list's order: ColorBrewer's Dark2, which color-blind riders can
- * tell apart (Stephen, 2027-01-02). The planner shows three ways at most. */
+ * tell apart, and on dark its light partner, Set2 (Stephen, 2027-01-02). The planner shows three ways at most. */
 export const WAY_COLORS = ["#1b9e77", "#d95f02", "#7570b3"];
-export const wayColor = (n: number): string => WAY_COLORS[n % WAY_COLORS.length];
+export const WAY_COLORS_DARK = ["#66c2a5", "#fc8d62", "#8da0cb"];
+export const wayColor = (n: number, dark = false): string => (dark ? WAY_COLORS_DARK : WAY_COLORS)[n % WAY_COLORS.length];
 
 /** A way's line, from its polyline6. */
 export function wayLine(encoded: string): LonLat[] {

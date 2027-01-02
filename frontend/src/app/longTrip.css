@@ -100,7 +100,12 @@ div.long-trip-way span:first-child {
   grid-column: 2;
 }
 
+:root.theme-dark label.long-trip-way {
+  --way: var(--way-dark);
+}
+
 label.long-trip-way {
+  --way: var(--way-light);
   margin: 0 0 6px;
   /* Its line's color on the map, in a light version of it. */
   background: var(--bg);

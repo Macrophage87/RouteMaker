@@ -32,10 +32,10 @@ export function ferryMarks(ways: readonly DrawnWay[]): LonLat[] {
   return marks;
 }
 
-export function longWaysData(ways: readonly DrawnWay[], chosen: number) {
+export function longWaysData(ways: readonly DrawnWay[], chosen: number, dark = darkMapOn()) {
   return {
     type: "FeatureCollection",
-    features: ways.map(({ n, line }) => ({ type: "Feature", properties: { n, color: wayColor(n), chosen: n === chosen }, geometry: { type: "LineString", coordinates: line } })),
+    features: ways.map(({ n, line }) => ({ type: "Feature", properties: { n, color: wayColor(n, dark), chosen: n === chosen }, geometry: { type: "LineString", coordinates: line } })),
   };
 }
 
@@ -49,7 +49,7 @@ export interface LongWaysProps {
 
 export function LongWaysOverlay({ getMap, ways, chosen, onChoose }: LongWaysProps) {
   const style = useStressStyle();
-  useMap(getMap, (map) => setSource(map, LONG_WAYS_SOURCE, longWaysData(ways, chosen)), [ways, chosen]);
+  useMap(getMap, (map) => setSource(map, LONG_WAYS_SOURCE, longWaysData(ways, chosen)), [ways, chosen, style]);
   useMap(
     getMap,
     (map) => {

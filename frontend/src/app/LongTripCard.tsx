@@ -272,7 +272,7 @@ export const LongTripCard = planScoped(function LongTripCard({ id, plan, names, 
             ))}
           </div>
           {here.ways.map((one) => (
-            <label key={one.n} className="long-trip-way" style={{ "--way": wayColor(one.n) } as CSSProperties}>
+            <label key={one.n} className="long-trip-way" style={{ "--way-light": wayColor(one.n), "--way-dark": wayColor(one.n, true) } as CSSProperties}>
               <input type="radio" name={headingId} checked={one.n === chosen} onChange={() => setChosen(one.n)} />
               <strong>{wayName(one)}</strong>
               {wayFacts(one, here.ways).map(({ label, value }) => (
