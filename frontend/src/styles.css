@@ -1969,7 +1969,7 @@ dialog.ride-types::backdrop {
   color: var(--text-muted);
 }
 
-/* In the line of the ends, which it makes no taller: it reaches up under the slider's thumb and down into the gap.
+/* In the line of the ends, which on one line it makes no taller: it reaches up under the slider's thumb and down into the gap.
    A long translation wraps in it, not the speeds beside it. */
 .dial-ends:has(> button) > span {
   white-space: nowrap;
