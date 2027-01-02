@@ -8,7 +8,7 @@
 import { encodePolyline6 } from "./polyline.ts";
 import type { TripLeg } from "./transitMarks.ts";
 import type { MtbReading } from "./mtbMode.ts";
-import { formatRoughDistance, formatSeconds, unitsFirstDeep } from "./format.ts";
+import { formatRoughOneUnit, formatRoughDistance, formatSeconds, unitsFirstDeep } from "./format.ts";
 import { noteArrived } from "./departure.ts";
 import type { LonLat } from "./geo.ts";
 import { runs, twoPointsOnly, type PresetId } from "./presets.ts";
@@ -1251,8 +1251,11 @@ export interface RouteResponse {
   mass_hazards?: MassHazardSpan[] | null;
   /** The known hazards it rides (v0.10.0: cobblestones, rails in the road, trails shared with ATVs), in riding order; empty or absent where none. */
   road_hazards?: RoadHazardSpan[] | null;
-  /** Its ferries; null or absent where it rides none and none was left out. `needed`: there is no way without one. */
-  ferries?: { count: number; distance_m: number; needed: boolean; left_out: boolean } | null;
+  /**
+   * Its ferries; null or absent where it rides none and none was left out. `needed`: there is no way without one.
+   * `seasonal`: those that run part of the year, `running` on the ride's day, null where it has none; absent from an older API.
+   */
+  ferries?: { count: number; distance_m: number; needed: boolean; left_out: boolean; seasonal?: { name: string | null; running: boolean | null }[] } | null;
   /** The rated mountain-bike trails it rides (2026-11-07), for the ride's stress ribbon; empty or absent where none. */
   trail_levels?: TrailLevelSpan[] | null;
   /** The blazed trails it rides, for the route line's band; empty or absent where none, or from an older API. */
@@ -1499,6 +1502,7 @@ export interface RouteResponse {
 export type ErrorKind =
   | "bad-input"
   | "too-long"
+  | "very-long"
   | "confirm-long"
   | "no-route"
   | "rate-limited"
@@ -1537,6 +1541,10 @@ export interface RouteError {
 export const LONG_QUEUED = "long_queued";
 /** The API's code on a long ride's 503 when its time budget ran out. */
 export const LONG_RIDE_TIMED_OUT = "long_ride_timed_out";
+/** The API's code on a trip over its limit that the server plans in the background (core/long_trips.py): only where it does. */
+export const VERY_LONG = "very_long";
+/** The longest trip planned at once (core.api.MAX_SPAN_M), named where a longer one is refused. */
+export const LONGEST_M = 200_000;
 /** The API's codes on a bikeshare plan's 503 (the operator's station list unavailable) and 422 (no dock to use). */
 export const BIKESHARE_UNAVAILABLE = "bikeshare_unavailable";
 export const NO_BIKESHARE = "no_bikeshare";
@@ -1567,6 +1575,7 @@ export interface ErrorShown {
 export function routeErrorShown(error: RouteError, goPlace: string | null, offline = false): ErrorShown {
   const retry = RETRIED.includes(error.kind);
   if (error.kind === "network" && offline) return { title: null, message: OFFLINE_SAID, retry };
+  if (error.kind === "very-long") return { title: null, message: error.message, retry };
   if (error.joins && goPlace !== null) {
     const message = [t("No route to {place} with this ride type. Try another ride type.", { place: goPlace }), error.joins.detail].filter(Boolean).join(" ");
     return { title: null, message, retry };
@@ -1674,6 +1683,10 @@ export function describeError(status: number, body: unknown, retryAfter: string 
   const parsed = parseRetryAfter(retryAfter);
   const retryAfterS = parsed === undefined ? undefined : Math.min(parsed, RETRY_AFTER_CAP_S);
   const base = { status, ...(retryAfterS === undefined ? {} : { retryAfterS }) };
+  if (status === 400 && (body as { code?: unknown } | null)?.code === VERY_LONG) {
+    // Go's whole line, with Open Plan (RouteErrorBox); Plan shows the trip's card in its place (app/LongTripCard.tsx).
+    return { ...base, kind: "very-long", title: t("Too long to plan"), message: t("Over {distance} is planned in Plan, from a start you pick.", { distance: formatRoughOneUnit(LONGEST_M) }) };
+  }
   if (status === 400 && said && /too long/i.test(said)) {
     return {
       ...base,

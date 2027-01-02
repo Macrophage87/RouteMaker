@@ -142,6 +142,24 @@ def test_the_resident_total_is_about_10_87_gib_and_the_peak_counts_the_one_shot(
 
 
 @needs_docker
+def test_the_long_trips_planner_fits_only_beside_the_routers_shared_limit() -> None:
+    assert "longtrips" not in beta.render(offroad=True)["services"]
+    on = beta.render(offroad=True, shared=True, long_trips=True)["services"]
+    assert beta.check({"services": on}) == []
+    assert beta.resident_bytes(on) == 10880 * 1024**2
+    assert beta.peak_bytes(on) == 11136 * 1024**2
+    planner = on["longtrips"]
+    assert planner["command"] == ["./manage.py", "run_long_trips"]
+    assert planner["restart"] == "unless-stopped" and planner["oom_score_adj"] == 1000
+    assert not planner.get("ports") and not planner.get("volumes")
+    assert planner["environment"]["WEB_CONCURRENCY"] == on["api"]["environment"]["WEB_CONCURRENCY"]
+    assert {"PGHOST", "KEY_ENCRYPTION_KEY", "PGPASSWORD"} <= set(planner["environment"])
+    alone = beta.check({"services": beta.render(offroad=True, long_trips=True)["services"]})
+    assert any(p.startswith("longtrips: only with") for p in alone)
+    assert any("resident total" in p for p in alone)
+
+
+@needs_docker
 def test_the_trail_routers_start_only_when_named_and_fit_the_budget_at_one_worker() -> None:
     plain = beta.render()
     assert "valhalla-offroad" not in plain["services"]
@@ -296,7 +314,8 @@ def test_every_overridden_service_exists_in_the_base() -> None:
     placeholder = {"valhalla-offroad", "valhalla-mtb"}
     # The api workers' shared answer cache is the beta's own (audit S14; the owner, 2026-10-27):
     # compose.yaml's limits already reach its 32 GB host's at the swap peak.
-    beta_only = {"memcached"}
+    # The very long trips' planner is too, for the same reason.
+    beta_only = {"memcached", "longtrips"}
     assert set(OVERLAY["services"]) - placeholder - beta_only <= set(BASE["services"])
 
 
@@ -540,6 +559,7 @@ def test_the_checker_refuses_renderer_and_bot() -> None:
         "valhalla-mtb",
         "valhalla-paved",
         "valhalla-paved-weekend",
+        "longtrips",
     }
 
 
@@ -2098,6 +2118,25 @@ def test_the_wrapper_refuses_each_bypass_and_never_calls_docker(stub_docker, arg
     assert done.returncode == 2, (args, done.stdout, done.stderr)
     assert done.stderr.startswith("beta-compose: ")
     assert not calls.exists(), f"docker was called for {args}"
+
+
+@needs_sh
+@pytest.mark.parametrize("sub", [["up", "-d"], ["start"], ["restart"], ["run", "--rm"]])
+def test_the_wrapper_starts_no_long_trips_planner_without_the_shared_limit(
+    stub_docker, sub: list[str]
+) -> None:
+    env, calls = stub_docker
+    done = wrapper(env, *sub, "longtrips")
+    assert done.returncode == 2 and "shared memory limit" in done.stderr
+    assert not calls.exists()
+    assert wrapper(env, "stop", "longtrips").returncode == 0
+
+
+@needs_docker
+def test_the_gate_passes_with_long_trips_on_before_the_shared_limit_is(tmp_path: Path) -> None:
+    done = checker("--env-file", str(server_env(tmp_path, LONG_TRIPS="1")))
+    assert done.returncode == 0, done.stderr
+    assert "longtrips does not start without" in done.stdout
 
 
 @needs_sh
@@ -4354,7 +4393,8 @@ def test_make_htpasswd_hashes_with_sha512_crypt_and_prints_no_password(tmp_path:
 def test_every_routemaker_service_yields_to_the_hosts_other_sites() -> None:
     for name, service in OVERLAY["services"].items():
         assert service.get("cpu_shares") == 512, name
-        assert service.get("oom_score_adj") == 500, name
+        # The very long trips' planner goes first: a stopped trip goes on from its last stretch.
+        assert service.get("oom_score_adj") == (1000 if name == "longtrips" else 500), name
 
 
 @needs_sh

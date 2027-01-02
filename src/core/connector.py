@@ -167,8 +167,8 @@ class InProcessApi:
         if method == "GET":
             request = factory.get(path, **meta)
         else:
-            request = factory.post(
-                path, data=json.dumps(body or {}), content_type="application/json", **meta
+            request = factory.generic(
+                method, path, data=json.dumps(body or {}), content_type="application/json", **meta
             )
         for name, value in (headers or {}).items():
             request.META["HTTP_" + name.upper().replace("-", "_")] = value
@@ -240,6 +240,11 @@ class InProcessApi:
             raise self._module.ToolError(
                 f"the site ran out of time planning this long ride ({message}). Try fewer"
                 " points, a lower stress setting, or plan it in two halves."
+            )
+        if code == "very_long":
+            raise self._module.ToolError(
+                f"this trip is over {self._module.MAX_SPAN_MI} mi in a straight line: plan it in"
+                " steps with plan_long_trip"
             )
         if status in (429, 503):
             retry = self._module.retry_after(response, 5.0)
@@ -361,6 +366,37 @@ class InProcessApi:
 
     def saved_route(self, route_id):
         return self._module.Api.saved_route(self, route_id)
+
+    def long_trip(self, method, path="", body=None):
+        return self._module.Api.long_trip(self, method, path, body)
+
+    def share_long(self, body: dict) -> str:
+        """`share` for a very long trip's route, which may be as large as a saved one."""
+        from .accounts import ROUTE_MAX_BYTES
+        from .api import _add_shared_route, errors_as_json
+
+        view = errors_as_json(
+            ratelimit.rate_limited(ratelimit.SHARED_ROUTE_WRITES)(
+                lambda r: _add_shared_route(r, max_bytes=ROUTE_MAX_BYTES)
+            )
+        )
+        address = rider_address(self.user)
+        request = RequestFactory().post(
+            "/api/shared-routes",
+            data=json.dumps(body),
+            content_type="application/json",
+            HTTP_HOST=self._host,
+            REMOTE_ADDR=address,
+            HTTP_X_FORWARDED_FOR=address,
+        )
+        request.user = self.user
+        response = view(request)
+        if response.status_code != 201:
+            message = json.loads(response.content or b"{}").get("error")
+            raise self._module.ToolError(
+                f"its link was not made ({response.status_code}): {message}"
+            )
+        return body["id"]
 
     def share(self, body: dict) -> str:
         """Keep the exact route under its link id, as the app's Share does: the rider's own
@@ -589,6 +625,7 @@ class DatabaseDrafts:
             trim_spurs=data.get("trim_spurs", True),
             intervals=data.get("intervals"),
             ride_key=data.get("ride_key"),
+            trip=data.get("trip"),
         )
 
     def put(self, draft) -> str:
@@ -611,6 +648,7 @@ class DatabaseDrafts:
             "trim_spurs": draft.trim_spurs,
             "intervals": draft.intervals,
             "ride_key": draft.ride_key,
+            "trip": draft.trip,
         }
         # 128 random bits: an id seen in a transcript cannot be walked to its neighbours.
         draft_id = f"d{secrets.token_hex(16)}"
@@ -643,6 +681,20 @@ class DatabaseDrafts:
         row = self._row(draft_id)
         if row is not None:
             SharedRoute.objects.filter(pk=route_id, owner=self.user).update(connector_draft=row)
+
+    def for_trip(self, trip_id: str) -> tuple[str, str | None] | None:
+        """The draft kept of a very long trip's route, and its link's id, or None."""
+        row = (
+            self._rows()
+            .filter(data__trip=trip_id, created_at__gte=timezone.now() - ConnectorDraft.KEPT)
+            .only("pk", "draft_id")
+            .order_by("-created_at", "-pk")
+            .first()
+        )
+        if row is None:
+            return None
+        link = row.shared_links.order_by("-created_at").values_list("pk", flat=True).first()
+        return row.draft_id, link
 
     def listing(self, archived: bool = False) -> list[dict]:
         """Each route's newest draft not saved, newest first (my_drafts): `draft_id`, `draft`,
@@ -834,6 +886,7 @@ def mcp_endpoint(request):
         cue_cards_link=lambda draft_id, page, dark=False: cue_cards_link(
             request, user, grant, draft_id, page, dark
         ),
+        long_trips=settings.LONG_TRIPS,
     )
     msg_id = message.get("id") if isinstance(message, dict) else None
     if msg_id is not None and (isinstance(msg_id, bool) or not isinstance(msg_id, (str, int))):
@@ -872,7 +925,8 @@ def _count_tool_call(module, message, answer) -> None:
     arguments = params.get("arguments") if isinstance(params, dict) else None
     if isinstance(arguments, dict) and arguments.get("test") is True:
         return
-    if isinstance(name, str) and name in {t["name"] for t in module.TOOLS}:
+    ours = {t["name"] for t in (*module.TOOLS, *module.LONG_TRIP_TOOLS)}
+    if isinstance(name, str) and name in ours:
         usage.tally(usage.CONNECTOR)
 
 

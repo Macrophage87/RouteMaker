@@ -5719,11 +5719,29 @@ out unless a point is on it or there is no other way. Every router call of a pla
 cannot bring a ferry back. The answer's `ferries` says how many it rides, and `needed` or
 `left_out`; null where the trip has nothing to do with one.
 
+A seasonal ferry (2027-01-02) is left out on a day outside its season, the day of `depart_at` or
+else today, as a crossing over 30 mi is; `ferries.seasonal` names each one still ridden, `running`
+false where the route had no other way. The API reads which are seasonal, and their days, from the
+page's own amenity-data/ferries.json, where scripts/build_ferries.py puts OpenStreetMap's tags and
+the operators' own dates (its `SEASONS`, each with its page): no map rebuild. With no dates known it
+is taken to run from May to October. A very long trip has no date, so none is checked there. A route
+that follows a file, or has legs drawn by hand, keeps its ferry and only says so.
+
 `avoid_ferries` (`noferry=1` in a link and a GPX dials comment) is the router's `exclude_ferries`,
 lifted where there is no way without one. Plan shows the check (`FerryCheck.tsx`) only where
 `ferries` is not null or it is on; Go and Ride have no control, and plan with what the link or ride
 carries. A phone's own planner with no signal needs no rule: its network is ways with a `highway`
 tag (`pipeline.offline_network`), so it has no ferry.
+
+### Very long trips' whole ways (2027-01-02)
+
+Groundwork only: nothing a rider can reach uses it, and `/route` still refuses over 200 km.
+`core.long_ways.find_ways` builds up to six whole ways on the standard graph, one search at a time,
+rates each whole and keeps the best two or three; `cut` divides the picked one into stretches of
+about 30 straight miles for the calm search. The recipe and its figures are in that module. Only the
+standard router takes a request this long (`STANDARD_LIMITS` in scripts/build_valhalla_configs.py),
+since a search holds one to two gigabytes. `./manage.py long_trip_probe` times the searches on the
+real router and says how to read its memory. `routing.pausable` stops a plan's clock while it waits.
 
 ### Barriers on Cargo and Tandem routes (the owner, 2026-11-12)
 

@@ -25,6 +25,12 @@ comes from:
   it came, frontend/src/lib/gpxImport.ts), SurveyTally (two counts only; the answered spots are
   frontend/src/lib/surveySpots.ts SURVEY_DONE_KEY, on the device), and ConnectorGrant and
   ConnectorDraft (core.connector).
+- Trips over the planner's limit: core.long_trips and core.models.LongTrip (KEPT, 7 days after the
+  trip's state last changed; the rider's weight and speed are among its dials,
+  core.long_trips.DIALS), offered only with settings.LONG_TRIPS, so the text says "where this site
+  offers trips over 124 mi". The start and the end are ones the rider typed or picked: the page
+  says so (core.api LongTripIn.places), and an assistant's are names, never coordinates
+  (mcp/routemaker_mcp.py plan_long_trip).
 - Shared links: core.shared_routes (keeping, no weight, owner only) and core.share_preview (Home
   left out of the preview).
 - Suggestions: core.suggestions (the tap snapped onto the road), core.junction_suggestions (the
@@ -85,7 +91,7 @@ from . import account_deletion
 PATH = account_deletion.PRIVACY_PATH
 TITLE = "RouteMaker privacy policy"
 # Change with the text: the date a rider reads as when this page last said something new.
-LAST_UPDATED = ("2027-01-01", "January 1, 2027")
+LAST_UPDATED = ("2027-01-02", "January 2, 2027")
 # Unless the deployment sets PRIVACY_CONTACT (an e-mail address or a web address).
 CONTACT = "Questions, or a request about your data: ask the site's owner on Discord."
 CONTACT_LEAD = "Questions, or a request about your data: "
@@ -118,8 +124,9 @@ GARMIN_NO_AI = "Nothing from Garmin is sold, shared, given to AI services, or us
 WAHOO_NO_AI = "Nothing from Wahoo is sold, shared, given to AI services, or used to train AI."
 WHERE_YOU_ARE = (
     "Your location is used on your device to plan and guide your ride. The server keeps no "
-    "record of where you are, only places you choose to save or share and, while you share a "
-    "Group or Mass Ride, your encrypted dot and alerts for 2 minutes."
+    "record of where you are, only places you choose to save, share or plan a trip over 124 mi "
+    "(200 km) between, and, while you share a Group or Mass Ride, your encrypted dot and alerts "
+    "for 2 minutes."
 )
 
 
@@ -259,6 +266,16 @@ SECTIONS: list[tuple[str, str]] = [
             "routing engine’s answers stay in memory for up to 30 minutes."
         )
         + _p(
+            "Where this site offers trips over 124 mi (200 km), the server plans one while you are "
+            "away, so you can close the page. It can start and end only at places you typed or "
+            "picked, your Home or a Favorite, never at your live location."
+        )
+        + _p(
+            "The trip’s places, night stops and route are kept with your account until 7 days "
+            "after planning finishes, stops or waits for you to pick a way, then deleted. Cancel "
+            "deletes them at once. They are left out of backups."
+        )
+        + _p(
             "A route’s link holds its points, so a route planned from your location carries "
             "it to whoever you send the link to; RouteMaker says so before you share."
         ),
@@ -335,6 +352,9 @@ SECTIONS: list[tuple[str, str]] = [
                 "My Go: the view the app opens in, your ride type, and Home (one point and its "
                 "label).",
                 "Favorites: the places you save, Work among them (each one point and its name).",
+                "Trips over 124 mi (200 km): their places, night stops, settings (your weight’s "
+                "total and riding speed too, if set) and route, for 7 days. One you save to My "
+                "routes is kept like any saved route.",
                 "Your 311 log (below).",
                 "Your survey count (two numbers). Which spots you answered stays on your device.",
                 "The AI assistant apps you connected, with the routes each one planned that you "
@@ -416,6 +436,8 @@ SECTIONS: list[tuple[str, str]] = [
                 "as Ride.",
                 "Each route it plans gets a link that opens it, and a GPX download link if asked; "
                 "anyone with a link can open it. Both work for a week.",
+                "A trip over 124 mi (200 km) it plans is kept with your account as one you plan is "
+                "(see Your location), also after you disconnect the app.",
                 "Disconnecting the app in Settings, or signing out everywhere, deletes its unsaved "
                 "routes at once, and their links stop working.",
             ]
@@ -633,6 +655,7 @@ SECTIONS: list[tuple[str, str]] = [
         _ul(
             [
                 "What you save with your account: until you delete it, or the account.",
+                "Trips over 124 mi (200 km): 7 days, as above, or until you cancel them.",
                 "Group and Mass Ride positions, alerts and a leader's path: 2 minutes. No "
                 "position or alert is kept longer.",
                 "Shared links: as above.",
@@ -646,7 +669,7 @@ SECTIONS: list[tuple[str, str]] = [
                 "a week or, if backups fail for longer, with the next one that succeeds.",
                 "Copies taken just before RouteMaker is updated are not encrypted, and are kept "
                 "on the server for less than a week. Sign-ins, request limits, the Discord role "
-                "list and Garmin and Wahoo connections are left out of backups.",
+                "list, trips over 124 mi and Garmin and Wahoo connections are left out of backups.",
                 "Suggestions already decided stay as the map’s history, with nothing linking "
                 "them to you once your account is deleted, in the audit log too.",
                 "A note that an account was deleted, and when, under an account number, so a "

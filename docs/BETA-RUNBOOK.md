@@ -994,7 +994,7 @@ step 3. The rejected tables stay as `live_bad`; once the beta works, drop them:
 **fresh** database in one transaction (a failure discards it and leaves the current database
 untouched), and swaps it in by rename. These dumps leave out the tables the nightly backup leaves
 out, so after a restore everyone is signed out and riders connect Garmin or Wahoo again. The database as it was stays beside it as
-`routemaker_before_<time>` (`<time>` is UTC, `yyyymmddHHMMSS`). It is a whole copy, sign-ins and
+`routemaker_before_<time>` (`<time>` is UTC, `yyyymmddHHMMSS`). It is a whole copy but for the very long trips, emptied in it, sign-ins and
 Garmin and Wahoo connections included, so the release agent drops it once it is 6½ days old (see
 "Disk" under continuous deployment); once the beta works, drop it sooner
 (`scripts/beta/beta-compose.sh exec -T postgis dropdb -U routemaker routemaker_before_<time>`). It needs
@@ -1847,6 +1847,41 @@ one worker, 2 GiB with two, 3 GiB for the standard router (`compose.beta.routers
   largest, which starts again; the host's other sites are not touched. The alerts say so ("Alerts", below).
 - **CPU:** the slice's weight is 40 against 100 for the host's other services (two routers' worth of 20; our
   default, unmeasured), so all the routers together yield to each of them.
+
+### Very long trips
+
+A trip over the planner's limit (124 straight miles) is planned in the background, one at a time, by its own
+container, `longtrips` (1 GiB, 1 CPU; `core.long_trips`). **Off** unless `LONG_TRIPS=1` is in `.env`; with it off the
+container never starts. It needs the routers' shared limit (above): only then is there memory for it (10880 MiB =
+10.63 GiB resident), and `beta-compose.sh` refuses to start it otherwise.
+
+To turn it on, the owner, once:
+
+```sh
+. "$HOME/routemaker-beta-state/vars.sh"
+cd "$RM_SRC"
+scripts/beta/router-limit.sh check       # must say the limit is in force
+echo 'LONG_TRIPS=1' >> .env
+"${RM_PY:-python3}" scripts/check_beta_compose.py --env-file .env    # "beta compose: ok"
+scripts/beta/beta-compose.sh up -d api longtrips
+```
+
+First see how far the standard router manages on the live map (`manage.py long_trip_probe`), and lower
+`LONG_TRIP_MAX_MI` in `.env` (straight miles; 1240 if unset) to that.
+It prints a command that watches the router's own memory: run that beside it. Do not go by `memory.peak`, which
+counts the map's pages too and so always reads the cap. On the real Virginia-to-Maine map in the cloud (2027-01-02, this
+router's settings, 3 GiB cap, six ways in a row) the most was 1.9 GiB for DC to Boston and 2.7 GiB for DC to Bangor, the
+slowest search 22 and 33 s. Without compose.yaml's `MALLOC_` lines DC to Bangor was killed at the cap.
+
+- **What turns on with it:** the API's `/api/me/long-trips` (404 without), the `very_long` code on `/api/route`'s
+  refusal of such a trip, and the assistant connector's `plan_long_trip`, `pick_long_way` and `cancel_long_trip`.
+- **After that** each release stops it with the api and worker, and starts it once the routers are ready. A start that fails is a warning in the
+  release's report, never a failed release. A trip it was on goes on from its last finished stretch.
+- **See it work:** `scripts/beta/beta-compose.sh logs --tail 50 longtrips`. It logs states and counts, never places.
+- **Turn it off:** remove the `LONG_TRIPS` line, then `scripts/beta/beta-compose.sh stop longtrips` and
+  `scripts/beta/beta-compose.sh up -d api`. Do this before `router-limit.sh undo` too.
+- **What is kept:** a trip for 7 days after it finished, then deleted (the worker looks every 5 minutes). It
+  is in no backup nor in the copy a rollback keeps, and goes with the rider's account.
 
 ## Alerts
 

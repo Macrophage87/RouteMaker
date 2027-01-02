@@ -983,8 +983,8 @@ def test_a_dials_loop_defaults_off() -> None:
     # Plan's out and back (2026-11-13) after those, then the ice level (v0.36.0), then the
     # points Fast's candidate is asked off its long sidewalk by (#1639), then the stretch of the
     # planned line a ride's re-route left (2026-12-16), then the signal it may turn round at, then
-    # "Avoid ferries" (2027-01-02).
-    assert [f.name for f in dataclasses.fields(routing.Dials)][-11:] == [
+    # "Avoid ferries" and whether its boats' seasons are checked (2027-01-02).
+    assert [f.name for f in dataclasses.fields(routing.Dials)][-12:] == [
         "heading",
         "fix_heading",
         "ahead_only",
@@ -996,6 +996,7 @@ def test_a_dials_loop_defaults_off() -> None:
         "left",
         "turn_at",
         "avoid_ferries",
+        "ferry_seasons",
     ]
     assert routing.Dials().out_and_back is False
     assert routing.Dials().exclude_points == ()

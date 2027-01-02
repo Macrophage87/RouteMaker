@@ -990,8 +990,10 @@ credit required.
 and lakes, for the land further off at the widest zooms.
 
 The ferry crossings (`frontend/src/amenity-data/ferries.json`, by `scripts/build_ferries.py`) are
-OpenStreetMap's, read 2027-01-01 (North Carolina to Florida 2027-01-02), ODbL. Operators' websites
-OpenStreetMap lacks are listed by hand in that script.
+OpenStreetMap's, read 2027-01-02, ODbL. Operators' websites OpenStreetMap lacks are listed by hand
+in that script, and so are the seasonal ferries' first and last days (`SEASONS`), each with the page
+it was read on 2027-01-02: the operator's own, but for a few where it gives none (a park's, a state's
+or a local paper's). Read them again each spring.
 
 The southeastern ferries' bike rules, each on the operator's own page, read 2027-01-02:
 

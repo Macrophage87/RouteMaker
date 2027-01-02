@@ -15,6 +15,7 @@ import { startMs } from "../lib/startTime.ts";
 import { ON_FOOT_PRESETS, rideIdOf, type PresetId } from "../lib/presets.ts";
 import { firstWordAndRest, t } from "../lib/i18n.ts";
 import { heldBusyText } from "../lib/heldBusy.ts";
+import { seasonalFerryLines } from "../lib/seasonalFerries.ts";
 import { NOVICE_TRANSIT_CHOICES, noviceBusyFlagged, noviceFlagDetail, noviceOfferText, noviceStretchLines, noviceTripLine, noviceTripShort, type NoviceTrip } from "../lib/noviceOffer.ts";
 import { makesSense, useRidePlaces } from "../lib/ridePlaces.ts";
 import { segmentClass, segmentStyle, stressSegments, type StressSegment } from "../lib/stressBar.ts";
@@ -196,6 +197,8 @@ export interface RouteActionsProps {
 export interface GoRouteControls {
   /** A Mass Ride refused outside DC (the error box's one action, in Plan too): the same points as Group Ride with trails off. */
   onGroupRideNoTrails: () => void;
+  /** A trip over 124 mi (the error box's one action): Plan, with the same points. */
+  onOpenPlan?: () => void;
   /** The sheet is at its smallest (peek): the route's time, Start and the stress bar only. */
   peek: boolean;
   /** The sheet is at full height (or the page is wide, with no sheet): the elevation chart shows (review F8). */
@@ -315,7 +318,7 @@ const NoviceTransitOffer = planScoped(function NoviceTransitOffer({
 });
 
 /** A route error: what went wrong and what to do (lib/api.ts routeErrorShown), with one Try again where it can help. */
-const RouteErrorBox = planScoped(function RouteErrorBox({ error, errorRef, retry, goPlace, offline, onGroupRide }: { error: RouteError; errorRef: RefObject<HTMLDivElement | null>; retry: () => void; goPlace: string | null; offline: boolean; onGroupRide: () => void }) {
+const RouteErrorBox = planScoped(function RouteErrorBox({ error, errorRef, retry, goPlace, offline, onGroupRide, onPlan }: { error: RouteError; errorRef: RefObject<HTMLDivElement | null>; retry: () => void; goPlace: string | null; offline: boolean; onGroupRide: () => void; onPlan?: () => void }) {
   const shown = routeErrorShown(error, goPlace, offline);
   const titleId = useId();
   // The words are the alert, said once as they come; the box that takes the focus (App: from Go's Where to?, or back
@@ -341,6 +344,11 @@ const RouteErrorBox = planScoped(function RouteErrorBox({ error, errorRef, retry
           {t(GROUP_RIDE_NO_TRAILS)}
         </button>
       )}
+      {error.kind === "very-long" && onPlan && (
+        <button type="button" onClick={onPlan}>
+          {t("Open Plan")}
+        </button>
+      )}
     </div>
   );
 });
@@ -362,6 +370,8 @@ export interface RouteSectionProps {
   confirmLong: () => void;
   errorRef: RefObject<HTMLDivElement | null>;
   retry: () => void;
+  /** Plan's card for a trip over 124 mi (LongTripCard.tsx), in the error's place; null otherwise. */
+  longTrip?: ReactNode;
   shown: RouteResponse | null;
   answer: RouteResponse | null;
   choice: number;
@@ -537,7 +547,7 @@ export const RouteSection = planScoped(function RouteSection(props: RouteSection
         {goMode && status.kind === "waiting" && <p className="loading">{announcement}</p>}
       </div>
       {/* Read where it stands, not spoken: it never changes while shown (recheck N-new-2). */}
-      {status.kind === "idle" && points.length < 2 && !goMode && <p className="hint">{t("No route yet.")}</p>}
+      {!props.longTrip && <>{status.kind === "idle" && points.length < 2 && !goMode && <p className="hint">{t("No route yet.")}</p>}</>}
       {status.kind === "confirm" && (
         <div
           className="confirm"
@@ -565,8 +575,10 @@ export const RouteSection = planScoped(function RouteSection(props: RouteSection
           </div>
         </div>
       )}
-      {status.kind === "error" && (
-        <RouteErrorBox error={status.error} errorRef={errorRef} retry={retry} goPlace={goMode ? (go.place ?? null) : null} offline={props.offline === true} onGroupRide={go.onGroupRideNoTrails} />
+      {props.longTrip}
+      {/* In Plan a very long trip has its card, or nothing once its points changed: Route is next. */}
+      {status.kind === "error" && (goMode || status.error.kind !== "very-long") && (
+        <RouteErrorBox error={status.error} errorRef={errorRef} retry={retry} goPlace={goMode ? (go.place ?? null) : null} offline={props.offline === true} onGroupRide={go.onGroupRideNoTrails} onPlan={go.onOpenPlan} />
       )}
       {/* Go keeps the trip under an error (P11), or a long trip not planned: where to, and the ride types, one tap to
           try another. */}
@@ -1223,6 +1235,7 @@ export const RouteSummary = planScoped(function RouteSummary({
     <p className="hint start-ride-long">{rideTooLong(iphone)}</p>
   );
   const heldBusy = heldBusyText(route);
+  const seasonal = seasonalFerryLines(route);
   const alerts = (
     <>
       <RouteAlerts route={route} answer={answer} choice={choice} around={around} onAround={onAround} points={points} />
@@ -1234,6 +1247,13 @@ export const RouteSummary = planScoped(function RouteSummary({
           <span>{heldBusy}</span>
         </p>
       )}
+      {/* A seasonal ferry it takes (lib/seasonalFerries.ts). */}
+      {seasonal.map(({ text }) => (
+        <p className="notice seasonal-ferry" key={text}>
+          <Icon name="warn" size={16} />
+          <span>{text}</span>
+        </p>
+      ))}
       {/* Weather along the route (Stephen 2026-10-24): the NWS alerts, each linked to its notice, and rain coming. A
           notice only: Start never waits for it. Go shows the alerts under its totals (the owner's P1), and the rain here. */}
       {weatherLead && !goMode ? weatherLead : <WeatherLines report={weather} riding={false} now={Date.now()} part={goMode ? (weatherLead ? "unchecked" : "rain") : "all"} />}
@@ -1247,7 +1267,8 @@ export const RouteSummary = planScoped(function RouteSummary({
   const alertCount =
     (avoidNoticeFor(answer, choice) ? 1 : 0) + facilityNoticeCount(route) + (route.point_notes?.length ? 1 : 0) + distinctAlerts(weather?.alerts ?? [], Date.now()).length +
     (noviceFlagDetail(route, preset) ? 1 : 0) +
-    (heldBusy ? 1 : 0);
+    (heldBusy ? 1 : 0) +
+    seasonal.filter((ferry) => ferry.off).length;
   // The sources once, in Info (P10): the trip's schedules are among them, so its panel no longer says them again.
   const credit = (
     <>

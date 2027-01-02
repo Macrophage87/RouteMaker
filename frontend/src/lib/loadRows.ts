@@ -6,10 +6,11 @@
  * a rider remembers of a route: its name, tags, ride type, miles, month, or a street or trail on it. Renaming, deleting
  * and a route's own earlier versions stay in Save & load.
  */
-import { METRES_PER_MILE, formatClimb, formatDistanceOneUnit } from "./format.ts";
+import { METRES_PER_MILE, formatClimbOneUnit, formatDistanceOneUnit, formatRoughOneUnit } from "./format.ts";
 import { haversineM } from "./geo.ts";
-import type { Ends, SavedFigures, SavedSummary } from "./savedRoutes.ts";
-import { draftLeft, type DraftSummary } from "./drafts.ts";
+import { defaultRouteName, type Ends, type SavedFigures, type SavedSummary } from "./savedRoutes.ts";
+import { daysLeft, draftLeft, type DraftSummary } from "./drafts.ts";
+import type { LongTrip } from "./longTrips.ts";
 import type { KeptRoute } from "./offlineRoutes.ts";
 import type { ImportedPlan } from "./gpxPlan.ts";
 import { DEFAULT_PRESET, PRESETS, PRESET_ALIASES, isTransit, presetSaid, twoPointsOnly, withMotor, type PresetId, type RideId } from "./presets.ts";
@@ -87,6 +88,7 @@ export type LoadRow = RowBase &
   (
     | { kind: "saved"; id: number; tags: string[]; archived: boolean; replacedBy: string | null; figures: SavedFigures | null }
     | { kind: "draft"; id: string }
+    | { kind: "trip"; id: string; done: boolean; names: readonly string[] }
     | { kind: "kept"; kept: KeptRoute }
   );
 
@@ -116,9 +118,6 @@ export function dateFact(r: { created_at: string; opened_at?: string | null }, n
   return { shown: date, said: time(r.opened_at) > time(r.created_at) ? t("Opened {date}", { date }) : t("Saved {date}", { date }) };
 }
 
-/** The rider's own unit of a climb: formatClimb without its brackets. */
-const climbOneUnit = (metres: number): string => formatClimb(metres).replace(/ \(.*\)$/, "");
-
 /** The ride type a route is on, named as it is called now (Riding with kids is Novice and Nervous). */
 const rideOf = ({ preset, ebike }: { preset?: string; ebike?: boolean }): RideId | null => (preset ? withMotor((PRESET_ALIASES[preset] ?? preset) as PresetId, ebike === true) : null);
 
@@ -127,7 +126,7 @@ function savedFacts(r: SavedSummary, now: number): Fact[] {
   const facts: Fact[] = [{ shown: formatDistanceOneUnit(r.distance_m) }];
   // 0 is a route kept before its climb was known to be unknown (Walk): left out too.
   if (r.figures?.climb_m) {
-    const climb = climbOneUnit(r.figures.climb_m);
+    const climb = formatClimbOneUnit(r.figures.climb_m);
     facts.push({ shown: `↑${climb}`, said: t("{climb} climb", { climb }) });
   }
   if (typeof r.figures?.quiet_pct === "number") facts.push({ shown: t("{percent}% quiet", { percent: r.figures.quiet_pct }) });
@@ -205,6 +204,37 @@ export function loadRows(saved: readonly SavedSummary[], kept: readonly KeptRout
       kind: "kept", key: `k${k.id}`, name: k.title, facts: keptFacts(k), closure: false, words: "", streets: [], distanceM: k.distanceM, dates: k.savedAt ? [new Date(k.savedAt)] : [], ends: null, kept: k,
     })),
   ];
+}
+
+/** A trip over 124 mi (lib/longTrips.ts): where it is, or its length and the days it is kept. */
+export function tripFacts(trip: LongTrip, now: number = Date.now()): Fact[] {
+  if (trip.state === "done") {
+    const days = trip.expires_at ? daysLeft(trip.expires_at, now) : 0;
+    return [{ shown: formatRoughOneUnit(trip.totals.distance_m ?? 0) }, { shown: days <= 1 ? t("Last day") : t("{n} days left", { n: days }) }];
+  }
+  if (trip.state === "finding") return [{ shown: t("Finding ways") }];
+  if (trip.state === "pick") return [{ shown: t("Pick a way") }];
+  if (trip.state === "failed") return [{ shown: t("Planning stopped") }];
+  return [{ shown: t("Stretch {n} of {of}", { n: Math.min(trip.done + 1, trip.of), of: trip.of }) }];
+}
+
+/** The trips' rows, above every other. */
+export function tripRows(trips: readonly LongTrip[], now: number = Date.now()): LoadRow[] {
+  return trips.map((trip) => ({
+    kind: "trip",
+    key: `t${trip.id}`,
+    name: defaultRouteName(trip.names[0], trip.names[trip.names.length - 1]),
+    facts: tripFacts(trip, now),
+    closure: false,
+    words: "",
+    streets: [],
+    distanceM: trip.totals.distance_m ?? 0,
+    dates: [],
+    ends: null,
+    id: trip.id,
+    done: trip.state === "done",
+    names: trip.names,
+  }));
 }
 
 /** The rows with this tag (null: all of them). A kept route has no tags, so a tag leaves it out. */

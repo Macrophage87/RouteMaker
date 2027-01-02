@@ -27,6 +27,7 @@ import base64
 import bisect
 import contextvars
 import dataclasses
+import functools
 import hashlib
 import itertools
 import json
@@ -88,7 +89,7 @@ TEST_SCHEMA = {
 # Set while a call with `test` runs (Server.call): the draft stores archive what they keep.
 TEST_CALL: contextvars.ContextVar[bool] = contextvars.ContextVar("TEST_CALL", default=False)
 # The tools that take `test` (a revision of an archived route stays archived on its own).
-TEST_TOOLS = ("plan_route", "plan_metro_loop", "open_link")
+TEST_TOOLS = ("plan_route", "plan_metro_loop", "open_link", "plan_long_trip")
 # `think` (the owner, 2026-12-19: "Especially on the MCP server, we should offer a 'time to
 # think' option"; a multi-day trip can wait for a better route, a commute cannot). Where the
 # plan's calm search ran out of time or did not run on a trip this long, the site's later look
@@ -265,6 +266,17 @@ PRESETS = (
     "walk-transit",
     # Run (2026-11-02): on foot, trails first, loops (core/run_plan.py).
     "run",
+)
+# The ride types a trip over MAX_SPAN_MI is planned for (core/long_ways.py `rides`, which has the
+# last word).
+LONG_TRIP_PRESETS = (
+    "default",
+    "trailmaxxing",
+    "novice",
+    "fast",
+    "group-ride",
+    "cargo",
+    "tandem",
 )
 TWO_POINT_PRESETS = (
     "bikeshare",
@@ -600,6 +612,54 @@ def metro_check(line: list[list[float]], limit_mi: float, stations: list[Station
     }
 
 
+# --- Campsites ------------------------------------------------------------------------------
+
+# The campsites the app's own map shows (frontend/src/amenity-data/campsites.json, built by
+# scripts/build_campsites.py), for a very long trip's nights: within this far of a town, and at
+# most this many a town. Our defaults.
+CAMPSITE_NEAR_MI = 10.0
+CAMPSITES_A_TOWN = 3
+CAMPSITE_KINDS = {
+    "h": "hiker-biker",
+    "f": "free",
+    "p": "paid, first come",
+    "r": "reservation required",
+}
+CAMPSITES_CREDIT = "Campsites: OpenStreetMap contributors (ODbL 1.0); Recreation.gov"
+
+
+@functools.cache
+def load_campsites() -> list[dict]:
+    """The map's campsites, or none where the file is not here."""
+    path = Path(__file__).resolve().parents[1] / "frontend/src/amenity-data/campsites.json"
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))["points"]
+    except (OSError, ValueError, KeyError):
+        return []
+
+
+def campsites_near(point: tuple[float, float]) -> list[dict]:
+    """The CAMPSITES_A_TOWN campsites nearest `point`; what is not known of one is left out."""
+    near = []
+    for site in load_campsites():
+        if abs(site["y"] - point[1]) * 69 > CAMPSITE_NEAR_MI:
+            continue
+        miles = haversine_mi(point, (site["x"], site["y"]))
+        if miles <= CAMPSITE_NEAR_MI:
+            near.append((miles, site))
+    return [
+        {
+            "name": site.get("n") or "Campsite",
+            "miles_from_town": round(miles, 1),
+            "lon_lat": [site["x"], site["y"]],
+            **({"kind": CAMPSITE_KINDS[site["k"]]} if site["k"] in CAMPSITE_KINDS else {}),
+            **({"groups_only": True} if site.get("g") else {}),
+            **({"web": site["web"]} if site.get("web") else {}),
+        }
+        for miles, site in sorted(near, key=lambda found: found[0])[:CAMPSITES_A_TOWN]
+    ]
+
+
 # --- The site's API -------------------------------------------------------------------------
 
 
@@ -655,6 +715,17 @@ def go_link(base: str, name: str, lon_lat) -> str:
     label = " ".join(re.sub(r"[()]", " ", name).split())
     geo = f"geo:{at}?q=" + urllib.parse.quote(f"{at}({label})" if label else at, safe=",")
     return f"{base}/?geo={urllib.parse.quote(geo, safe='')}"
+
+
+# What a very long trip's refusals mean to an assistant, beside the site's own words
+# (core/api.py LONG_TRIP_REFUSALS).
+LONG_TRIP_HINTS = {
+    "ride_type": " Ride types that can: " + ", ".join(LONG_TRIP_PRESETS) + ".",
+    "two_points": " Put the nights' stops in pick_long_way.",
+    "not_long": " Use plan_route.",
+    "two_open": " The rider can cancel one in the app's Load route; one you started,"
+    " cancel_long_trip.",
+}
 
 
 class Api:
@@ -1037,6 +1108,20 @@ class Api:
             message = payload.get("error") if isinstance(payload, dict) else payload
             raise ToolError(f"that saved route was not changed ({status}): {message}")
         return payload
+
+    def long_trip(self, method: str, path: str = "", body: dict | None = None) -> dict:
+        """A call to /api/me/long-trips (core.long_trips): trips over the planner's limit."""
+        status, payload, headers = self._request(method, "/api/me/long-trips" + path, body)
+        if status in (200, 201, 204):
+            return payload or {}
+        payload = payload if isinstance(payload, dict) else {}
+        code = payload.get("code")
+        if status == 429 and code is None:
+            raise Busy("Very long trips", math.ceil(retry_after(headers, 60.0)))
+        raise ToolError(
+            (payload.get("error") or f"the site refused it ({status})")
+            + LONG_TRIP_HINTS.get(code, "")
+        )
 
     def saved_route(self, route_id: int) -> dict:
         """GET /api/me/routes/{id}: one of the rider's saved routes, with its line and answer."""
@@ -4995,6 +5080,16 @@ def grades_and_hazards(answer: dict) -> dict:
             "needed": bool(boats.get("needed")),
             "left_out": bool(boats.get("left_out")),
         }
+        if boats.get("seasonal"):
+            out["ferries"]["seasonal"] = [
+                {
+                    "name": boat.get("name"),
+                    "say": "may not be running that day: check before you go"
+                    if boat.get("running") is False
+                    else "seasonal: check its dates",
+                }
+                for boat in boats["seasonal"]
+            ]
     return out
 
 
@@ -5516,6 +5611,8 @@ class Draft:
     # The draft this one revises (revise_route): my_drafts and the app's Load route list only
     # each route's newest revision.
     revises: str | None = None
+    # The very long trip it is the result of (pick_long_way), which cannot be planned in one go.
+    trip: str | None = None
 
     def fragment(self, dials: dict) -> str:
         """The draft's plan link fragment, with its ride key."""
@@ -8538,6 +8635,162 @@ TOOLS = [
     },
 ]
 
+# Trips over MAX_SPAN_MI, planned by the site in the background, in steps: on the site's own
+# connector, where the site plans them (Server `long_trips`).
+LONG_TRIP_TOOLS = (
+    {
+        "name": "plan_long_trip",
+        "title": "Plan a very long trip",
+        "description": (
+            f"For a trip over {MAX_SPAN_MI} mi in a straight line, start to end only. Step 1: finds"
+            " up to three whole ways, which takes minutes, and gives a trip_id. While the answer"
+            " has retry_after_s, send the same call again after it. Each way then has its miles,"
+            " climb, busy miles, ferries, and towns about a day apart, with campsites we know of."
+            " Use your other tools to check hotels, campsites or trains there: RouteMaker does not"
+            " know what is open or has room. Then pick_long_way. With trip_id alone it says where"
+            " a trip stands."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "start": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "A place or address the rider named; never where they are now.",
+                },
+                "end": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 200,
+                    "description": "As start: a place or address, never where the rider is now.",
+                },
+                "preset": {
+                    "type": "string",
+                    "enum": list(LONG_TRIP_PRESETS),
+                    "default": "default",
+                    "description": "The ride type, as plan_route's.",
+                },
+                **{
+                    key: RIDE_OPTIONS[key]
+                    for key in (
+                        "stress",
+                        "hills",
+                        "carrying",
+                        "fewer_turns",
+                        "paved",
+                        "avoid_ferries",
+                        "pace_mph",
+                        "rider_weight_lb",
+                    )
+                },
+                "miles_a_day": {
+                    "type": "number",
+                    "minimum": 10,
+                    "maximum": 300,
+                    "description": "About how far the rider goes in a day. Default 60.",
+                },
+                "trip_id": {
+                    "type": "string",
+                    "description": "A trip already started: leave the places and settings out.",
+                },
+                "again": {
+                    "type": "boolean",
+                    "description": (
+                        "true: go on with a trip that stopped (with trip_id), or find new ways"
+                        " between the same places. Only on the rider's word."
+                    ),
+                },
+                "test": {
+                    "type": "boolean",
+                    "description": (
+                        "true when this only tests or checks RouteMaker: the trip and its draft"
+                        " stay out of the rider's Load route. cancel_long_trip it when done."
+                    ),
+                },
+            },
+        },
+        "annotations": {"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False},
+    },
+    {
+        "name": "pick_long_way",
+        "title": "Pick a very long trip's way",
+        "description": (
+            "Step 2 of plan_long_trip: plans the way the rider picked, through their night stops,"
+            " for calm streets all along; 10 minutes or more. While the answer has retry_after_s,"
+            " send the same call again after it. Done, it gives a link that opens the route and a"
+            " draft_id for route_segments, gpx_route and save_route. The way cannot be changed"
+            " after this; no dates, seasons or ferry times are checked."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "trip_id": {"type": "string"},
+                "way": {"type": "integer", "minimum": 1, "description": "The way's number."},
+                "nights": {
+                    "type": "array",
+                    "maxItems": 20,
+                    "description": (
+                        "Where the rider sleeps, in order along the way, each within 15 mi of it."
+                    ),
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "name": {"type": "string", "minLength": 1, "maxLength": 120},
+                            "lon_lat": {
+                                "type": "array",
+                                "items": {"type": "number"},
+                                "minItems": 2,
+                                "maxItems": 2,
+                                "description": "May be left out for one of the way's towns.",
+                            },
+                        },
+                        "required": ["name"],
+                    },
+                },
+            },
+            "required": ["trip_id", "way"],
+        },
+        "annotations": {"readOnlyHint": False, "destructiveHint": False, "openWorldHint": False},
+    },
+    {
+        "name": "cancel_long_trip",
+        "title": "Cancel a very long trip",
+        "description": (
+            "Stops and deletes a trip of plan_long_trip, at any step: on the rider's word, or a"
+            " test trip when done. Its draft and link go too; a route saved from it stays."
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {"trip_id": {"type": "string"}},
+            "required": ["trip_id"],
+        },
+        "annotations": {
+            "readOnlyHint": False,
+            "destructiveHint": True,
+            "idempotentHint": True,
+            "openWorldHint": False,
+        },
+    },
+)
+LONG_TRIP_NAMES = frozenset(tool["name"] for tool in LONG_TRIP_TOOLS)
+LONG_TRIP_ID_RE = re.compile(r"[0-9a-f]{32}")
+# Coordinates written as text, which a start may not be.
+COORDINATES_RE = re.compile(r"(?=.*\d)[\s\d.,;+°'\"NSEW\[\]()-]*")
+# When a call about a trip still being worked on is sent again: between these, by the minutes the
+# site says are left, or this long where it does not say. Our defaults, unmeasured.
+LONG_TRIP_RETRY_S = (30, 300)
+LONG_TRIP_LOOK_S = 60
+# core.long_ways.SAME_PLACE_M: nights this near are one stop.
+SAME_NIGHT_MI = 0.1 / 1.609344
+# Why a trip stopped (core/long_trips.py Failed).
+LONG_TRIP_ERRORS = {
+    "no_way": "no way was found between these places",
+    "router": "the route planner did not answer for a while",
+    "busy": "the site was too busy",
+    "stretch": "no route was found along part of the way",
+}
+
 # Offered only where the site says the rider may write posts (`Server(posts=True)`).
 POST_TOOLS = {"draft_route_post", "draft_network_post"}
 # The agent closures' tools (core.reviewed_closures, "Agent closures"): offered, like the post
@@ -8817,6 +9070,7 @@ class Server:
         cue_cards=None,
         cue_cards_link=None,
         proposal_picture=None,
+        long_trips: bool = False,
     ):
         self._api_factory = api_factory
         self._api: Api | None = None
@@ -8857,6 +9111,11 @@ class Server:
         # function(draft_id, page from 1) -> a link that opens one.
         self.cue_cards = cue_cards
         self.cue_cards_link = cue_cards_link
+        # Whether the site plans trips over MAX_SPAN_MI (settings.LONG_TRIPS), on its connector.
+        self.long_trips = long_trips
+
+    def instructions(self) -> str:
+        return PLAYBOOK + (LONG_TRIP_PLAYBOOK if self.long_trips else "")
 
     def tools(self) -> list[dict]:
         """The tools, as tools/list gives them: without the post tool unless posts may be
@@ -8877,6 +9136,8 @@ class Server:
             out.append(PICTURE_TOOL)
         if self.cue_cards is not None:
             out.append(CUE_CARDS_TOOL)
+        if self.long_trips:
+            out.extend(LONG_TRIP_TOOLS)
         return out
 
     def resources(self) -> list[dict]:
@@ -9012,6 +9273,7 @@ class Server:
             trim_spurs=draft.trim_spurs,
             intervals=draft.intervals,
             ride_key=draft.ride_key,
+            trip=draft.trip,
         )
         if not notes:
             out["route_notes"] = []
@@ -9581,6 +9843,7 @@ class Server:
         trim_spurs: bool = True,
         intervals: dict | None = None,
         ride_key: str | None = None,
+        trip: str | None = None,
     ) -> dict:
         """Keep the plan as a draft and describe it: nothing is saved or written. A Group or Mass
         Ride keeps `ride_key` (a revised draft's, or the opened link's), else gets a new one."""
@@ -9593,6 +9856,7 @@ class Server:
             intervals,
             ride_key_for(plan.preset, ride_key),
             revises=revised_from,
+            trip=trip,
         )
         draft_id = self.drafts.put(draft)
         dials = self._dials(plan)
@@ -9635,9 +9899,8 @@ class Server:
             lost.append("the exact seconds a turn (the link rounds it)")
         try:
             route_id = secrets.token_hex(16)
-            self.api.share(
-                {"id": route_id, **kept_route(plan, name, fragment, dials), **draft_link_keep()}
-            )
+            share = self.api.share_long if trip else self.api.share
+            share({"id": route_id, **kept_route(plan, name, fragment, dials), **draft_link_keep()})
             self.drafts.shared(draft_id, route_id)
             link = f"{self.api.base}/s/{route_id}{fragment}&route={route_id}"
         except ToolError as error:
@@ -9891,6 +10154,8 @@ class Server:
                     " routes, open the link and save it there with Fixed route ticked"
                 )
         else:
+            # A very long trip is its exact line: it cannot be planned again in one go.
+            fixed = fixed or draft.trip is not None
             dials = self._dials(plan)
             fragment = draft.fragment(dials)
             # My routes keeps the plan, never the ride's key: each ride opened from it is new.
@@ -10864,6 +11129,215 @@ class Server:
             note += "; " + ("a later try failed" if failed else "no time to try more")
         return plan, {"order": named, "note": note}
 
+    # plan_long_trip
+    def plan_long_trip(self, args: dict, call: Call) -> dict:
+        again = args.get("again") is True
+        if args.get("trip_id"):
+            trip = self._long_trip(args["trip_id"])
+            if again:
+                if trip["state"] != "failed":
+                    raise ToolError("again with a trip_id is for a trip that stopped")
+                trip = self.api.long_trip("POST", f"/{trip['id']}/retry")
+            return self._long_trip_out(trip)
+        start, end = args["start"], args["end"]
+        for which, place in (("start", start), ("end", end)):
+            if not isinstance(place, str) or COORDINATES_RE.fullmatch(place):
+                raise ToolError(
+                    f"{which} is a place name or address the rider gave, not coordinates: a very"
+                    " long trip never starts or ends at the rider's location"
+                )
+        taken: list[dict] = []
+        points = self._points([start, end], taken)
+        preset = str(args.get("preset") or "default")
+        asked = {key: args.get(key) for key in LONG_TRIP_TOOLS[0]["inputSchema"]["properties"]}
+        body = {
+            "plan": request_body(points, [], preset, self._options(asked, preset)),
+            "names": [start, end],
+            "places": "picked",
+            # The rider may add night stops to the only way there is.
+            "always_pick": True,
+            # The same call sent again is about the same trip.
+            "reuse": not again,
+            "test": TEST_CALL.get(),
+        }
+        if args.get("miles_a_day") is not None:
+            body["day_mi"] = finite(args["miles_a_day"])
+        call.check()
+        started = self.api.long_trip("POST", "", body)
+        out = self._long_trip_out(self._long_trip(started["id"]))
+        out["points_taken_as"] = taken
+        return out
+
+    def _long_trip(self, trip_id) -> dict:
+        trip_id = str(trip_id).strip()
+        if not LONG_TRIP_ID_RE.fullmatch(trip_id):
+            raise ToolError("trip_id is the one plan_long_trip gave")
+        return self.api.long_trip("GET", f"/{trip_id}")
+
+    # pick_long_way
+    def pick_long_way(self, args: dict, call: Call) -> dict:
+        trip = self._long_trip(args["trip_id"])
+        if not trip["ways"]:
+            return self._long_trip_out(trip)
+        number = int(args["way"])
+        if not 1 <= number <= len(trip["ways"]):
+            raise ToolError(f"way is 1 to {len(trip['ways'])}")
+        nights = self._nights(trip["ways"][number - 1], args.get("nights") or [])
+        if trip["state"] == "pick":
+            call.check()
+            body = {"way": number - 1, "nights": nights}
+            trip = self.api.long_trip("POST", f"/{trip['id']}/pick", body)
+        elif trip["picked"] != number - 1 or [n["point"] for n in trip["nights"]] != [
+            n["point"] for n in nights
+        ]:
+            raise ToolError(
+                f"this trip is already planned by way {trip['picked'] + 1}, with its own nights."
+                " For another, plan_long_trip with the same places and again: true"
+            )
+        return self._long_trip_out(trip)
+
+    @staticmethod
+    def _nights(way: dict, asked: list) -> list[dict]:
+        """The night stops as the site takes them; one named as a town on the way is there, and a
+        second night running at one place is the same stop, as the site keeps it."""
+        towns = {town["name"].casefold(): town["point"] for town in way["towns"]}
+        nights = []
+        for n, night in enumerate(asked, start=1):
+            name = str(night["name"]).strip()
+            point = night.get("lon_lat") or towns.get(name.casefold())
+            if point is None:
+                raise ToolError(f"night {n}: {name} is not one of the way's towns; give lon_lat")
+            lon, lat = point
+            point = [finite(lon), finite(lat)]
+            if nights and haversine_mi(nights[-1]["point"], point) < SAME_NIGHT_MI:
+                continue
+            nights.append({"point": point, "name": name})
+        return nights
+
+    # cancel_long_trip
+    def cancel_long_trip(self, args: dict, call: Call) -> dict:
+        trip = self._long_trip(args["trip_id"])
+        self.api.long_trip("DELETE", f"/{trip['id']}")
+        return {"trip_id": trip["id"], "cancelled": True}
+
+    def _long_trip_out(self, trip: dict) -> dict:
+        """Where a trip stands, for the assistant's next step."""
+        state = trip["state"]
+        out: dict = {"trip_id": trip["id"], "state": state}
+        if state in ("finding", "planning"):
+            at = f"{min(trip['done'] + 1, trip['of'])} of {trip['of']}"
+            if trip["waiting"]:
+                out["now"] = "waiting for another long trip"
+            elif state == "finding":
+                out["now"] = f"finding ways: search {at} at most"
+            else:
+                out["now"] = f"planning: stretch {at}"
+            if trip["paused"]:
+                out["now"] += "; paused, shorter trips go first"
+            out["retry_after_s"] = LONG_TRIP_LOOK_S
+            if trip["minutes_left"]:
+                out["minutes_left"] = trip["minutes_left"]
+                low, high = LONG_TRIP_RETRY_S
+                out["retry_after_s"] = min(high, max(low, trip["minutes_left"] * 60))
+            return out
+        if state == "failed":
+            out["stopped"] = LONG_TRIP_ERRORS.get(trip["error"], "something went wrong")
+            out["note"] = (
+                "what is finished is kept: on the rider's word, plan_long_trip with this trip_id"
+                " and again: true goes on"
+            )
+            return out
+        if state == "pick":
+            out["ways"] = [self._way_out(way) for way in trip["ways"]]
+            out["note"] = (
+                "best first by our own ratings: say how they differ, and let the rider pick. A town"
+                " with no campsites here may still have some"
+            )
+            if any(town.get("campsites") for way in out["ways"] for town in way["towns"]):
+                out["credit"] = CAMPSITES_CREDIT
+            return out
+        return {**out, **self._long_trip_route(trip)}
+
+    @staticmethod
+    def _way_out(way: dict) -> dict:
+        number = way["n"] + 1
+        name = {
+            "trail": f"By the {way['name']}",
+            "town": f"By way of {way['name']}",
+            "own": "Your settings",
+        }.get(way["named_for"], f"Way {number}")
+        towns = []
+        for town in way["towns"]:
+            row = {"mile": town["mile"], "name": town["name"], "lon_lat": town["point"]}
+            if camps := campsites_near(tuple(town["point"])):
+                row["campsites"] = camps
+            towns.append(row)
+        return {
+            "way": number,
+            "name": name,
+            "distance": miles_text(way["distance_m"]),
+            "climb": feet_text(way["climb_m"]),
+            "busy_roads": miles_text(way["busy_m"]),
+            "ferries": way["ferries"],
+            **({"ferry_miles": miles_text(way["ferry_m"])} if way["ferries"] else {}),
+            "towns": towns,
+        }
+
+    def _long_trip_route(self, trip: dict) -> dict:
+        """A finished trip as a draft with its link, made once however often it is asked for."""
+        draft_id, route_id = self.drafts.for_trip(trip["id"]) or (None, None)
+        draft = self.drafts.get(draft_id) if draft_id else None
+        if draft is None:
+            draft = self._long_trip_draft(trip)
+            # An assistant's test trip makes an archived draft, whichever call finds it done.
+            testing = TEST_CALL.set(bool(trip.get("test")))
+            try:
+                draft_id, route_id = self.drafts.put(draft), None
+            finally:
+                TEST_CALL.reset(testing)
+        out: dict = {}
+        if route_id is None:
+            dials = self._dials(draft.plan)
+            body = kept_route(draft.plan, draft.name, draft.fragment(dials), dials)
+            try:
+                route_id = self.api.share_long(
+                    {"id": secrets.token_hex(16), **body, **draft_link_keep()}
+                )
+                self.drafts.shared(draft_id, route_id)
+            except ToolError as error:
+                out["no_link"] = f"{error}; the rider finds the trip in the app's Load route"
+        if route_id is not None:
+            out["link"] = self._draft_link(draft, route_id)
+        totals = trip["totals"]
+        out |= {
+            "draft_id": draft_id,
+            "name": draft.name,
+            "distance": miles_text(totals["distance_m"]),
+            "climb": feet_text(totals["climb_m"]),
+            "busy_roads": miles_text(totals["busy_m"]),
+            "nights": [night["name"] for night in trip["nights"]],
+            "saved": False,
+            "notes": [
+                "not checked: weekend streets, seasons, ferry times, or whether places to stay"
+                " have room",
+                "the link and the trip are kept a week; save_route keeps it, when the rider asks",
+            ],
+        }
+        if totals.get("plain"):
+            out["notes"].append(
+                f"{totals['plain']} of its stretches were not searched for calmer streets"
+            )
+        return out
+
+    def _long_trip_draft(self, trip: dict) -> Draft:
+        route = self.api.long_trip("GET", f"/{trip['id']}/route")
+        points, vias, preset, options = parse_fragment(route["inputs"]["hash"])
+        sent = request_body(points, vias, preset, options)
+        names = dict(options.get("stop_names") or {})
+        plan = Plan(points, vias, preset, route["answer"], None, sent, names)
+        key = ride_key_for(preset, None)
+        return Draft(plan, options, None, route["name"], ride_key=key, trip=trip["id"])
+
     # plan_metro_loop
     def plan_metro_loop(self, args: dict, call: Call) -> dict:
         target = finite(args["target_miles"])
@@ -11664,7 +12138,12 @@ class Server:
             return None
         if name == "cue_cards" and self.cue_cards is None:
             return None
+        if name in LONG_TRIP_NAMES and not self.long_trips:
+            return None
         return {
+            "plan_long_trip": self.plan_long_trip,
+            "pick_long_way": self.pick_long_way,
+            "cancel_long_trip": self.cancel_long_trip,
             "route_picture": self.route_picture,
             "cue_cards": self.cue_cards_tool,
             "route_view_map": self.route_view_map,
@@ -11972,6 +12451,14 @@ PLAYBOOK = (
     " follow."
 )
 
+# Said only where the site plans them (Server.instructions).
+LONG_TRIP_PLAYBOOK = (
+    f" A trip over {MAX_SPAN_MI} mi goes in steps: plan_long_trip finds ways; compare them with the"
+    " rider, and check places to sleep in each way's towns with your other tools; then"
+    " pick_long_way with the nights. Never say a hotel or campsite has room unless one of those"
+    " tools did."
+)
+
 
 # --- MCP over stdio -------------------------------------------------------------------------
 
@@ -12024,7 +12511,7 @@ def handle(server: Server, message, send=_send, calls: dict | None = None) -> di
                 "version": SERVER_VERSION,
                 **({"icons": server.icons} if server.icons else {}),
             },
-            "instructions": PLAYBOOK,
+            "instructions": server.instructions(),
         }
     elif method == "ping":
         result = {}

@@ -224,6 +224,19 @@ running_routers() {
 	done
 	echo
 }
+# The very long trips' planner (`longtrips`, docs/BETA-RUNBOOK.md "Very long trips"): started after the
+# api, worker and routers only with LONG_TRIPS=1 in .env, the routers' shared limit in force and a checkout that
+# has it. Never a reason a release fails: without it the trips only wait.
+long_trips_up() {
+	[ "$(env_value LONG_TRIPS)" = 1 ] && grep -q '^  longtrips:' "$RM_SRC/compose.beta.yaml" || return 0
+	"$RM_SRC/scripts/beta/router-limit.sh" check >/dev/null 2>&1 </dev/null ||
+		{ say "WARNING: LONG_TRIPS=1, but longtrips is not started: the routers' shared limit is not in force (router-limit.sh check)"; return 0; }
+	step "start the very long trips' planner" bc up -d longtrips </dev/null ||
+		say "WARNING: longtrips did not start; very long trips wait until it does"
+}
+long_trips_running() { # its name where it runs, to stop it with the api and worker
+	[ -z "$(bc ps -q --status running longtrips </dev/null 2>/dev/null)" ] || echo longtrips
+}
 gitc() { git -C "$RM_SRC" "$@"; }
 # The pass runs under umask 022: the release's files are read inside the containers as another
 # user, and the v0.8.1 deploy failed at the migration on an unreadable manage.py written under 077.
@@ -985,7 +998,8 @@ rollback() { # old-sha old-short
 	for action in $plan; do
 		say "rollback: $action"
 		case "$action" in
-			stop-app) step "stop the api and worker" bc stop api worker </dev/null || ok=0 ;;
+			# shellcheck disable=SC2046 # a name or nothing
+			stop-app) step "stop the api and worker" bc stop api worker $(long_trips_running) </dev/null || ok=0 ;;
 			checkout-old) step "check out the previous release" checkout_at "$old" && [ "$(gitc rev-parse HEAD)" = "$old" ] || ok=0 ;;
 			tag-old) step "set TAG back" set_tag "$old_short" || ok=0 ;;
 			gate) compose_gate || { say "FAILED: the compose gate on the previous release"; ok=0; } ;;
@@ -1030,6 +1044,8 @@ rollback() { # old-sha old-short
 			smoke) { wait_healthy && smoke; } || { say "FAILED: the smoke tests on the previous release"; ok=0; } ;;
 		esac
 	done
+	# After the routers, as a deploy starts it.
+	case " $(xargs <<<"$plan") " in *" start-app "*) long_trips_up ;; esac
 	[ "$ok" = 1 ]
 }
 
@@ -1154,7 +1170,8 @@ deploy() { # tag new-sha gate-file
 		# it). The quick path's swap takes seconds, so it says nothing.
 		rider_status updating
 		mark stopped "stop the api and worker" || return 1
-		step "stop the api and worker" bc stop api worker </dev/null || return 1
+		# shellcheck disable=SC2046 # a name or nothing
+		step "stop the api and worker" bc stop api worker $(long_trips_running) </dev/null || return 1
 		mark snapshot "snapshot the database (pre-release)" || return 1
 		dump=$(RECEIVE_DATA_REPO="$RM_SRC" "$receive" --env-file "$RM_SRC/.env" --backups-dir "$cd_dir/backups" snapshot-db --label release </dev/null 2>>"$run_log") && [ -s "$dump" ] ||
 			{ say "FAILED: the database snapshot"; return 1; }
@@ -1255,6 +1272,8 @@ deploy() { # tag new-sha gate-file
 	sync_rows
 	# Before the smoke tests, which then plan on warm routers. warm-routers.sh skips a name twice.
 	[ "${#warm[@]}" = 0 ] || warm_routers "${warm[@]}"
+	# After the routers are recreated, restarted and warm: a whole search they are stopped under is lost.
+	long_trips_up
 	step "migrations check" bc exec -T api ./manage.py migrate --check </dev/null || return 1
 	step "collectstatic" bc exec -T api ./manage.py collectstatic --noinput </dev/null || return 1
 	# A new tile format leaves every tile cold: the smoke test's tile is drawn first (it can run
@@ -2190,7 +2209,8 @@ map_areas_back() {
 		sed -i "s/^RM_COVERAGE_AREAS=.*/RM_COVERAGE_AREAS=$1/" "$RM_SRC/.env" && [ "$(env_value RM_COVERAGE_AREAS)" = "$1" ]
 	}
 	step "set RM_COVERAGE_AREAS to $want, this map's areas" set_map_areas "$want" || return 1
-	step "start the api and worker on them" bc up -d api worker </dev/null
+	step "start the api and worker on them" bc up -d api worker </dev/null || return 1
+	long_trips_up
 }
 rollback_map_pass() { # dry-run graphs-only keep-ratings
 	local dry=$1 graphs_only=$2 keep_ratings=$3 variants v tables=0 r ok=1 done_what="" mark misfit served=""

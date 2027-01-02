@@ -31,6 +31,8 @@ export interface Me {
   sign_in: boolean;
   /** The sign-ins this browser is offered, of "discord", "google" and "apple" (core.sign_in_views, 2026-11-13). */
   sign_in_choices?: string[];
+  /** Whether this server plans trips over 124 mi (lib/longTrips.ts): nothing of them shows or is asked for otherwise. */
+  long_trips?: boolean;
 }
 
 /** The sign-ins offered, from the last /api/me read (none until it comes). */
@@ -49,7 +51,7 @@ export function setSignInChoicesForTest(next: string[]): void {
   choices = next;
 }
 
-export const NO_ME: Me = { signed_in: false, can_change_lts: false, can_suggest: false, can_review_closures: false, sign_in: false, sign_in_choices: [] };
+export const NO_ME: Me = { signed_in: false, can_change_lts: false, can_suggest: false, can_review_closures: false, sign_in: false, sign_in_choices: [], long_trips: false };
 
 export interface EditorStep {
   value: number;
@@ -400,6 +402,7 @@ export function fetchMe(origin: string, get: Fetch = fetch): Promise<Me> {
           can_review_closures: body.can_review_closures === true,
           sign_in: body.sign_in === true,
           sign_in_choices: (choices = Array.isArray(body.sign_in_choices) ? body.sign_in_choices.filter((c) => typeof c === "string") : []),
+          long_trips: body.long_trips === true,
         };
       } catch {
         // Not cached: the next panel asks again. Until then nobody is offered the editor.

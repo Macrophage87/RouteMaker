@@ -494,8 +494,10 @@ slot that cannot be unlocked closes the connection, which releases it too.
 abuse limits): a request longer than 93 mi (150 km) of straight line is planned, but a
 signed-out visitor is first asked to confirm it - the 409 carries the span,
 and the front end resends with `confirm_long` - and a signed-in one is not;
-nothing past 200 km is planned, signed in or not; and a long ride may take up
-to 50 s where an ordinary one keeps 40 s. Signed in means a current session
+nothing past 200 km is planned in one request, signed in or not (with
+`LONG_TRIPS=1` a signed-in one is planned in the background instead:
+docs/BETA-RUNBOOK.md, "Very long trips"); and a long ride may take up to 50 s
+where an ordinary one keeps 40 s. Signed in means a current session
 of an account that is not banned or deleted; a forged or stale session cookie
 is treated as signed out. Reading the session changes nothing about CSRF: the
 endpoint changes no state, and a cross-site page cannot send it
@@ -3118,7 +3120,7 @@ the data of every table in `BACKUP_EXCLUDED_TABLES` (`config/procrastinate.py`):
 `cached_membership`, `app_session`, `django_session`, `rate_limit_window`,
 `stress_tile_cache`, `bikeshare_feed_cache`, `signed_out_send`, `survey_answer_code` and
 `survey_day_salt` (one answer per survey spot per day: one-way daily codes and the day's salt,
-kept until their day is over), `garmin_link` and `wahoo_link` (riders' encrypted Garmin and Wahoo tokens: a restore asks them to connect
+kept until their day is over), `long_trip` and `long_trip_stretch` (very long trips, kept 7 days), `garmin_link` and `wahoo_link` (riders' encrypted Garmin and Wahoo tokens: a restore asks them to connect
 again), and leaving out the spare copies of the segment tables entirely (`--exclude-schema`):
 `live_old`, which a swap keeps for its rollback, the rebuild's `staging`, the beta's staged
 update `live_next` and the `live_bad` its rollback by rename sets aside. Each is a whole copy of

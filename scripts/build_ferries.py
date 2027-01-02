@@ -9,7 +9,9 @@ boat tours, which end where they began or say so in their names.
 
 Each has what its card says (the owner, 2027-01-01: "click on the track for the ferry and find out
 it's landing points as well as it's websites. Also adding that crossing to a route"): `by` (who runs
-it), `web`, `ends` (the landings' names, where its name does not say them), `seasonal`, and `cross`:
+it), `web`, `ends` (the landings' names, where its name does not say them), `seasonal`, `season`
+(its first and last day, "MM-DD", where known: `season_of`; src/core/ferries.py has the planner's
+rule), and `cross`:
 a landing, a point on the line and the other landing, to put in a route. `cross` is left out where
 routes do not take the ferry (lua/routemaker_remap.lua closes_unclear_ferry).
 
@@ -58,6 +60,151 @@ CORRECTED = {
         "website": "https://citycruises.com/washington-dc/water-taxis",
         "seasonal": "yes",
     }
+}
+# The seasonal boats' first and last days, or None where their page says only that they are
+# seasonal, over what OpenStreetMap says: by the name there, and the operator where two share one.
+# Each read 2027-01-02, the last season's or the next one's as given. Weekends only, and the days a
+# boat does not run within its season, are not here. Read again each spring.
+CT_FERRIES = "https://portal.ct.gov/DOT/Traveler/ferries/"
+MARINE = "https://whatsupnewp.com/2026/05/jamestown-newport-ferry-returns-saturday-for-2026-season/"
+RIDOT = (
+    "https://governor.ri.gov/press-releases/"
+    "governor-mckee-rhode-island-department-transportation-kick-2025-providence-newport"
+)
+VIKING = "https://vikingfleet.com/ferry-service/"
+THAMES = "https://thamesriverheritagepark.org/water-taxi/"
+FORT_DELAWARE = "https://destateparks.com/History/FortDelaware"
+BLOCK_ISLAND = "https://www.blockislandferry.com/wp-content/uploads/2026/04/2026schedule-FINAL.pdf"
+WATER_TAXI = "https://www.cityexperiences.com/washington-dc/city-cruises/water-taxi/annual-pass/"
+SEASONS: dict[str, tuple[tuple[str, str] | None, str]] = {
+    # Vermont and New York
+    "Local Motion Bike Ferry (Seasonal)": (
+        ("05-22", "10-12"),
+        "https://www.localmotion.org/bike_ferry",
+    ),
+    "Island Runner": (("05-28", "09-06"), "https://vtstateparks.com/burton.html"),
+    "Ticonderoga Ferry": (None, "https://forttiferry.com/"),
+    "Beaver River Ferry": (("07-03", "10-12"), "https://beaverriver.com/getting-here"),
+    "Queen City Bike Ferry (seasonal)": (
+        ("05-28", "09-06"),
+        "https://buffalowaterfront.com/activities/ferry-boat",
+    ),
+    "Bemus Point – Stow": (None, "https://tourchautauqua.com/directory/bemus-point-stow-ferry"),
+    "Athens - Hudson": (None, "https://riverexplorer.com/hudson/details.php?id=3128"),
+    "Patchogue - Watch Hill, Fire Island": (
+        ("05-15", "10-15"),
+        "https://www.nps.gov/fiis/planyourvisit/directions.htm",
+    ),
+    "Pier 11 – Governors Island (summer weekends)": (
+        None,
+        "https://www.ferry.nyc/routes-and-schedules/route/governors-island/",
+    ),
+    "Montauk, NY – Block Island, RI": (("05-22", "10-12"), VIKING),
+    "Montauk, NY-New London, CT": (("05-22", "10-12"), VIKING),
+    # Virginia to New Jersey and Pennsylvania
+    "Tangier-Onancock Ferry (seasonal)": (("05-01", "09-30"), "https://www.tangierferry.com/"),
+    "Potomac Water Taxi": (("03-01", "12-31"), WATER_TAXI),
+    "Oxford-Bellevue Ferry": (("04-05", "12-31"), "https://oxfordferry.com/"),
+    "Delaware City - Fort Delaware": (("04-24", "09-30"), FORT_DELAWARE),
+    "Fort Mott - Fort Delaware": (("04-24", "09-30"), FORT_DELAWARE),
+    "Tuckerton Seaport - Beach Haven Ferry": (("07-02", "09-06"), "https://lbiferry.com/"),
+    "Philadelphia - Camden": (
+        ("05-28", "09-06"),
+        "https://www.delawareriverwaterfront.com/who-we-are/waterfront-news/"
+        "riverlink-ferry-to-set-sail-on-2024-season",
+    ),
+    "Millersburg Ferry": (("05-01", "10-31"), "https://www.millersburgferry.org/"),
+    "Island Belle": (
+        ("05-01", "10-31"),
+        "https://www.greaterparkersburg.com/wp-content/uploads/2026/08/Island-Schedule-2026.pdf",
+    ),
+    # Connecticut and Rhode Island
+    "Glastonbury–Rocky Hill Ferry": (("04-01", "11-30"), f"{CT_FERRIES}Rocky-Hill-Ferry"),
+    "Chester-Hadlyme Ferry": (("04-01", "11-30"), f"{CT_FERRIES}Chester-Hadlyme-Ferry"),
+    "Pleasure Beach Water Taxi Service (weekends only)": (
+        None,
+        "https://www.bridgeportct.gov/content/341307/341415/342217.aspx",
+    ),
+    "New London City Pier - Fort Trumbull": (("06-06", "09-06"), THAMES),
+    "Thames Street Landing/Fort Griswold - Fort Trumbull": (("06-06", "09-06"), THAMES),
+    "New London, CT - Block Island, RI": (None, "https://blockislandchamber.com/ferries"),
+    "Point Judith – Block Island Hi-Speed Ferry": (("05-08", "10-12"), BLOCK_ISLAND),
+    "Newport - Block Island": (("06-19", "09-07"), BLOCK_ISLAND),
+    "Ann Street Pier, Newport - Perrotti Park, Newport": (("05-16", "10-12"), MARINE),
+    "Fort Adams, Newport - Ann Street Pier, Newport": (("05-16", "10-12"), MARINE),
+    "Jamestown - Rose Island Lighthouse": (("05-16", "10-12"), MARINE),
+    "Rose Island Lighthouse - Fort Adams, Newport": (("05-16", "10-12"), MARINE),
+    "Providence - Newport": (("06-12", "10-12"), RIDOT),
+    "Providence - Bristol": (("06-12", "10-12"), RIDOT),
+    "Newport - Bristol": (("06-12", "10-12"), RIDOT),
+    "Quonset Point - Oak Bluffs Martha’s Vineyard": (
+        None,
+        "https://www.fastferry.com/marthas-vineyard-fast-ferry/",
+    ),
+    # Massachusetts
+    "Hyannis - Oak Bluffs, Martha’s Vineyard": (
+        ("05-01", "10-31"),
+        "https://www.hylinecruises.com/?p=375",
+    ),
+    "Oak Bluffs - Nantucket Ferry": (
+        None,
+        "https://hylinecruises.com/wp-content/uploads/2026/07/"
+        "Island-Connector-Times-Codes-2026.pdf",
+    ),
+    "Falmouth – Oak Bluffs": (("05-28", "10-11"), "https://islandqueen.com/schedule/"),
+    "Falmouth to Edgartown": (None, "https://falmouthedgartownferry.com/"),
+    "Woods Hole - Oak Bluffs Ferry": (None, "https://www.steamshipauthority.com/schedules"),
+    "New Bedford - Oak Bluffs": (
+        ("04-16", "10-11"),
+        "https://seastreak.com/wp-content/uploads/2015/05/"
+        "Seastreak-Marthas-Vineyard-Schedule-Board-2026-compressed-1.46-MB.pdf",
+    ),
+    "East 35th Street, NYC – Oak Bluffs, Martha’s Vineyard, MA": (
+        ("05-22", "09-07"),
+        "https://seastreak.com/ferry-routes-and-schedules/"
+        "between-new-jersey-new-york-city-marthas-vineyard/",
+    ),
+    "Harwich Port - Nantucket": (("05-28", "10-12"), "https://www.freedomferry.com/"),
+    "Menemsha Bike Ferry": (None, "https://gomarthasvineyard.com/tags/taxi"),
+    "Boston WTC Pier - Provincetown": (
+        ("05-16", "10-17"),
+        "https://baystatecruisecompany.com/schedule-fares/",
+    ),
+    "Boston Long Wharf - Salem": (
+        ("05-22", "10-31"),
+        "https://www.cityexperiences.com/boston/city-cruises/salem-ferry/",
+    ),
+    "F5: Lynn Ferry": (None, "https://www.mbta.com/LynnFerry"),
+    # Maine
+    "Bar Harbor, Maine - Yarmouth, Nova Scotia": (
+        ("05-20", "10-13"),
+        "https://www.ferries.ca/thecat/",
+    ),
+    "Bar Harbor - Winter Harbor": (
+        None,
+        "https://downeastwindjammer.com/2026/02/12/our-wintertime-cranberry-cove-commuter-ferry/",
+    ),
+    "Cranberry Cove Ferry": (
+        ("05-28", "10-01"),
+        "https://downeastwindjammer.com/ferries/cranberry-cove/",
+    ),
+    "Eastport - Lubec": (
+        ("06-15", "09-15"),
+        "https://downeastwindjammer.com/ferries/eastport-lubec/",
+    ),
+    "Deer Island - Campobello Ferry (Seasonal)": (
+        ("05-11", "11-01"),
+        "http://www.eastcoastferriesltd.com/Fares-Schedule.html",
+    ),
+    "Isle au Haut - Duck Harbor": (
+        ("05-22", "10-12"),
+        "https://www.isleauhautferryservice.com/schedule",
+    ),
+    "Boothbay Harbor - Monhegan Island": (None, "https://balmydayscruises.com/monhegan-island/"),
+    "Frye Island Ferry": (
+        ("04-30", "11-01"),
+        "https://www.maine.gov/mdot/transit/docs/lcp/2019/apdx-c/_C-10-FryeIslandFerry.pdf",
+    ),
 }
 # The operators' own sites, for a ferry OpenStreetMap gives none (each opened 2027-01-01).
 SITES = {
@@ -132,6 +279,56 @@ def landings(tags: dict[str, str]) -> list[str]:
     if not all(ends) or ends[0] == ends[1] or all(e.casefold() in name for e in ends):
         return []
     return ends
+
+
+MONTHS = dict(
+    zip("Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(), range(1, 13), strict=True)
+)
+DAYS_IN = (31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31)
+# "May 01-Oct 31", "Jun-Oct": not "May Mo[-1]-Sep Mo[1]", nor a day alone.
+SPAN = re.compile(rf"\b({'|'.join(MONTHS)})(?: (\d\d?))? ?- ?({'|'.join(MONTHS)})(?: (\d\d?))?\b")
+SHUT = re.compile(r"^(no|off|closed) ?@|\b(off|closed)$")
+CONDITIONAL = ("route:conditional", "access:conditional")
+
+
+def season_in(text: str) -> tuple[str, str] | None:
+    """The first and last day, "MM-DD", of the one season in an opening_hours or a conditional
+    value; None where it says none this reads, or runs all year."""
+    year = [(m, d) for m, days in enumerate(DAYS_IN, 1) for d in range(1, days + 1)]
+    runs: set = set()
+    shut: set = set()
+    for rule in text.split(";"):
+        for m1, d1, m2, d2 in SPAN.findall(rule):
+            first = (MONTHS[m1], int(d1 or 1))
+            last = (MONTHS[m2], int(d2 or DAYS_IN[MONTHS[m2] - 1]))
+            inside = {
+                day
+                for day in year
+                if (first <= day <= last if first <= last else day >= first or day <= last)
+            }
+            if SHUT.search(rule.strip()):
+                shut |= inside
+            else:
+                runs |= inside
+    open_ = [day in (runs or set(year)) - shut for day in year]
+    starts = [i for i, now in enumerate(open_) if now and not open_[i - 1]]
+    ends = [i for i, now in enumerate(open_) if now and not open_[(i + 1) % len(year)]]
+    if len(starts) != 1:  # all year, or two seasons
+        return None
+    return tuple("{:02}-{:02}".format(*year[i]) for i in (starts[0], ends[0]))
+
+
+def season_of(tags: dict[str, str]) -> tuple[bool, tuple[str, str] | None]:
+    """(whether the ferry is seasonal, its first and last day where known)."""
+    name = tags.get("name") or ""
+    for key in (name, tags.get("operator") or ""):
+        if key in SEASONS:
+            return True, SEASONS[key][0]
+    said = season_in(tags.get("opening_hours") or "")
+    for key in CONDITIONAL:
+        said = said or season_in(tags.get(key) or "")
+    named = re.search(r"\bseasonal\b|\(summer", name, re.IGNORECASE)
+    return bool(said or named or tags.get("seasonal", "no") != "no"), said
 
 
 def website(tags: dict[str, str]) -> str:
@@ -233,8 +430,11 @@ def feature(tags: dict[str, str], line: Line, cross: Line | None = None) -> dict
         properties["web"] = web
     if ends := landings(tags):
         properties["ends"] = ends
-    if tags.get("seasonal", "no") != "no" or "seasonal" in name.casefold():
+    seasonal, season = season_of(tags)
+    if seasonal:
         properties["seasonal"] = True
+    if season:
+        properties["season"] = list(season)
     if cross and takes_bikes(tags):
         properties["cross"] = [[round(x, 5), round(y, 5)] for x, y in cross]
     return {

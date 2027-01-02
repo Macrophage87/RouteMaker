@@ -583,6 +583,13 @@ STRESS_PREDRAW_WORKERS = int(os.environ.get("STRESS_PREDRAW_WORKERS", "2"))
 # implementation's choice, since each holds a worker for up to 50 s.
 LONG_ROUTING_CONCURRENCY = 1
 
+# Trips over the planner's limit (`api.MAX_SPAN_M`), planned in the background by the `longtrips`
+# container (core.long_trips): off unless LONG_TRIPS=1. LONG_TRIP_MAX_MI is the longest taken, in
+# straight miles: lower it to what the standard router manages (docs/BETA-RUNBOOK.md, "Very long
+# trips").
+LONG_TRIPS = os.environ.get("LONG_TRIPS", "").strip() == "1"
+LONG_TRIP_MAX_MI = float(os.environ.get("LONG_TRIP_MAX_MI") or 1240)
+
 # The geocoder the API proxies place search and place names to (core.geocode):
 # Photon, on the compose network only (PLAN.md:65). Measured through the proof
 # stack on a busy host (2026-09-27, docs/DEPLOYMENT.md "Photon"), a warm search
