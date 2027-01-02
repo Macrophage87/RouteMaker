@@ -450,9 +450,18 @@ PRIVATE_AREA_ACCESS = frozenset({"private", "no"})
 # (https://catalog.data.gov/dataset/upde-corridor-segments). New Jersey's Pinelands Commission
 # runs the Pinelands reserve, and the state says Wharton State Forest in it has hundreds of miles
 # of sand roads for mountain biking
-# (https://dep.nj.gov/parksandforests/state-park/wharton-state-forest/).
+# (https://dep.nj.gov/parksandforests/state-park/wharton-state-forest/). Of the Timucuan
+# preserve in Jacksonville "Federal ownership amounts to 8,430 acres, just 18%"; the rest is state
+# and city parks and over 300 private owners'
+# (https://www.nps.gov/places/timucuan-ecological-and-historical-preserve.htm). So its foot
+# trails on the Service's own land are left to their own tags.
 NOT_NPS_LAND_BY_NAME = frozenset(
-    {"pinelands national reserve", "upper delaware scenic and recreational river"}
+    {
+        "pinelands national reserve",
+        "upper delaware scenic and recreational river",
+        "timucuan ecological & historic preserve",
+        "timucuan ecological and historic preserve",
+    }
 )
 
 
@@ -486,7 +495,16 @@ def _names_nps(value: str | None) -> bool:
 # Units the Service runs that OSM maps with no `operator`/`owner` naming it, by name (lower
 # case). Prince William Forest Park: OSM's boundary (r22864840) carries no operator (the
 # owner, 2026-12-13: "Add Prince William Forest by name"; an OSM fix is drafted for him).
-NPS_UNITS_BY_NAME = frozenset({"prince william forest park"})
+# Three in Georgia the same way (read in OSM 2027-01-02): Chickamauga Battlefield (w391694531),
+# Andersonville (r7837273) and Fort Frederica (r11083578).
+NPS_UNITS_BY_NAME = frozenset(
+    {
+        "prince william forest park",
+        "chickamauga and chattanooga national military park",
+        "andersonville national historic site",
+        "fort frederica national monument",
+    }
+)
 # Units left out by name, though OSM names the Service. Harriet Tubman Underground Railroad
 # National Historical Park: until its OSM outline is checked (owner 2026-12-13); it may take
 # in refuge land the Service does not run.
@@ -2224,6 +2242,116 @@ NPS_PARK_RULES: dict[str, NpsParkRule] = {
         "4wd_only designated/yes/permissive), an ORV route relation, or a name with 'ORV' "
         "or 'Grade'; the Service publishes no ORV trail layer we could find (2026-12-13), and "
         "keeps its secondary ORV trails closed, which OSM may not show.",
+    ),
+    # North Carolina to Florida, each page read 2027-01-02. A park whose rule is 4.30 as it
+    # stands (its roads and parking areas open to cars, and no trail) needs no entry: the Blue
+    # Ridge Parkway ("No trails or administrative roads"), Kings Mountain, Cowpens, Ninety Six,
+    # Moores Creek, Fort Pulaski, Canaveral, Biscayne, De Soto, Carl Sandburg and others.
+    "great smoky mountains national park": NpsParkRule(
+        name="Great Smoky Mountains National Park",
+        kind="park",
+        url="https://www.nps.gov/grsm/learn/management/compendium.htm",
+        checked="2027-01-02",
+        # "When closed seasonally to motor vehicles, remain open" to bicycles: these roads. And
+        # the Gatlinburg and Oconaluftee River trails, and the graveled parts of the Deep Creek
+        # and Indian Creek trails.
+        routes=(
+            NpsRoute(
+                "the park roads open to bicycles when closed to cars for the season",
+                (
+                    "heintooga",
+                    "kuwohi road",
+                    "clingmans dome road",
+                    "forge creek road",
+                    "balsam mountain road",
+                    "straight fork road",
+                    "little greenbrier road",
+                    "parson branch road",
+                    "rich mountain road",
+                    "roaring fork motor nature trail",
+                    "upper tremont road",
+                    "cades cove loop",
+                ),
+                ((-84.01, 35.42, -83.03, 35.85),),
+            ),
+            NpsRoute(
+                "the Gatlinburg and Oconaluftee River trails",
+                ("gatlinburg trail", "oconaluftee river trail"),
+                ((-84.01, 35.42, -83.03, 35.85),),
+            ),
+        ),
+        note="The Deep Creek and Indian Creek trails open only to the end of their gravel, which "
+        "no OSM name marks: they stay closed unless OSM tags them open (err closed).",
+    ),
+    "cape lookout national seashore": NpsParkRule(
+        name="Cape Lookout National Seashore",
+        kind="park",
+        url="https://www.nps.gov/calo/planyourvisit/ferry.htm",
+        checked="2027-01-02",
+        # "Bicycle use is allowed on North Core Banks and South Core Banks, on designated
+        # routes open for off-road motor vehicle use".
+        orv_trails=True,
+    ),
+    "congaree national park": NpsParkRule(
+        name="Congaree National Park",
+        kind="park",
+        url="https://www.nps.gov/cong/learn/management/compendium.htm",
+        checked="2027-01-02",
+        # Paved roads and parking areas only: no trail, boardwalk or unpaved administrative road.
+        closes_unpaved_roads=True,
+    ),
+    "cumberland island national seashore": NpsParkRule(
+        name="Cumberland Island National Seashore",
+        kind="park",
+        url="https://www.nps.gov/cuis/planyourvisit/biking.htm",
+        checked="2027-01-02",
+        # "Bikes can be ridden on roads that are not marked private", "north on the main park
+        # road" (Grand Avenue, which the wilderness outline covers), on no trail, and nowhere
+        # else in the wilderness: the other roads named here are south of it.
+        routes=(
+            NpsRoute(
+                "Cumberland Island's main road",
+                ("grand avenue",),
+                ((-81.50, 30.71, -81.40, 30.98),),
+            ),
+            NpsRoute(
+                "Cumberland Island's roads south of the wilderness",
+                ("coleman avenue", "stafford beach road", "old house road"),
+                ((-81.50, 30.71, -81.40, 30.815),),
+            ),
+        ),
+        note="The beach between Dungeness and Sea Camp is open to bicycles; no way is mapped there.",
+    ),
+    "chickamauga and chattanooga national military park": NpsParkRule(
+        name="Chickamauga and Chattanooga National Military Park",
+        kind="park",
+        url="https://www.nps.gov/chch/learn/management/superintendents-compendium.htm",
+        checked="2027-01-02",
+        routes=(
+            NpsRoute(
+                "Chickamauga's administrative roads open to bicycles",
+                (
+                    "dalton ford",
+                    "thedford ford",
+                    "dyer service",
+                    "mullis",
+                    "snodgrass",
+                    "vittetoe",
+                ),
+                ((-85.30, 34.88, -85.20, 34.96),),
+            ),
+        ),
+        note="Its Green Trail is open only from the visitor center to Glenn-Kelly Road, which OSM "
+        "does not mark off, so it stays closed (err closed). Lookout Mountain's outline is "
+        "mapped as a plain park, so nothing is judged there.",
+    ),
+    "kennesaw mountain national battlefield park": NpsParkRule(
+        name="Kennesaw Mountain National Battlefield Park",
+        kind="park",
+        url="https://www.nps.gov/kemo/planyourvisit/bicyclinginformation.htm",
+        checked="2027-01-02",
+        # Open paved roads, and the paved multi-use trail (never judged, being paved).
+        closes_unpaved_roads=True,
     ),
 }
 
