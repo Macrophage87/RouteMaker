@@ -10091,7 +10091,13 @@ table has two new columns, `mtb_only` and `walk_bike`; the model's migration
 
 **Walk your bike.** A `bicycle=dismount` connector under 500 ft (150 m), counting
 the ways that join it, stays and the route description gets a `walk` entry;
-longer ones close.
+longer ones close. Through a tunnel (v0.57.0, with the next map update) a signed footway is
+kept up to 980 ft (300 m, `trailaccess.TUNNEL_KEEP_M`, our default, unmeasured), with less than
+500 ft (150 m) of the walk outside the tunnel: the sidewalk beside Beach Drive under the Zoo,
+818 ft (249 m), is the way through once the Zoo Loop Trail shuts for the night. The graph prices
+such a walk as a sidewalk (`footway=sidewalk`), about twice a path, so a way to ride round it
+wins: at a path's price, cargo bikes, Bikeshare and Mountain Bike took the tunnel by day over the
+0.5 mi (0.8 km) loop (tested on Valhalla 3.9.1).
 
 **Sidewalks as a last resort (v0.10.1, with the next map update).** The owner, 2026-10-20,
 after a trail on Redland Road ended on a sidewalk 120 ft (36 m) short of the side path:
