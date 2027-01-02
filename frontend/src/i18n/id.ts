@@ -874,7 +874,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Full: also what the app is doing": "Lengkap: juga apa yang dilakukan aplikasi",
   "Riding speed": "Kecepatan bersepeda",
   "Your usual pace on the flat. The faster it is, the more time each stop costs, so your route may have fewer.": "Kecepatan biasa Anda di jalan datar. Makin cepat, makin banyak waktu hilang setiap berhenti, jadi rute Anda bisa lebih sedikit berhentinya.",
-  "Make default": "Jadikan bawaan",
+  "Make default for this ride type": "Jadikan bawaan jenis perjalanan ini",
   "traffic tolerant": "tahan lalu lintas",
   "direct": "langsung",
   "balanced traffic": "lalu lintas seimbang",

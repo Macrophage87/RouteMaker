@@ -874,7 +874,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Full: also what the app is doing": "เต็ม: รวมถึงสิ่งที่แอปกำลังทำ",
   "Riding speed": "ความเร็วในการปั่น",
   "Your usual pace on the flat. The faster it is, the more time each stop costs, so your route may have fewer.": "ความเร็วปกติของคุณบนทางราบ ยิ่งเร็ว การหยุดแต่ละครั้งยิ่งเสียเวลามาก เส้นทางจึงอาจมีจุดหยุดน้อยลง",
-  "Make default": "ตั้งเป็นค่าเริ่มต้น",
+  "Make default for this ride type": "ตั้งเป็นค่าเริ่มต้นของประเภทการปั่นนี้",
   "traffic tolerant": "ไม่กลัวรถ",
   "direct": "ตรง",
   "balanced traffic": "รถปานกลาง",

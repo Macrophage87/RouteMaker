@@ -9,7 +9,7 @@
  * share bike its own pace; the API ignores the speed there.
  *
  * Moved, it holds for this trip only. Each ride type's default is kept in this browser and the account's settings
- * ("speeds", lib/accountSettings.ts), and changes only by the signed-in rider's Make default (the owner, 2027-01-02:
+ * ("speeds", lib/accountSettings.ts), and changes only by the signed-in rider's Make default for this ride type (the owner, 2027-01-02:
  * "Keeping a new speed saved should be a deliberate choice, not something done automatically"). Never in a plan link, which the reader's page plans again at their own speed; a saved
  * route or route post keeps the times it was planned with.
  */

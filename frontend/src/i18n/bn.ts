@@ -874,7 +874,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Full: also what the app is doing": "পূর্ণ: অ্যাপ কী করছে তাও",
   "Riding speed": "চালানোর গতি",
   "Your usual pace on the flat. The faster it is, the more time each stop costs, so your route may have fewer.": "সমতলে আপনার স্বাভাবিক গতি। গতি যত বেশি, প্রতিবার থামায় তত বেশি সময় যায়, তাই আপনার রুটে থামা কম হতে পারে।",
-  "Make default": "ডিফল্ট করুন",
+  "Make default for this ride type": "এই সফরের ধরনের ডিফল্ট করুন",
   "traffic tolerant": "যানজট সহ্য করে",
   "direct": "সরাসরি",
   "balanced traffic": "মাঝারি যানজট",

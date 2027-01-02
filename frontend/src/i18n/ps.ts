@@ -874,7 +874,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Full: also what the app is doing": "بشپړ: دا هم چې اپ څه کوي",
   "Riding speed": "د چلولو سرعت",
   "Your usual pace on the flat. The faster it is, the more time each stop costs, so your route may have fewer.": "په هوارې لار کې ستاسو معمول سرعت. هرڅومره چې ډېر وي، هر ځل درېدل ډېر وخت نیسي، نو ستاسو لار ښايي لږ درېدل ولري.",
-  "Make default": "ډیفالټ یې کړه",
+  "Make default for this ride type": "د دې سفر ډول ډیفالټ یې کړه",
   "traffic tolerant": "ټرافیک زغمي",
   "direct": "مستقیم",
   "balanced traffic": "متوازن ټرافیک",

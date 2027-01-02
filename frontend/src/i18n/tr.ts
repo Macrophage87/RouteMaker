@@ -874,7 +874,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Full: also what the app is doing": "Tam: uygulamanın ne yaptığı da",
   "Riding speed": "Sürüş hızı",
   "Your usual pace on the flat. The faster it is, the more time each stop costs, so your route may have fewer.": "Düz yoldaki olağan hızınız. Ne kadar hızlıysanız her duruş o kadar çok zaman alır, bu yüzden rotanızda daha az duruş olabilir.",
-  "Make default": "Varsayılan yap",
+  "Make default for this ride type": "Bu sürüş türünün varsayılanı yap",
   "traffic tolerant": "trafiğe toleranslı",
   "direct": "doğrudan",
   "balanced traffic": "dengeli trafik",

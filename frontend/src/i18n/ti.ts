@@ -874,7 +874,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Full: also what the app is doing": "ምሉእ፦ ኣፕ ዝገብሮ እውን",
   "Riding speed": "ፍጥነት ምዝዋር",
   "Your usual pace on the flat. The faster it is, the more time each stop costs, so your route may have fewer.": "ኣብ ጽፉፍ ልሙድ ፍጥነትካ። ፍጥነትካ ክሳብ ዝወሰኸ፣ ነፍሲ ወከፍ ደው ምባል ዝያዳ ግዜ ይወስድ፣ ስለዚ መገድኻ ዝወሓደ ደው ምባል ክህልዎ ይኽእል።",
-  "Make default": "ነባሪ ግበሮ",
+  "Make default for this ride type": "ናይዚ ዓይነት ጉዕዞ ነባሪ ግበሮ",
   "traffic tolerant": "ትራፊክ ይጻወር",
   "direct": "ቀጥታ",
   "balanced traffic": "ማእከላይ ትራፊክ",

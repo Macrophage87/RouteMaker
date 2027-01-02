@@ -874,7 +874,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Full: also what the app is doing": "کامل: همچنین کاری که برنامه می‌کند",
   "Riding speed": "سرعت سواری",
   "Your usual pace on the flat. The faster it is, the more time each stop costs, so your route may have fewer.": "سرعت معمول شما در زمین هموار. هرچه بیشتر باشد، هر توقف زمان بیشتری می‌گیرد، پس مسیرتان ممکن است توقف کمتری داشته باشد.",
-  "Make default": "پیش‌فرض کن",
+  "Make default for this ride type": "پیش‌فرض این نوع سواری کن",
   "traffic tolerant": "تحمل ترافیک",
   "direct": "مستقیم",
   "balanced traffic": "ترافیک متعادل",

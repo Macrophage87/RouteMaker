@@ -874,7 +874,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Full: also what the app is doing": "ሙሉ፦ መተግበሪያው የሚያደርገውንም",
   "Riding speed": "የመንዳት ፍጥነት",
   "Your usual pace on the flat. The faster it is, the more time each stop costs, so your route may have fewer.": "በሜዳ ላይ የተለመደ ፍጥነትዎ። ፍጥነትዎ በጨመረ ቁጥር እያንዳንዱ ማቆም የበለጠ ጊዜ ይወስዳል፣ ስለዚህ መንገድዎ ያነሱ ማቆሚያዎች ሊኖሩት ይችላል።",
-  "Make default": "ነባሪ አድርግ",
+  "Make default for this ride type": "ለዚህ የጉዞ ዓይነት ነባሪ አድርግ",
   "traffic tolerant": "ትራፊክ ይታገሳል",
   "direct": "ቀጥተኛ",
   "balanced traffic": "መካከለኛ ትራፊክ",
