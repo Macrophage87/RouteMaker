@@ -9,7 +9,9 @@
 #   scripts/cloud/import-result.sh --beta [options] RUN_URL   on the beta server (below)
 #   scripts/cloud/import-result.sh --approve-beta RUN_URL     at home: the owner's go for the beta
 #
-#   RUN_URL   the same s3://<bucket>/rebuild-checkpoints/transfer/<run> as the other two
+#   RUN_URL   the same s3://<bucket>/rebuild-checkpoints/transfer/<run> as the other two, or a
+#             kept map's s3://<bucket>/kept-maps/<run> (scripts/cloud/keep_map.py --list). The swap
+#             takes the address the install was given
 #
 # Without --swap (changes nothing that is served):
 #   1. checks first, each a numbered "Test N of 6" line, from the run's MANIFEST.txt and the
@@ -185,7 +187,7 @@ while [ $# -gt 0 ]; do
 		*) [ -z "$url" ] || die "one RUN_URL only"; url=$1; shift ;;
 	esac
 done
-[ -n "$url" ] || die "usage: import-result.sh [--swap] [options] s3://<bucket>/rebuild-checkpoints/transfer/<run>"
+[ -n "$url" ] || die "usage: import-result.sh [--swap] [options] s3://<bucket>/rebuild-checkpoints/transfer/<run> (or s3://<bucket>/kept-maps/<run>)"
 url=${url%/}
 case "$url" in s3://?*/?*) ;; *) die "RUN_URL must be s3://<bucket>/.../<run>, not $url" ;; esac
 run=${url##*/}
@@ -235,7 +237,7 @@ areas_check() {
 	local served
 	if ! read_built_areas "${1:-}"; then
 		[ "$allow_areas" = 1 ] ||
-			die "cannot read $url/in/MANIFEST.txt, which names the areas the map was built for. Signed in to AWS? Right --profile? If the file is gone (the bucket keeps runs 14 days), pass --allow-other-areas once you know the areas match"
+			die "cannot read $url/in/MANIFEST.txt, which names the areas the map was built for. Signed in to AWS? Right --profile? If the file is gone (the bucket keeps runs 14 days), use the kept copy's address (scripts/cloud/keep_map.py --list), or pass --allow-other-areas once you know the areas match"
 		note "WARNING: cannot read $url/in/MANIFEST.txt; the map's areas are not checked (--allow-other-areas)"
 		return 0
 	fi

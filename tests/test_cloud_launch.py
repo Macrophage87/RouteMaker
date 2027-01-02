@@ -147,6 +147,11 @@ case "$1 $2" in
         n=$(cat "$FAKE_DIR/beta_after" 2>/dev/null || echo 0)
         echo $((n - 1)) >"$FAKE_DIR/beta_after"
         [ "$n" -le 0 ]; exit ;;
+      # The kept copy's word (--keep), sent however the copy went: the same with kept_after.
+      */kept.done)
+        n=$(cat "$FAKE_DIR/kept_after" 2>/dev/null || echo 0)
+        echo $((n - 1)) >"$FAKE_DIR/kept_after"
+        [ "$n" -le 0 ]; exit ;;
     esac
     n=$(cat "$FAKE_DIR/result_after" 2>/dev/null || echo 99)
     echo $((n - 1)) >"$FAKE_DIR/result_after"
@@ -166,6 +171,7 @@ case "$1 $2" in
       */failed/REASON.txt) cat "$FAKE_DIR/reason" 2>/dev/null || exit 1 ;;
       */status.txt) cat "$FAKE_DIR/status" 2>/dev/null || exit 1 ;;
       */owner.txt) cat "$FAKE_DIR/owner" 2>/dev/null || exit 1 ;;
+      */kept.done) cat "$FAKE_DIR/kept" 2>/dev/null || echo "kept 20270104T120000Z" ;;
       */out/SHA256SUMS) cat "$FAKE_DIR/out_sums" 2>/dev/null || exit 1 ;;
       */in/SHA256SUMS)
         [ ! -e "$FAKE_DIR/no_sums" ] || exit 1
@@ -2267,6 +2273,55 @@ def test_no_import_leaves_the_result_in_the_bucket(fake) -> None:
     assert not fake.called("import-result.sh")
     assert fake.called("ec2 stop-instances"), "the box is still stopped"
     assert f"done: the result stays at {URL}/out/" in done.stdout
+
+
+def test_with_keep_the_box_is_stopped_only_once_the_map_is_kept(fake) -> None:
+    (fake.dir / "kept_after").write_text("2")
+
+    done = fake.run("--keep", URL)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    _root, ubuntu = fake.box_scripts()
+    assert "box_args=(--keep )" in ubuntu
+    calls = fake.calls()
+    looks = [i for i, line in enumerate(calls) if f"s3 ls {URL}/kept.done" in line]
+    assert len(looks) == 3 and looks[-1] < position(calls, "ec2 stop-instances")
+    assert "Z the map is kept (scripts/cloud/keep_map.py --list)" in done.stdout
+
+
+@pytest.mark.parametrize("why", ["not copied", "off", "time"])
+def test_a_map_that_was_not_kept_is_a_warning_and_is_installed(fake, why) -> None:
+    more = {}
+    if why == "not copied":
+        (fake.dir / "kept").write_text("not kept 20270104T120000Z\n")
+    else:
+        (fake.dir / "kept_after").write_text("99")
+    if why == "off":
+        (fake.dir / "states").write_text(
+            "stopped\nstopped\npending\nrunning\nrunning\nrunning\nstopped\n"
+        )
+    elif why == "time":
+        more["CLOUD_LAUNCH_NOTES_WAIT_S"] = "0"
+
+    done = fake.run("--keep", URL, **more)
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "WARNING: the map is not kept past the bucket's 14 days" in done.stdout
+    assert f"python3 scripts/cloud/keep_map.py {URL}" in done.stdout
+    assert fake.called("import-result.sh")
+
+
+def test_nothing_is_kept_unless_asked(fake) -> None:
+    assert fake.run(URL).returncode == 0
+    _root, ubuntu = fake.box_scripts()
+    assert "--keep" not in ubuntu and not fake.called("kept.done")
+
+
+@pytest.mark.parametrize("args", [(), ("--no-send",), ("--no-send", "--no-import", "--attach")])
+def test_queued_is_only_for_a_run_sent_before_and_not_installed(fake, args) -> None:
+    done = fake.run("--queued", *args, URL)
+    assert done.returncode == 2 and "--queued goes with" in done.stderr
+    assert not fake.calls()
 
 
 TO_RATE = (

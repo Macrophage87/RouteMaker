@@ -12043,7 +12043,8 @@ rebuild is paused during active development).
   the launcher's permissions ("The launcher", below, without the first `signin:`
   statement), its key saved by the owner with `aws configure --profile rm-launcher` and
   `CLOUD_PROFILE=rm-launcher`. A stolen key can start, stop and run commands on the box
-  and reach `rebuild-checkpoints/`, nothing else; deactivate it in IAM if it is exposed.
+  and reach `rebuild-checkpoints/` and `kept-maps/`, nothing else; deactivate it in IAM if it is
+  exposed.
   The box itself still holds no key (an instance role). Without the key, this host signs in with
   `aws login --remote` (add `--profile <name>` to keep it apart from other accounts)
   before each run: it prints a link to open in any browser, where you sign in to the
@@ -12069,14 +12070,17 @@ rebuild is paused during active development).
   ```json
   {"Version": "2012-10-17", "Statement": [
     {"Effect": "Allow", "Action": "s3:ListBucket", "Resource": "arn:aws:s3:::<bucket>",
-     "Condition": {"StringLike": {"s3:prefix": ["rebuild-checkpoints/*"]}}},
+     "Condition": {"StringLike": {"s3:prefix": ["rebuild-checkpoints/*", "kept-maps/*"]}}},
     {"Effect": "Allow", "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
-     "Resource": "arn:aws:s3:::<bucket>/rebuild-checkpoints/*"}]}
+     "Resource": "arn:aws:s3:::<bucket>/rebuild-checkpoints/*"},
+    {"Effect": "Allow", "Action": ["s3:GetObject", "s3:PutObject", "s3:AbortMultipartUpload"],
+     "Resource": "arn:aws:s3:::<bucket>/kept-maps/*"}]}
   ```
 
   The box never holds anything that can write this deployment's database.
 - **The bucket:** a lifecycle rule scoped to the prefix `rebuild-checkpoints/` (never the
-  whole bucket) expiring objects after 14 days, and a monthly budget alarm.
+  whole bucket) expiring objects after 14 days, and a monthly budget alarm. Kept maps
+  ("Keeping a map", below) are outside it, so nothing deletes those but you.
 - **A new box's first start:** before stopping it, wait until `cloud-init status --wait` (Session
   Manager) says done, or its user data may not finish and Docker is missing (2026-12-25). To put it in
   afterwards, on the box: `sudo apt-get update && sudo apt-get install -y docker.io
@@ -12539,8 +12543,8 @@ What it does, with a plain line for each step:
    `--photon`, `--basemap` and `--census` pass as they are ("Topo lines and place search on the box" and
    "The Census setting file on the box", below); `--notes` passes with the ids from
    `CLOUD_NOTES_RULE_ID`, `CLOUD_NOTES_ORG_ID` and `CLOUD_NOTES_WORKSPACE_ID` ("Notes for the
-   noteless ratings on the box"). The box runs the run's
-   own commit, so on a run whose commit predates `--fresh` (PR #1588), `--refire --fresh`
+   noteless ratings on the box"); `--keep` keeps the map past 14 days ("Keeping a map"). The box
+   runs the run's own commit, so on a run whose commit predates `--fresh` (PR #1588), `--refire --fresh`
    fails there with `box-rebuild: unknown option --fresh`; plain `--refire` starts that run
    fresh anyway.
    Before that command, the box's own checks run over SSM as one numbered test
@@ -12703,10 +12707,12 @@ encrypted with your own KMS key, starting it also needs `kms:CreateGrant` on tha
   {"Effect": "Allow", "Action": ["ssm:GetCommandInvocation",
                                  "ssm:DescribeInstanceInformation"], "Resource": "*"},
   {"Effect": "Allow", "Action": "s3:ListBucket", "Resource": "arn:aws:s3:::<bucket>",
-   "Condition": {"StringLike": {"s3:prefix": ["rebuild-checkpoints/*"]}}},
+   "Condition": {"StringLike": {"s3:prefix": ["rebuild-checkpoints/*", "kept-maps/*"]}}},
   {"Effect": "Allow", "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject",
                                  "s3:AbortMultipartUpload"],
-   "Resource": "arn:aws:s3:::<bucket>/rebuild-checkpoints/*"}]}
+   "Resource": "arn:aws:s3:::<bucket>/rebuild-checkpoints/*"},
+  {"Effect": "Allow", "Action": ["s3:GetObject", "s3:PutObject", "s3:AbortMultipartUpload"],
+   "Resource": "arn:aws:s3:::<bucket>/kept-maps/*"}]}
 ```
 
 `ssm:SendCommand` on `AWS-RunShellScript` is a root shell on the box, and on nothing
@@ -12809,6 +12815,90 @@ private. Many city and county speeds are 911 driving speeds or one default per r
 a file before adding it. Don't assume the state is right: compare both with surveyed signs or OSM's
 `maxspeed`. On 2026-12-25, where the two differed, OSM matched Philadelphia's file on 1,003 ways and
 the state's on 106; Montgomery County, Pennsylvania's on 182 and the state's on 1,273.
+
+### Keeping a map
+
+A run's folder expires after 14 days. To keep a finished map longer, give `--keep` when launching
+it, or keep it later, at home, while the run is still in the bucket:
+
+```sh
+python3 scripts/cloud/keep_map.py "$RUN_URL"     # again after a failure: copies only what is missing
+python3 scripts/cloud/keep_map.py --list         # the kept maps, their builds, size and cost
+```
+
+Nothing is kept unless asked, a trial included. The copy is at `s3://<bucket>/kept-maps/<run>/`,
+under the run's name (its `KEPT.txt` names the build): `out/`, `beta/`, `notes/`, `in/MANIFEST.txt`
+and the go for the beta; not the inputs, the progress or the logs. S3 makes the copy, so nothing is
+downloaded, and each file's size and checksum (CRC64NVME) are compared with the original's. A
+failure is a warning on the box and never fails the build.
+
+**To install one,** use the kept address as `RUN_URL` in every `import-result.sh` command, at home
+or on the beta, and the same address for the install and the `--swap`. The usual checks apply: an
+old map still needs its own commit, or `--allow-sha-mismatch`, and the beta refuses one older than
+it serves without `--allow-older-map`.
+
+**Cost.** The storage class is Glacier Instant Retrieval, which reads at once: $0.004 a GB-month
+($0.40 a month for 100 GB), $0.03 a GB read, and 90 days billed at least, even if deleted sooner.
+Standard-IA is $0.0125, $0.01 and 30 days, so it costs more from the second month for a map read
+once or never (us-west-2, AWS's price list, 2027-01-02). Nothing deletes a kept map: to drop one,
+delete its folder in the S3 console.
+
+**Once, for the owner: the permissions.** No lifecycle change is needed; leave the 14-day rule on
+`rebuild-checkpoints/`. The box's role and the launcher's user each need `s3:ListBucket` on
+`kept-maps/*` and `s3:GetObject`, `s3:PutObject` and `s3:AbortMultipartUpload` on its objects, and
+the beta server's role the first two. In CloudShell, signed in as an administrator, with your names
+filled in (this adds a policy beside the present ones and changes none of them):
+
+```sh
+BUCKET=<bucket> BOX_ROLE=<the box's role> BETA_ROLE=<the beta server's role>
+policy() { printf '{"Version": "2012-10-17", "Statement": [
+  {"Effect": "Allow", "Action": "s3:ListBucket", "Resource": "arn:aws:s3:::%s",
+   "Condition": {"StringLike": {"s3:prefix": ["kept-maps/*"]}}},
+  {"Effect": "Allow", "Action": [%s], "Resource": "arn:aws:s3:::%s/kept-maps/*"}]}' "$BUCKET" "$1" "$BUCKET"; }
+keep=$(policy '"s3:GetObject", "s3:PutObject", "s3:AbortMultipartUpload"')
+aws iam put-role-policy --role-name "$BOX_ROLE" --policy-name kept-maps --policy-document "$keep"
+aws iam put-user-policy --user-name routemaker-launcher --policy-name kept-maps --policy-document "$keep"
+aws iam put-role-policy --role-name "$BETA_ROLE" --policy-name kept-maps --policy-document "$(policy '"s3:GetObject"')"
+```
+
+None of them may delete a kept map. Optional: a lifecycle rule on `kept-maps/` that deletes
+incomplete multipart uploads after 7 days, and nothing else.
+
+### Several builds in a row
+
+The box can work through a list of builds by itself, with this PC off. Send each run's inputs first
+(`send-inputs.sh`, or its `--restamp` for the same dump), then list the runs, in order, with their
+`launch.sh` options:
+
+```
+# runs.txt
+ohio-valley-20270104   --beta --keep --census
+great-lakes-20270104   --beta --keep --disk-gb 200
+```
+
+```sh
+scripts/cloud/queue.sh start --check runs.txt   # the checks alone
+scripts/cloud/queue.sh start runs.txt           # the checks, then the first run
+scripts/cloud/queue.sh status                   # done, running, queued, failed
+scripts/cloud/queue.sh stop                     # nothing after the run under way
+```
+
+- **Order.** A run begins only once the one before has uploaded its result. The box makes its own
+  checks before each (disk, memory, inputs, the test site) before changing anything.
+- **A failure stops the queue.** A run that fails, or does not fit, ends it: the box powers off with
+  that run's files, and no later run starts. Look at `RUN_URL/failed/`, add `--refire` to that run's
+  line and start the same file again: runs that have their result are left out. A failed `--keep`,
+  beta bundle or extra is a warning, as ever, and the queue goes on.
+- **A spot reclaim does not.** The box goes on when AWS starts it again, in the middle of a run or
+  between two. It does not move to the on-demand box by itself.
+- **Nothing is installed.** Each result waits in its run's folder for `import-result.sh`.
+- **14 days.** Waiting inputs and results expire like any others, so keep the list short or `--keep`.
+- **Ratings.** Every run uses the dump it was sent with, and `--restamp` refuses one from before a
+  migration. Ratings made while the queue works are in none of its maps.
+- **Meanwhile** `launch.sh` refuses the box, and the test site does not start on it.
+
+The record is `queue.txt` in the transfer folder; the box needs no new permission for it. Each run's
+commit must be pushed and have `scripts/cloud/box-queue.sh`. Not in a queue: `--notes`.
 
 ### Topo lines and place search on the box
 
@@ -13151,7 +13241,8 @@ for it to be dropped first).
 Once, for the owner: the beta server needs the AWS CLI and read access to the run folder
 and nothing more (on EC2, an instance role whose only S3 permissions are `s3:ListBucket`
 on the bucket for the `rebuild-checkpoints/transfer/` prefix and `s3:GetObject` on
-`rebuild-checkpoints/transfer/*`; no access keys), with `AWS_DEFAULT_REGION` set to the bucket's region
+`rebuild-checkpoints/transfer/*`, and the same for `kept-maps/` to install a kept map, "Keeping a
+map"; no access keys), with `AWS_DEFAULT_REGION` set to the bucket's region
 in `vars.sh`, and its egress has to allow the bucket region's
 S3 endpoint. To see whether it is in place, changing nothing, on the beta: `aws --version`,
 `aws sts get-caller-identity` (it names the role), then `aws s3 ls "$RUN_URL/beta/MANIFEST.txt"`.

@@ -3601,6 +3601,8 @@ def test_the_import_refuses_a_stage_inside_the_checkout(fake, result) -> None:
         REPO / "scripts" / "cloud" / "box-anthropic-token.sh",
         REPO / "scripts" / "cloud" / "box-idle-stop.sh",
         REPO / "scripts" / "cloud" / "launch.sh",
+        REPO / "scripts" / "cloud" / "queue.sh",
+        REPO / "scripts" / "cloud" / "box-queue.sh",
     ],
     ids=lambda p: p.name,
 )

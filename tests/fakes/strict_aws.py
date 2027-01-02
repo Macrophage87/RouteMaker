@@ -14,6 +14,11 @@ fail for real fails here too, offline, in CI:
 - S3: keys of 1,024 bytes at most; multipart parts numbered 1 to 10000, at most 5 GiB, each
   at least 5 MiB except the last, listed in order at the finish, with the ETag and SHA-256
   S3 gave them; a part's --checksum-sha256 checked on arrival;
+- S3 to S3 copies (`s3 cp`, `s3 sync`): CopyObject takes 5 GiB at most, so the two high-level
+  commands copy a larger object in parts (each logged in copies.log), which needs
+  s3:AbortMultipartUpload too; each object keeps its storage class and a CRC64NVME (a stand-in
+  sum here) of the bytes stored, which HeadObject gives only with --checksum-mode ENABLED.
+  STATE/damage_copies (JSON, {the key's end: how many times}) changes a byte of a copy;
 - EC2 --dry-run: DryRunOperation when allowed, UnauthorizedOperation when not (both 254);
 - the network: STATE/offline makes every call exit 255 ("Could not connect"), as a dropped
   Wi-Fi does; STATE/drop_after_parts=N drops it after N more upload-part calls.
@@ -35,6 +40,9 @@ that holds it while a rebuild runs, the run's state/fire.done once its job is fi
 command succeeds with no output. A rebuild advances one step per call made while its box
 runs; at its end it uploads RUN_URL/out/SHA256SUMS (or, failing, RUN_URL/failed/) and powers
 the box off, as box-rebuild.sh does. On each step it writes RUN_URL/status.txt.
+
+STRICT_AWS_POLICY names the heading in OPERATIONS.md whose policy applies, in place of the
+launcher's: "**The role:**" for what the box itself runs.
 
 Exit codes as the AWS CLI v2's: 254 a service error, 255 no connection, 252 a usage error,
 1 an `s3` command that failed (cp, rm) or listed nothing (ls). STATE is $STRICT_AWS_DIR.
@@ -121,15 +129,19 @@ def make_world(
 # --- the policy -----------------------------------------------------------------------------
 
 
-def launcher_policy(text: str | None = None) -> dict:
-    """The launcher's IAM policy: the first ```json block after "The IAM user's permissions"."""
+LAUNCHER = "**The IAM user's permissions**"
+
+
+def launcher_policy(text: str | None = None, heading: str = LAUNCHER) -> dict:
+    """The launcher's IAM policy: the first ```json block after "The IAM user's permissions" (or
+    after another heading, for another signed-in identity)."""
     text = OPERATIONS.read_text() if text is None else text
-    at = text.find("**The IAM user's permissions**")
+    at = text.find(heading)
     if at < 0:
-        raise LookupError('docs/OPERATIONS.md has no "The IAM user\'s permissions"')
+        raise LookupError(f"docs/OPERATIONS.md has no {heading.strip('*:')!r}")
     m = re.search(r"```json\n(.*?)```", text[at:], re.S)
     if not m:
-        raise LookupError('no ```json block after "The IAM user\'s permissions"')
+        raise LookupError(f"no ```json block after {heading.strip('*:')!r}")
     return json.loads(m.group(1))
 
 
@@ -167,6 +179,21 @@ def allowed(policy: dict, action: str, resource: str, context: dict, pvars: dict
         if ok:
             return True
     return False
+
+
+def crc_of(path: Path) -> str:
+    """A stand-in for S3's CRC64NVME of the stored bytes. Past 64 MiB (a test's sparse file) only
+    the size, the start and the end are read."""
+    size = path.stat().st_size
+    h = hashlib.blake2b(str(size).encode(), digest_size=8)
+    with open(path, "rb") as f:
+        if size <= 64 * 1024 * 1024:
+            h.update(f.read())
+        else:
+            h.update(f.read(1024 * 1024))
+            f.seek(-1024 * 1024, os.SEEK_END)
+            h.update(f.read())
+    return base64.b64encode(h.digest()).decode()
 
 
 # --- answers --------------------------------------------------------------------------------
@@ -219,6 +246,7 @@ class Call:
         self.opts: dict[str, str] = {}
         self.flags: set[str] = set()
         self.pos: list[str] = []
+        self.excludes: list[str] = []
         i = 0
         while i < len(argv):
             a = argv[i]
@@ -228,6 +256,8 @@ class Call:
                 if i + 1 >= len(argv):
                     raise Exit(252, f"aws: error: argument {a}: expected one argument")
                 self.opts[a] = argv[i + 1]
+                if a == "--exclude":
+                    self.excludes.append(argv[i + 1])
                 i += 1
             else:
                 self.pos.append(a)
@@ -241,7 +271,7 @@ class Call:
             or os.environ.get("AWS_DEFAULT_REGION")
         )
         self.world = json.loads((state / "world.json").read_text())
-        self.policy = launcher_policy()
+        self.policy = launcher_policy(heading=os.environ.get("STRICT_AWS_POLICY", LAUNCHER))
 
     # ---- helpers
     def save(self) -> None:
@@ -605,8 +635,14 @@ class Call:
             raise client_error(
                 "404" if listable else "403", op, "Not Found" if listable else "Forbidden"
             )
-        m = json.loads(self.meta(bucket, key).read_text())
-        return {"ContentLength": path.stat().st_size, "ETag": m["ETag"], "Metadata": m["Metadata"]}
+        meta = self.meta(bucket, key)  # none for an object a test wrote itself
+        m = json.loads(meta.read_text()) if meta.exists() else {"ETag": '"x"', "Metadata": {}}
+        shown = {"ContentLength": path.stat().st_size, "ETag": m["ETag"], "Metadata": m["Metadata"]}
+        if m.get("StorageClass"):
+            shown["StorageClass"] = m["StorageClass"]
+        if self.opts.get("--checksum-mode") == "ENABLED" and not m.get("no_checksum"):
+            shown |= {"ChecksumCRC64NVME": crc_of(path), "ChecksumType": "FULL_OBJECT"}
+        return shown
 
     def metadata_opt(self) -> dict:
         raw = self.opts.get("--metadata")
@@ -654,16 +690,7 @@ class Call:
         src, dst = self.args
         try:
             if src.startswith("s3://") and dst.startswith("s3://"):
-                sb, sk = self.split(src)
-                db, dk = self.split(dst)
-                if self.opts.get("--copy-props", "default") != "none":
-                    # The CLI reads the source's tags and metadata to copy them: actions the
-                    # launcher's key does not have.
-                    self.need("s3:GetObjectTagging", f"arn:aws:s3:::{sb}/{sk}", "GetObjectTagging")
-                self.head(sb, sk)
-                self.need("s3:PutObject", f"arn:aws:s3:::{db}/{dk}", "CopyObject")
-                # --copy-props none copies no metadata (unverified for a small object: a guess)
-                self.put_object(dst, self.obj(sb, sk).read_bytes(), self.metadata_opt())
+                self.copy_object(src, dst)
                 return ""
             if src.startswith("s3://"):
                 bucket, key = self.split(src)
@@ -683,6 +710,66 @@ class Call:
             if e.code == 254:
                 raise Exit(1, f"fatal error: {e.message}") from None
             raise
+
+    def copy_object(self, src: str, dst: str) -> None:
+        """One object copied inside S3, as `s3 cp` and `s3 sync` do it."""
+        (sb, sk), (db, dk) = self.split(src), self.split(dst)
+        if self.opts.get("--copy-props", "default") != "none":
+            # The CLI reads the source's tags and metadata to copy them: actions the
+            # launcher's key does not have.
+            self.need("s3:GetObjectTagging", f"arn:aws:s3:::{sb}/{sk}", "GetObjectTagging")
+        self.head(sb, sk)
+        self.need("s3:PutObject", f"arn:aws:s3:::{db}/{dk}", "CopyObject")
+        source, path, meta = self.obj(sb, sk), self.obj(db, dk), self.meta(db, dk)
+        size = source.stat().st_size
+        if size > MAX_PART:  # more than one CopyObject takes: in parts
+            self.need("s3:AbortMultipartUpload", f"arn:aws:s3:::{db}/{dk}", "AbortMultipartUpload")
+        self.log("copies.log", f"{dk} {size} {'parts' if size > MAX_PART else 'one'}")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        meta.parent.mkdir(parents=True, exist_ok=True)
+        subprocess.run(["cp", "--sparse=always", str(source), str(path)], check=True)
+        damage = self.state / "damage_copies"
+        if damage.exists():
+            left = json.loads(damage.read_text())
+            for end, times in left.items():
+                if dk.endswith(end) and times > 0:
+                    left[end] = times - 1
+                    with open(path, "r+b") as f:
+                        first = f.read(1)
+                        f.seek(0)
+                        f.write(bytes([first[0] ^ 1]))
+            damage.write_text(json.dumps(left))
+        # --copy-props none copies no metadata (unverified for a small object: a guess)
+        facts = {"Metadata": self.metadata_opt(), "ETag": f'"{crc_of(path)}"', "when": time.time()}
+        if self.opts.get("--storage-class"):
+            facts["StorageClass"] = self.opts["--storage-class"]
+        meta.write_text(json.dumps(facts))
+
+    def s3_sync(self) -> str:
+        """S3 to S3 only: what the target lacks, has at another size, or older than the source."""
+        src, dst = (u.rstrip("/") + "/" for u in self.args)
+        (sb, sp), (db, dp) = self.split(src), self.split(dst)
+        for bucket, prefix in ((sb, sp), (db, dp)):
+            self.need(
+                "s3:ListBucket", f"arn:aws:s3:::{bucket}", "ListObjectsV2", **{"s3:prefix": prefix}
+            )
+        try:
+            for key in self.keys(sb):
+                name = key[len(sp) :]
+                if not key.startswith(sp) or any(
+                    fnmatch.fnmatchcase(name, pattern) for pattern in self.excludes
+                ):
+                    continue
+                ours, copy = self.obj(sb, key).stat(), self.obj(db, dp + name)
+                if copy.exists() and copy.stat().st_size == ours.st_size:
+                    if copy.stat().st_mtime >= ours.st_mtime:
+                        continue
+                self.copy_object(f"s3://{sb}/{key}", f"s3://{db}/{dp}{name}")
+        except Exit as e:
+            if e.code == 254:
+                raise Exit(1, f"copy failed: {e.message}") from None
+            raise
+        return ""
 
     def s3_rm(self) -> str:
         bucket, key = self.split(self.args[0])
