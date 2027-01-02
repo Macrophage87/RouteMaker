@@ -67,7 +67,7 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
 from datetime import date, datetime, timedelta
 from functools import partial, wraps
-from typing import Annotated, Literal
+from typing import Annotated, ClassVar, Literal
 
 from django.conf import settings
 from django.db import connections
@@ -108,6 +108,8 @@ from . import (
     intervalprofile,
     intervals_near,
     live_arrivals,
+    long_trips,
+    long_ways,
     map_match,
     micromobility,
     nearest,
@@ -274,7 +276,8 @@ class ErrorOut(Schema):
 
 class RouteRefusalOut(ErrorOut):
     """A 400 from POST /api/route; `code` names a refusal the app words itself
-    (`mass_ride_outside_dc`)."""
+    (`mass_ride_outside_dc`, and `very_long` where the site plans trips that long:
+    `core.long_trips`)."""
 
     code: str
 
@@ -310,6 +313,8 @@ def _known_language(value: str) -> str:
 
 class RouteIn(Schema):
     model_config = ConfigDict(extra="forbid")
+    # Whether the points may be at most MAX_SPAN_M apart; not on a very long trip (`LongPlanIn`).
+    span_limited: ClassVar[bool] = True
 
     points: list[LonLat] = Field(
         min_length=MIN_POINTS,
@@ -1175,7 +1180,7 @@ class RouteIn(Schema):
                 raise ValueError(f"point {index} is outside the area this map covers")
         if coverage_areas.one_area(points) is None:
             raise ValueError("the points are in two of the map's areas, which no road joins")
-        if span_m(points) > MAX_SPAN_M:
+        if cls.span_limited and span_m(points) > MAX_SPAN_M:
             raise ValueError(too_long())
         return points
 
@@ -5254,6 +5259,8 @@ def invalid_input(request, exc: ValidationError):
             None,
         )
         return _stress_error(400, "; ".join(p for p in problems if p) or "invalid request", first)
+    if settings.LONG_TRIPS and request.path == "/api/route" and too_long() in problems:
+        return JsonResponse({"error": too_long(), "code": "very_long"}, status=400)
     return _error(400, "; ".join(p for p in problems if p) or "invalid request")
 
 
@@ -12434,13 +12441,19 @@ def _purge_shared(now) -> None:
     errors_as_json,
 )
 def shared_route_add(request):
+    return _add_shared_route(request)
+
+
+def _add_shared_route(request, max_bytes: int | None = None):
+    """POST /api/shared-routes, and the site's MCP connector's link to a very long trip, which may
+    be as large as a saved route (`max_bytes`; core.connector)."""
     from django.db import IntegrityError, transaction
     from django.utils import timezone
 
     from . import shared_routes
     from .models import SharedRoute
 
-    body, refusal = _json_body(request, shared_routes.MAX_BYTES)
+    body, refusal = _json_body(request, max_bytes or shared_routes.MAX_BYTES)
     if refusal is not None:
         return refusal
     problem = shared_routes.body_problem(body)
@@ -12691,6 +12704,221 @@ def my_draft_delete(request, route_id: str):
         return _stress_error(404, "That draft is not one of yours.", code="not_found")
     delete_route_drafts(link.connector_draft)
     return _private(JsonResponse({"deleted": True}))
+
+
+# Trips over the planner's limit, planned in the background (core.long_trips, which says what each
+# answer holds): the account's own. Off unless LONG_TRIPS=1: then every one of these is a 404.
+
+
+class LongPlanIn(RouteIn):
+    """A route request for a very long trip: as POST /api/route's, however far apart its points
+    (`long_trips.create` has the limit)."""
+
+    span_limited: ClassVar[bool] = False
+
+
+class LongTripIn(Schema):
+    model_config = ConfigDict(extra="forbid")
+
+    plan: LongPlanIn
+    names: list[Annotated[str, Field(max_length=300)]] = Field(
+        default_factory=list, max_length=2, description="The start's and the end's names."
+    )
+    places: str = Field(
+        default="",
+        max_length=16,
+        description=(
+            '"picked": the start is a place the rider typed or picked, their Home or a Favorite.'
+            " Anything else is refused (`location_start`): never the rider's location."
+        ),
+    )
+    day_mi: float = Field(
+        default=long_ways.DAY_MI,
+        ge=10,
+        le=300,
+        description="About how far a day, in miles: how far apart the towns on each way are.",
+    )
+    always_pick: StrictBool = Field(
+        default=False, description="Wait for a pick though only one way is found."
+    )
+    reuse: StrictBool = Field(
+        default=False,
+        description="Answer the kept trip of the same places and settings, where there is one.",
+    )
+    test: StrictBool = Field(
+        default=False, description="An assistant's trip that only checks the app: never listed."
+    )
+
+
+class NightIn(Schema):
+    model_config = ConfigDict(extra="forbid")
+
+    point: LonLat
+    name: str = Field(default="", max_length=300)
+
+
+class LongTripPickIn(Schema):
+    model_config = ConfigDict(extra="forbid")
+
+    way: StrictInt = Field(description="The way's `n`.")
+    nights: list[NightIn] = Field(
+        default_factory=list, description="Places to stop for the night, in order along the way."
+    )
+
+
+# Each refusal (`long_trips.Refused.code`): its status, and what the rider reads.
+LONG_TRIP_REFUSALS = {
+    "location_start": (
+        400,
+        "Pick a start from search or the map. Very long trips can't start from your location.",
+    ),
+    "ride_type": (400, "This ride type can't plan over 124 mi (200 km) yet. Everyday can."),
+    "two_points": (400, "Over 124 mi (200 km), use just a start and an end."),
+    "not_long": (400, "This trip isn't over 124 mi (200 km). Plan it as usual."),
+    "too_long": (400, "That's too far to plan, even as a very long trip."),
+    "way": (400, "That isn't one of this trip's ways."),
+    "nights": (400, f"Use at most {long_trips.NIGHTS_MAX} night stops."),
+    "not_found": (404, "This trip is gone. Trips are kept 7 days."),
+    "not_ready": (409, "This trip isn't ready for that."),
+    "two_open": (429, "You have two long trips open. Cancel one first."),
+    "too_many": (429, "Too many long trips started in the last hour. Try later."),
+    "queue_full": (503, "Too many long trips are waiting. Try later."),
+}
+
+
+def _long_trip_refusal(refused: long_trips.Refused) -> JsonResponse:
+    status, message = LONG_TRIP_REFUSALS[refused.code]
+    body: dict = {"error": message, "code": refused.code}
+    if refused.index is not None:
+        body["index"] = refused.index
+        body["error"] = (
+            f"Night stop {refused.index + 1} is over 15 mi (24 km) from this way, or out of order."
+        )
+    response = _private(JsonResponse(body, status=status))
+    if refused.retry_after_s:
+        response["Retry-After"] = str(refused.retry_after_s)
+    return response
+
+
+def _long_trips_on(view):
+    """Outside the sign-in: with LONG_TRIPS off, nothing is here."""
+
+    @wraps(view)
+    def wrapped(request, *args, **kwargs):
+        if not settings.LONG_TRIPS:
+            return _stress_error(404, "Not found.", code="not_found")
+        return view(request, *args, **kwargs)
+
+    return wrapped
+
+
+def _says_why(view):
+    """Innermost: `long_trips.Refused` as its answer."""
+
+    @wraps(view)
+    def wrapped(request, *args, **kwargs):
+        try:
+            return view(request, *args, **kwargs)
+        except long_trips.Refused as refused:
+            return _long_trip_refusal(refused)
+
+    return wrapped
+
+
+LONG_TRIP_READ = (
+    signed_in_only,
+    same_site_editor,
+    ratelimit.rate_limited(ratelimit.ME),
+    _long_trips_on,
+    errors_as_json,
+)
+LONG_TRIP_WRITE = (
+    ratelimit.user_rate_limited(ratelimit.ACCOUNT_WRITES),
+    csrf_protected,
+    signed_in_only,
+    same_site_editor,
+    ratelimit.rate_limited(ratelimit.STRESS_EDIT_CLIENT),
+    _long_trips_on,
+    errors_as_json,
+)
+
+
+@api.post("/me/long-trips", summary="Start planning a trip over the planner's limit")
+@decorate_view(json_body_only, *LONG_TRIP_WRITE)
+@_says_why
+def long_trip_start(request, body: LongTripIn):
+    """201 {"id", "state"}; then GET the trip until its state says what is next."""
+    plan = body.plan
+    if plan.loop or plan.out_and_back or plan.follow or plan.straight_legs:
+        raise long_trips.Refused("two_points")
+    started = long_trips.create(
+        request.user,
+        plan.points,
+        body.names,
+        plan.preset,
+        _bike_dials(plan),
+        picked_start=body.places == "picked",
+        language=plan.lang,
+        day_mi=body.day_mi,
+        always_pick=body.always_pick,
+        reuse=body.reuse,
+        test=body.test,
+    )
+    return _private(JsonResponse(started, status=201))
+
+
+@api.get("/me/long-trips", summary="The signed-in rider's trips over the planner's limit")
+@decorate_view(*LONG_TRIP_READ)
+def long_trips_list(request):
+    from django.middleware.csrf import get_token
+
+    get_token(request)
+    return _private(JsonResponse({"trips": long_trips.listed(request.user)}))
+
+
+@api.get("/me/long-trips/{trip_id}", summary="One very long trip: where it stands, and its ways")
+@decorate_view(*LONG_TRIP_READ)
+@_says_why
+def long_trip_read(request, trip_id: str):
+    from django.middleware.csrf import get_token
+
+    get_token(request)
+    trip = long_trips.get(request.user, trip_id)
+    if trip is None:
+        raise long_trips.Refused("not_found")
+    return _private(JsonResponse(trip))
+
+
+@api.post("/me/long-trips/{trip_id}/pick", summary="Plan a very long trip by one of its ways")
+@decorate_view(json_body_only, *LONG_TRIP_WRITE)
+@_says_why
+def long_trip_pick(request, trip_id: str, body: LongTripPickIn):
+    nights = [{"point": night.point, "name": night.name} for night in body.nights]
+    return _private(JsonResponse(long_trips.pick(request.user, trip_id, body.way, nights)))
+
+
+@api.post("/me/long-trips/{trip_id}/retry", summary="Go on with a very long trip that stopped")
+@decorate_view(*LONG_TRIP_WRITE)
+@_says_why
+def long_trip_retry(request, trip_id: str):
+    return _private(JsonResponse(long_trips.retry(request.user, trip_id)))
+
+
+@api.delete("/me/long-trips/{trip_id}", summary="Cancel a very long trip, and delete it")
+@decorate_view(*LONG_TRIP_WRITE)
+@_says_why
+def long_trip_cancel(request, trip_id: str):
+    if not long_trips.cancel(request.user, trip_id):
+        raise long_trips.Refused("not_found")
+    return _private(HttpResponse(status=204))
+
+
+@api.get("/me/long-trips/{trip_id}/route", summary="A planned very long trip, to open or to save")
+@decorate_view(*LONG_TRIP_READ)
+@_says_why
+def long_trip_route(request, trip_id: str):
+    """As GET /api/me/routes/{id}, `fixed`; 409 `not_ready` until it is done."""
+    return _private(JsonResponse(long_trips.route(request.user, trip_id)))
 
 
 @api.post("/me/shared-routes/{route_id}/revoke", summary="Turn off one of your shared links")

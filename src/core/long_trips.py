@@ -34,6 +34,7 @@ from urllib.parse import urlencode
 
 from django.conf import settings
 from django.db import DatabaseError, connection, transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from routemaker import lang
@@ -114,12 +115,16 @@ LINK_DIALS = {
 
 
 class Refused(Exception):
-    """What the rider asked for is not done: `code` says why, and `index` which night stop."""
+    """What the rider asked for is not done: `code` says why, `index` which night stop, and
+    `retry_after_s` when to ask again, where that is known."""
 
-    def __init__(self, code: str, index: int | None = None) -> None:
+    def __init__(
+        self, code: str, index: int | None = None, retry_after_s: int | None = None
+    ) -> None:
         super().__init__(code)
         self.code = code
         self.index = index
+        self.retry_after_s = retry_after_s
 
 
 # --- What the site asks -----------------------------------------------------------------------
@@ -136,14 +141,19 @@ def create(
     language: str = "en",
     day_mi: float = long_ways.DAY_MI,
     always_pick: bool = False,
+    reuse: bool = False,
+    test: bool = False,
 ) -> dict:
     """Start a trip from the first of `points` to the last; its {"id", "state"}. `picked_start`:
     the start is a place the rider typed or picked, never their location. `day_mi`: how far apart
     the towns on each way are. `always_pick`: wait for `pick` though only one way is found (a
-    caller that adds night stops).
+    caller that adds night stops). `reuse`: answer the newest trip kept for the same places and
+    settings, in any state, where there is one (a caller that sends the same call again). `test`:
+    an assistant's trip that only checks the app: never in `listed`, and counted apart from the
+    rider's own.
 
-    Raises Refused: location_start, ride_type, two_points, not_long, too_long, two_open or
-    queue_full. The points are the caller's to check against the map's area."""
+    Raises Refused: location_start, ride_type, two_points, not_long, too_long, two_open,
+    queue_full or too_many. The points are the caller's to check against the map's area."""
     from .api import MAX_SPAN_M
 
     if not picked_start:
@@ -159,24 +169,29 @@ def create(
         raise Refused("too_long")
     plain = routing.Dials()
     asked = {k: getattr(dials, k) for k in DIALS if getattr(dials, k) != getattr(plain, k)}
+    plan = {
+        "points": [[float(p[0]), float(p[1])] for p in points],
+        "names": [_named(name) for name in names],
+        "preset": preset,
+        "dials": asked,
+        "lang": language,
+        "day_mi": day_mi,
+        "always_pick": always_pick,
+        **({"test": True} if test else {}),
+    }
     now = timezone.now()
     with transaction.atomic():
-        _room(user)
-        done = _live(user).exclude(state__in=OPEN).order_by("-created_at")
+        _one_start_at_a_time()
+        if reuse and (same := _same(user, plan)) is not None:
+            return {"id": same.key, "state": same.state}
+        _room(user, test)
+        done = _of(_live(user), test).exclude(state__in=OPEN).order_by("-created_at")
         old = list(done.values_list("pk", flat=True)[KEPT_MAX - OPEN_MAX :])
         LongTrip.objects.filter(pk__in=old).delete()
         trip = LongTrip.objects.create(
             key=secrets.token_hex(16),
             user=user,
-            plan={
-                "points": [[float(p[0]), float(p[1])] for p in points],
-                "names": [str(name).strip()[:NAME_MAX] for name in names],
-                "preset": preset,
-                "dials": asked,
-                "lang": language,
-                "day_mi": day_mi,
-                "always_pick": always_pick,
-            },
+            plan=plan,
             created_at=now,
             expires_at=now + LongTrip.KEPT,
         )
@@ -184,8 +199,9 @@ def create(
 
 
 def listed(user) -> list[dict]:
-    """The user's trips, newest first, as `get` gives each but for the ways' lines and towns."""
-    trips = _live(user).defer("answer").order_by("-created_at")
+    """The user's trips, newest first, as `get` gives each but for the ways' lines and towns. An
+    assistant's test trips are left out."""
+    trips = _of(_live(user), test=False).defer("answer").order_by("-created_at")
     return [_said(trip, lines=False) for trip in trips]
 
 
@@ -214,7 +230,7 @@ def pick(user, key: str, way: int, nights: Sequence[dict] = ()) -> dict:
     kept = [
         {
             "point": [float(v) for v in night["point"][:2]],
-            "name": str(night.get("name") or "").strip()[:NAME_MAX],
+            "name": _named(night.get("name")),
         }
         for night in nights
     ]
@@ -226,12 +242,12 @@ def pick(user, key: str, way: int, nights: Sequence[dict] = ()) -> dict:
 def retry(user, key: str) -> dict:
     """Go on with a trip that stopped: from its saved stretches, or its search again.
 
-    Raises Refused: not_found, not_ready (it has not stopped), two_open or queue_full."""
+    Raises Refused: not_found, not_ready (it has not stopped), two_open, queue_full or too_many."""
     with transaction.atomic():
         trip = _own(user, key)
         if trip.state != State.FAILED:
             raise Refused("not_ready")
-        _room(user)
+        _room(user, bool(trip.plan.get("test")))
         state = State.PLANNING if trip.cuts else State.FINDING
         if not _move(trip, State.FAILED, state, asked=[], error=""):
             raise Refused("not_ready")
@@ -277,6 +293,11 @@ def drop_expired() -> int:
     return rows.get(LongTrip._meta.label, 0)
 
 
+def _named(name) -> str:
+    """A place's name as it is kept: one line, and no NUL, which PostgreSQL refuses."""
+    return " ".join(str(name or "").replace("\0", " ").split())[:NAME_MAX]
+
+
 def _live(user):
     return LongTrip.objects.filter(user_id=user.pk, expires_at__gt=timezone.now())
 
@@ -288,15 +309,38 @@ def _own(user, key: str) -> LongTrip:
     return trip
 
 
-def _room(user) -> None:
-    """Refuse a trip more than the account or the site takes. In a transaction: two asked for at
-    once are counted one after the other."""
+def _of(trips, test: bool):
+    """Of these trips, an assistant's test trips, or the others."""
+    marked = Q(plan__has_key="test")
+    return trips.filter(marked if test else ~marked)
+
+
+def _same(user, plan: dict) -> LongTrip | None:
+    """The user's newest trip between the same places with the same settings."""
+    what = ("points", "preset", "dials", "day_mi")
+    for trip in _of(_live(user), bool(plan.get("test"))).defer("answer").order_by("-created_at"):
+        if all(trip.plan.get(key) == plan[key] for key in what):
+            return trip
+    return None
+
+
+def _one_start_at_a_time() -> None:
+    """In a transaction: two trips asked for at once are looked at one after the other."""
     with connection.cursor() as cursor:
         cursor.execute("SELECT pg_advisory_xact_lock(%s)", [START_LOCK])
-    if _live(user).filter(state__in=OPEN).count() >= OPEN_MAX:
+
+
+def _room(user, test: bool) -> None:
+    """Refuse a trip more than the account or the site takes, and count this start against the
+    hour's. In a transaction."""
+    _one_start_at_a_time()
+    if _of(_live(user), test).filter(state__in=OPEN).count() >= OPEN_MAX:
         raise Refused("two_open")
     if _queue().count() >= QUEUE_MAX:
         raise Refused("queue_full")
+    counted = ratelimit.take(ratelimit.LONG_TRIP_STARTS, ratelimit.client_key(f"user:{user.pk}"))
+    if not counted.allowed:
+        raise Refused("too_many", retry_after_s=counted.retry_after_s)
 
 
 def _queue():
@@ -342,6 +386,7 @@ def _said(trip: LongTrip, lines: bool = True) -> dict:
         # not searched for calmer streets.
         "totals": {k: v for k, v in trip.totals.items() if k != "total_m"},
         "ways": [],
+        **({"test": True} if trip.plan.get("test") else {}),
     }
     for n, way in enumerate(trip.ways):
         shown = {

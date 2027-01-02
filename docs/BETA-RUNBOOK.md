@@ -1869,6 +1869,8 @@ scripts/beta/beta-compose.sh up -d api longtrips
 First see how far the standard router manages on the live map (`manage.py long_trip_probe`), and lower
 `LONG_TRIP_MAX_MI` in `.env` (straight miles; 1240 if unset) to that.
 
+- **What turns on with it:** the API's `/api/me/long-trips` (404 without), the `very_long` code on `/api/route`'s
+  refusal of such a trip, and the assistant connector's `plan_long_trip`, `pick_long_way` and `cancel_long_trip`.
 - **After that** each release stops and starts it with the api and worker. A start that fails is a warning in the
   release's report, never a failed release. A trip it was on goes on from its last finished stretch.
 - **See it work:** `scripts/beta/beta-compose.sh logs --tail 50 longtrips`. It logs states and counts, never places.

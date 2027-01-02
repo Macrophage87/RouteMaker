@@ -282,6 +282,9 @@ MY_GO_WRITES = Limit(scope="my-go", requests=60, window_s=3600)
 # /api/me/routes writes): the page saves settings a couple of seconds after a change settles,
 # and a rider saves, renames and deletes routes by hand, so 240 an hour is a cap on a script only.
 ACCOUNT_WRITES = Limit(scope="account", requests=240, window_s=3600)
+# Trips over the planner's limit started or tried again (core.long_trips): each can take the
+# standard router's memory for several whole searches. Our default.
+LONG_TRIP_STARTS = Limit(scope="long-trip", requests=10, window_s=3600)
 # A route shared with its exact line (POST /api/shared-routes, core.shared_routes; v0.7.0): one
 # per Share press, signed out or in, so 30 an hour per client is a cap on a script only. Opening
 # one (GET /api/shared-routes/{id}) is one per link opened: PLAN's 60 a minute.

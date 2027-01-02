@@ -192,7 +192,11 @@ def test_two_open_trips_an_account_and_ten_waiting_on_the_site(user):
         start(make_user())
 
 
-def test_ten_trips_are_kept_the_oldest_going_first(user):
+def test_ten_trips_are_kept_the_oldest_going_first(user, monkeypatch):
+    # More starts than an hour takes.
+    monkeypatch.setattr(
+        ratelimit, "LONG_TRIP_STARTS", ratelimit.Limit("long-trip", requests=99, window_s=3600)
+    )
     for _ in range(11):
         key = start(user)
         LongTrip.objects.filter(key=key).update(state="done")

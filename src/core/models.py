@@ -3323,7 +3323,8 @@ class LongTrip(models.Model):
     key = models.CharField(max_length=32, unique=True)
     user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="long_trips")
     state = models.CharField(max_length=8, choices=State.choices, default=State.FINDING)
-    # {"points", "names", "preset", "dials", "lang", "day_mi", "always_pick"}
+    # {"points", "names", "preset", "dials", "lang", "day_mi", "always_pick"}, and
+    # "test" on an assistant's test trip
     plan = models.JSONField()
     # What was started, written down first, so that work the process died in is not repeated for
     # ever: each search by its key, then "stretch <n>" and "join".
