@@ -2,9 +2,9 @@
 map, on a map already built and waiting in the staging schema (docs/OPERATIONS.md).
 
 A rebuild does this itself (`pipeline.bike_network.mark_strays` and `mark_street_strays`). This is
-for a map built before zoom 12 and 13 were covered: run it before the swap. It changes one
-display column, all or nothing, may be run again, and refuses the live schema. Routing reads
-none of it.
+for a map built before zoom 12 and 13 were covered: run it before the swap. It changes two
+display columns (`stray_zoom`, and `bike_popular` on the commuter streets), all or nothing, may
+be run again, and refuses the live schema. Routing reads none of it.
 """
 
 from __future__ import annotations

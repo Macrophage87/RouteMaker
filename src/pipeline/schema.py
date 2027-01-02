@@ -576,11 +576,11 @@ OVERVIEW_SPUR = 3
 # connections across from the MBT to Rock Creek trail and to the anactostia riverwalk trail system.
 # Include the minor trails and connections to them." From z12 it is drawn as OVERVIEW_LINK is.
 OVERVIEW_CONNECTOR = 4
-# The zoomed-out tiles' stray bits (`pipeline.bike_network.mark_strays`; "These bits too"):
-# the highest zoom, 9 to 11, whose tile leaves the way out because what that tile draws
-# of it joins nothing longer than STRAY_MIN_M; or 12 or 13, the highest zoom the map would
-# draw it alone at in a city (`mark_street_strays`), whose tiles carry it as an
-# OVERVIEW_ORPHAN; 0 for every other way. Read by the tile query, not carried.
+# The zoomed-out tiles' stray bits (`pipeline.bike_network.mark_strays`; "These bits too"): the
+# highest zoom, 7 to 11, whose tile leaves the way out: what that tile draws of it joins nothing
+# longer than STRAY_MIN_M or, at 7 to 9, is on no long trail (LONG_TRAIL_MIN_MI); or 12 or 13,
+# the highest zoom the map would draw it alone at in a city (`mark_street_strays`), whose tiles
+# carry it as an OVERVIEW_ORPHAN; 0 for every other way. Read by the tile query, not carried.
 STRAY_ZOOM_COLUMN = "stray_zoom"
 # The main ways of the trail network (`pipeline.bike_network.mark_main`; the owner, 2026-12-27, of
 # Columbia and Reston: "this keeps looking like a jumbled mess"): the smallest zoom, 11, 12 or 13,
@@ -922,7 +922,8 @@ CREATE TABLE {schema}.segment (
     -- The zoomed-out map's network marks (OVERVIEW_COLUMN, STRAY_ZOOM_COLUMN, MAIN_ZOOM_COLUMN;
     -- `pipeline.bike_network`). Display only.
     overview        smallint    NOT NULL DEFAULT 0 CHECK (overview BETWEEN 0 AND 4),
-    stray_zoom      smallint    NOT NULL DEFAULT 0 CHECK (stray_zoom IN (0, 9, 10, 11, 12, 13)),
+    stray_zoom      smallint    NOT NULL DEFAULT 0
+                    CHECK (stray_zoom = 0 OR stray_zoom BETWEEN 7 AND 13),
     main_zoom       smallint    NOT NULL DEFAULT 0 CHECK (main_zoom IN (0, 11, 12, 13)),
     CONSTRAINT segment_key UNIQUE (osm_way_id, ordinal)
 );

@@ -153,7 +153,7 @@ export function stressZoomHint(zoom: number | null): string {
       short: formatDistance(PAVED_RUN_MI[11] * METRES_PER_MILE),
       long: formatDistance(PAVED_RUN_MI[10] * METRES_PER_MILE),
     }),
-    tEs("Below zoom {zoom}: only named trails and the main corridors.", { zoom: LONG_TRAILS_MAX_ZOOM }),
+    tEs("Below zoom {zoom}: only the longer trails.", { zoom: LONG_TRAILS_MAX_ZOOM }),
     ROUTE_AT_EVERY_ZOOM,
     everyTrailFrom(quiet),
     tEs("Other busy roads (LTS 3 and up), quiet streets and footways: from zoom {quiet}, busy roads faint until zoom {solid}.", { quiet, solid: SOLID_MIN_ZOOM }),

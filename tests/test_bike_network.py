@@ -14,6 +14,8 @@ from django.db import connection
 
 from core import stress_tiles
 from pipeline import bike_network as bn
+from pipeline import commuter_streets
+from pipeline.schema import ROUTE_LONG_BICYCLE
 from routemaker import sidewalks
 
 LON, LAT = -77.03, 38.90
@@ -303,11 +305,18 @@ class TestStreetStrays:
             )
             assert cursor.fetchone() == (city, country)
 
-    def test_a_built_map_in_staging_is_marked_again(self, segment_schemas) -> None:
+    def test_a_built_map_in_staging_is_marked_again(self, segment_schemas, monkeypatch) -> None:
         """`manage.py mark_stray_bits`, on a table whose check knows only 10 and 11."""
         _, staging = segment_schemas
+        streets = commuter_streets.Streets({10: frozenset({4}), 11: frozenset()}, {10: [], 11: []})
+        monkeypatch.setattr(commuter_streets, "load", lambda: streets)
         insert(staging, 1, (0, 0), (12, 0), stray_zoom=11)  # an old mark, no longer so
         insert(staging, 2, (40, 40), (42, 40), tier=1)
+        # A trail of 4.3 miles, and a street on the commuter lists.
+        trail = {"tier": 1, "facility": "path", "is_trail_class": True, "trail_run_m": 7000}
+        trail["trail_route"] = ROUTE_LONG_BICYCLE
+        insert(staging, 3, (0, 80), (80, 80), trail_name="A", **trail)
+        insert(staging, 4, (0, 120), (30, 120), tier=1)
         with connection.cursor() as cursor:
             cursor.execute(
                 f"ALTER TABLE {staging}.segment DROP CONSTRAINT segment_stray_zoom_check, "
@@ -317,7 +326,8 @@ class TestStreetStrays:
             out = StringIO()
             call_command("mark_stray_bits", stdout=out)
             assert out.getvalue().startswith("PASSED")
-            assert found(staging, "stray_zoom") == {1: 0, 2: 13}
+            assert found(staging, "stray_zoom") == {1: 0, 2: 13, 3: 8, 4: 9}
+            assert found(staging, "bike_popular")[4] == 3
 
     def test_the_command_waits_for_a_rebuild(self, segment_schemas, monkeypatch) -> None:
         _, staging = segment_schemas
@@ -345,8 +355,61 @@ class TestZoomedOut:
         insert(staging, 1, (0, 0), (2, 0), bike_popular=3)  # 174 m
         insert(staging, 2, (0, 5), (23, 5), bike_popular=3)  # 2,000 m
         stats = bn.mark_strays(staging)
-        assert found(staging, "stray_zoom") == {1: 11, 2: 0}
+        assert found(staging, "stray_zoom") == {1: 11, 2: 9}  # a street waits for zoom 10
         assert stats[11] == 1
+
+    def test_the_widest_views_draw_only_the_longer_trails(self, segment_schemas) -> None:
+        """Stephen, 2027-01-02, picked "Trails of 3+ miles" for zoom 9, then asked for "just the
+        longer trails" further out: 6 miles at zoom 8 and 10 at zoom 7."""
+        _, staging = segment_schemas
+        # Each on a long bicycle route, as the zoomed-out tiles keep a run under 5 miles.
+        path = {"tier": 1, "facility": "path", "is_trail_class": True, "trail_run_m": 2000}
+        path["trail_route"] = ROUTE_LONG_BICYCLE
+        # Trail A, 5,200 m in two parts with a gap of 690 m, filled by a bit with its own name.
+        insert(staging, 1, (0, 0), (30, 0), trail_name="A Trail", **path)
+        insert(staging, 2, (38, 0), (68, 0), trail_name="A Towpath", **path)
+        insert(staging, 3, (30, 0), (38, 0), trail_name="B", **path)
+        # Trail A's way on along a street, 870 m.
+        insert(staging, 6, (68, 0), (78, 0), trail_name="A Trail", bike_popular=3)
+        # A side trail of 2,000 m, and a street of 6,000 m.
+        insert(staging, 4, (10, 0), (10, 18), trail_name="C", **path)
+        insert(staging, 5, (0, 30), (70, 30), trail_name="K", bike_popular=3)
+        # A downtown street from one end of trail A to the other, with 90 m of its own path.
+        insert(staging, 7, (0, 0), (0, 10), trail_name="Q", bike_popular=3)
+        insert(staging, 8, (0, 10), (1, 10), trail_name="Q", **path)
+        insert(staging, 9, (1, 10), (60, 0), trail_name="Q", bike_popular=3)
+        bn.mark_strays(staging)
+        marks = {1: 8, 2: 8, 3: 8, 4: 9, 5: 9, 6: 8, 7: 9, 8: 9, 9: 9}
+        assert found(staging, "stray_zoom") == marks
+
+    @pytest.mark.parametrize(
+        ("path_end", "road_end", "left_out_at"),
+        [(50, 60, 8), (50, 50, 9), (20, 90, 9), (100, 120, 7), (170, 190, 0)],
+        ids=["3.2 mi with its road", "2.7 mi", "mostly road", "6.5 mi", "10.3 mi"],
+    )
+    def test_a_trails_road_section_counts_toward_its_length(
+        self, segment_schemas, path_end, road_end, left_out_at
+    ) -> None:
+        """Stephen, 2027-01-02: "Some have short road sections, but should still be counted"."""
+        _, staging = segment_schemas
+        path = {"tier": 1, "facility": "path", "is_trail_class": True, "trail_run_m": 2000}
+        path["trail_route"] = ROUTE_LONG_BICYCLE
+        insert(staging, 1, (0, 0), (path_end, 0), trail_name="A", **path)
+        marks = {1: left_out_at}
+        if road_end > path_end:
+            insert(staging, 2, (path_end, 0), (road_end, 0), trail_name="A", bike_popular=3)
+            marks[2] = left_out_at
+        bn.mark_strays(staging)
+        assert found(staging, "stray_zoom") == marks
+
+    def test_a_road_section_the_map_does_not_draw_still_counts(self, segment_schemas) -> None:
+        _, staging = segment_schemas
+        path = {"tier": 1, "facility": "path", "is_trail_class": True, "trail_run_m": 2000}
+        path["trail_route"] = ROUTE_LONG_BICYCLE
+        insert(staging, 1, (0, 0), (50, 0), trail_name="A", **path)  # 2.7 miles
+        insert(staging, 2, (50, 0), (60, 0), trail_name="A")
+        bn.mark_strays(staging)
+        assert found(staging, "stray_zoom") == {1: 8, 2: 0}
 
     def test_a_bit_left_out_at_zoom_10_but_joined_at_zoom_11(self, segment_schemas) -> None:
         _, staging = segment_schemas
@@ -370,7 +433,12 @@ class TestZoomedOut:
     def test_a_trail_joined_by_its_named_sidewalk_stays(self, segment_schemas) -> None:
         """The map draws a named trail's sidewalk (Key Bridge)."""
         _, staging = segment_schemas
-        trail = {"facility": "path", "is_trail_class": True, "trail_name": "T", "trail_run_m": 9000}
+        trail = {
+            "facility": "path",
+            "is_trail_class": True,
+            "trail_name": "T",
+            "trail_run_m": 17000,
+        }
         insert(staging, 1, (0, 0), (9, 0), tier=1, **trail)
         insert(staging, 2, (9, 0), (11, 0), tier=1, **trail)
         insert(staging, 3, (11, 0), (20, 0), tier=1, **trail)
@@ -407,7 +475,7 @@ class TestZoomedOut:
         insert(staging, 5, (23, 20), (46, 20), bike_popular=3)
         bn.mark_strays(staging)
         marks = found(staging, "stray_zoom")
-        assert {way: marks[way] for way in (1, 2, 4, 5)} == {1: 11, 2: 11, 4: 0, 5: 0}
+        assert {way: marks[way] for way in (1, 2, 4, 5)} == {1: 11, 2: 11, 4: 0, 5: 9}
 
     def test_a_join_passes_through_a_small_piece_and_a_small_pair_is_not_joined(
         self, segment_schemas
@@ -454,7 +522,7 @@ class TestZoomedOut:
         assert found(staging) == {1: 0, 2: 0, 3: 4, 4: 0, 5: 4, 6: 0}
         assert stats == {"connecting ways": 1, "minor trails": 1}
         bn.mark_strays(staging)
-        assert set(found(staging, "stray_zoom").values()) == {0}
+        assert set(found(staging, "stray_zoom").values()) <= {0, 9}  # drawn from zoom 10
 
     def test_minor_trails_joined_by_a_street_stay_zoomed_out(self, segment_schemas) -> None:
         _, staging = segment_schemas

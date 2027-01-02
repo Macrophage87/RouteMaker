@@ -1417,6 +1417,8 @@ No credit: nothing from these is used.
   The Calm routes simulation (OPERATIONS.md) reads the same blocks files, the LODES files of 2022
   and the **TIGER/Line 2020 county outlines** (`tl_2020_us_county.zip` from
   <https://www2.census.gov/geo/tiger/TIGER2020/COUNTY/>), for its own reports alone.
+  The commuter streets (`fixtures/commuter-streets/README.md`) were worked out from the LODES 2024
+  home-to-work files; the repository holds only the resulting OSM way ids.
 
 ## Photon
 

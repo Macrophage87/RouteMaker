@@ -9208,11 +9208,15 @@ the zoomed-out map (links, orphans, dead ends)"), tells that network's main ways
 side paths, which the z7-11 tiles leave out ("main ways of the trail network (rows by zoom)"), and leaves stray bits under a mile out of
 the z10-11 tiles ("zoomed-out stray bits left out (rows by zoom)"); docs/DEVELOPMENT.md,
 the city ladder, has the rules. A class 3 way carries its corridor's name for the
-map's labels (`trail_name`; tile format 14). The class comes from two inputs:
+map's labels (`trail_name`; tile format 14). The class comes from three inputs:
 
 - **The owner's named corridors** (`fixtures/bike-corridors/`, `pipeline.major_corridors`):
   always class 3. Read from the repository; nothing to install. Corridors that match no way
   are listed in a `major bike corridors that matched no way` warning.
+- **Commuter streets** (`fixtures/commuter-streets/`, `pipeline.commuter_streets`; its README has
+  the rules): class 3, drawn from zoom 10 or 11 and nearer, with the little-used lines left out there
+  (`stray_zoom`). The log line is "commuter streets, rows raised"; the lines left out count in
+  "zoomed-out stray bits left out (rows by zoom)". Read from the repository; nothing to install.
 - **Capital Bikeshare trips** (`reference/bikeshare-trips.json`, `pipeline.bikeshare_corridors`):
   each pair of docks' trips routed over the street network, calm streets preferred. Class 3
   from 200 trips a day, 2 from 75, 1 from 25. Never commit or publish this file (docs/SOURCES.md,
@@ -12419,8 +12423,8 @@ the defaults, so build those here.
    ```
 
    It prints the rows left out by zoom and ends PASSED or FAILED. It is all or nothing, may be
-   run again, refuses the live table, and changes one display column (`segment.stray_zoom`), so
-   routing is untouched. The pre-draw after the swap draws the tiles from it: nothing else to
+   run again, refuses the live table, and changes two display columns (`segment.stray_zoom` and, for
+   the commuter streets, `segment.bike_popular`), so routing is untouched. The pre-draw after the swap draws the tiles from it: nothing else to
    redraw. It took 73 s on 3.1 million rows (copies of central DC, 2026-12-27).
 
    On the beta the waiting map is in `live_next`, after `receive-data.sh ... db --update-data

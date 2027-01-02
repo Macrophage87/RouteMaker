@@ -284,7 +284,13 @@ def stages_run(monkeypatch):
 
 
 def _derive_steps() -> list[tuple[object, str]]:
-    from pipeline import bike_network, bikeshare_corridors, major_corridors, trail_routes
+    from pipeline import (
+        bike_network,
+        bikeshare_corridors,
+        commuter_streets,
+        major_corridors,
+        trail_routes,
+    )
 
     return [
         (trail_routes, "derive_trail_runs"),
@@ -297,6 +303,7 @@ def _derive_steps() -> list[tuple[object, str]]:
         (bike_network, "connect"),
         (bike_network, "mark"),
         (bike_network, "mark_main"),
+        (commuter_streets, "show"),
         (bike_network, "mark_strays"),
         (bike_network, "mark_street_strays"),
     ]
@@ -342,7 +349,7 @@ def finish(env: Env, answer, resumed_from: str | None, *, build: str = FIRST):
 
 def test_the_city_gives_every_derive_step_rows_to_change(env) -> None:
     """A kill inside a step that changes nothing would prove nothing."""
-    from pipeline import run
+    from pipeline import commuter_streets, run
 
     changed: dict[str, bool] = {}
     with pytest.MonkeyPatch.context() as patch:
@@ -358,6 +365,9 @@ def test_the_city_gives_every_derive_step_rows_to_change(env) -> None:
             patch.setattr(owner, name, watched)
         corridors = lambda ways, *_: ({1020: "Street 1", 1021: "Street 1"}, {})  # noqa: E731
         patch.setattr(run.major_corridors, "way_ids", corridors)
+        # The checked-in lists are of real ways, none of them in this city.
+        shown = commuter_streets.Streets({10: frozenset({1022})}, {})
+        patch.setattr(commuter_streets, "load", lambda: shown)
         assert attempt(env, skip=THROUGH_CLASSIFICATION).error is None
     assert changed == dict.fromkeys(DERIVE_NAMES, True)
 

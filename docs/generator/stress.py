@@ -177,7 +177,7 @@ POPULAR = f"""  <section>
     trip's two docks are joined by a route over RouteMaker's streets, so they are not traced from
     where riders went. Well-known routes, such as the Rock Creek Trail, the Capital Crescent, the
     Mount Vernon Trail, Q and R Streets and Pennsylvania Avenue, are added by hand and always count in the
-    busiest class.</p>
+    busiest class.{next_map("0.57.0", "", " Around DC, so do the streets the most commuters would ride, from Census home and work data.")}</p>
     <p>Where lines cross, the calmer road is drawn on top: LTS 1 over LTS 2, and both over the busy
     roads. Among lines at the same level, an off-road path goes on top, then a protected lane, a
     painted lane and a long calm street. In the city, bike lane markings on busy roads wait for
