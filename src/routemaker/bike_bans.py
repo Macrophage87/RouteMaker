@@ -83,6 +83,7 @@ WHY = {
     "trail_visibility": "A faint trail",
     "hiking_route": "Part of a hiking route",
     "natural_surface": "A natural-surface path",
+    "snowmobile": "A snowmobile trail",
     "park_path": "A park path with no surface or bicycle tag",
     "mtb": "A mountain-bike trail",
     "singletrack": "Rated singletrack",
