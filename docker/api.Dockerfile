@@ -180,6 +180,10 @@ COPY --chown=root:root scripts/fetch_transit_gtfs.py scripts/build_transit_sched
 COPY --chown=root:root frontend/src/amenity-data/bike-parking.json ./frontend/src/amenity-data/bike-parking.json
 COPY --chown=root:root frontend/src/amenity-data/food.json ./frontend/src/amenity-data/food.json
 COPY --chown=root:root frontend/src/amenity-data/places.json ./frontend/src/amenity-data/places.json
+# The campsites near a very long trip's towns (mcp/routemaker_mcp.py campsites_near).
+COPY --chown=root:root frontend/src/amenity-data/campsites.json ./frontend/src/amenity-data/campsites.json
+# Which ferries are seasonal, and when they run (src/core/ferries.py).
+COPY --chown=root:root frontend/src/amenity-data/ferries.json ./frontend/src/amenity-data/ferries.json
 # The kinds of place a search can ask for, and the map's own restrooms, water and repair stands, which
 # Photon mostly lacks (src/core/place_kinds.py).
 COPY --chown=root:root frontend/src/lib/place-kinds.json ./frontend/src/lib/place-kinds.json

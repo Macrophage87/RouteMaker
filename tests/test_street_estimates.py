@@ -12,7 +12,7 @@ import numpy as np
 import pytest
 
 from core import segment_info
-from pipeline import street_estimates, writers
+from pipeline import street_estimates, tree_batch, writers
 from routemaker import agency_lts, facility, open_data, street_model
 from routemaker.stress import (
     ESTIMATED_RULE,
@@ -117,10 +117,12 @@ def test_a_traffic_estimate_changes_how_sure_the_model_is_and_never_the_level(mo
     before = got[1]
     # A model sure of Avoid for a street with an estimate, whatever the trained one would say.
     monkeypatch.setattr(
-        street_model.model(),
-        "chances",
-        lambda group, others=None: [0.0] * 8 + [float("count_estimate" in group)],
-        raising=False,
+        street_model.model().features,
+        "street",
+        lambda unit: [float("traffic_estimate" in unit)],
+    )
+    monkeypatch.setattr(
+        tree_batch.streets(), "chances", lambda rows: ([0.0] * 8 + row for row in rows)
     )
     traffic = {1: {"aadt": 24000, "low": 18000, "high": 30000}, 2: {"aadt": 5}}
     street_estimates.with_traffic([way(1, BUSY), way(2, BUSY)], got, {}, {1}, {}, traffic)
@@ -259,7 +261,7 @@ def side_path_map(street_level: int = 4, path_tags: dict | None = None, **path):
 
 def sure_of(monkeypatch, level: float) -> None:
     chances = [float(x == level) for x in street_model.LEVELS]
-    monkeypatch.setattr(street_model.path_model(), "chances", lambda unit: chances, raising=False)
+    monkeypatch.setattr(tree_batch.paths(), "chances", lambda rows: (chances for _ in rows))
 
 
 def test_the_path_reader_gives_lightgbms_own_answers() -> None:
@@ -287,10 +289,9 @@ def test_an_unread_side_path_gets_the_path_models_level(monkeypatch) -> None:
 
 def test_the_path_model_is_told_the_path_and_the_street_beside_it(monkeypatch) -> None:
     told = []
-    model = street_model.path_model()
-    monkeypatch.setattr(
-        model, "chances", lambda unit: told.append(unit) or [1.0] + [0.0] * 8, raising=False
-    )
+    features = street_model.path_model().features
+    read = features.side_path
+    monkeypatch.setattr(features, "side_path", lambda unit: told.append(unit) or read(unit))
     ways, rated, found = side_path_map()
     street_estimates.side_paths(ways, rated, found, {}, {1, 2})
     (unit,) = told
@@ -346,3 +347,42 @@ def test_the_build_lists_rated_side_paths_for_the_model_to_learn_from(row_id, li
     )
     _, rows = street_estimates.side_paths(ways, rated, found, {}, set())
     assert [r["level"] for r in rows] == ([2.5] if listed else [])
+
+
+def test_the_streets_read_many_at_once_get_what_the_model_says_of_each() -> None:
+    """Of a street with other stretches by its name too, whose facts are averaged in, and with
+    traffic estimates after: `StreetModel.chances` of each, to the last bit."""
+    ways = []
+    for i in range(300):
+        tags = {**(BUSY if i % 3 == 0 else QUIET), "name": f"Street {i % 40}", "lanes": str(i % 5)}
+        street = way(i, tags)
+        street.coordinates = [(-77.0 + i * 1e-4, 39.0), (-77.0 + i * 1e-4, 39.005)]
+        ways.append(street)
+    urban = frozenset(range(0, 300, 2))
+    rated = {w.osm_id: classify(w.tags, urban=w.osm_id in urban) for w in ways}
+    model = street_model.model()
+
+    def one_at_a_time(stress, traffic) -> dict[int, list[float]]:
+        args = ({}, urban, {}, traffic)
+        roads = street_estimates._roads(ways, ways, stress, *args)
+        found = {}
+        for w in ways:
+            group = street_estimates._group(
+                w, w.tags, stress[w.osm_id], w.osm_id in urban, None, traffic.get(w.osm_id)
+            )
+            found[w.osm_id] = model.chances(group, roads.others(w.osm_id, group))
+        return found
+
+    chances = one_at_a_time(rated, {})
+    assert street_estimates.apply(ways, rated, {}, urban, {}, set()) == len(ways)
+    for w in ways:
+        level = street_model.best_level(chances[w.osm_id])
+        miss = round(street_model.expected_miss(chances[w.osm_id], level), 3)
+        assert rated[w.osm_id].estimate_miss == miss
+    traffic = {w.osm_id: {"aadt": 500 + 90 * w.osm_id, "source": "hpms"} for w in ways}
+    chances = one_at_a_time(rated, traffic)
+    street_estimates.with_traffic(ways, rated, {}, urban, {}, traffic)
+    for w in ways:
+        level = level_of(rated[w.osm_id])
+        miss = round(street_model.expected_miss(chances[w.osm_id], level), 3)
+        assert rated[w.osm_id].estimate_miss == miss

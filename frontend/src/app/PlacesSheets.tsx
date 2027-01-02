@@ -43,6 +43,7 @@ import { SHEET_TITLES, type PanelView } from "../lib/sidebar.ts";
 import type { SheetNav } from "./Sheets.tsx";
 import { t } from "../lib/i18n.ts";
 import { hoursText } from "../lib/openingHours.ts";
+import { zoneAt } from "../lib/zones.ts";
 
 /**
  * A Go place row's buttons, as Eat's and Water's (the 2026-10-29 review: one row pattern in Go): Ride here first and
@@ -205,7 +206,7 @@ export function PlacesSheet(props: PlacesSheetProps) {
         <ol role="list" className="nearest-list places-list" aria-label={t("Places to see")}>
           {items.map((r, i) => (
             <li key={r.place.id}>
-              <SightRow result={r} index={i} hours={r.place.hours && hoursText(r.place.hours, now)} />
+              <SightRow result={r} index={i} hours={r.place.hours && hoursText(r.place.hours, now, zoneAt([r.place.lon, r.place.lat]))} />
               <span className="actions">
                 <button type="button" className="secondary" aria-label={t("Show on map: {place}, marker {letter}", { place: r.place.name, letter: placeLetter(i) })} onClick={() => onShow(r)}>
                   {t("Show on map")}

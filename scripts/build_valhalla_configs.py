@@ -178,6 +178,16 @@ OVERRIDES: dict = {
 }
 
 
+# The standard graph alone searches a trip of any length whole (`core.routing.whole_way`;
+# Virginia to Maine is about 1,600 km in straight lines). One such search holds one to two
+# gigabytes, and only that router has the memory. The api still refuses over 200 km
+# (`core.api.MAX_SPAN_M`). The time is past `core.routing.WHOLE_WAY_TIMEOUT_S`.
+STANDARD_LIMITS: dict = {
+    "service_limits": {"bicycle": {"max_distance": 2000000.0}},
+    "httpd": {"service": {"timeout_seconds": 120}},
+}
+
+
 def load_upstream_defaults() -> dict:
     """Upstream's default config, with its Optional-typed keys dropped.
 
@@ -216,17 +226,19 @@ def merge(base: dict, overrides: dict) -> dict:
 
 
 def variant_overrides(variant: str) -> dict:
-    """The part of the config that is genuinely per variant: its tile paths."""
+    """The part of the config that is genuinely per variant: its tile paths, and the standard
+    graph's limits."""
     if variant not in VARIANTS:
         raise ValueError(f"unknown variant {variant!r}")
     root = TILE_ROOT.format(variant=variant)
     return {
+        **(STANDARD_LIMITS if variant == "standard" else {}),
         "mjolnir": {
             "tile_dir": f"{root}/tiles",
             "tile_extract": f"{root}/tiles.tar",
             "admin": f"{root}/admin.sqlite",
             "timezone": f"{root}/tz_world.sqlite",
-        }
+        },
     }
 
 

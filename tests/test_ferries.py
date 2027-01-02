@@ -6,6 +6,8 @@ and a road goes round. `Bay` answers as the router does: the boat unless it is t
 
 from __future__ import annotations
 
+from datetime import date
+
 import pytest
 from test_route_api import (
     FakeRouter,
@@ -106,13 +108,16 @@ class Bay:
     def __call__(self, request: dict) -> dict | None:
         sent = ferries.sent("route", request)
         self.asked.append(sent)
+        found = self.found(sent)
+        return None if found is None else {"trip": found}
+
+    def found(self, sent: dict):
         shut = sent["costing_options"]["bicycle"].get("exclude_ferries") or any(
             ferries._off((p["lon"], p["lat"]), one.line) < 50
             for one in ferries.crossings(self.boat)
             for p in sent.get("exclude_locations") or []
         )
-        found = self.land if shut else self.boat
-        return None if found is None else {"trip": found}
+        return self.land if shut else self.boat
 
 
 def calm(found: dict) -> list[Stretch]:
@@ -135,8 +140,8 @@ REQUEST = {
 }
 
 
-def settle(bay: Bay, *, avoid=False, points=(START, END), read=calm):
-    rule = ferries.begin(avoid)
+def settle(bay: Bay, *, avoid=False, points=(START, END), read=calm, day=None):
+    rule = ferries.begin(avoid, day=day)
     first = bay(REQUEST)
     if first is None:  # `_plan` asks again with boats allowed
         rule.none = False
@@ -261,6 +266,102 @@ class TestAvoidFerries:
         assert boats(said.answer) == 1 and said.needed and not rule.none
 
 
+JANUARY, JULY = date(2027, 1, 2), date(2027, 7, 10)
+
+
+@pytest.fixture
+def season(monkeypatch):
+    """The Bay Ferry made seasonal, its days as given."""
+
+    def made(days=((5, 22), (10, 12)), name="Bay Ferry (Seasonal)"):
+        boat = ferries.Seasonal(name, (WEST, MID_BAY, EAST), days)
+        monkeypatch.setattr(ferries, "seasonal_boats", lambda: (boat,))
+        return boat
+
+    return made
+
+
+class TestSeasons:
+    def test_out_of_season_the_way_by_land_is_taken_however_long(self, season):
+        season()
+        said, rule = settle(Bay(by_boat(20), by_land(600)), day=JANUARY)
+        assert boats(said.answer) == 0 and said.left_out and rule.none
+        said, _ = settle(Bay(by_boat(20), by_land(600)), day=JULY)
+        assert boats(said.answer) == 1 and not said.left_out
+
+    def test_as_the_only_way_it_is_ridden_and_said_not_to_be_running(self, season):
+        season()
+        said, _ = settle(Bay(by_boat(20), None), day=JANUARY)
+        assert boats(said.answer) == 1 and said.needed
+        trip = said.answer["trip"]
+        assert ferries.seasonal_on(trip, JANUARY) == [{"name": "Bay Ferry", "running": False}]
+        assert ferries.seasonal_on(trip, JULY) == [{"name": "Bay Ferry", "running": True}]
+        assert ferries.seasonal_on(trip, None) == [{"name": "Bay Ferry", "running": None}]
+
+    def test_a_point_on_it_keeps_it(self, season):
+        season()
+        said, _ = settle(Bay(by_boat(20), by_land(60)), points=(START, MID_BAY, END), day=JANUARY)
+        assert boats(said.answer) == 1
+
+    def test_a_point_on_a_short_one_keeps_it_and_one_by_its_dock_does_not(self):
+        """The ferry card puts a point on the water, here 110 m from a landing."""
+        boat = next(b for b in ferries.seasonal_boats() if b.name.startswith("Local Motion"))
+        (x, y), (x2, y2) = boat.line[0], boat.line[-1]
+        before, after = (x, y - 0.01), (x2, y2 + 0.01)
+        sails = trip(
+            ([before, boat.line[0]], 0.7, 4, None),
+            (list(boat.line), 0.2, 32, boat.name),
+            ([boat.line[-1], after], 0.7, 4, None),
+        )
+        land = trip(([before, (x - 0.1, y), after], 20.0, 100, None))
+        on_it = (-73.31135, 44.59121)
+        said, _ = settle(Bay(sails, land), points=(before, on_it, after), day=JANUARY)
+        assert boats(said.answer) == 1 and not said.left_out
+        for by_it in (boat.line[0], (x - 0.001, y), (x, y - 0.001)):
+            said, _ = settle(Bay(sails, land), points=(by_it, after), day=JANUARY)
+            assert boats(said.answer) == 0
+
+    def test_with_no_day_no_season_is_checked(self, season):
+        season()
+        assert boats(settle(Bay(by_boat(20), by_land(600)))[0].answer) == 1
+
+    def test_with_no_dates_known_it_runs_from_may_to_october(self, season):
+        boat = season(days=None)
+        runs = [month for month in range(1, 13) if boat.runs(date(2027, month, 15))]
+        assert runs == [5, 6, 7, 8, 9, 10]
+
+    def test_a_season_may_run_past_new_year(self, season):
+        boat = season(days=((11, 15), (4, 1)))
+        days = [(1, 2), (4, 1), (4, 2), (11, 14), (11, 15)]
+        assert [boat.runs(date(2027, *day)) for day in days] == [True, True, False, False, True]
+
+    def test_another_boat_on_the_same_water_is_not_it(self, season):
+        season(name="Harbor Cruise")
+        assert ferries.seasonal_on(by_boat(20), JANUARY) == []
+
+    def test_a_boat_the_file_has_not_is_seasonal_by_its_name(self, monkeypatch):
+        monkeypatch.setattr(ferries, "seasonal_boats", lambda: ())
+        found = trip(([START, WEST], 0.5, 3, None), ([WEST, EAST], 4.3, 20, "Oar Boat (seasonal)"))
+        assert ferries.seasonal_on(found, JANUARY) == [{"name": "Oar Boat", "running": False}]
+
+    def test_one_boat_of_a_crossing_of_two_is_left_out_by_its_own_line(self, season):
+        """The router says both as one crossing, under the first one's name."""
+        boat = season()
+        far = (-76.900, 38.900)
+        both = trip(([WEST, MID_BAY, EAST, far], 10.0, 60, "Other Boat"))
+        (crossing,) = ferries.crossings(both)
+        (part,) = ferries._out_of_season([crossing], [], JANUARY)
+        assert part.line == boat.line and part.end == crossing.end
+
+    def test_the_shipped_file_has_burlington_to_south_heros_bike_ferry(self):
+        boat = next(b for b in ferries.seasonal_boats() if b.name.startswith("Local Motion"))
+        assert not boat.runs(JANUARY) and boat.runs(JULY)
+        found = trip((list(boat.line), 0.1, 32, boat.name))
+        assert ferries.seasonal_on(found, JANUARY) == [
+            {"name": "Local Motion Bike Ferry", "running": False}
+        ]
+
+
 class TestWhatIsSent:
     def test_every_search_counts_the_wait_and_a_trace_does_not(self):
         for endpoint in sorted(ferries.SEARCHES):
@@ -313,7 +414,7 @@ def plan(client, router, settings, bay: Bay, shut=None, locate=None, **body):  #
     def route(payload):
         sent = payload["costing_options"]["bicycle"]
         assert sent["ferry_cost"] == ferries.WAIT_S
-        found = bay.land if sent.get("exclude_ferries") else bay.boat
+        found = bay.found(payload)
         if shut is not None and shut(payload):
             found = None
         bay.asked.append(payload)
@@ -368,6 +469,7 @@ class TestThePlan:
             "distance_m": 0,
             "needed": False,
             "left_out": True,
+            "seasonal": [],
         }
         assert body["distance_m"] == pytest.approx(12 * METERS_PER_MILE, rel=0.01)
         first, *later = bay.asked
@@ -482,3 +584,31 @@ class TestThePlan:
         assert answer.status_code == 200, answer.content
         assert answer.json()["ferries"]["needed"] is True
         assert runs[-3:] == [(START[0], True), (again[0], True), (again[0], False)]
+
+    @pytest.mark.parametrize(
+        ("leave", "road", "count", "running"),
+        [
+            ("2027-01-09T09:00:00-05:00", True, 0, None),
+            ("2027-01-09T09:00:00-05:00", False, 1, False),
+            ("2027-07-10T09:00:00-04:00", True, 1, True),
+        ],
+    )
+    def test_the_plans_own_day_decides_a_seasonal_ferry(
+        self,
+        client,
+        router,  # noqa: F811
+        settings,
+        season,
+        monkeypatch,
+        leave,
+        road,
+        count,
+        running,
+    ):
+        monkeypatch.setattr("core.api.near_now", lambda value: value)
+        season()
+        bay = Bay(by_boat(50), by_land(200) if road else None)
+        body = plan(client, router, settings, bay, depart_at=leave).json()
+        assert body["ferries"]["count"] == count and body["ferries"]["left_out"] is (count == 0)
+        said = [] if running is None else [{"name": "Bay Ferry", "running": running}]
+        assert body["ferries"]["seasonal"] == said

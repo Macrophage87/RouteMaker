@@ -583,6 +583,13 @@ STRESS_PREDRAW_WORKERS = int(os.environ.get("STRESS_PREDRAW_WORKERS", "2"))
 # implementation's choice, since each holds a worker for up to 50 s.
 LONG_ROUTING_CONCURRENCY = 1
 
+# Trips over the planner's limit (`api.MAX_SPAN_M`), planned in the background by the `longtrips`
+# container (core.long_trips): off unless LONG_TRIPS=1. LONG_TRIP_MAX_MI is the longest taken, in
+# straight miles: lower it to what the standard router manages (docs/BETA-RUNBOOK.md, "Very long
+# trips").
+LONG_TRIPS = os.environ.get("LONG_TRIPS", "").strip() == "1"
+LONG_TRIP_MAX_MI = float(os.environ.get("LONG_TRIP_MAX_MI") or 1240)
+
 # The geocoder the API proxies place search and place names to (core.geocode):
 # Photon, on the compose network only (PLAN.md:65). Measured through the proof
 # stack on a busy host (2026-09-27, docs/DEPLOYMENT.md "Photon"), a warm search
@@ -668,13 +675,14 @@ if (
 REBUILD_TILE_CONCURRENCY = int(_tile_concurrency)
 del _tile_concurrency
 
-# Forked workers the rebuild matches the agency layers onto the ways in
-# (`pipeline.conflation`, `pipeline.forked`; docs/OPERATIONS.md, "Conflation workers"),
+# Forked workers the rebuild matches the agency layers onto the ways in, and works out the
+# facility classes and the traffic estimates in (`pipeline.conflation`, `pipeline.forked`;
+# docs/OPERATIONS.md, "Conflation workers"),
 # never more than the cores this host gives the rebuild (`forked.worker_cap`). The answers
 # are the serial ones bit for bit at any count, so it is in no checkpoint fingerprint.
 # 1, our default, measures every way in the rebuild's own process, as before, so a host
-# with a tight memory limit never forks unless someone sets it; the cloud box sets 4,
-# our default (unmeasured), in its own .env (scripts/cloud/box-rebuild.sh).
+# with a tight memory limit never forks unless someone sets it; the cloud box sets more
+# (docs/OPERATIONS.md, "The rebuild's parallel stages").
 # Empty or unset is the default; anything else must be a whole number of at least 1.
 _conflation_workers = os.environ.get("REBUILD_CONFLATION_WORKERS", "").strip() or "1"
 if (
@@ -691,10 +699,10 @@ del _conflation_workers
 # How many variant extracts INJECT_TAGS writes at once, each in its own process
 # (`pipeline.extract.ExtractWriters`; docs/OPERATIONS.md, "Variant extract writers").
 # 1 is our default (unmeasured) and the old path: the variants are written one after
-# another in the rebuild's own process. The cloud box sets 2 in its .env
-# (scripts/cloud/box-rebuild.sh). With N writers, N+1 variants' arguments are in
-# flight at once (N being written, one being worked out), each about 1.2 KB per way
-# as a dict in the rebuild plus its pickled copy handed to the writer (unmeasured),
+# another in the rebuild's own process. The cloud box sets more
+# (docs/OPERATIONS.md, "The rebuild's parallel stages"). With N writers, N+1 variants'
+# arguments are in flight at once (N being written, one being worked out), each about
+# 1.2 KB per way as a dict in the rebuild plus its pickled copy handed to the writer (unmeasured),
 # on top of the rebuild's own memory. The files written are the same whatever the
 # number. Empty or unset is the default; anything else must be a whole number of at
 # least 1.
@@ -710,11 +718,8 @@ del _extract_writers
 # threads"), each a valhalla_build_tiles run of REBUILD_TILE_CONCURRENCY threads.
 # Empty or unset is 1: one graph after another, exactly as before this setting, so a
 # host that never sets it (the PC, in the rebuild container's 8G limit) never builds
-# two graphs at once. The cloud box sets 2 in its .env (scripts/cloud/box-rebuild.sh):
-# our default (unmeasured) there - the graphs lens benchmark (reports, 2026-12-10)
-# measured two small builds at once at 1.3 times the speed of the same two one after
-# another, and estimated the production builds' memory at 4 to 7 GB each, so two fit
-# under the box's memory cap where four may not. More is more memory, not only cores.
+# two graphs at once. The cloud box sets more (docs/OPERATIONS.md, "The
+# rebuild's parallel stages"). More is more memory, not only cores.
 # Refused here unless a whole number of at least 1, like the thread count.
 _graph_parallelism = os.environ.get("REBUILD_GRAPH_PARALLELISM", "").strip() or "1"
 if (

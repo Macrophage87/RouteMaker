@@ -602,9 +602,55 @@ def plan_budget_s(long_ride: bool, long_calm: bool) -> float:
     return PLAN_BUDGET_S
 
 
+class Pause:
+    """Stops `clock` for the work running under it (`pausable`), its pool calls' too, while any
+    of them holds it: a search that waits for riders' plans keeps its whole budget."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._holders = 0
+        self._since = 0.0
+        # Seconds stopped so far, for the caller to say.
+        self.stopped_s = 0.0
+
+    def now(self) -> float:
+        with self._lock:
+            return (self._since if self._holders else time.monotonic()) - self.stopped_s
+
+    @contextmanager
+    def hold(self) -> Iterator[None]:
+        with self._lock:
+            if not self._holders:
+                self._since = time.monotonic()
+            self._holders += 1
+        try:
+            yield
+        finally:
+            with self._lock:
+                self._holders -= 1
+                if not self._holders:
+                    self.stopped_s += time.monotonic() - self._since
+
+
+_pause: contextvars.ContextVar[Pause | None] = contextvars.ContextVar("pause", default=None)
+
+
+@contextmanager
+def pausable() -> Iterator[Pause]:
+    """What runs in here reads a clock the `Pause` can stop (`Pause.hold`, from a cancel watch's
+    `check`, which every router call asks first: `watch_cancel`)."""
+    pause = Pause()
+    token = _pause.set(pause)
+    try:
+        yield pause
+    finally:
+        _pause.reset(token)
+
+
 def clock() -> float:
-    """The monotonic clock every budget is read from."""
-    return time.monotonic()
+    """The monotonic clock every budget is read from, less any time it was stopped (`pausable`)."""
+    pause = _pause.get()
+    return time.monotonic() if pause is None else pause.now()
 
 
 # PLAN, Time-dependent behavior: requests carry a planning time so conditional
@@ -2644,6 +2690,9 @@ class Dials:
     # The rider's "Avoid ferries" (the owner, 2027-01-02; `core.ferries`): no ferry where there
     # is any way by land. Appended.
     avoid_ferries: bool = False
+    # A seasonal ferry is left out on a day it does not run (`core.ferries`): the ride's own day
+    # (`zones_at`), else today. False on a very long trip's stretches, which have no date.
+    ferry_seasons: bool = True
 
     @property
     def turn_choice(self) -> bool | float:
@@ -9922,6 +9971,46 @@ class _GraphLeft(Exception):
     on a dirt trail it closes, `core.trail_touch`): given up, the ride's own plan answered."""
 
 
+def ride_prices(preset_name: str, dials: Dials, stress_dial: int, hills_dial: int) -> dict:
+    """The fields of `refine.Context` the ride type and the rider's choices alone decide: how
+    each route is priced. One place for `_plan` and `long_ways`, so a whole way is ranked by the
+    prices a plan is."""
+    from . import refine
+
+    return dict(
+        group=preset_name == "mass-ride",
+        rate=presets.calm_rate_for(stress_dial),
+        stress=stress_dial,
+        weight=refine.intersection_weight(stress_dial),
+        hills=hills_dial,
+        # The hill factor's coefficient is the hills slider's (409; the owner: "The sliders
+        # control the various coefficients for each component"), 0 at "fine with hills".
+        hill_coefficient=grade_stress.coefficient_for(hills_dial),
+        brake_grade=presets.PRESETS[preset_name].brake_grade,
+        mass_kg=presets.system_weight_for(preset_name, dials.carrying, dials.system_weight_kg),
+        avoid_gravel=bool(dials.avoid_gravel),
+        fewer_turns=dials.fewer_turns,
+        turn_cost_s=dials.turn_cost_s,
+        turn_scale=presets.turn_scale(preset_name, dials.turn_cost_s),
+        bend_weight=0.0 if preset_name == "mass-ride" else dials.bend_weight,
+        wait_weight=presets.wait_weight_for(preset_name, dials.wait_weight),
+        sharp_weight=presets.sharp_turn_weight_for(preset_name, dials.sharp_turn_weight),
+        road_bike_buttons=presets.road_bike_buttons_for(preset_name),
+        time_first=presets.time_first(preset_name),
+        exposure=presets.exposure_for(preset_name, dials.carrying),
+        maxcalm=presets.maxcalm_for(stress_dial),
+        # A red junction's price at this slider position (Stephen, 2026-12-11).
+        red_detour_s=refine.red_detour_s_for(stress_dial),
+        # Cargo Bike and Tandem: no median-refuge credit where no signal holds the road.
+        long_bike=presets.long_bike(preset_name),
+        steep_grades=preset_name in steep_grades.RIDE_TYPES,
+        # A dry plan on a ride type warned of steep descents prices its very steep descent in
+        # the worth rule's distance (`refine.Analysis.descent_m`; not Mountain Bike, never
+        # warned).
+        descent_hold=steep_grades.DOWN in steep_grades.warned_directions(preset_name),
+    )
+
+
 @dataclass(frozen=True)
 class _Ranking:
     """What `_weekend_wins` weighs of one plan's final route: the calm search's reading of it
@@ -10107,9 +10196,9 @@ FERRY_ASK_MIN_S = 8.0
 FERRY_READ_MIN_S = 15.0
 
 
-def _ferries_out(ridden: list[dict], said: ferries.Settled) -> dict | None:
+def _ferries_out(ridden: list[dict], said: ferries.Settled, trip: dict) -> dict | None:
     """What a route says of ferries: how many it rides and their metres (`road_hazards`' own),
-    whether every way takes one, and whether one was left out."""
+    whether every way takes one, whether one was left out, and the seasonal ones it rides."""
     found = [entry for entry in ridden if hazards.FERRY in entry["kinds"]]
     if not found and not said.left_out:
         return None
@@ -10118,14 +10207,13 @@ def _ferries_out(ridden: list[dict], said: ferries.Settled) -> dict | None:
         "distance_m": sum(entry["to_m"] - entry["from_m"] for entry in found),
         "needed": bool(found) and said.needed,
         "left_out": said.left_out,
+        "seasonal": ferries.seasonal_on(trip, (ferries.current() or ferries.Rule()).day),
     }
 
 
-def _settle_ferries(
-    answer, request, points, rule, variant, costing, when, deadline, traces
-) -> ferries.Settled:
-    """`ferries.settle` with the plan's own router and clock. Where the router or the time fails
-    part way, the first route and its ferries stand, and the answer is not cached."""
+def _ferry_asks(variant, costing, when, deadline, traces) -> tuple[Callable, Callable]:
+    """The two callables `ferries.settle` weighs a boat by: a route asked of the router, and a
+    trip's stretches read from its trace."""
 
     def ask(asked: dict) -> dict | None:
         if deadline.at - clock() < FERRY_ASK_MIN_S:
@@ -10154,6 +10242,15 @@ def _settle_ferries(
             for piece, cls in zip(pieces, classify(pieces, when), strict=True)
         ]
 
+    return ask, read
+
+
+def _settle_ferries(
+    answer, request, points, rule, variant, costing, when, deadline, traces
+) -> ferries.Settled:
+    """`ferries.settle` with the plan's own router and clock. Where the router or the time fails
+    part way, the first route and its ferries stand, and the answer is not cached."""
+    ask, read = _ferry_asks(variant, costing, when, deadline, traces)
     try:
         return ferries.settle(answer, request, points, rule, ask, read)
     except PlanCancelled:
@@ -10164,6 +10261,107 @@ def _settle_ferries(
         rule.left_out = ()
         rule.allowed = tuple(one.line for one in ferries.crossings(answer.get("trip") or {}))
         return ferries.Settled(answer)
+
+
+# How long one whole-trip search may take (`whole_way`), under the standard router's own
+# `timeout_seconds` (scripts/build_valhalla_configs.py); DC to Boston took 11 to 37 s on a
+# 4-core machine, 2027-01-02.
+WHOLE_WAY_TIMEOUT_S = 110.0
+# Every search a whole way may need: the way itself, the same with "Avoid ferries" lifted, and
+# those `ferries.settle` asks where it takes a boat.
+WHOLE_WAY_BUDGET_S = WHOLE_WAY_TIMEOUT_S * (3 + 2 * ferries.ROUNDS)
+
+
+@dataclass(frozen=True)
+class WholeWay:
+    trip: dict
+    # The places on the boats left out (`ferries.Rule`), for the trip's other ways to leave out
+    # from the start.
+    left_out: tuple[tuple[float, float], ...]
+    # Seconds each search took, in the order asked: more than one only for a ferry.
+    searches: tuple[float, ...]
+
+
+@_own_context
+def whole_way(
+    points: list,
+    costing: dict,
+    *,
+    avoid_ferries: bool = False,
+    walls: Sequence[list] = (),
+    left_out: tuple = (),
+    traces: dict | None = None,
+) -> WholeWay:
+    """One way for a trip of any length on the standard graph (`core.long_ways`), its points after
+    the first and before the last ridden through. One search, never asked again: each holds one
+    to two gigabytes in the router, so a retry is the rider's to make. Only a ferry asks more
+    (`ferries.settle`). `walls`: rings no way may cross. `costing`: `ride_costing`'s.
+
+    Raises NoRoute, TooLong, RouterUnavailable or DeadlineExceeded. Nothing is kept in the
+    router's memo (`core.router_memo`): one answer could fill it."""
+    router_memo.keep_nothing()
+    variant = Variant.STANDARD.value
+    when = ridetime.WEEKDAY_OFFPEAK
+    bicycle = {k: v for k, v in costing["bicycle"].items() if k != "exclude_ferries"}
+    costing = {**costing, "bicycle": bicycle}
+    vias = tuple(range(1, len(points) - 1))
+    request = {
+        "locations": [
+            {
+                "lon": lon,
+                "lat": lat,
+                "type": location_type(index, len(points), vias),
+                "radius": location_radius(index, len(points), vias),
+                **circle_park_filter(lon, lat),
+            }
+            for index, (lon, lat) in enumerate(points)
+        ],
+        "costing": "bicycle",
+        "costing_options": costing,
+        "elevation_interval": ELEVATION_INTERVAL_M,
+        "date_time": {"type": 3, "value": planning_time(when=when)},
+        # The maneuvers say where its ferries are (`ferries.crossings`).
+        "directions_type": "maneuvers",
+        "units": "kilometers",
+    }
+    if walls:
+        request["exclude_polygons"] = list(walls)
+    deadline = Deadline(clock() + WHOLE_WAY_BUDGET_S, WHOLE_WAY_TIMEOUT_S)
+    _plan_ends.set(deadline.at)
+    rule = ferries.begin(avoid_ferries)
+    rule.left_out = tuple(left_out)
+    router_ask, read = _ferry_asks(
+        variant, costing, when, deadline, {} if traces is None else traces
+    )
+    searches: list[float] = []
+
+    def timed(ask: Callable[[], dict | None]) -> dict | None:
+        began = clock()
+        try:
+            return ask()
+        finally:
+            searches.append(clock() - began)
+
+    def first() -> dict:
+        return timed(lambda: _call(variant, "route", request, deadline))
+
+    try:
+        try:
+            answer = first()
+        except RouterRefused as refusal:
+            # "Avoid ferries" where there is no way without one, as `_plan` lifts it.
+            if not (rule.none and refusal.code in NO_PATH_CODES):
+                raise
+            rule.none = False
+            answer = first()
+    except RouterRefused as refusal:
+        if refusal.code in REQUEST_LIMIT_CODES:
+            raise TooLong(str(refusal)) from refusal
+        raise NoRoute(str(refusal), no_path=refusal.code in NO_PATH_CODES) from refusal
+    said = ferries.settle(
+        answer, request, points, rule, lambda asked: timed(lambda: router_ask(asked)), read
+    )
+    return WholeWay(said.answer["trip"], rule.left_out, tuple(searches))
 
 
 @dataclass
@@ -11427,7 +11625,11 @@ def _plan(
     # Said of each request as it is sent (`ferries.sent`), not on the plan's own costing: lifted
     # where there is no way without one, and a trace follows whatever was ridden.
     costing["bicycle"].pop("exclude_ferries", None)
-    ferry_rule = ferries.begin(dials.avoid_ferries and not following, dials.ride_replan)
+    ferry_rule = ferries.begin(
+        dials.avoid_ferries and not following,
+        dials.ride_replan,
+        timezone.localtime(dials.zones_at, ridetime.ZONE).date() if dials.ferry_seasons else None,
+    )
     if following and dials.follow_exact:
         # The manual mode: the file is followed the way it goes, a one-way ridden against its
         # traffic, a turn the map restricts and a way closed to bicycles (a road the police
@@ -12412,39 +12614,15 @@ def _plan(
         roadway_only=variant == Variant.NO_TRAIL.value,
         lanes_as_roadway=lanes_as_roadway,
         with_facility=_has_facility_columns(validate_schema_name(settings.SEGMENT_SCHEMA_LIVE)),
-        group=preset_name == "mass-ride",
-        rate=presets.calm_rate_for(stress_dial),
-        stress=stress_dial,
-        weight=refine.intersection_weight(stress_dial),
+        **ride_prices(preset_name, dials, stress_dial, hills_dial),
         hills_seek_weight=hills_dial / 100 if calm_seek else 0.0,
-        hills=hills_dial,
-        # The hill factor's coefficient is the hills slider's (409; the owner: "The sliders
-        # control the various coefficients for each component"), 0 at "fine with hills".
-        hill_coefficient=grade_stress.coefficient_for(hills_dial),
-        brake_grade=preset.brake_grade,
-        mass_kg=presets.system_weight_for(preset_name, dials.carrying, dials.system_weight_kg),
         assist_w=hill_price.assist_w,
         quiet_cost=refine.quiet_cost_per_m(trace_costing),
         wide=refine.wide_search_for(presets.calm_rate_for(stress_dial)),
         seek=trailseek.seek_for(presets.calm_rate_for(stress_dial)),
         schema=validate_schema_name(settings.SEGMENT_SCHEMA_LIVE),
-        avoid_gravel=avoid_gravel,
-        fewer_turns=dials.fewer_turns,
-        turn_cost_s=dials.turn_cost_s,
-        turn_scale=presets.turn_scale(preset_name, dials.turn_cost_s),
-        bend_weight=0.0 if preset_name == "mass-ride" else dials.bend_weight,
-        wait_weight=presets.wait_weight_for(preset_name, dials.wait_weight),
-        sharp_weight=presets.sharp_turn_weight_for(preset_name, dials.sharp_turn_weight),
-        road_bike_buttons=presets.road_bike_buttons_for(preset_name),
-        time_first=presets.time_first(preset_name),
-        exposure=exposure,
-        maxcalm=maxcalm,
         ceiling_m=ceiling,
         target_m=target_m,
-        # A red junction's price at this slider position (Stephen, 2026-12-11).
-        red_detour_s=refine.red_detour_s_for(stress_dial),
-        # Cargo Bike and Tandem: no median-refuge credit where no signal holds the road.
-        long_bike=presets.long_bike(preset_name),
         # Up to ALT_MAX routes to choose from (OWNER-DECISIONS 265).
         alternates=refine.ALT_MAX if offering else 0,
         # The router's own alternatives ranked with the calm search's (OWNER-DECISIONS 435):
@@ -12479,7 +12657,6 @@ def _plan(
         beacons=beacons,
         raters=junction_raters.near if raters_loaded else None,
         rater_medians=junction_raters.medians() if raters_loaded else {},
-        steep_grades=steep_ride,
         ice=ice_ride,
         # Snow on the ground is priced too at "likely" and up, never on Mountain Bike (the
         # owner, 2026-12-10: fat bikes ride snow; `ice_spots.snow_weight`).
@@ -12489,10 +12666,6 @@ def _plan(
         snow_scale=presets.snow_scale(preset_name),
         snow_path_exposure=presets.snow_path_exposure(preset_name),
         ice_hold_steep=hill_price.ice_hold_steep,
-        # A dry plan on a ride type warned of steep descents prices its very steep descent in
-        # the worth rule's distance (`refine.Analysis.descent_m`; not Mountain Bike, never
-        # warned).
-        descent_hold=steep_grades.DOWN in steep_grades.warned_directions(preset_name),
         ice_reports=ice_reports,
         plowed=plowed,
     )
@@ -13907,7 +14080,7 @@ def _plan(
             "road_hazards": hazards_ridden,
             # Its ferries (`core.ferries`), for the page's "Avoid ferries"; null where this trip
             # has nothing to do with one.
-            "ferries": _ferries_out(hazards_ridden, ferry_said),
+            "ferries": _ferries_out(hazards_ridden, ferry_said, trip),
             # The scenic designations it rides (v0.12.3): rustic roads, byways; [] where none.
             "scenic_roads": scenic_ridden,
             # The rated mountain-bike trails it rides (2026-11-07), for the ride's stress

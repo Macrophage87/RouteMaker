@@ -49,15 +49,16 @@ HTMLAnchorElement.prototype.click = function () {
 let opened = 0;
 
 /**
- * `stored`: what an earlier visit kept on the device. `mode`: the tab's own view, Go or Plan (else the page chooses).
+ * `stored`: what an earlier visit kept on the device; `tab`: what the page before kept in this tab. `mode`: the tab's own view, Go or Plan (else the page chooses).
  * `mapLate`: a map slow to load, there only at `loadMap`. `handed`: a simulated ride begun before the app, as in its own window (main.tsx).
  */
-export async function openApp({ hash = "", stored = {}, mode, mapLate = false, handed, answer }: { hash?: string; stored?: Record<string, string>; mode?: "go" | "plan"; mapLate?: boolean; handed?: string; answer: Answer }): Promise<Page & { endSim?: () => void }> {
+export async function openApp({ hash = "", stored = {}, mode, mapLate = false, handed, tab = {}, answer }: { hash?: string; stored?: Record<string, string>; tab?: Record<string, string>; mode?: "go" | "plan"; mapLate?: boolean; handed?: string; answer: Answer }): Promise<Page & { endSim?: () => void }> {
   const { act } = await import("react");
   localStorage.clear();
   sessionStorage.clear();
   if (mode) sessionStorage.setItem("routemaker.tab-mode", mode);
   for (const [key, value] of Object.entries(stored)) localStorage.setItem(key, value);
+  for (const [key, value] of Object.entries(tab)) sessionStorage.setItem(key, value);
   window.history.replaceState(null, "", `/${hash}`);
   const asked: Page["asked"] = [];
   globalThis.fetch = (async (input: any, init: any) => {

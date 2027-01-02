@@ -105,6 +105,7 @@ export function ClosureReview() {
                         origin={origin}
                         wayId={r.osm_way_id}
                         title={r.road}
+                        at={[r.lon, r.lat]}
                         report={{ id: r.id, reason: r.reason_fixed }}
                         onClose={() => {
                           setConfirming(null);

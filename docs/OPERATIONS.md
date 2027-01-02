@@ -494,8 +494,10 @@ slot that cannot be unlocked closes the connection, which releases it too.
 abuse limits): a request longer than 93 mi (150 km) of straight line is planned, but a
 signed-out visitor is first asked to confirm it - the 409 carries the span,
 and the front end resends with `confirm_long` - and a signed-in one is not;
-nothing past 200 km is planned, signed in or not; and a long ride may take up
-to 50 s where an ordinary one keeps 40 s. Signed in means a current session
+nothing past 200 km is planned in one request, signed in or not (with
+`LONG_TRIPS=1` a signed-in one is planned in the background instead:
+docs/BETA-RUNBOOK.md, "Very long trips"); and a long ride may take up to 50 s
+where an ordinary one keeps 40 s. Signed in means a current session
 of an account that is not banned or deleted; a forged or stale session cookie
 is treated as signed out. Reading the session changes nothing about CSRF: the
 endpoint changes no state, and a cross-site page cannot send it
@@ -2313,6 +2315,8 @@ probe as after a rebuild ("Bicycle closures in the tiles").
 - **If it fails,** it says whether the graphs served changed. If it was killed while moving the
   links, see "A `SwapUndoIncomplete` alert or an interrupted swap".
 - **On the beta** it cannot run. The graphs, with their levels, come with the next data update.
+- **A map that is only packed** has no files to copy: it says so and names `pack_graphs.py unpack`
+  ("A map shipped packed").
 - **A new Valhalla:** it refuses to run until `pipeline.graph_patch.LAYOUT` names that version. Check
   the tile layout, set it, and run `scripts/check_tile_build_access.sh`, which must pass.
 
@@ -3118,7 +3122,7 @@ the data of every table in `BACKUP_EXCLUDED_TABLES` (`config/procrastinate.py`):
 `cached_membership`, `app_session`, `django_session`, `rate_limit_window`,
 `stress_tile_cache`, `bikeshare_feed_cache`, `signed_out_send`, `survey_answer_code` and
 `survey_day_salt` (one answer per survey spot per day: one-way daily codes and the day's salt,
-kept until their day is over), `garmin_link` and `wahoo_link` (riders' encrypted Garmin and Wahoo tokens: a restore asks them to connect
+kept until their day is over), `long_trip` and `long_trip_stretch` (very long trips, kept 7 days), `garmin_link` and `wahoo_link` (riders' encrypted Garmin and Wahoo tokens: a restore asks them to connect
 again), and leaving out the spare copies of the segment tables entirely (`--exclude-schema`):
 `live_old`, which a swap keeps for its rollback, the rebuild's `staging`, the beta's staged
 update `live_next` and the `live_bad` its rollback by rename sets aside. Each is a whole copy of
@@ -3844,9 +3848,10 @@ being eight slow passes:
   node id in the source (a minted node must be above it).
 - **The writes can run side by side,** up to **`REBUILD_EXTRACT_WRITERS`** at a
   time (in `.env`; unset means **1**, our default, not yet measured on a box; the
-  cloud box sets 2). With more than one, each write runs in a fresh process of its
-  own, which exits when the write is done, and the rebuild works out the next
-  variant's tags while earlier ones are written. `1` writes them one after another
+  cloud box sets more, "The rebuild's parallel stages"). With more than one, each
+  write runs in a fresh process of its own, which exits when the write is done, and the
+  rebuild works out the next variant's tags while earlier ones are written.
+  `1` writes them one after another
   in the rebuild's own process, as before.
 
 More writers is more memory. With N writers, N+1 variants' arguments are in flight
@@ -3855,8 +3860,7 @@ same share one dict (`extract.TagSets`, a few thousand distinct sets for million
 ways), and each writer gets the mapping packed as two arrays, 12 bytes a way
 (`extract.WayTagTable`). Measured on synthetic data of the rebuild's shape with two
 writers, the whole write step adds about 0.35 KB a way over what the rebuild already
-holds, down from about 2.3 KB a way with a fresh dict per way (2026-12-22); not yet
-measured on a box.
+holds, down from about 2.3 KB a way with a fresh dict per way (2026-12-22).
 
 None of this changes a file: each variant extract is the same, byte for byte, as
 the one the old writer wrote, whatever the number of writers. tests/test_extract_writer_equivalence.py
@@ -3889,12 +3893,12 @@ them to the ways Valhalla reads would change the files and is a separate change.
 Each graph is built by one `valhalla_build_tiles` run. There are eight (standard,
 no-trail, ebike, weekend, offroad, mtb, paved, paved-weekend), and
 **`REBUILD_GRAPH_PARALLELISM`** of them are built at once (in `.env`; unset means
-**1**, one after another, as before the setting existed; the cloud box's `.env` sets
-**2**, our default there, unmeasured, written by `scripts/cloud/box-rebuild.sh`). How many threads each run uses is
+**1**, one after another, as before the setting existed; the cloud box sets
+more, "The rebuild's parallel stages"). How many threads each run uses is
 `mjolnir.concurrency` in that variant's
 `<DATA_ROOT>/tiles/<variant>/<build id>/build-config.json`, and the rebuild
 writes it from **`REBUILD_TILE_CONCURRENCY`** (in `.env`; unset means **4**,
-the serving configs' own `"concurrency": 4`). So the cloud box runs two builds of 4
+the serving configs' own `"concurrency": 4`). So a cloud box at 2 runs two builds of 4
 threads each, 8 threads in all, and a host that sets neither runs one build of 4.
 
 ### Building several graphs at once
@@ -3903,8 +3907,9 @@ About half of a tile build is Valhalla's parse, which runs on one thread whateve
 the thread count, so one build at a time leaves most of a multi-core box idle. A
 benchmark of the 3.9.1 binaries on small public extracts (4 vCPUs) built two graphs
 at once, 2 threads each, 1.3 times as fast as the same two one after another, and
-four at once, 1 thread each, 1.7 times. The cloud box's 2 at once has not been
-measured on a production rebuild.
+four at once, 1 thread each, 1.7 times. On the 2027-01-01 build (10.6 million ways, 2 at
+once on 16 vCPUs) nine graphs took 6,626 s, each using about 1.1 cores, so most of the box
+sat idle.
 
 What happens, in order:
 
@@ -3941,10 +3946,8 @@ Each command of a parallel build is started in a process group of its own, and a
 kill is a `SIGKILL` to that whole group, so a command that started children of its
 own does not leave them running, holding its output open.
 
-**Memory is the limit, not cores.** Each build is an estimated 4 to 7 GB at 2 to 4
-threads on the production extracts (not yet recorded per graph), on top of what the
-rebuild's own process still holds. Two at once is meant for the 44 GB cap on the cloud
-box; 4 at once needs a box with about 64 GB and a higher cap. **A rebuild on the PC, in
+**Memory is the limit, not cores:** each build's comes on top of what the rebuild's own
+process still holds ("The rebuild's parallel stages" has the figures). **A rebuild on the PC, in
 the `rebuild` container's 8G limit, should leave `REBUILD_GRAPH_PARALLELISM` unset (or
 1)**: two builds at once there are likely past the limit. A rebuild that dies with
 `exited -9` (the out-of-memory killer) in BUILD_TILES should drop to 1 before it
@@ -4120,8 +4123,8 @@ one core, one after another, while the box's other cores sat idle.
 Now each matcher cuts the way list into slices and measures them in forked worker
 processes, **`REBUILD_CONFLATION_WORKERS`** of them at a time (in `.env`; unset means
 **1**, the old single-process matching, so a host with a tight memory limit such as
-the PC's 8 GB rebuild never forks unless someone sets it). The cloud box sets **2**, our
-default (unmeasured), in its own `.env` (`scripts/cloud/box-rebuild.sh`). The count is
+the PC's 8 GB rebuild never forks unless someone sets it). The cloud box sets
+more ("The rebuild's parallel stages"). The count is
 never more than the cores the host gives the rebuild (Python's `os.process_cpu_count`,
 which honors a container's CPU limit to a pinned set of cores). The answers are put
 back together in the order of the way list, so the result is the same as before bit
@@ -4132,24 +4135,34 @@ same at any count, the setting is in no checkpoint fingerprint, and changing it 
 two attempts of one job resumes from the checkpoint as usual. A layer with fewer than
 5,000 ways (a test, a small area) is matched in the rebuild's own process.
 
+The same workers also do three other pieces of work, each with the serial answer
+(`tests/test_placed.py`, `tests/test_traffic_estimates.py`): which sidewalks run beside a road
+(`placed.beside_roads`) and each way's facility class (`run.facility_kinds`) in INJECT_TAGS, and
+the traffic estimates, a map tile at a time (`traffic_estimates.lookup_by_tile`), in
+WRITE_SEGMENTS. What they read is packed before the fork, as for the matchers. The trained
+street model stays in the rebuild's own process, where its trees are read for 256 streets
+at once (`pipeline.tree_batch`): its workers would have copied most of the ways' memory.
+
 Memory: a forked worker starts with the rebuild's memory shared, not copied. It copies
 only the pages it writes to, and Python writes to every object it reads (the reference
 count). So before it forks, the rebuild packs what the workers read of the ways (ids,
 lines, names) into flat arrays, which stay shared (`conflation.WayView`, since v0.47.0).
 What is still copied are the pages of the agency records near each worker's ways; on top
-come the lines the worker has made ready to measure and its own answers. Matching street
-blocks (`conflate_blocks`), a worker keeps at most 5,000 ready lines
-(`conflation.PREPARED_LINES_KEPT`, our default): its ways come in order of place, so it
-empties a full table and goes on. On 283,000 real ways and 115,000 made-up blocks at 2
-workers that cut the extra memory from about 740 to 340 MB, for 2 to 3 s more on 37 (2026-12-24). All of it is
-held only while a matcher runs, and it is released when the workers exit. On the
+come the lines the worker has made ready to measure and its own answers. A
+worker keeps at most 5,000 ready lines
+(`conflation.PREPARED_LINES_KEPT`, our default; since v0.57.0 when matching counts too, where
+it cut the workers' extra memory from 830 to 370 MB on 100,000 made-up ways and 33,000
+lines): its ways come in order of place, so it empties a full table and goes on. On 283,000
+real ways and 115,000 made-up blocks at 2 workers that cut the extra memory from about 740 to
+340 MB, for 2 to 3 s more on 37 (2026-12-24). All of it is held only while a matcher runs,
+and it is released when the workers exit. On the
 2026-12-23 build (2 workers, before that limit) `conflate_volume` started at 12.2 GB and
 peaked at 19.2 GB, about 7 GB more. The rebuild's memory cap was 26 GB (44 GB
 now) and its observed peak 16.6 GB with the serial matching. Measured on
 2026-12-11: the first
 three-area build (dc-baltimore, virginia, southwest-florida) at 4 workers went over the 26 GB
 cap in `conflate_volume`. The rebuild held about 9.8 GB and each worker was killed at about
-10.7 GB resident, so every attempt failed at the same step. The box now starts 2 workers
+10.7 GB resident, so every attempt failed at the same step. The box then started 2 workers
 (`--conflation-workers`), and that build was refired with 2 workers and
 `--rebuild-memory 36G`. The default is 44G since v0.48.0 (our default): the 2026-12-23 build stages
 peaked at 23.2 GB, and the next map has about 1.4 times the roads. If a rebuild is short of memory while matching, give
@@ -4158,12 +4171,8 @@ matching) or a higher `--rebuild-memory` (PostGIS gets the box's memory less the
 and 2 GiB, never under 4 GiB). Elsewhere, set `REBUILD_CONFLATION_WORKERS=1` and recreate the rebuild service as
 "Tile build threads" describes.
 
-How much time it saves is not measured yet. The audit estimated about an hour of
-single-core matching for the three-area trial (build-speed audit, 2026-12-10), so with
-2 workers expect roughly half an hour back. The rebuild log's per-layer lines
-("agency street blocks: ...", "volume conflation: ...") are unchanged. The next box run
-is to compare a real rebuild at 1 and at 2 workers (the same tables, row for row) and
-record the matching's time and the peak memory; until then the 2 is unmeasured.
+The rebuild log's per-layer lines ("agency street blocks: ...", "volume conflation: ...")
+are unchanged at any count.
 
 In the stage timings ("How long each stage took, and how much memory it held") each
 matcher's step (`conflation.conflate`, `conflation.conflate_blocks`) is timed in the
@@ -5176,9 +5185,22 @@ the map's reach: `COVERS_LINE` and `CITIES_OUTSIDE` (Raleigh, Charlotte, Atlanta
 the connector's instructions, and the help pages. Give the three their level in `AREAS`
 (`docs/generator/coverage.py`).
 
-**Time zone:** the Florida Panhandle west of the Apalachicola River keeps Central time. The app
-reads New York time everywhere, so clock times there are an hour ahead. The map build gives each
-road its own zone.
+**Time zone:** the Florida Panhandle west of the Apalachicola River keeps Central time, and a time
+about a place is read on that place's own clock. `routemaker.zones` holds the line between Eastern
+and Central from Lake Superior to the Gulf (49 CFR 71.5, docs/SOURCES.md "Time zones"); the page
+(`frontend/src/lib/zones.ts`) and the connector hold the same one.
+
+- A trip leaves by its start's clock and arrives by its end's; a closure, a trail's hours, a shop's
+  hours and a departure go by their own place's.
+- "CT" or "ET" follows a time only where the trip crosses the line or the phone keeps other time. The
+  server can't know the phone's, so a closure in Central time always says "CT".
+- Transit: `build_transit_schedule.py` keeps every feed on New York's clock, an hour added to a
+  Central agency's (`shift_min`), so a trip between the two adds up.
+- The service's own days stay New York's: logs, usage, suggestions, releases.
+- The line is right to about 65 m (210 ft). Phenix City, Alabama, is read as Central, the official
+  zone.
+- Mountain time isn't in it: `tests/test_zones.py` fails for a map area west of 100 degrees west.
+- To write it again, run `scripts/build_time_zone_line.py`; its notes name the files it reads.
 
 ### Road data, the Carolinas
 
@@ -7315,6 +7337,9 @@ The `MALLOC_` lines need `up -d`; a restart does not apply them.
 
 ## One shared store for the routing graphs (built in v0.56.0, off)
 
+Two uses, both off: pack a map on the beta beside its files, to save memory (this part), or send a map packed in place
+of its files, to save disk too ("A map shipped packed", below).
+
 The eight graphs are mostly the same bytes, each in a `tiles.tar` of its own. `scripts/pack_graphs.py`
 writes one store with every distinct stretch of pages once, and a small map for each graph. A small library
 loaded into the unmodified router image lets a router read its graph from there: the same tiles, so the
@@ -7334,7 +7359,7 @@ through `valhalla/shared/serve.py`. It works with or without the routers' shared
 
 | What a router finds at start, once it is on | What it does |
 |---|---|
-| No store for the build `current` names | Serves its `tiles.tar` |
+| No store for the build `current` names | Serves its `tiles.tar`; with none either, stops with an error |
 | A store that passes its checks | Serves from it; its log says `from the shared store` |
 | A store that fails a check | A `WARNING` in its log, and it serves its `tiles.tar` |
 | The same, and no `tiles.tar` | Stops with an error |
@@ -7359,14 +7384,73 @@ The 1 GB limit (our default) keeps the pack's file reads from pushing the router
 of memory. The disk is not limited, so others may read slowly for the minute or two it takes. The pack stops
 rather than leave less than 10 GB free (our default). Root owns the store, and everyone can read it.
 
-**To turn it off:** set `BETA_SHARED_GRAPHS=0` and run the `up -d` lines again. Never delete the `tiles.tar`
-files: this way back, the spot fix, `ship-data.sh` and `check_operations` read them. So a packed map takes more disk, not less.
+**To turn it off:** set `BETA_SHARED_GRAPHS=0` and run the `up -d` lines again. Do not delete the `tiles.tar`
+files of a map packed here: they are this way back. So packing on the beta takes more disk, not less.
 
 **A new map.** A store belongs to one build (`$RM_DATA/tiles/shared/<build>/`). After a map swap, a rollback
 or a spot fix, a router whose build has no store serves its `tiles.tar` until someone packs that build and
 restarts the routers. `sudo python3 -I scripts/pack_graphs.py prune --tiles "$RM_DATA/tiles"` removes the stores of
-builds no graph has any more; nothing on the beta does it by itself. If a new map is refused for lack of room,
-turn this off and delete `$RM_DATA/tiles/shared` first: a store in use frees its room only once its routers restart.
+builds no graph has any more; nothing on the beta does it by itself. Never run it while a map is being installed: a
+packed map's store goes in before the graphs that name it, and would be removed. If a new map is refused for lack of room, and
+every graph still has its `tiles.tar`, turn this off and delete `$RM_DATA/tiles/shared` first: a store in use frees
+its room only once its routers restart. Never delete the store of a map shipped packed: it is the map.
+
+### A map shipped packed
+
+`scripts/cloud/launch.sh --beta --pack-graphs` (or `box-rebuild.sh --beta-bundle --pack-graphs`, or `ship-data.sh
+--pack-graphs`) puts the store in the beta's bundle in place of the eight `tiles.tar` files. Without the option a
+bundle is as before. Home's result (`out/`) always has the files, and `import_cloud_build` refuses a graph without one.
+
+The Virginia to Maine map, installed with files on 2027-01-02, took free space on `/data` from 149 GB to 88 GB with the
+old map kept:
+
+| | Files | Packed (estimate) |
+|---|---|---|
+| Graphs (estimates) | 32 GB | 11 GB |
+| The bundle | 47 GB | 26 GB |
+| Free space the install took | 61 GB (measured) | 40 GB |
+
+The box asks for room for half the graphs (16 GB here), on top of what the export and any extra still being built
+need. Without it, or if packing fails, it makes the bundle with the files and a `WARNING`.
+
+**Before the first one**, prove that this server can serve from a store, which nothing else does before the swap:
+
+1. Run the lines under "To turn it on": they pack the served map and recreate one router. Its log must say
+   `from the shared store`. If it does not, stop: turn it off and send no packed map.
+2. Delete that store (the served map still has its files), then restart the router, which frees the room:
+
+   ```sh
+   build=$(readlink "$RM_DATA/tiles/standard/current")
+   sudo rm -r "$RM_DATA/tiles/shared/${build:?}"
+   scripts/beta/beta-compose.sh --profile offroad restart valhalla-standard
+   ```
+
+3. Recreate the other routers with the same `up -d` line, one at a time. They serve their files until the packed map
+   comes.
+
+`receive-data.sh --bundle DIR --env-file .env ready` says whether the server is set up; `import-result.sh --beta` asks
+it before it downloads anything.
+
+**Keep the switch on** while a map shipped packed is served, or is the older one `rollback-map` would go back to.
+Without it, `beta-compose.sh` refuses to start that map's routers, and `rollback-map` refuses to go back to it, with
+nothing changed. `rollback-map` also refuses when a router was not recreated after the switch was set, and gives the
+`up -d` line.
+
+**The checks.** Before any link moves, `receive-data.sh files` checks every file's SHA-256, then the store against its
+own checksums (`pack_graphs.py verify`). If one fails, nothing is installed and the served map stays. The box
+compared every tile with its `tiles.tar` when it packed them.
+
+**To make the files again**, on the server or at home:
+
+```sh
+sudo python3 -I scripts/pack_graphs.py unpack --tiles "$RM_DATA/tiles" --build <build>
+```
+
+Each comes back byte for byte, with its old time, its SHA-256 checked. It needs 32 GB for the map above (estimate) and
+stops rather than leave less than 10 GB free (our default; `--keep-free GB`). A store packed before `unpack` was added has
+no `.rest` files: it can be served, not unpacked.
+
+**A spot fix** is made at home, on the files, as before; on a map that is only packed it refuses until `unpack` has run.
 
 **Mappings.** Each run of the store is one memory mapping, and Linux allows a process 65,530. The most any graph
 needed was 10,435, and 21,324 on the full map. The packer refuses over 30,000 (our default);
@@ -7400,7 +7484,7 @@ deployment whose routes disagree with its own segment table, which reads like a
 conflation bug, so `check_operations` checks for it: an hour after a
 `valhalla_upstream` row changed, it asks each router's `/status` for the
 `tileset_last_modified` of the tiles it loaded, compares it with the
-modification time of that variant's `current/tiles.tar`, and prints
+modification time of that variant's `current/tiles.tar` (a packed graph's map keeps it), and prints
 `router: <variant> is not serving build <id> ...` (exit 1) for a router that
 loaded another file. A router that does not answer, or a container that cannot
 see the tiles, is left to the other checks. Run the restart after every
@@ -11973,7 +12057,8 @@ rebuild is paused during active development).
   the launcher's permissions ("The launcher", below, without the first `signin:`
   statement), its key saved by the owner with `aws configure --profile rm-launcher` and
   `CLOUD_PROFILE=rm-launcher`. A stolen key can start, stop and run commands on the box
-  and reach `rebuild-checkpoints/`, nothing else; deactivate it in IAM if it is exposed.
+  and reach `rebuild-checkpoints/` and `kept-maps/`, nothing else; deactivate it in IAM if it is
+  exposed.
   The box itself still holds no key (an instance role). Without the key, this host signs in with
   `aws login --remote` (add `--profile <name>` to keep it apart from other accounts)
   before each run: it prints a link to open in any browser, where you sign in to the
@@ -11999,14 +12084,17 @@ rebuild is paused during active development).
   ```json
   {"Version": "2012-10-17", "Statement": [
     {"Effect": "Allow", "Action": "s3:ListBucket", "Resource": "arn:aws:s3:::<bucket>",
-     "Condition": {"StringLike": {"s3:prefix": ["rebuild-checkpoints/*"]}}},
+     "Condition": {"StringLike": {"s3:prefix": ["rebuild-checkpoints/*", "kept-maps/*"]}}},
     {"Effect": "Allow", "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
-     "Resource": "arn:aws:s3:::<bucket>/rebuild-checkpoints/*"}]}
+     "Resource": "arn:aws:s3:::<bucket>/rebuild-checkpoints/*"},
+    {"Effect": "Allow", "Action": ["s3:GetObject", "s3:PutObject", "s3:AbortMultipartUpload"],
+     "Resource": "arn:aws:s3:::<bucket>/kept-maps/*"}]}
   ```
 
   The box never holds anything that can write this deployment's database.
 - **The bucket:** a lifecycle rule scoped to the prefix `rebuild-checkpoints/` (never the
-  whole bucket) expiring objects after 14 days, and a monthly budget alarm.
+  whole bucket) expiring objects after 14 days, and a monthly budget alarm. Kept maps
+  ("Keeping a map", below) are outside it, so nothing deletes those but you.
 - **A new box's first start:** before stopping it, wait until `cloud-init status --wait` (Session
   Manager) says done, or its user data may not finish and Docker is missing (2026-12-25). To put it in
   afterwards, on the box: `sudo apt-get update && sudo apt-get install -y docker.io
@@ -12214,12 +12302,23 @@ the defaults, so build those here.
    restore the next start would skip.
 
    **The rebuild's parallel stages.** `box-rebuild.sh` also writes
-   `REBUILD_GRAPH_PARALLELISM=2`, `REBUILD_CONFLATION_WORKERS=2` and
-   `REBUILD_EXTRACT_WRITERS=2` into the box's `.env`, beside `REBUILD_TILE_CONCURRENCY`.
-   Each is our default (unmeasured; 4 conflation workers went over the 26G cap on the
-   2026-12-11 three-area build, see "Conflation workers"); `--graph-parallelism N`, `--conflation-workers N` and
-   `--extract-writers N` change them for a run. Only the box sets them: unset, as on the
-   beta and at home (with its 8G rebuild cap), each is 1, the serial path. Each stage
+   `REBUILD_GRAPH_PARALLELISM`, `REBUILD_CONFLATION_WORKERS` and
+   `REBUILD_EXTRACT_WRITERS` into the box's `.env`, beside `REBUILD_TILE_CONCURRENCY`, sized
+   from `--rebuild-memory` (our default):
+
+   | | One for each | At most | At 44G | At 96G, 16 vCPUs |
+   | --- | --- | --- | --- | --- |
+   | Graphs | 22 GB | a quarter of the vCPUs | 2 | 4 |
+   | Conflation workers | 48 GB | half | 2 | 2 |
+   | Extract writers | 48 GB | a quarter | 2 | 2 |
+
+   Never under 2. On the 2027-01-01 build (10.6 million ways, 96G, 2 of each) a graph took about
+   5 GB beside the 30 GB the rebuild still held, and a writer about 3 GB beside 44 GB. Each grows
+   with the map, and the counts do not know the map's size: for a larger map under the same cap,
+   give more memory or lower them. The counts may rise once the stage timings have recorded each
+   step's peak on a real box. `--graph-parallelism N`, `--conflation-workers N` and
+   `--extract-writers N` change them for a run, on `launch.sh` or a queue's line too.
+   Only the box sets them: unset, as on the beta and at home (with its 8G rebuild cap), each is 1, the serial path. Each stage
    reads its own setting once the change that parallelizes that stage is in; until
    then the line in `.env` does nothing.
 
@@ -12466,8 +12565,8 @@ What it does, with a plain line for each step:
    `--photon`, `--basemap` and `--census` pass as they are ("Topo lines and place search on the box" and
    "The Census setting file on the box", below); `--notes` passes with the ids from
    `CLOUD_NOTES_RULE_ID`, `CLOUD_NOTES_ORG_ID` and `CLOUD_NOTES_WORKSPACE_ID` ("Notes for the
-   noteless ratings on the box"). The box runs the run's
-   own commit, so on a run whose commit predates `--fresh` (PR #1588), `--refire --fresh`
+   noteless ratings on the box"); `--keep` keeps the map past 14 days ("Keeping a map"). The box
+   runs the run's own commit, so on a run whose commit predates `--fresh` (PR #1588), `--refire --fresh`
    fails there with `box-rebuild: unknown option --fresh`; plain `--refire` starts that run
    fresh anyway.
    Before that command, the box's own checks run over SSM as one numbered test
@@ -12630,10 +12729,12 @@ encrypted with your own KMS key, starting it also needs `kms:CreateGrant` on tha
   {"Effect": "Allow", "Action": ["ssm:GetCommandInvocation",
                                  "ssm:DescribeInstanceInformation"], "Resource": "*"},
   {"Effect": "Allow", "Action": "s3:ListBucket", "Resource": "arn:aws:s3:::<bucket>",
-   "Condition": {"StringLike": {"s3:prefix": ["rebuild-checkpoints/*"]}}},
+   "Condition": {"StringLike": {"s3:prefix": ["rebuild-checkpoints/*", "kept-maps/*"]}}},
   {"Effect": "Allow", "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject",
                                  "s3:AbortMultipartUpload"],
-   "Resource": "arn:aws:s3:::<bucket>/rebuild-checkpoints/*"}]}
+   "Resource": "arn:aws:s3:::<bucket>/rebuild-checkpoints/*"},
+  {"Effect": "Allow", "Action": ["s3:GetObject", "s3:PutObject", "s3:AbortMultipartUpload"],
+   "Resource": "arn:aws:s3:::<bucket>/kept-maps/*"}]}
 ```
 
 `ssm:SendCommand` on `AWS-RunShellScript` is a root shell on the box, and on nothing
@@ -12710,6 +12811,7 @@ the carry-on commands it prints.
 | `--timeout-hours` | 30 | The launcher's wait; SSM allows 47 at most |
 | `--places-limit-min` | 120 | Past it the map goes on without its places files |
 | `--report-wait-min` | 30 | Past it the change report is cut short |
+| `--graph-parallelism`, `--conflation-workers`, `--extract-writers` | from the cap | Fewer at once needs less memory ("The rebuild's parallel stages") |
 | `--rate-areas` | none | Writes what there is to rate (below) |
 | `--no-import` | imports here | This PC has no room for the result |
 
@@ -12736,6 +12838,90 @@ private. Many city and county speeds are 911 driving speeds or one default per r
 a file before adding it. Don't assume the state is right: compare both with surveyed signs or OSM's
 `maxspeed`. On 2026-12-25, where the two differed, OSM matched Philadelphia's file on 1,003 ways and
 the state's on 106; Montgomery County, Pennsylvania's on 182 and the state's on 1,273.
+
+### Keeping a map
+
+A run's folder expires after 14 days. To keep a finished map longer, give `--keep` when launching
+it, or keep it later, at home, while the run is still in the bucket:
+
+```sh
+python3 scripts/cloud/keep_map.py "$RUN_URL"     # again after a failure: copies only what is missing
+python3 scripts/cloud/keep_map.py --list         # the kept maps, their builds, size and cost
+```
+
+Nothing is kept unless asked, a trial included. The copy is at `s3://<bucket>/kept-maps/<run>/`,
+under the run's name (its `KEPT.txt` names the build): `out/`, `beta/`, `notes/`, `in/MANIFEST.txt`
+and the go for the beta; not the inputs, the progress or the logs. S3 makes the copy, so nothing is
+downloaded, and each file's size and checksum (CRC64NVME) are compared with the original's. A
+failure is a warning on the box and never fails the build.
+
+**To install one,** use the kept address as `RUN_URL` in every `import-result.sh` command, at home
+or on the beta, and the same address for the install and the `--swap`. The usual checks apply: an
+old map still needs its own commit, or `--allow-sha-mismatch`, and the beta refuses one older than
+it serves without `--allow-older-map`.
+
+**Cost.** The storage class is Glacier Instant Retrieval, which reads at once: $0.004 a GB-month
+($0.40 a month for 100 GB), $0.03 a GB read, and 90 days billed at least, even if deleted sooner.
+Standard-IA is $0.0125, $0.01 and 30 days: dearer from the first month for a map never read, and
+from the third for one read once (us-west-2, AWS's price list, 2027-01-02). Nothing deletes a kept
+map: to drop one, delete its folder in the S3 console.
+
+**Once, for the owner: the permissions.** No lifecycle change is needed; leave the 14-day rule on
+`rebuild-checkpoints/`. The box's role and the launcher's user each need `s3:ListBucket` on
+`kept-maps/*` and `s3:GetObject`, `s3:PutObject` and `s3:AbortMultipartUpload` on its objects, and
+the beta server's role the first two. In CloudShell, signed in as an administrator, with your names
+filled in (this adds a policy beside the present ones and changes none of them):
+
+```sh
+BUCKET=<bucket> BOX_ROLE=<the box's role> BETA_ROLE=<the beta server's role>
+policy() { printf '{"Version": "2012-10-17", "Statement": [
+  {"Effect": "Allow", "Action": "s3:ListBucket", "Resource": "arn:aws:s3:::%s",
+   "Condition": {"StringLike": {"s3:prefix": ["kept-maps/*"]}}},
+  {"Effect": "Allow", "Action": [%s], "Resource": "arn:aws:s3:::%s/kept-maps/*"}]}' "$BUCKET" "$1" "$BUCKET"; }
+keep=$(policy '"s3:GetObject", "s3:PutObject", "s3:AbortMultipartUpload"')
+aws iam put-role-policy --role-name "$BOX_ROLE" --policy-name kept-maps --policy-document "$keep"
+aws iam put-user-policy --user-name routemaker-launcher --policy-name kept-maps --policy-document "$keep"
+aws iam put-role-policy --role-name "$BETA_ROLE" --policy-name kept-maps --policy-document "$(policy '"s3:GetObject"')"
+```
+
+These policies block deleting a kept map, not writing over its files. Also add a lifecycle rule on
+`kept-maps/` that deletes incomplete multipart uploads after 7 days, and does nothing else: a copy
+cut short leaves parts that are billed and not listed.
+
+### Several builds in a row
+
+The box can work through a list of builds by itself, with this PC off. Send each run's inputs first
+(`send-inputs.sh`, or its `--restamp` for the same dump), then list the runs, in order, with their
+`launch.sh` options:
+
+```
+# runs.txt
+ohio-valley-20270104   --beta --keep --census
+great-lakes-20270104   --beta --keep --disk-gb 200
+```
+
+```sh
+scripts/cloud/queue.sh start --check runs.txt   # the checks alone
+scripts/cloud/queue.sh start runs.txt           # the checks, then the first run
+scripts/cloud/queue.sh status                   # done, running, queued, failed
+scripts/cloud/queue.sh stop                     # nothing after the run under way
+```
+
+- **Order.** A run begins once the one before has uploaded its result, after the box's own checks
+  (disk, memory, inputs, the test site). A run that has its result by then is skipped.
+- **A failure, or no room, ends the queue,** and the box powers off with that run's files. `status`
+  says why. Then start the same file again: finished runs are left out. Add `--refire` to the line
+  only if its rebuild failed (`step=wait`).
+- **A failed upload** (`step=upload`) is a finished map that is only on the box. Never `--refire`
+  it. Start the box: it uploads the map and goes on with the queue. Do that before any `stop`.
+- **A spot reclaim** ends nothing: the box goes on when AWS starts it again. To change boxes,
+  `stop`, then `start --box on-demand`; the old box then powers itself off if it comes back.
+- **`stop`** lets the run under way finish, unless a reclaim cuts it short.
+- Nothing is installed: results wait for `import-result.sh`. They and the waiting inputs expire
+  after 14 days. Every run keeps the ratings dump it was sent with.
+
+Each run's commit must be pushed and have `scripts/cloud/queue-state.sh`. Not in a queue:
+`--notes`. Until the queue is over or stopped, `launch.sh` refuses its box.
 
 ### Topo lines and place search on the box
 
@@ -12957,8 +13143,9 @@ made here would (no accounts, person columns blanked), with the elevation tiles 
 `--basemap`, the base map (never the topo lines, the timetable or Photon in it), checks that every graph in it is
 the run's build, and uploads it to the run's `beta/` folder, manifest and checksums last
 (`launch.sh --beta` stops the box only once they are there, or after 4 hours).
-That sends each graph's `tiles.tar` a second time, beside `out/`. A resumed run
-remembers the flag. If the bundle cannot be made, the run says so and goes on: home's
+That sends each graph's `tiles.tar` a second time, beside `out/`; with `--pack-graphs` too, one
+store a third of the size instead, for a beta set up for it ("A map shipped packed"). A resumed run
+remembers both flags. If the bundle cannot be made, the run says so and goes on: home's
 result never waits on the beta's, and that run then has no bundle for the beta.
 
 On the beta server, from its checkout, with the runbook's variables loaded
@@ -13077,7 +13264,8 @@ for it to be dropped first).
 Once, for the owner: the beta server needs the AWS CLI and read access to the run folder
 and nothing more (on EC2, an instance role whose only S3 permissions are `s3:ListBucket`
 on the bucket for the `rebuild-checkpoints/transfer/` prefix and `s3:GetObject` on
-`rebuild-checkpoints/transfer/*`; no access keys), with `AWS_DEFAULT_REGION` set to the bucket's region
+`rebuild-checkpoints/transfer/*`, and the same for `kept-maps/` to install a kept map, "Keeping a
+map"; no access keys), with `AWS_DEFAULT_REGION` set to the bucket's region
 in `vars.sh`, and its egress has to allow the bucket region's
 S3 endpoint. To see whether it is in place, changing nothing, on the beta: `aws --version`,
 `aws sts get-caller-identity` (it names the role), then `aws s3 ls "$RUN_URL/beta/MANIFEST.txt"`.

@@ -10,6 +10,7 @@
  * one line (`alertLine`).
  */
 import { csrfFromCookie, refusalText } from "./stressEditor.ts";
+import { startZone, type Zone } from "./zones.ts";
 
 export const MARK_CLOSED_TEXT = "Mark closed";
 export const CLOSURE_HEADING = "Mark this road closed";
@@ -76,9 +77,9 @@ export function alertLine(alerts: readonly ClosureAlert[] | null | undefined): s
   return more > 0 ? `${alerts[0].text} And ${more} more closure${more === 1 ? "" : "s"}.` : alerts[0].text;
 }
 
-/** Today in the region's own days (America/New_York), as YYYY-MM-DD: the form's first day. */
-export function regionToday(now: Date = new Date()): string {
-  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+/** Today in the days of `zone`, the closure's own (the trip's start's with none), as YYYY-MM-DD: the form's first day. */
+export function regionToday(now: Date = new Date(), zone: Zone = startZone()): string {
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
   return parts;
 }
 

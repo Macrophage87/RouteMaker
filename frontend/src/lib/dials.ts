@@ -109,7 +109,7 @@ export interface Dials {
   targetDistanceM?: number;
   /**
    * Plan's day and start time (lib/startTime.ts; the owner, 2026-11-13: Plan only), the region's wall clock
-   * "YYYY-MM-DDTHH:MM", with `when` null. Absent is now. Sent as `depart_at`; never in a link or a saved route.
+   * "2027-07-04T08:00-05:00", with `when` null. Absent is now. Sent as `depart_at`; never in a link or a saved route.
    */
   startAt?: string;
   /**

@@ -126,6 +126,22 @@ def test_the_router_waits_longer_than_the_api_does(config: dict) -> None:
     assert config["httpd"]["service"]["timeout_seconds"] > routing.LONG_ROUTER_TIMEOUT_S
 
 
+def test_only_the_standard_router_searches_a_whole_long_trip() -> None:
+    """`routing.whole_way`: one search holds one to two gigabytes, which only that router has."""
+    from core import api, routing
+
+    for path in CONFIGS:
+        config = json.loads(path.read_text())
+        longest = config["service_limits"]["bicycle"]["max_distance"]
+        seconds = config["httpd"]["service"]["timeout_seconds"]
+        if path.stem == "valhalla-standard":
+            assert longest >= 1_600_000
+            assert seconds > routing.WHOLE_WAY_TIMEOUT_S
+        else:
+            assert (longest, seconds) == (500_000, 47), path.stem
+    assert api.MAX_SPAN_M == 200_000, "the route API's own limit is unchanged"
+
+
 def test_trace_actions_are_enabled(config: dict) -> None:
     """The stats block comes from trace_attributes; without it every route
     reports nothing."""

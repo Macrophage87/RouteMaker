@@ -1,23 +1,29 @@
 #!/usr/bin/env python3
 """Pack a map's routing graphs into one shared store, and check it byte for byte.
 
-    pack_graphs.py pack   --tiles DATA_ROOT/tiles [--build ID] [--keep-free GB] [--mapping-cost N]
+    pack_graphs.py pack   --tiles DATA_ROOT/tiles [--build ID] [--to DIR] [--keep-free GB]
+                          [--mapping-cost N]
     pack_graphs.py verify --tiles DATA_ROOT/tiles [--build ID]
+    pack_graphs.py unpack --tiles DATA_ROOT/tiles [--build ID] [--keep-free GB]
     pack_graphs.py prune  --tiles DATA_ROOT/tiles [--dry-run]
 
 The graphs of one map are mostly the same bytes, but each is a file of its own, so the server keeps
 and caches most of them several times over. `pack` reads the finished `<variant>/<build>/tiles.tar`
 files and writes `shared/<build>/`: the store, which holds each distinct stretch of pages once,
 and a small map for each graph (valhalla/shared/serve.py has the format, and how a router
-serves it). The tiles.tar files are only read; they stay, and are what a router goes back to.
+serves it). The tiles.tar files are only read. Beside each map it keeps what the tiles.tar holds
+besides its tiles (<variant>.rest), so the file can be made again exactly.
 
 pack    writes beside the final name, runs `verify`, and only then gives the folder its name, so a
         folder with its name is always whole. One pack or prune runs at a time. --build is
         standard's `current` unless given. It stops, and leaves nothing, when the disk would be left
         with less than --keep-free GB [10, our default], or when a graph needs more than
-        MAX_MAPPINGS mappings.
+        MAX_MAPPINGS mappings. --to DIR writes DIR/<build>/ instead (scripts/beta/ship-data.sh
+        --pack-graphs: the beta's bundle carries the store in place of the tiles.tar files).
 verify  reads the whole store against its checksum, and, for every graph whose tiles.tar is there,
-        compares every byte of every tile.
+        compares every byte of every tile, and of the rest of the file.
+unpack  makes each tiles.tar that is not there again from the store: the same file, byte for byte
+        (its sha256 is checked before it gets its name), with the same time.
 prune   removes the stores of builds no graph has any more. A build that any variant's folder still
         holds, or any link names, keeps its store. It also removes what a killed pack left.
 
@@ -38,6 +44,7 @@ import signal
 import struct
 import sys
 import time
+import zlib
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -60,6 +67,10 @@ MAPPING_COST = 8
 # needs a few hundred of its own. Our default: under half.
 MAX_MAPPINGS = 30_000
 ENTRY = struct.Struct("<QII")  # index.bin: where the tile starts in the file, its id, its size
+# <variant>.rest: magic, the tiles.tar's size and sha256, the sha256 of the variant's name and this
+# file with this field zero; then the file's bytes that are in no tile, in order, compressed.
+REST_HEADER = struct.Struct("<8sQ32s32s")
+REST_MAGIC = b"RMREST01"
 BUILD = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 
 
@@ -110,6 +121,49 @@ class Graph:
             raise Failed(f"{path}: its index is empty or names a tile twice")
         if any(at + length > len(self.raw) for at, length in self.tiles.values()):
             raise Failed(f"{path} is cut short")
+
+
+def outside(tiles, size: int):
+    """The stretches of a tiles.tar that are in no tile, from its tiles' (start, length)."""
+    at = 0
+    for start, length in sorted(tiles):
+        if start < at:
+            raise Failed("two tiles of a graph overlap")
+        yield at, start
+        at = start + length
+    yield at, size
+
+
+def sha256_of(data) -> bytes:
+    """In steps, so that a mapped file never sits in memory whole."""
+    found = hashlib.sha256()
+    for at in range(0, len(data), 1 << 24):
+        found.update(data[at : at + (1 << 24)])
+    return found.digest()
+
+
+def rest_bytes(graph: Graph, variant: str) -> bytes:
+    raw = graph.raw
+    gaps = b"".join(raw[a:b] for a, b in outside(graph.tiles.values(), len(raw)))
+    body = zlib.compress(gaps, 6)
+    tar = sha256_of(raw)
+    blank = REST_HEADER.pack(REST_MAGIC, len(raw), tar, bytes(32))
+    total = hashlib.sha256(variant.encode() + blank + body).digest()
+    return REST_HEADER.pack(REST_MAGIC, len(raw), tar, total) + body
+
+
+def read_rest(folder: Path, variant: str) -> tuple[int, bytes, bytes]:
+    """The tiles.tar's size, its sha256 and its bytes outside the tiles."""
+    path = folder / f"{variant}.rest"
+    raw = path.read_bytes()
+    if len(raw) < REST_HEADER.size or not raw.startswith(REST_MAGIC):
+        raise Failed(f"{path} is cut short, or not one of ours")
+    magic, size, tar, total = REST_HEADER.unpack_from(raw)
+    body = raw[REST_HEADER.size :]
+    blank = REST_HEADER.pack(magic, size, tar, bytes(32))
+    if hashlib.sha256(variant.encode() + blank + body).digest() != total:
+        raise Failed(f"{path} is damaged, or another graph's")
+    return size, tar, zlib.decompress(body)
 
 
 def whole_pages(size: int) -> int:
@@ -308,6 +362,10 @@ def write_store(graphs: dict[str, Graph], out: Path, keep_free: int, mapping_cos
             handle.write(made.to_bytes(name))
             handle.flush()
             os.fsync(handle.fileno())
+        with open(out / f"{name}.rest", "xb") as handle:
+            handle.write(rest_bytes(graph, name))
+            handle.flush()
+            os.fsync(handle.fileno())
         say(f"{name}: {size[name] * PAGE / 1e6:.0f} MB in {len(runs[name])} mappings")
 
 
@@ -334,10 +392,7 @@ def verify_folder(folder: Path, tiles: Path, build: str) -> None:
     with open(folder / "store.bin", "rb") as handle:
         raw = mmap.mmap(handle.fileno(), 0, access=mmap.ACCESS_READ)
     store = memoryview(raw)
-    found = hashlib.sha256()
-    for at in range(PAGE, len(store), 1 << 24):
-        found.update(store[at : at + (1 << 24)])
-    if found.digest() != maps[names[0]].store_id:
+    if sha256_of(store[PAGE:]) != maps[names[0]].store_id:
         raise Failed(f"{folder}/store.bin is damaged: its checksum is not its own")
     compared = 0
     for name, graph in maps.items():
@@ -356,6 +411,8 @@ def verify_folder(folder: Path, tiles: Path, build: str) -> None:
         for page, want in zip(serve.sampled(graph.pages), graph.samples, strict=True):
             if serve.page_digest(read(page * PAGE, PAGE)) != want:
                 raise Failed(f"{name}.map: its sample of page {page} is wrong")
+        # A store packed before there were .rest files has none: it serves, and cannot be unpacked.
+        rest = read_rest(folder, name) if (folder / f"{name}.rest").exists() else None
         path = tiles / name / build / "tiles.tar"
         if not path.is_file():
             say(f"{name}: no {path} to compare with; the store's checksum is right")
@@ -377,9 +434,84 @@ def verify_folder(folder: Path, tiles: Path, build: str) -> None:
                     done += len(part)
             if done != length:
                 raise Failed(f"{name}: tile {tile} is cut short")
+        if rest is not None:
+            gaps = outside(plain.tiles.values(), len(plain.raw))
+            if (len(plain.raw), b"".join(plain.raw[a:b] for a, b in gaps)) != (rest[0], rest[2]):
+                raise Failed(f"{name}.rest is not its tiles.tar's")
         compared += 1
         say(f"{name}: all {len(packed)} tiles equal its tiles.tar, byte for byte")
     say(f"{folder}: whole, {compared} of {len(names)} graphs compared with their tiles.tar")
+
+
+def unpack(tiles: Path, build: str, keep_free: int) -> None:
+    """Make each tiles.tar of the build that is not there again."""
+    folder = tiles / "shared" / build
+    names = sorted(path.stem for path in folder.glob("*.map"))
+    if not names:
+        raise Failed(f"{folder} holds no graph")
+    names = [name for name in names if not (tiles / name / build / "tiles.tar").is_file()]
+    for name in names:
+        if not (tiles / name / build).is_dir():
+            raise Failed(f"there is no {tiles / name / build} to put a tiles.tar in")
+        if not (folder / f"{name}.rest").is_file():
+            raise Failed(f"{folder} has no {name}.rest: it was packed before unpack was added")
+    with only_one(folder.parent):
+        for name in names:
+            for left in (tiles / name / build).glob(".tiles.tar.part"):  # of a killed run
+                left.unlink()
+        need = sum(read_rest(folder, name)[0] for name in names)
+        if shutil.disk_usage(tiles).free - need < keep_free:
+            raise Failed(
+                f"too little room: {need / 1e9:.1f} GB for the tiles.tar files and "
+                f"{keep_free / 1e9:.0f} GB to spare"
+            )
+        for name in names:
+            unpack_one(folder, name, tiles / name / build)
+    say(f"{build}: {len(names)} tiles.tar made, {need / 1e9:.1f} GB")
+
+
+def unpack_one(folder: Path, name: str, into: Path) -> None:
+    graph = serve.read_map(folder, name)
+    size, want, gaps = read_rest(folder, name)
+    starts, at = [], 0
+    for _first, pages in graph.runs:
+        starts.append(at)
+        at += pages
+    with open(folder / "store.bin", "rb") as handle:
+        store = memoryview(mmap.mmap(handle.fileno(), 0, access=mmap.ACCESS_READ))
+    # The two indexes list the same tiles in the same order: where each is in the file, and here.
+    length = int(gaps[124:136].strip(b"\0 "), 8)
+    plain = ENTRY.iter_unpack(gaps[512 : 512 + length])
+    packed = ENTRY.iter_unpack(b"".join(stretches(graph, store, 512, length, starts)))
+    pairs = sorted((a[0], b[0], a[2]) for a, b in zip(plain, packed, strict=True))
+    part = into / ".tiles.tar.part"
+    found = hashlib.sha256()
+    try:
+        with open(part, "xb") as out:
+
+            def put(piece) -> None:
+                out.write(piece)
+                found.update(piece)
+
+            used = 0
+            places = [(at, length) for at, _, length in pairs]
+            for (start, end), pair in zip(outside(places, size), [*pairs, None], strict=True):
+                put(gaps[used : used + end - start])
+                used += end - start
+                if pair is not None:
+                    for piece in stretches(graph, store, pair[1], pair[2], starts):
+                        put(piece)
+            out.flush()
+            os.fsync(out.fileno())
+        if found.digest() != want:
+            raise Failed(f"{name}: what came out of the store is not its tiles.tar")
+        part.chmod(0o644)
+        os.utime(part, ns=(graph.mtime_ns, graph.mtime_ns))
+        os.rename(part, into / "tiles.tar")
+    except BaseException:
+        part.unlink(missing_ok=True)
+        raise
+    say(f"{name}: {into / 'tiles.tar'}, {size / 1e6:.0f} MB, byte for byte as it was")
 
 
 def prune(tiles: Path, dry_run: bool = False) -> list[str]:
@@ -408,17 +540,23 @@ def prune(tiles: Path, dry_run: bool = False) -> list[str]:
     return gone
 
 
-def pack(tiles: Path, build: str, keep_free: int, mapping_cost: int = MAPPING_COST) -> None:
+def pack(
+    tiles: Path,
+    build: str,
+    keep_free: int,
+    mapping_cost: int = MAPPING_COST,
+    to: Path | None = None,
+) -> None:
     paths = {path.parent.parent.name: path for path in tiles.glob(f"*/{build}/tiles.tar")}
     names = [n for n in ORDER if n in paths] + sorted(set(paths) - set(ORDER))
     if len(names) < 2:
         raise Failed(f"fewer than two graphs of build {build} under {tiles}")
-    final = tiles / "shared" / build
+    final = (to or tiles / "shared") / build
     if final.exists():
         raise Failed(f"{final} is there already; `verify` checks it")
     total = sum(paths[n].stat().st_size for n in names)
     # Half of them: the two maps measured come to about a third.
-    room = shutil.disk_usage(tiles).free - total // 2
+    room = shutil.disk_usage(tiles if to is None else to.parent).free - total // 2
     if room < keep_free:
         raise Failed(
             f"too little room: {total / 2e9:.0f} GB for the store (at most, we expect) and "
@@ -456,9 +594,10 @@ def pack(tiles: Path, build: str, keep_free: int, mapping_cost: int = MAPPING_CO
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=(__doc__ or "").split("\n")[0])
-    parser.add_argument("command", choices=("pack", "verify", "prune"))
+    parser.add_argument("command", choices=("pack", "verify", "unpack", "prune"))
     parser.add_argument("--tiles", type=Path, required=True, help="DATA_ROOT/tiles")
     parser.add_argument("--build", help="the map's build id [standard's current]")
+    parser.add_argument("--to", type=Path, help="pack: the folder for the store [TILES/shared]")
     parser.add_argument("--keep-free", type=float, default=10, help="GB to leave on the disk [10]")
     parser.add_argument(
         "--mapping-cost",
@@ -480,7 +619,9 @@ def main(argv: list[str] | None = None) -> int:
         if not BUILD.fullmatch(build):
             raise Failed(f"odd build id {build!r}")
         if args.command == "pack":
-            pack(args.tiles, build, int(args.keep_free * 1e9), args.mapping_cost)
+            pack(args.tiles, build, int(args.keep_free * 1e9), args.mapping_cost, args.to)
+        elif args.command == "unpack":
+            unpack(args.tiles, build, int(args.keep_free * 1e9))
         else:
             verify_folder(args.tiles / "shared" / build, args.tiles, build)
     except (Failed, serve.Unusable, OSError) as error:

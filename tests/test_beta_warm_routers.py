@@ -278,3 +278,16 @@ def test_the_shared_store_is_read_once_for_all_the_routers_on_it(host: Host) -> 
     done = host.warm("--data", str(host.data), *names)
     assert "WARNING" not in done.stdout
     assert done.stdout.count("read its tiles.tar") == 2
+
+
+def test_a_map_shipped_packed_has_its_store_read_whatever_the_router_says(host: Host) -> None:
+    for variant in ("standard", "paved"):
+        host.tiles(variant)
+        (host.data / "tiles" / variant / "current" / "tiles.tar").unlink()
+    store = host.data / "tiles" / "shared" / "20261213T080000Z" / "store.bin"
+    store.parent.mkdir(parents=True)
+    store.write_text("store")
+    host.running("valhalla-standard", "valhalla-paved")
+    done = host.warm("--data", str(host.data), "valhalla-standard", "valhalla-paved")
+    assert "WARNING" not in done.stdout
+    assert done.stdout.count("read its store.bin") == 1

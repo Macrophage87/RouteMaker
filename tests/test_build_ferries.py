@@ -137,3 +137,40 @@ def test_the_crossings_own_point_is_clear_of_a_ferry_beside_it() -> None:
     }
     for piece in bf.build(ways, BOX)["features"]:
         assert piece["properties"]["cross"][1][0] > -76.2
+
+
+@pytest.mark.parametrize(
+    ("said", "season"),
+    [
+        ("May 01-Oct 31 10:30-17:00", ("05-01", "10-31")),
+        ("Apr-Oct: Sa-Su 09:00-17:00", ("04-01", "10-31")),
+        ("no @ (Nov - Apr)", ("05-01", "10-31")),
+        ("Mo-Fr 06:00-24:00; Jan-Mar off", ("04-01", "12-31")),
+        ("Mar 01-Oct 31 07:00-18:00; Nov 01-Feb 29 07:00-17:30", None),  # all year
+        ("May Mo[-1]-Sep Mo[1] Mo-Fr 12:00-20:00", None),
+        ("Mo-Su 06:00-20:00; Dec 25 closed", None),
+        ("24/7", None),
+    ],
+)
+def test_a_season_is_read_from_opening_hours(said, season) -> None:
+    assert bf.season_in(said) == season
+
+
+def test_a_ferry_is_seasonal_by_its_tags_its_name_or_its_operators_page() -> None:
+    def said(**tags):
+        found = built(**tags)[0]["properties"]
+        return found.get("seasonal", False), found.get("season")
+
+    assert said(name="Bay Ferry") == (False, None)
+    assert said(seasonal="no") == (False, None)
+    assert said(seasonal="summer") == (True, None)
+    assert said(name="Bay Ferry (summer)") == (True, None)
+    assert said(opening_hours="Jun-Oct") == (True, ["06-01", "10-31"])
+    # Said nowhere in OpenStreetMap: the state's own page.
+    assert said(name="Chester-Hadlyme Ferry") == (True, ["04-01", "11-30"])
+
+
+def test_every_season_listed_is_two_days_and_a_page() -> None:
+    for days, page in bf.SEASONS.values():
+        assert page.startswith("http")
+        assert days is None or all(len(day) == 5 and day[2] == "-" for day in days)

@@ -42,7 +42,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta
 
-from routemaker import deer_closures
+from routemaker import deer_closures, zones
 from routemaker import workzones as zone_rules
 from routemaker.geo import Point, haversine
 from routemaker.lang import t
@@ -201,8 +201,9 @@ def is_dark(at: datetime, when: str | None = None, start: Sequence[float] | None
     Washington's where none is given), or is set for the night (`ridetime.NIGHT`)."""
     if when == NIGHT:
         return True
-    moment = at if at.tzinfo is not None else at.replace(tzinfo=deer_closures.ZONE)
-    local = moment.astimezone(deer_closures.ZONE)
+    zone = zones.here() if start is None else zones.zone_at(float(start[0]), float(start[1]))
+    moment = at if at.tzinfo is not None else at.replace(tzinfo=zone)
+    local = moment.astimezone(zone)
     place = {} if start is None else {"lon": float(start[0]), "lat": float(start[1])}
     dawn, dusk = deer_closures.sun_times(local.date(), altitude_deg=CIVIL_TWILIGHT_DEG, **place)
     return not (dawn <= moment <= dusk)

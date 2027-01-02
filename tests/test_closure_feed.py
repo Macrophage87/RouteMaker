@@ -9,7 +9,7 @@ from datetime import datetime
 from types import SimpleNamespace
 
 from core import closure_feed as feed
-from routemaker import ridetime
+from routemaker import ridetime, zones
 
 ZONE = ridetime.ZONE
 TOKEN = "bot-token-secret"
@@ -93,18 +93,20 @@ def test_off_without_the_bots_token_and_a_failure_changes_nothing(
     monkeypatch.setattr(feed, "_post", lambda body: sent.append(body) or 204)
     change = [(closure(), True, False), (closure(), False, False)]
     settings.CLOSURE_FEED_BOT_TOKEN = ""
-    assert feed.post(change, ZONE) is False and not sent
+    assert feed.post(change, lambda closure: ZONE) is False and not sent
     settings.CLOSURE_FEED_BOT_TOKEN = TOKEN
-    assert feed.post([], ZONE) is False and not sent
-    assert feed.post(change, ZONE) is True and len(sent) == 1  # one message for the page
+    assert feed.post([], lambda closure: ZONE) is False and not sent
+    assert (
+        feed.post(change, lambda closure: ZONE) is True and len(sent) == 1
+    )  # one message for the page
 
     def down(body):
         raise urllib.error.URLError(TOKEN)
 
     monkeypatch.setattr(feed, "_post", down)
-    assert feed.post(change, ZONE) is False
+    assert feed.post(change, lambda closure: ZONE) is False
     # Odd data does not stop the agent either.
-    assert feed.post([(None, True, False)], ZONE) is False
+    assert feed.post([(None, True, False)], lambda closure: ZONE) is False
     assert "secret" not in caplog.text  # the token is never logged
 
 
@@ -179,3 +181,14 @@ def test_unplaced_closures_discord_did_not_take_are_counted_out(settings, monkey
     monkeypatch.setattr(feed, "_post", lambda body: sent.append(body) or 200)
     assert feed.post_unplaced(rows) == 5 and len(sent) == 3
     assert feed.post_unplaced([]) == 0
+
+
+def test_a_central_closure_posts_its_own_hours() -> None:
+    central = zones.CENTRAL
+    event = closure(
+        start=datetime(2027, 7, 6, 6, 30, tzinfo=central),
+        end=datetime(2027, 7, 6, 19, tzinfo=central),
+    )
+    text = feed.entry(event, True, central, now=datetime(2027, 7, 6, 5, tzinfo=central))
+    assert text.startswith("🕒 **Closes today 6:30 am CT**: ")
+    assert text.splitlines()[1] == "Tue Jul 6, 6:30 am to 7 pm CT"

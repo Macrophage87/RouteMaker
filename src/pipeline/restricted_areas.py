@@ -157,6 +157,7 @@ from routemaker.facility import ACCESS_CLOSES, NO_PUBLIC_ACCESS, _length_m
 from routemaker.state_law import US_STATE_CODES
 
 from . import node_index
+from .placed import near
 
 logger = logging.getLogger(__name__)
 
@@ -866,7 +867,7 @@ def ways_inside(
     index = _Index(areas)
     return {
         osm_id
-        for osm_id, tags, coords in ways
+        for osm_id, tags, coords in near(ways, areas)
         if tags.get("highway") is not None and counts(tags) and _inside(coords, index)
     }
 
@@ -942,7 +943,7 @@ def cemetery_ways(ways, areas: Sequence[Area]) -> set[int]:
     A3, 2026-11-08). A stretch along the outline is not inside."""
     rows = [
         (osm_id, tags, coords)
-        for osm_id, tags, coords in ways
+        for osm_id, tags, coords in near(ways, areas)
         if tags.get("highway") is not None and coords and _not_a_signed_trail(tags)
     ]
     if not areas or not rows:
@@ -972,7 +973,7 @@ def campus_ways(ways, areas: Sequence[Area]) -> set[int]:
     the map, which still draws them."""
     rows = [
         (osm_id, coords)
-        for osm_id, tags, coords in ways
+        for osm_id, tags, coords in near(ways, areas)
         if tags.get("highway") == "service"
         and coords
         and _not_a_signed_trail(tags)
@@ -1205,7 +1206,7 @@ def military_closures(
     strict = _Shapes(ordinary) if ordinary else None
     lenient = _Shapes(edge) if edge else None
     out: list[MilitaryWay] = []
-    for osm_id, tags, coords in ways:
+    for osm_id, tags, coords in near(ways, areas):
         highway = tags.get("highway")
         if highway is None or not coords:
             continue
@@ -1333,7 +1334,7 @@ def secured_closures(
     strict = _Shapes(others) if others else None
     lenient = _Shapes(prisons) if prisons else None
     out: list[MilitaryWay] = []
-    for osm_id, tags, coords in ways:
+    for osm_id, tags, coords in near(ways, areas):
         highway = tags.get("highway")
         if highway is None or not coords or osm_id in skip:
             continue
@@ -1607,7 +1608,7 @@ def works_closures(
     strict = _Shapes(all_ways) if all_ways else None
     lenient = _Shapes(industrial) if industrial else None
     out: list[MilitaryWay] = []
-    for osm_id, tags, coords in ways:
+    for osm_id, tags, coords in near(ways, areas):
         highway = tags.get("highway")
         if highway is None or not coords or osm_id in skip:
             continue
@@ -1739,7 +1740,12 @@ def golf_closures(
     # The vertices of the trails a bridge or a link may join: every named trail outside a
     # course, and (below) the open trails inside one.
     trail_points: set[tuple[float, float]] = set()
-    for osm_id, tags, coords in ways:
+    # Away from every course, only a cart path and a named trail are read.
+    for osm_id, tags, coords in near(
+        ways,
+        areas,
+        also=lambda tags: golf_cartpath(tags) or tags.get("highway") in GOLF_TRAIL_HIGHWAY,
+    ):
         highway = tags.get("highway")
         if highway is None or not coords or osm_id in skip:
             continue
@@ -2677,7 +2683,7 @@ def nps_closures(
     plain = [area for area in units if nps_trail_corridor(area) is None]
     plain_shapes = _Shapes(plain) if len(plain) < len(units) else shapes
     out: list[MilitaryWay] = []
-    for osm_id, tags, coords in ways:
+    for osm_id, tags, coords in near(ways, units):
         if not coords or osm_id in skip or not nps_candidate(tags):
             continue
         if track_closed_by_tags(tags):
@@ -2909,7 +2915,7 @@ def wilderness_closures(
         return []
     shapes = _Shapes(areas)
     out: list[MilitaryWay] = []
-    for osm_id, tags, coords in ways:
+    for osm_id, tags, coords in near(ways, areas):
         if not coords or osm_id in skip or not wilderness_candidate(tags):
             continue
         if track_closed_by_tags(tags):

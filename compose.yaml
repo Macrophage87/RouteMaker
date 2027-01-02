@@ -312,6 +312,11 @@ services:
       # The calmer-route search's later look (core.calmer_later; 0: off). It runs only where
       # ROUTE_CACHE_LOCATION names a memcached, which every worker reads.
       CALMER_LATER: ${CALMER_LATER:-1}
+      # Very long trips planned in the background (core.long_trips): 1 turns them on. The container
+      # that plans them is compose.beta.yaml's own (`longtrips`): this stack runs none, as its
+      # limits already reach the 32 GB host's. LONG_TRIP_MAX_MI: the longest taken, straight miles.
+      LONG_TRIPS: ${LONG_TRIPS:-}
+      LONG_TRIP_MAX_MI: ${LONG_TRIP_MAX_MI:-}
       # Live data keys (v0.7.0), read by this service alone and never sent to a browser:
       # WMATA's developer key (live Metro trains, incidents, elevator outages) and
       # Mapillary's client token (the road panel's street photo). Empty: off.
@@ -1068,16 +1073,16 @@ services:
       # Threads per valhalla_build_tiles run (docs/OPERATIONS.md, "Tile build
       # threads"). Empty: the default in settings, 4.
       REBUILD_TILE_CONCURRENCY: ${REBUILD_TILE_CONCURRENCY:-}
-      # Forked workers the agency layers are matched in (docs/OPERATIONS.md,
-      # "Conflation workers"). Empty: the default in settings, 1.
+      # Forked workers the agency layers are matched in, and the facility classes and
+      # traffic estimates worked out in (docs/OPERATIONS.md, "Conflation workers").
+      # Empty: the default in settings, 1.
       REBUILD_CONFLATION_WORKERS: ${REBUILD_CONFLATION_WORKERS:-}
       # Variant extracts written at once at INJECT_TAGS, each in its own process
       # (docs/OPERATIONS.md, "Variant extract writers"). Empty: the default in
       # settings, 1.
       REBUILD_EXTRACT_WRITERS: ${REBUILD_EXTRACT_WRITERS:-}
       # Graphs built at once, each with the threads above (same section).
-      # Empty: the default in settings, 1 (one after another); the cloud
-      # box's .env sets 2.
+      # Empty: the default in settings, 1 (one after another).
       REBUILD_GRAPH_PARALLELISM: ${REBUILD_GRAPH_PARALLELISM:-}
       # 0 reads the extract once per reader again, as up to v0.36
       # (docs/OPERATIONS.md, "The order of the stages"). Empty: on, the shared read.

@@ -92,6 +92,8 @@ if [ -d "/tmp/routemaker-shared-graph/$1" ]; then echo shared; elif [ -d /data/a
 				plain) warn "$router: serves its tiles.tar, not the shared store packed for $build; its log says why" ;;
 			esac
 		fi
+		# A map shipped packed has no tiles.tar: the store is all there is to read.
+		if [ ! -e "$tar" ] && [ -r "$store" ]; then tar=$store; fi
 		case "$read_already" in *" $tar "*) tar="" ;; esac
 		if [ -z "$tar" ]; then
 			say "$router: its graph is in the shared store, read already"

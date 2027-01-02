@@ -1825,6 +1825,12 @@ def _osm_getter(sleep=time.sleep):
 # --- Closing ------------------------------------------------------------------------------
 
 
+def _day_there(lines: list, today: date, now: datetime | None) -> date:
+    """The day where a closure is: until 1 am Eastern it is still the day before in Central time,
+    so a closure on its last day there is not over. `today` with no line or no `now`."""
+    return now.astimezone(rc._zone_info(lines[0])).date() if lines and now else today
+
+
 def _undated_over(item: dict, today: date) -> bool:
     """Whether a forwarded notice with no last day is too old to go on closing the way."""
     if item["last_day"] or not item.get("posted"):
@@ -1859,7 +1865,9 @@ def _agency_has(source: Source, key: str, line: list, item: dict) -> bool:
             # Reopened on or after the day the notice was forwarded; or run out after it (a notice
             # forwarded on or past the page's last day says the closure goes on).
             over = row.ended_at or row.end - timedelta(days=1, seconds=1)
-            if over.astimezone(rc._zone_info()).date().isoformat() >= (item.get("posted") or ""):
+            if over.astimezone(rc._zone_info(row.lines[0])).date().isoformat() >= (
+                item.get("posted") or ""
+            ):
                 return True
     return False
 
@@ -1871,6 +1879,7 @@ def apply(
     allow: int | None = None,
     whole: bool = True,
     forwarded: str = "",
+    now: datetime | None = None,
 ) -> dict:
     """Enter, extend and end this source's agent closures so they match `wanted`, entering at
     most `allow` new ones (the rest are counted `held`). A closure is matched by its line
@@ -1879,6 +1888,7 @@ def apply(
     person's word stands. One starting past `reviewed_closures.AGENT_AHEAD_DAYS` waits. Where
     `wanted` is not all the page lists (`whole` False), none is ended: the one missing may be
     it, worded anew; but a Discord one whose own link is in no notice now (`forwarded`) is.
+    `today` is the service's day; each closure's days are read in its own place's at `now`.
     `failed` counts the refused that a person should look at."""
     counts = {"entered": 0, "extended": 0, "ended": 0, "refused": 0, "held": 0, "failed": 0}
     feed: list[tuple] = []  # posted to Discord at the end (core.closure_feed)
@@ -1897,25 +1907,30 @@ def apply(
         else:
             live[key_of(row)] = row
     dismissed = {key_of(c) for c in mine.filter(ended_by__isnull=False).only("lines", "agent_key")}
-    soonest = today + timedelta(days=rc.AGENT_AHEAD_DAYS)
     keep: set[str] = set()
     ours = source.key == DISCORD.key
+
+    def day_at(item) -> date:
+        return _day_there(item["lines"], today, now)
 
     def order(item) -> tuple:
         # Today's before a later one of the same stretch. One that lapses by itself, or whose
         # hours are over, hides neither.
-        lapsed = ours and _undated_over(item, today)
-        done = bool(item.get("hours")) and rc.over(item["last_day"], item["hours"])
-        return lapsed, done, max(item["first_day"], today.isoformat())
+        there = day_at(item)
+        lapsed = ours and _undated_over(item, there)
+        done = bool(item.get("hours")) and rc.over(
+            item["last_day"], item["hours"], (item["lines"] or [None])[0]
+        )
+        return lapsed, done, max(item["first_day"], there.isoformat())
 
     wanted = sorted(wanted, key=order)
     for item in wanted:
-        last = item["last_day"]
-        if last and date.fromisoformat(last) < today:
+        last, there = item["last_day"], day_at(item)
+        if last and date.fromisoformat(last) < there:
             continue
         first, hours = item["first_day"], item.get("hours") or ""
-        done = bool(hours) and rc.over(last, hours)
-        if first and date.fromisoformat(first) > soonest:
+        done = bool(hours) and rc.over(last, hours, (item["lines"] or [None])[0])
+        if first and date.fromisoformat(first) > there + timedelta(days=rc.AGENT_AHEAD_DAYS):
             continue  # entered once it is within reach
         for line in item["lines"]:
             key = closure_key(source, line)
@@ -1932,7 +1947,7 @@ def apply(
                     rc.end_now(rc.WORKER, live[key].pk)
                     counts["ended"] += 1
                 continue
-            if ours and _undated_over(item, today):
+            if ours and _undated_over(item, there):
                 continue  # not moved on: it lapses by itself
             if key in dismissed and key not in live:
                 continue
@@ -1978,7 +1993,7 @@ def apply(
     for closure in extra:  # a second row of one closure: housekeeping, not posted
         rc.end_now(rc.WORKER, closure.pk)
         counts["ended"] += 1
-    closure_feed.post(feed, rc._zone_info())
+    closure_feed.post(feed, lambda closure: rc._zone_info((closure.lines or [None])[0]))
     return counts
 
 
@@ -2209,7 +2224,10 @@ def run(
             else:
                 used += 1
                 try:
-                    found = ask(source, text, today, client)
+                    # The day where its closures are, or Claude leaves out one on its last day.
+                    known = kept.get("closures") or []
+                    there = min((_day_there(c["lines"], today, now) for c in known), default=today)
+                    found = ask(source, text, there, client)
                 except Exception as error:  # noqa: BLE001 - asked again next hour
                     failed.append(f"{source.key} (asking: {type(error).__name__})")
                     kept.update(asking=digest, tries=tries + 1, tried_on=today.isoformat())
@@ -2251,7 +2269,7 @@ def run(
             if source.key == DISCORD.key and (state["discord"]["full"] or source.key in cut):
                 whole = False  # the oldest notices were left out: not over for that
             said = forwarded if source.key == DISCORD.key else ""
-            counts = apply(source, kept.get("closures") or [], today, allow, whole, said)
+            counts = apply(source, kept.get("closures") or [], today, allow, whole, said, now)
             for name, count in counts.items():
                 totals[name] += count
                 if count and name in ("held", "failed"):

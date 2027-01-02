@@ -203,11 +203,11 @@ def _sourced(text: str) -> str | None:
 
 def _hours(text: str) -> str | None:
     """A trail's opening hours (`routemaker.trail_hours.hours_words`)."""
-    clock = r"(\d{1,2}(?::\d\d)? [ap]m|noon|midnight)"
+    clock = r"(\d{1,2}(?::\d\d)? [ap]m|noon|midnight)( CT| ET)?"
     found = re.fullmatch(rf"Open {clock} to {clock}", text)
     if not found:
         return None
-    opens, closes = (lang.es(said) for said in found.groups())
+    opens, closes = (lang.es(found[at]) + (found[at + 1] or "") for at in (1, 3))
     return lang.es("Open {opens} to {closes}", opens=opens, closes=closes)
 
 

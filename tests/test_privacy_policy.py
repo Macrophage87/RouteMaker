@@ -228,7 +228,32 @@ class TestPage:
             assert claim in text, claim
         assert "Map tile requests show which area" not in text
         assert "done list" not in text and "e-mail" not in text
-        assert privacy_policy.LAST_UPDATED == ("2027-01-01", "January 1, 2027")
+        assert privacy_policy.LAST_UPDATED == ("2027-01-02", "January 2, 2027")
+
+    @pytest.mark.parametrize("on", [True, False])
+    def test_very_long_trips_are_named_whether_or_not_they_are_offered(self, client, on) -> None:
+        from config import procrastinate
+        from core import long_trips
+        from core.models import LongTrip, LongTripStretch
+
+        with override_settings(LONG_TRIPS=on):
+            _, body, _ = get(client)
+        text = re.sub(r"<[^>]+>", " ", body).replace("&#x27;", "'").replace("’", "'")
+        for claim in (
+            "Where this site offers trips over 124 mi (200 km), the server plans one",
+            "at places you typed or picked, your Home or a Favorite, never at your live location",
+            "until 7 days after planning finishes, stops or waits for you to pick a way",
+            "Cancel deletes them at once. They are left out of backups.",
+            "Trips over 124 mi (200 km): their places, night stops, settings (your weight's total",
+            "save, share or plan a trip over 124 mi (200 km) between, and, while you share",
+            "also after you disconnect the app",
+        ):
+            assert claim in text, claim
+        assert LongTrip.KEPT == timedelta(days=7)
+        assert {"system_weight_kg", "cycling_speed_kmh"} <= set(long_trips.DIALS)
+        for model in (LongTrip, LongTripStretch):
+            assert model._meta.db_table in procrastinate.BACKUP_EXCLUDED_TABLES
+        assert round(200_000 / 1609.344) == 124
 
     def test_paragraphs_are_short(self) -> None:
         # Plain and concise: every paragraph and list item outside a details box is short.

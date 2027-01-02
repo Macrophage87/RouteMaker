@@ -9,6 +9,7 @@
 import type { LonLat } from "./geo.ts";
 import { t } from "./i18n.ts";
 import { hoursText } from "./openingHours.ts";
+import type { Zone } from "./zones.ts";
 import type { SightPlace } from "./places.ts";
 
 export const ROUTE_HERE = t("Ride here");
@@ -50,8 +51,8 @@ export interface StopCardWords {
  * "Open now · closes 10 PM." where the mapped hours can be read at `at`, else the hours cleaned up ("Hours: Mon–Fri
  * 9 AM–5 PM."; lib/openingHours.ts); nothing with no hours mapped.
  */
-export function openNowText(hours: string | undefined, at: Date): string | null {
-  return hours ? `${hoursText(hours, at)}.` : null;
+export function openNowText(hours: string | undefined, at: Date, zone?: Zone): string | null {
+  return hours ? `${hoursText(hours, at, zone)}.` : null;
 }
 
 /** A website only if it is a web address (http or https): mapped text is never followed as a script or an app link. */

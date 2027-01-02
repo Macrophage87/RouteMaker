@@ -180,6 +180,11 @@ def begin_plan(started: float | None = None) -> tuple[contextvars.Token, context
     return _stamps.set(stamps), arrived_token
 
 
+def keep_nothing() -> None:
+    """Nothing asked from here on in this context is kept, nor answered from what is."""
+    _stamps.set(None)
+
+
 def end_plan(tokens: tuple[contextvars.Token, contextvars.Token]) -> None:
     """Put back what `begin_plan` replaced: outside a plan, nothing is kept."""
     token, arrived_token = tokens

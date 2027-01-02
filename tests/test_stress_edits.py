@@ -861,6 +861,7 @@ class TestMe:
             "can_review_closures": False,
             "sign_in": True,
             "sign_in_choices": ["discord"],
+            "long_trips": False,
         }
         assert r["Cache-Control"] == "no-store" and "csrftoken" not in r.cookies
 
@@ -874,6 +875,7 @@ class TestMe:
             "can_review_closures": False,
             "sign_in": True,
             "sign_in_choices": ["discord"],
+            "long_trips": False,
         }
         assert "csrftoken" not in r.cookies
 
@@ -887,6 +889,7 @@ class TestMe:
             "can_review_closures": True,
             "sign_in": True,
             "sign_in_choices": ["discord"],
+            "long_trips": False,
         }
         assert "csrftoken" in r.cookies
 
@@ -909,6 +912,7 @@ class TestMe:
             "can_review_closures",
             "sign_in",
             "sign_in_choices",
+            "long_trips",
         }
 
     def test_a_foreign_page_is_refused(self, client) -> None:

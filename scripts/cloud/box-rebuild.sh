@@ -135,6 +135,9 @@
 #             month's spend starts from the larger of s3://<bucket>/rebuild-checkpoints/cache/
 #             notes/spend.json and --notes-spent-usd, and is kept there again. A failure is a
 #             warning
+#   keep      only with --keep: the finished map copied inside S3 to s3://<bucket>/kept-maps/<run>/,
+#             which the 14-day rule does not reach (scripts/cloud/keep_map.py), then RUN_URL/kept.done
+#             however the copy went (launch.sh waits for it). A failure is a warning
 #   prune     once this run has finished and uploaded, the database dumps of each OLDER run
 #             (its MANIFEST.txt read_at before this run's) that has itself finished (its
 #             result uploaded; a failed run keeps its inputs for --refire) are deleted, on the box
@@ -168,6 +171,9 @@
 # and powers off. To drop it by hand:
 # crontab -l | grep -v '# rm-box-rebuild' | crontab -
 #
+# A run started by a queue (scripts/cloud/queue.sh) tells box-queue.sh how it ended: after a
+# success the box stays up for the next run, and a failure ends the queue and powers off.
+#
 # Run it so that it outlives the Session Manager window, e.g.
 #   nohup scripts/cloud/box-rebuild.sh RUN_URL >>~/cloud-rebuild.log 2>&1 &
 # and follow it with `tail -f ~/cloud-rebuild.log`.
@@ -185,15 +191,12 @@
 #                          roads; the pre-flight refuses a cap that leaves PostGIS less
 #                          than its 4G and the system 2G
 #   --tile-threads N       REBUILD_TILE_CONCURRENCY [4]
-#   --graph-parallelism N  REBUILD_GRAPH_PARALLELISM [2]
-#   --conflation-workers N REBUILD_CONFLATION_WORKERS [2]
-#   --extract-writers N    REBUILD_EXTRACT_WRITERS [2]
-#                          These three are our default (unmeasured), and only the box sets
-#                          them: unset anywhere else, each is 1, the serial path. Measured
-#                          2026-12-11: 4 conflation workers went over the 26G cap on the
-#                          dc-baltimore + virginia + southwest-florida build (parent about
-#                          9.8 GB, each worker killed at about 10.7 GB); that build was
-#                          refired with 2 workers and --rebuild-memory 36G
+#   --graph-parallelism N  REBUILD_GRAPH_PARALLELISM
+#   --conflation-workers N REBUILD_CONFLATION_WORKERS
+#   --extract-writers N    REBUILD_EXTRACT_WRITERS
+#                          [sized from --rebuild-memory and the vCPUs: docs/OPERATIONS.md, "The
+#                          rebuild's parallel stages"]. Lower them for a map that is large for its
+#                          memory. Only the box sets them: unset anywhere else, each is 1
 #   --deadline-hours N     give up on the job after N hours of waiting, 1 to 720 [24]; also
 #                          each attempt's budget (REBUILD_TIMEOUT_S), as the box has no
 #                          nightly backup to end before. Past 24, the box's own
@@ -212,6 +215,13 @@
 #   --fresh                with --refire: delete the checkpoints, so the new job starts over
 #   --beta-bundle          also make the beta server's data bundle (step beta). Remembered for
 #                          the run, so a resume makes it without being told again
+#   --pack-graphs          with --beta-bundle: its graphs packed in one shared store in place of
+#                          the eight tiles.tar files, about a third of the size (ship-data.sh
+#                          --pack-graphs; docs/OPERATIONS.md, "A map shipped packed"). Only a
+#                          beta set up for it installs such a bundle. Needs python3 and, while it
+#                          runs, room for half the graphs beside the export's; where packing
+#                          fails, the bundle is made with the files, with a WARNING. home's
+#                          result (out/) always has the files. Remembered for the run
 #   --contours             also build the topo lines (scripts/build_contours.py) beside the
 #                          rebuild, about 16 GB of scratch; capped at --contours-memory
 #   --contours-memory SIZE the topo lines' memory cap, at least 2G [auto: what the box has
@@ -243,6 +253,8 @@
 #                          from the larger of it and the bucket's spend.json, which expires
 #                          with rebuild-checkpoints/ after 14 days
 #                          None is secret. All are remembered for the run
+#   --keep                 keep the finished map past the bucket's 14 days (step keep). Off unless
+#                          given, a trial's too. Remembered for the run
 #   --no-stop              leave the box running at the end
 #   --preflight-only       make the checks only (numbered, the same options as the real run) and
 #                          end with "BOX PREFLIGHT: ALL N PASSED"; changes nothing on the box
@@ -268,6 +280,7 @@
 # [box-anthropic-token.sh beside this], CLOUD_DF [df], CLOUD_STATUS_S [600], CLOUD_RETRY_S [30],
 # CLOUD_UNWEDGE_S [600], CLOUD_BOX_ID [the instance id, from its metadata], CLOUD_LAUNCHED [now:
 # when this run was asked for on this box, in Unix seconds; launch.sh passes it],
+# CLOUD_KEEP [keep_map.py beside this], CLOUD_KEEP_LIMIT_S [7200],
 # CLOUD_PROGRESS_S [60], CLOUD_PROGRESS_DUMP_S [1800, at least this long between two copies of the
 # staging schema for one save point], CLOUD_PROGRESS_FLOOR_GB [20, left free on the disk].
 set -Eeuo pipefail
@@ -278,17 +291,18 @@ die() { sf_fail_open; echo "box-rebuild: $*" >&2; exit 2; }
 box_extra=${CLOUD_BOX_EXTRA:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/box-extra.sh}
 box_test=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/box-test.sh
 census_files=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/census_files.py
+keep_map=${CLOUD_KEEP:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/keep_map.py}
 note() { echo "box-rebuild: $(date -u +%H:%M:%SZ) $*"; }
 
 orig_args=("$@")
 build_dir="$HOME/rm-build"
 repo_url=https://github.com/Macrophage87/RouteMaker.git
 data_root=/srv/routemaker/data
-# Our default (unmeasured): the box's parallel settings (docs/OPERATIONS.md, "Rebuilding on
-# the cloud box"); unset anywhere else, each is 1.
-graph_parallelism=2 conflation_workers=2 extract_writers=2
+# Empty: sized from the box (`workers_for`).
+graph_parallelism="" conflation_workers="" extract_writers=""
 rebuild_memory=44G tile_threads=4 stop=1 url="" deadline_hours=24 refire=0 beta_bundle=0
 from_boot=0 preflight_only=0 disk_gb=0 rate_areas=""
+pack_graphs=0 keep=0
 fresh=0 contours=0 photon=0 basemap=0 census=0 notes=0 contours_memory=auto
 notes_ids=()
 while [ $# -gt 0 ]; do
@@ -319,10 +333,12 @@ while [ $# -gt 0 ]; do
 		--refire) refire=1; shift ;;
 		--fresh) fresh=1; shift ;;
 		--beta-bundle) beta_bundle=1; shift ;;
+		--pack-graphs) pack_graphs=1; shift ;;
 		--contours) contours=1; shift ;;
 		--photon) photon=1; shift ;;
 		--basemap) basemap=1; shift ;;
 		--census) census=1; shift ;;
+		--keep) keep=1; shift ;;
 		--notes) notes=1; shift ;;
 		--notes-rule | --notes-org | --notes-workspace | --notes-service-account)
 			[ $# -ge 2 ] || die "$1 needs a value"
@@ -365,9 +381,9 @@ mib_of() { case "$1" in *G) echo $((${1%G} * 1024)) ;; *M) echo "${1%M}" ;; esac
 [ "$contours_memory" = auto ] || [ "$(mib_of "$contours_memory")" -ge 2048 ] ||
 	die "--contours-memory must be at least 2G; 2G was already too little on the Blue Ridge"
 [[ "$tile_threads" =~ ^[1-9][0-9]?$ ]] || die "--tile-threads must be a whole number of at least 1"
-[[ "$graph_parallelism" =~ ^[1-9][0-9]?$ ]] || die "--graph-parallelism must be a whole number of at least 1"
-[[ "$conflation_workers" =~ ^[1-9][0-9]?$ ]] || die "--conflation-workers must be a whole number of at least 1"
-[[ "$extract_writers" =~ ^[1-9][0-9]?$ ]] || die "--extract-writers must be a whole number of at least 1"
+[[ "${graph_parallelism:-2}" =~ ^[1-9][0-9]?$ ]] || die "--graph-parallelism must be a whole number of at least 1"
+[[ "${conflation_workers:-2}" =~ ^[1-9][0-9]?$ ]] || die "--conflation-workers must be a whole number of at least 1"
+[[ "${extract_writers:-2}" =~ ^[1-9][0-9]?$ ]] || die "--extract-writers must be a whole number of at least 1"
 [[ "$deadline_hours" =~ ^[1-9][0-9]{0,2}$ ]] && [ "$deadline_hours" -le 720 ] ||
 	die "--deadline-hours must be a whole number from 1 to 720"
 
@@ -416,6 +432,12 @@ elif exec 9>"$lock_file" && ! flock -n 9; then
 	else
 		die "another box-rebuild.sh is already running on this box; follow it with tail -f ~/cloud-rebuild.log (or launch.sh --attach RUN_URL at home)"
 	fi
+fi
+# A queue's run, back after a reclaim: not if the queue was stopped meanwhile (box-queue.sh, which
+# then drops the @reboot line and powers off).
+queue_dir="${work%/*}/.queue"
+if [ "$from_boot" = 1 ] && [ -f "$queue_dir/box-queue.sh" ]; then
+	bash "$queue_dir/box-queue.sh" carry-on "$url" 9>&- || exit 0
 fi
 # A test session (box-test.sh) gives way before anything here is read or changed: its containers
 # go and the database is as the export left it. It refuses while a simulation runs.
@@ -488,7 +510,7 @@ if [ "$refire" = 1 ] && [ "$preflight_only" = 0 ]; then
 	rm -f "$state/report.done" "$work/report"/change-report.html*
 	[ ! -e "$state/fire.done" ] || touch "$state/fired-before"
 	if [ "$fresh" = 1 ]; then touch "$state/fresh-wanted"; else rm -f "$state/fresh-wanted"; fi
-	rm -f "$state/fire.done" "$state/job" "$state/failed-after-swap" "$state/wait.done" "$state/after.done" "$state/notes.done" "$state/notes-sent.done" "$state/beta.done" "$state/export.done" "$state/map-sent.done" "$state/upload.done" "$state/prune.done" "$state/failed.done"
+	rm -f "$state/fire.done" "$state/job" "$state/failed-after-swap" "$state/wait.done" "$state/after.done" "$state/notes.done" "$state/notes-sent.done" "$state/keep.done" "$state/beta.done" "$state/export.done" "$state/map-sent.done" "$state/upload.done" "$state/prune.done" "$state/failed.done"
 fi
 # --notes and its ids (none secret), remembered for the run like the extras.
 if [ "$notes" = 1 ]; then
@@ -497,13 +519,16 @@ if [ "$notes" = 1 ]; then
 		grep -q '^ANTHROPIC_ORGANIZATION_ID=' "$tmp/notes.env" ||
 		die "--notes needs --notes-rule and --notes-org (docs/OPERATIONS.md, \"Notes for the noteless ratings on the box\")"
 fi
+[ "$pack_graphs" = 0 ] || [ "$beta_bundle" = 1 ] || [ -e "$state/beta-wanted" ] || die "--pack-graphs goes with --beta-bundle"
 if [ "$preflight_only" = 0 ]; then
 	if [ "$beta_bundle" = 1 ]; then touch "$state/beta-wanted"; elif [ -e "$state/beta-wanted" ]; then beta_bundle=1; fi
+	if [ "$pack_graphs" = 1 ]; then touch "$state/pack-wanted"; elif [ -e "$state/pack-wanted" ]; then pack_graphs=1; fi
 	# The extras asked for, remembered for the run like the beta bundle.
 	[ "$contours" = 0 ] || touch "$state/contours-wanted"
 	[ "$photon" = 0 ] || touch "$state/photon-wanted"
 	[ "$basemap" = 0 ] || touch "$state/basemap-wanted"
 	[ "$census" = 0 ] || touch "$state/census-wanted"
+	[ "$keep" = 0 ] || touch "$state/keep-wanted"
 	if [ "$notes" = 1 ]; then cp "$tmp/notes.env" "$state/notes.env" && touch "$state/notes-wanted"; fi
 fi
 wanted=()
@@ -527,8 +552,20 @@ fi
 # this script ends, however it ends (unless --no-stop). Before that a failure is a typo
 # or a missing file, and the box stays up for you to fix it.
 unattended=0
+# A run its queue started (box-queue.sh, whose copy outlives the checkouts): told how the run
+# ended, it says whether the box goes on with the next one. Nobody is watching a queue either.
+queued=0
+if [ "$preflight_only" = 0 ] && [ -f "$queue_dir/box-queue.sh" ] &&
+	[ "$(cat "$queue_dir/running" 2>/dev/null)" = "$url" ]; then
+	queued=1
+fi
+queue_ended() { # RC: 0 when the queue goes on, so the box stays up
+	[ "$queued" = 1 ] || return 1
+	queued=0
+	bash "$queue_dir/box-queue.sh" ended "$url" "$1" 9>&-
+}
 # Back after a reclaim nobody is watching, even before the fire: a failure powers off.
-[ "$from_boot" = 0 ] || unattended=1
+[ "$from_boot$queued" = 00 ] || unattended=1
 powered_off=0
 power_off() {
 	[ "$stop" = 1 ] && [ "$powered_off" = 0 ] || return 0
@@ -594,6 +631,7 @@ on_exit() {
 	if declare -F progress_stop >/dev/null; then progress_stop; fi
 	# The run is another box's: no reason or log of this one's in its folder.
 	if [ "$stood_down" = 1 ]; then
+		queue_ended 3 || true
 		power_off
 		return 0
 	fi
@@ -604,13 +642,16 @@ on_exit() {
 		echo "box-rebuild: AWS is taking the box back (a spot reclaim): not a failed run; it carries on from this step when the box is back" >&2
 		return 0
 	fi
+	# A failed upload (keep_boot_line) is not the queue's end: the next start carries both on.
+	[ "$rc" = 0 ] || [ "$keep_boot_line" = 1 ] || queue_ended "$rc" || true
 	[ "$keep_boot_line" = 1 ] || drop_boot_line
 	# Unattended, send_failed_logs (below) sends it with the logs.
 	if [ "$rc" != 0 ] && [ "$unattended" = 0 ]; then send_reason; fi
 	# The last line goes before a power-off, so it reaches the log.
 	[ "$finished" = 1 ] || sf_finish "$rc"
 	if [ "$rc" != 0 ] && [ "$unattended" = 1 ]; then
-		send_failed_logs
+		# Not there yet when a check failed: then only the reason goes.
+		if declare -F send_failed_logs >/dev/null; then send_failed_logs; else send_reason; fi
 		power_off
 	fi
 }
@@ -708,7 +749,8 @@ if [ "$preflight_only" = 0 ] && [ "$stop" = 1 ] && { [ "$from_boot" = 1 ] || [ "
 fi
 finish() {
 	[ "$1" = 0 ] || [ "$failed_sent" = 1 ] || send_reason
-	drop_boot_line
+	# The queue's own @reboot line has replaced this run's by then.
+	if queue_ended "$1"; then keep_boot_line=1 stop=0; else drop_boot_line; fi
 	# The last line before the power-off, which could cut it off.
 	sf_finish "$1"
 	finished=1
@@ -860,14 +902,24 @@ prunable() {
 		note "keeping run $1's dump: it is not older than this run (read_at ${at:-unknown})"
 		return 1
 	fi
-	other_finished "$1" || {
+	{ ! built_not_sent "$1" && other_finished "$1"; } || {
 		note "keeping run $1's dump: that run has no uploaded result (not built yet, or failed)"
 		return 1
 	}
 }
-# Built, its result not uploaded: this disk holds the only copy, so its files stay.
+# A finished run's bulk may go once this run is no older: runs made from one dump (send-inputs.sh
+# --restamp, as a queue's often are) share its read_at. Its dump still waits for prunable.
+bulk_prunable() {
+	local at
+	at=$(other_read_at "$1")
+	[[ "$at" =~ ^[0-9]{8}T[0-9]{6}Z$ ]] && ! [[ "$at" > "$read_at" ]] &&
+		! built_not_sent "$1" && other_finished "$1"
+}
+# Built, its result or its beta bundle not uploaded: this disk holds the only copy, so its files
+# stay, and the graphs the bundle links to.
 built_not_sent() {
 	local st="${work%/*}/$1/state"
+	if [ -e "$st/map-sent.done" ] && [ -e "$st/beta.done" ] && [ ! -e "$st/upload.done" ]; then return 0; fi
 	{ [ -e "$st/wait.done" ] || [ -e "$st/export.done" ]; } && [ ! -e "$st/map-sent.done" ] &&
 		! other_finished "$1"
 }
@@ -912,7 +964,7 @@ early_prune_paths() {
 	for other in "${work%/*}"/*/; do
 		other=${other%/}
 		[ "$other" != "$work" ] && [ -d "$other/in" ] || continue
-		if prunable "${other##*/}" >/dev/null; then
+		if bulk_prunable "${other##*/}"; then
 			box_bulk "$other"
 		elif stale_inputs "${other##*/}"; then
 			for f in "$other/in"/*.tar; do
@@ -1011,7 +1063,7 @@ if [ "$data_replaced" = 1 ] || ! done_already restore; then
 		[ "$other" != "$run" ] && built_not_sent "$other" || continue
 		# Not exported, and its database replaced since: nothing is left to save.
 		[ -e "${work%/*}/$other/state/export.done" ] || [ "${data_owner##*/}" = "$other" ] || [ -z "$data_owner" ] || continue
-		die "run $other is built and its result is not seen in S3. To keep it, first run on the box: box-rebuild.sh $parent/$other. To give it up, delete its @reboot line (crontab -e), then ${work%/*}/$other"
+		die "run $other is built and its result is not seen in S3 (or its beta bundle is not). To keep it, start the box: it finishes the upload by itself. If it does not, run on the box: box-rebuild.sh $parent/$other. To give it up, delete its @reboot line (crontab -e), then ${work%/*}/$other"
 	done
 fi
 sf_pass
@@ -1320,11 +1372,17 @@ set_env RM_COVERAGE_AREAS "$areas"
 # run_rebuild_now ignores it.
 set_env WEEKLY_REBUILD_PAUSED 1
 set_env REBUILD_TILE_CONCURRENCY "$tile_threads"
-# The rebuild's parallel stages, turned up on the box only (our default, unmeasured; options
-# above). Each stays 1, the serial path, wherever this script does not run.
-set_env REBUILD_GRAPH_PARALLELISM "$graph_parallelism"
-set_env REBUILD_CONFLATION_WORKERS "$conflation_workers"
-set_env REBUILD_EXTRACT_WRITERS "$extract_writers"
+# The rebuild's parallel stages, turned up on the box only (docs/OPERATIONS.md, "The rebuild's
+# parallel stages"). Each stays 1, the serial path, wherever this script does not run.
+workers_for() { # <GiB of the rebuild's cap for each> <vCPUs for each>
+	local n=$(($(mib_of "$rebuild_memory") / 1024 / $1))
+	[ "$n" -le $((box_cpus / $2)) ] || n=$((box_cpus / $2))
+	[ "$n" -ge 2 ] || n=2
+	echo "$n"
+}
+set_env REBUILD_GRAPH_PARALLELISM "${graph_parallelism:-$(workers_for 22 4)}"
+set_env REBUILD_CONFLATION_WORKERS "${conflation_workers:-$(workers_for 48 2)}"
+set_env REBUILD_EXTRACT_WRITERS "${extract_writers:-$(workers_for 48 4)}"
 # The rebuild's budget per attempt. Unset it is 8 hours, and a prep that runs past that is
 # abandoned with no checkpoint. The beta's 23-hour ceiling is the nightly backup's window,
 # which the box does not have (REBUILD_ON_CLOUD_BOX lifts it; config.settings), so an
@@ -2308,13 +2366,29 @@ if [ "$beta_bundle" = 1 ] && ! done_already beta; then
 		note "staging the beta's data bundle (tiles, elevation and database) with scripts/beta/ship-data.sh"
 		rm -rf "${work:?}/beta"
 		built=$(psql_ "SELECT max(build_id) FROM valhalla_upstream")
-		if ! "${CLOUD_SHIP_DATA:-$build_dir/scripts/beta/ship-data.sh}" --live-dir "$build_dir" --stage "$work/beta" \
-			--no-transfer "${bundle_without[@]}"; then
+		ship_bundle() {
+			"${CLOUD_SHIP_DATA:-$build_dir/scripts/beta/ship-data.sh}" --live-dir "$build_dir" --stage "$work/beta" \
+				--no-transfer "${bundle_without[@]}" "$@"
+		}
+		packed=0
+		if [ "$pack_graphs" = 1 ]; then
+			# Never at the cost of home's result: the store leaves the room the export needs, all
+			# that an extra still at work may yet write, and 10 GB more for the database dumps (our
+			# default).
+			extras_gb=0
+			for x in ${on[@]+"${on[@]}"}; do
+				[ "$(job_state "$x")" != running ] || extras_gb=$((extras_gb + $(extra_gb "$x")))
+			done
+			export_gb=$(tiles_py export-need "$data_root/tiles" "$built" "$data_root/extracts/source.osm.pbf") &&
+				ship_bundle --pack-graphs --pack-keep-free $((export_gb + extras_gb + 10)) && packed=1 ||
+				note "WARNING: the bundle with packed graphs was not made (above); making it with the tiles.tar files, which needs more room on the beta"
+		fi
+		if [ "$packed" = 0 ] && ! ship_bundle; then
 			beta_warn "ship-data.sh failed (its message is above)"
 		elif ! [ -s "$work/beta/MANIFEST.txt" ] || ! [ -s "$work/beta/SHA256SUMS" ]; then
 			beta_warn "ship-data.sh staged no bundle in $work/beta"
-		elif [ "$(sed -n 's/^tiles=//p' "$work/beta/MANIFEST.txt" | tr ' ' '\n' | grep -c "=$built\$")" != 8 ]; then
-			beta_warn "its graphs are not all build $built: $(sed -n 's/^tiles=//p' "$work/beta/MANIFEST.txt")"
+		elif [ "$(sed -n 's/^\(packed_\)\{0,1\}tiles=//p' "$work/beta/MANIFEST.txt" | tr ' ' '\n' | grep -c "=$built\$")" != 8 ]; then
+			beta_warn "its graphs are not all build $built: $(sed -n 's/^\(packed_\)\{0,1\}tiles=//p' "$work/beta/MANIFEST.txt")"
 		else
 			mark beta
 		fi
@@ -2521,6 +2595,7 @@ if ! done_already upload; then
 	"$AWS" s3 rm "$url/out/SHA256SUMS" >/dev/null 2>&1 || true
 	# An earlier bundle's manifest goes before the result is up: launch.sh takes one for this run's.
 	[ "$beta_bundle" = 0 ] || "$AWS" s3 rm "$url/beta/MANIFEST.txt" >/dev/null 2>&1 || true
+	[ ! -e "$state/keep-wanted" ] || "$AWS" s3 rm "$url/kept.done" >/dev/null 2>&1 || true
 	retry3 "$AWS" s3 cp "$work/out/" "$url/out/" --recursive --exclude SHA256SUMS --only-show-errors ||
 		upload_fail "the build to $url/out/"
 	retry3 "$AWS" s3 cp "$work/out/SHA256SUMS" "$url/out/SHA256SUMS" --only-show-errors ||
@@ -2688,6 +2763,24 @@ if [ -e "$state/notes-wanted" ]; then
 		notes_send || note "WARNING: notes: sending them stopped"
 		mark notes-sent
 	fi
+fi
+
+step keep
+# --- keep --------------------------------------------------------------------------------
+# After the notes, so they are kept too. Inside S3: nothing comes through the box. Whatever
+# happens the map is at RUN_URL for 14 days, so a failure is a warning and the copy is made from
+# home. kept.done says the step has ended, so launch.sh may stop the box.
+if [ -e "$state/keep-wanted" ] && ! done_already keep; then
+	kept="kept"
+	if ! CLOUD_AWS=$AWS timeout "${CLOUD_KEEP_LIMIT_S:-7200}" python3 -I "$keep_map" "$url" </dev/null 2>&1; then
+		! going_down || exit 1 # as before "mark after"
+		kept="not kept"
+		note "WARNING: the map was not kept past the bucket's 14 days (above). At home, before then: python3 scripts/cloud/keep_map.py $url"
+	fi
+	echo "$kept $(date -u +%Y%m%dT%H%M%SZ)" >"$work/kept.done"
+	"$AWS" s3 cp "$work/kept.done" "$url/kept.done" --only-show-errors ||
+		note "WARNING: could not send kept.done; launch.sh waits for the box to power off instead"
+	mark keep
 fi
 
 step prune

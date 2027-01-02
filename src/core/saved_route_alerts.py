@@ -32,6 +32,8 @@ from datetime import datetime
 
 from django.utils import timezone
 
+from routemaker import zones as time_zones
+
 logger = logging.getLogger(__name__)
 
 # Saved routes read a batch at a time, and at most this many checked a run.
@@ -62,7 +64,8 @@ def alerts_for(line, now: datetime | None = None) -> list[dict]:
     once = {r["id"]: r for r in found["closures"] if r["source_key"] != rules.TRAIL_HOURS}
     for row in list(once.values())[:MOST]:
         where = row["road"] or row["title"]
-        until = _until(row["end"], row.get("source_key"), bool(row.get("open_ended")))
+        with time_zones.for_place(row["line"]):
+            until = _until(row["end"], row.get("source_key"), bool(row.get("open_ended")))
         out.append(
             {
                 "id": row["id"],
@@ -77,15 +80,13 @@ def alerts_for(line, now: datetime | None = None) -> list[dict]:
 
 
 def _until(end: str | None, source: str | None = None, open_ended: bool = False) -> str:
-    from routemaker import ridetime
-
     if not end:
         return "until a reviewer ends it" if source == "reviewer" else "no end date given"
     from routemaker import workzones as rules
 
     moment = datetime.fromisoformat(end)
     last = rules.last_day(source or "", moment)
-    local = (last or moment).astimezone(ridetime.ZONE)
+    local = (last or moment).astimezone(time_zones.here())
     word = "through" if last is not None else "until"
     if last is not None and open_ended:
         word = "at least through"

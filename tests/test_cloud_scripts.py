@@ -230,6 +230,11 @@ printf 'docker %s\n' "$*" >>"$FAKE_DIR/calls.log"
 # mounted at /out. FAKE_DIR/contours_fails: it fails.
 if [ "$1" = run ]; then
   case "$*" in *build_contours.py*)
+    # FAKE_DIR/contours_slow: at work until the beta's bundle is being made.
+    for _ in $(seq 600); do
+      [ -e "$FAKE_DIR/contours_slow" ] && ! grep -q '^ship-data' "$FAKE_DIR/calls.log" || break
+      sleep 0.1
+    done
     [ -e "$FAKE_DIR/contours_fails" ] && { echo "gdal: no such cell" >&2; exit 1; }
     for a in "$@"; do case "$a" in *:/out) echo topo >"${a%:/out}/contours.pmtiles" ;; esac; done ;;
   # fetch_basemap.sh in the curl image. FAKE_DIR/basemap_fails: it fails.
@@ -1501,6 +1506,25 @@ def test_the_box_turns_up_the_parallel_stages_in_its_env(fake, home) -> None:
     assert env["REBUILD_CONFLATION_WORKERS"] == "2"
     assert env["REBUILD_EXTRACT_WRITERS"] == "2"
     assert env["REBUILD_TILE_CONCURRENCY"] == "4"
+
+
+@pytest.mark.parametrize(
+    ("gib", "cpus", "cap", "graphs", "conflation", "writers"),
+    [
+        (128, 16, "96G", "4", "2", "2"),
+        (128, 8, "96G", "2", "2", "2"),  # the vCPUs are the limit
+        (256, 32, "192G", "8", "4", "4"),
+        (64, 16, "44G", "2", "2", "2"),  # the memory is
+        (64, 8, "20480M", "2", "2", "2"),
+    ],
+)
+def test_a_larger_box_turns_the_parallel_stages_up_further(
+    fake, home, gib, cpus, cap, graphs, conflation, writers
+) -> None:
+    _, env = _box_settings(fake, home, gib * 1024 * 1024, cpus, "--rebuild-memory", cap)
+    assert env["REBUILD_GRAPH_PARALLELISM"] == graphs
+    assert env["REBUILD_CONFLATION_WORKERS"] == conflation
+    assert env["REBUILD_EXTRACT_WRITERS"] == writers
 
 
 def test_the_parallel_stages_take_options(fake, home) -> None:
@@ -3582,6 +3606,9 @@ def test_the_import_refuses_a_stage_inside_the_checkout(fake, result) -> None:
         REPO / "scripts" / "cloud" / "box-anthropic-token.sh",
         REPO / "scripts" / "cloud" / "box-idle-stop.sh",
         REPO / "scripts" / "cloud" / "launch.sh",
+        REPO / "scripts" / "cloud" / "queue.sh",
+        REPO / "scripts" / "cloud" / "box-queue.sh",
+        REPO / "scripts" / "cloud" / "queue-state.sh",
     ],
     ids=lambda p: p.name,
 )
@@ -3599,7 +3626,13 @@ def test_each_script_parses_and_shellcheck_is_clean_when_available(script: Path)
 FAKE_SHIP_DATA = r"""#!/usr/bin/env bash
 printf 'ship-data %s\n' "$*" >>"$FAKE_DIR/calls.log"
 stage=""
-while [ $# -gt 0 ]; do [ "$1" = --stage ] && stage=$2; shift; done
+packed=0
+while [ $# -gt 0 ]; do
+  [ "$1" = --stage ] && stage=$2
+  [ "$1" = --pack-graphs ] && packed=1
+  shift
+done
+rm -rf "$stage"
 mkdir -p "$stage/tiles/standard/BUILD" "$stage/db"
 echo graph >"$FAKE_DIR/graph.tar"
 ln -s "$FAKE_DIR/graph.tar" "$stage/tiles/standard/BUILD/tiles.tar"
@@ -3610,6 +3643,10 @@ for v in standard no-trail ebike weekend offroad mtb paved paved-weekend; do
   graphs="$graphs $v=${FAKE_SHIPPED:-BUILD}"
 done
 printf 'bundle_format=1\ntiles=%s\n' "${graphs# }" >"$stage/MANIFEST.txt"
+if [ "$packed" = 1 ]; then
+  [ ! -e "$FAKE_DIR/pack_fails" ] || exit 2
+  printf 'bundle_format=1\ntiles=\npacked_tiles=%s\n' "${graphs# }" >"$stage/MANIFEST.txt"
+fi
 [ ! -e "$FAKE_DIR/ship_fails" ]
 """.replace("BUILD", BUILD)
 
@@ -3753,6 +3790,49 @@ def test_a_beta_bundle_that_fails_never_holds_up_homes_result(
     assert not fake.in_bucket("beta").exists()
 
 
+@pytest.mark.parametrize("fails", [False, True])
+def test_the_box_packs_the_bundles_graphs_when_asked_or_sends_the_files(
+    fake, home, ship_data, fails
+) -> None:
+    assert send(fake, home).returncode == 0
+    (fake.dir / "job_status").write_text("succeeded\n")
+    built_tiles(fake.root / "box" / "data")
+    if fails:
+        (fake.dir / "pack_fails").touch()
+
+    done = fake.run(
+        BOX,
+        "--build-dir",
+        str(fake.root / "box" / "build"),
+        "--data-root",
+        str(fake.root / "box" / "data"),
+        "--beta-bundle",
+        "--pack-graphs",
+        fake.url,
+        CLOUD_SHIP_DATA=str(ship_data),
+    )
+
+    assert done.returncode == 0, done.stdout + done.stderr
+    asked = [line for line in fake.calls().splitlines() if line.startswith("ship-data")]
+    # The room the export needs (1 GB and a little), and 10 GB more.
+    assert asked[0].endswith("--pack-graphs --pack-keep-free 12"), asked
+    assert len(asked) == (2 if fails else 1)
+    assert ("WARNING: the bundle with packed graphs was not made" in done.stdout) is fails
+    sent = (fake.in_bucket("beta") / "MANIFEST.txt").read_text()
+    assert ("packed_tiles=" in sent) is not fails
+    assert (fake.in_bucket("out") / "SHA256SUMS").is_file()
+
+
+def test_the_box_packs_nothing_unasked_and_only_for_the_betas_bundle(fake, home, ship_data) -> None:
+    assert send(fake, home).returncode == 0
+    (fake.dir / "job_status").write_text("succeeded\n")
+    built_tiles(fake.root / "box" / "data")
+    done = fake.run(BOX, "--pack-graphs", fake.url)
+    assert done.returncode != 0 and "--pack-graphs goes with --beta-bundle" in done.stderr
+    assert run_box_with_bundle(fake, ship_data).returncode == 0
+    assert "--pack-graphs" not in fake.calls()
+
+
 FAKE_BETA_TOOL = r"""#!/usr/bin/env bash
 printf 'NAME %s\n' "$*" >>"$FAKE_DIR/calls.log"
 case "NAME $*" in
@@ -3876,6 +3956,29 @@ def test_on_the_beta_it_downloads_and_verifies_and_installs_nothing(fake, beta) 
     # The database is only asked how large its live tables are (the room check).
     asked = [c for c in calls.splitlines() if c.startswith("beta-compose")]
     assert len(asked) == 1 and "pg_total_relation_size" in asked[0]
+
+
+def packed_bundle(fake) -> None:
+    (fake.in_bucket("beta") / "MANIFEST.txt").write_text(
+        f"bundle_format=1\ntiles=\npacked_tiles=standard={BUILD}\n"
+    )
+
+
+def test_a_packed_bundle_is_asked_about_before_the_download(fake, beta) -> None:
+    packed_bundle(fake)
+    sent(fake, f"tiles/shared/{BUILD}/store.bin", 5 * GIB)
+    sent(fake, "elevation/N38.hgt", 2 * GIB)
+    # The store is linked as the graphs are: downloaded, not counted again.
+    done = beta.run(**free_everywhere(fake, GIB))
+    assert "download 7 GB, install 2 GB" in done.stderr, done.stdout + done.stderr
+    assert " ready" in fake.calls()
+    (fake.root / "bin" / "receive").write_text(
+        '#!/bin/sh\ncase "$*" in *" ready") echo "receive-data: not set up" >&2; exit 2 ;; esac\n'
+    )
+    done = beta.run()
+    assert done.returncode != 0
+    assert "not set up" in done.stderr and "cannot be installed here yet" in done.stderr
+    assert " s3 sync " not in fake.calls()
 
 
 def test_on_the_beta_the_room_is_for_the_new_maps_tables_not_the_served_ones(fake, beta) -> None:
@@ -5396,6 +5499,27 @@ def test_with_the_extras_on_postgis_gives_up_their_caps(fake, home, extras_env) 
         fake, home, 64 * 1024 * 1024, 8, "--contours", "--photon", **extras_env
     )
     assert override["services"]["postgis"]["deploy"]["resources"]["limits"]["memory"] == "4096M"
+
+
+@pytest.mark.parametrize(("slow", "reserve"), [(True, 28), (False, 12)])
+def test_packing_leaves_the_room_an_extra_still_at_work_may_take(
+    fake, home, ship_data, extras_env, slow, reserve
+) -> None:
+    """The export's 1 GB and a little, 10 GB more, and the topo lines' 16 GB until built."""
+    if slow:
+        (fake.dir / "contours_slow").touch()
+    done, _ = box_run(
+        fake,
+        home,
+        "--contours",
+        "--beta-bundle",
+        "--pack-graphs",
+        CLOUD_SHIP_DATA=str(ship_data),
+        **extras_env,
+    )
+    assert done.returncode == 0, done.stdout + done.stderr
+    asked = next(line for line in fake.calls().splitlines() if line.startswith("ship-data"))
+    assert asked.endswith(f"--pack-keep-free {reserve}"), asked
 
 
 def test_contours_memory_sets_the_topo_lines_cap_and_postgis_keeps_the_rest(

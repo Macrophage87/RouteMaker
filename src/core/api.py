@@ -67,7 +67,7 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
 from datetime import date, datetime, timedelta
 from functools import partial, wraps
-from typing import Annotated, Literal
+from typing import Annotated, ClassVar, Literal
 
 from django.conf import settings
 from django.db import connections
@@ -90,6 +90,7 @@ from pydantic import (
 from config.access_log import logged_path
 from routemaker import coverage as coverage_areas
 from routemaker import effort, ice_spots, lang, mtbmode, ridetime
+from routemaker import zones as time_zones
 from routemaker.geo import Point, haversine
 
 from . import (
@@ -108,6 +109,8 @@ from . import (
     intervalprofile,
     intervals_near,
     live_arrivals,
+    long_trips,
+    long_ways,
     map_match,
     micromobility,
     nearest,
@@ -274,7 +277,8 @@ class ErrorOut(Schema):
 
 class RouteRefusalOut(ErrorOut):
     """A 400 from POST /api/route; `code` names a refusal the app words itself
-    (`mass_ride_outside_dc`)."""
+    (`mass_ride_outside_dc`, and `very_long` where the site plans trips that long:
+    `core.long_trips`)."""
 
     code: str
 
@@ -310,6 +314,8 @@ def _known_language(value: str) -> str:
 
 class RouteIn(Schema):
     model_config = ConfigDict(extra="forbid")
+    # Whether the points may be at most MAX_SPAN_M apart; not on a very long trip (`LongPlanIn`).
+    span_limited: ClassVar[bool] = True
 
     points: list[LonLat] = Field(
         min_length=MIN_POINTS,
@@ -828,8 +834,8 @@ class RouteIn(Schema):
     depart_at: datetime | None = Field(
         default=None,
         description=(
-            "When the ride or trip starts, ISO 8601 (with an offset, or local time in"
-            " Washington), within a year of now; not on Bikeshare or Rebalance Ride, which"
+            "When the ride or trip starts, ISO 8601 (with an offset, or local time at"
+            " the start), within a year of now; not on Bikeshare or Rebalance Ride, which"
             " plan from the docks as they are now. Absent: now. A transit trip uses each"
             " system's own calendar for that day, holidays and published closures included; a"
             " run that starts or is estimated to finish after civil dusk or before civil dawn"
@@ -1175,7 +1181,7 @@ class RouteIn(Schema):
                 raise ValueError(f"point {index} is outside the area this map covers")
         if coverage_areas.one_area(points) is None:
             raise ValueError("the points are in two of the map's areas, which no road joins")
-        if span_m(points) > MAX_SPAN_M:
+        if cls.span_limited and span_m(points) > MAX_SPAN_M:
             raise ValueError(too_long())
         return points
 
@@ -1240,8 +1246,9 @@ WHEN_RANGE = timedelta(days=366)
 
 
 def near_now(value: datetime | None) -> datetime | None:
-    """`value` where it is within WHEN_RANGE of now (a time without an offset is local time
-    in Washington); otherwise a refusal, which the API answers 400."""
+    """`value` where it is within WHEN_RANGE of now (a time without an offset is local time at the
+    trip's start, `on_trip_clock`; this check alone reads it as Eastern); otherwise a refusal,
+    which the API answers 400."""
     if value is None:
         return None
     at = value if value.tzinfo is not None else value.replace(tzinfo=ridetime.ZONE)
@@ -1251,6 +1258,20 @@ def near_now(value: datetime | None) -> datetime | None:
     except OverflowError:
         pass
     raise ValueError("the time must be within a year of now")
+
+
+def on_trip_clock(view):
+    """A view whose body has the trip's `points` (or a loop's `start`), answered by the clock of
+    its start: what "now" is (rush hour, the weekend, night), a time sent without an offset, and
+    "today"."""
+
+    @wraps(view)
+    def answered(request, body, *args, **kwargs):
+        points = body.points if hasattr(body, "points") else [body.start]
+        with time_zones.for_trip(points):
+            return view(request, body, *args, **kwargs)
+
+    return answered
 
 
 BusyCode = Literal[
@@ -3063,6 +3084,17 @@ class RoadHazardSpanOut(Schema):
     text: str = Field(description="One plain sentence, US units first with the metric once.")
 
 
+class SeasonalFerryOut(Schema):
+    """A ferry that runs part of the year (`core.ferries.seasonal_on`)."""
+
+    name: str | None = Field(description="OpenStreetMap's name; null where it has none.")
+    running: bool | None = Field(
+        description="Whether the day of the ride (`depart_at`, else today) is in its season: false"
+        " only where there is no way without it. With no dates known, November to April is out."
+        " Null where no day was given (a very long trip). Check its dates either way."
+    )
+
+
 class FerriesOut(Schema):
     """What the route has to do with ferries (`core.ferries`)."""
 
@@ -3070,8 +3102,11 @@ class FerriesOut(Schema):
     distance_m: float
     needed: bool = Field(description="There is no way without a ferry.")
     left_out: bool = Field(
-        description="A ferry the router offered was left out: too long a crossing, or too little"
-        " time saved."
+        description="A ferry the router offered was left out: too long a crossing, too little"
+        " time saved, or out of its season."
+    )
+    seasonal: list[SeasonalFerryOut] = Field(
+        default_factory=list, description="The seasonal ferries it rides; [] where none."
     )
 
 
@@ -5254,6 +5289,8 @@ def invalid_input(request, exc: ValidationError):
             None,
         )
         return _stress_error(400, "; ".join(p for p in problems if p) or "invalid request", first)
+    if settings.LONG_TRIPS and request.path == "/api/route" and too_long() in problems:
+        return JsonResponse({"error": too_long(), "code": "very_long"}, status=400)
     return _error(400, "; ".join(p for p in problems if p) or "invalid request")
 
 
@@ -5437,6 +5474,7 @@ def _replacing_wait_s(request) -> float:
     json_body_up_to(ROUTE_MAX_BODY_BYTES),
     errors_as_json,
 )
+@on_trip_clock
 def route(request, body: RouteIn, response: HttpResponse):
     # Where the request's time goes, phase by phase (v0.7.0, "Faster routing" step 1): a
     # Server-Timing header on every answer, and one log line with no location in it.
@@ -6399,6 +6437,7 @@ class LoopShapesOut(Schema):
     json_body_only,
     errors_as_json,
 )
+@on_trip_clock
 def route_loop_shapes(request, body: LoopShapesIn):
     watch = plan_cancel.watch_for(request)
     watching = routing.watch_cancel(watch)
@@ -7240,7 +7279,7 @@ def _run_body(body: RouteIn, started: float | None) -> dict:
         started = routing.clock()
     at = body.depart_at or timezone.now()
     if at.tzinfo is None:
-        at = at.replace(tzinfo=ridetime.ZONE)
+        at = at.replace(tzinfo=time_zones.here())
     # The closures in force at the run, matched as a ride's are: at its departure where one is
     # given, else at the ride-time dial's moment.
     when = _ride_when(body, at)
@@ -7359,7 +7398,7 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
         started = routing.clock()
     when = body.depart_at or timezone.now()
     if when.tzinfo is None:
-        when = when.replace(tzinfo=ridetime.ZONE)
+        when = when.replace(tzinfo=time_zones.here())
     # The service day, not the calendar date: owl trips after midnight are the day before's.
     schedule = transit.load(settings.TRANSIT_SCHEDULE_PATH, transit.moment_of(when).service_day)
     # The bike legs, junction waits and closures at the trip's own ride time (`_ride_when`).
@@ -8252,7 +8291,7 @@ class StationTimesIn(Schema):
     at: datetime | None = Field(
         default=None,
         description=(
-            "When, ISO 8601 (local time in Washington without an offset), within a year of"
+            "When, ISO 8601 (local time at the station without an offset), within a year of"
             " now. Absent: now."
         ),
     )
@@ -8396,7 +8435,7 @@ class StationTimesOut(Schema):
 def transit_station_times(request, params: Query[StationTimesIn], response: HttpResponse):
     when = params.at or timezone.now()
     if when.tzinfo is None:
-        when = when.replace(tzinfo=ridetime.ZONE)
+        when = when.replace(tzinfo=time_zones.zone_at(params.lon, params.lat))
     try:
         schedule = transit.load(settings.TRANSIT_SCHEDULE_PATH, transit.moment_of(when).service_day)
     except transit.Unavailable:
@@ -8428,6 +8467,8 @@ def transit_station_times(request, params: Query[StationTimesIn], response: Http
             schedule, (params.lon, params.lat), params.bus, now, ferry=params.ferry
         )
     )
+    with time_zones.at(time_zones.zone_at(params.lon, params.lat)):
+        said = [live_arrivals.as_out(a, now) for a in arrivals]
     # Live arrivals are kept 15 s (the page's own cache matches, lib/stationTimes.ts), so with the
     # feed's own 30 s a prediction is at most about a minute old; the minutes are counted on the
     # page from each arrival's `at`.
@@ -8439,7 +8480,7 @@ def transit_station_times(request, params: Query[StationTimesIn], response: Http
         "source": transit.SCHEDULED,
         "lines": [_line_time(t, moment.service_day, departures=timetable) for t in found],
         "live": live,
-        "arrivals": [live_arrivals.as_out(a, now) for a in arrivals],
+        "arrivals": said,
     }
 
 
@@ -8631,15 +8672,20 @@ def transit_next_vehicle(request, params: Query[NextVehicleIn], response: HttpRe
 def _line_time(t: transit.LineTime, service_day, departures: bool = False) -> dict:
     # After midnight, a way's next train may be the new day's first: its own service day.
     service_day = t.service_day or service_day
+    zone = time_zones.zone_at(*t.stop.point)
 
     def instant(minute: float) -> str:
         at = transit.day_zero(service_day) + timedelta(minutes=round(minute))
-        return at.astimezone(ridetime.ZONE).isoformat()
+        return at.astimezone(zone).isoformat()
 
     timetable = None
     if departures and t.kind == transit.NEXT and t.departures:
         timetable = [
-            {"time": transit.clock(minute, service_day), "at": instant(minute), "toward": toward}
+            {
+                "time": transit.clock(minute, service_day, zone),
+                "at": instant(minute),
+                "toward": toward,
+            }
             for minute, toward in t.departures
         ]
     return {
@@ -8650,7 +8696,7 @@ def _line_time(t: transit.LineTime, service_day, departures: bool = False) -> di
         "kind": t.kind,
         "every_min": t.every_min,
         "toward": t.toward,
-        "time": None if t.depart is None else transit.clock(t.depart, service_day),
+        "time": None if t.depart is None else transit.clock(t.depart, service_day, zone),
         "at": None if t.depart is None else instant(t.depart),
         "today": t.today,
         "departures": timetable,
@@ -8743,7 +8789,7 @@ def _start_time(body: RouteIn | LoopShapesIn) -> tuple[str | None, datetime | No
     trip's are (`_ride_when`)."""
     at = body.depart_at
     if at is not None and at.tzinfo is None:
-        at = at.replace(tzinfo=ridetime.ZONE)
+        at = at.replace(tzinfo=time_zones.here())
     return body.when or (ridetime.when_at(at) if at is not None else None), at
 
 
@@ -9101,6 +9147,7 @@ class StopOrderOut(Schema):
     json_body_only,
     errors_as_json,
 )
+@on_trip_clock
 def stop_order(request, body: RouteIn, response: HttpResponse):
     """Stops in any order: the body is the route request's, and the answer is the order
     to put the points in. The start stays first and the destination last (in a loop
@@ -9312,6 +9359,7 @@ class NearestOut(Schema):
     json_body_only,
     errors_as_json,
 )
+@on_trip_clock
 def nearest_places(request, body: NearestIn, response: HttpResponse):
     """The nearest water, restroom or Metro station (owner, 2026-10-10): the page sends
     where the rider is and the few nearest places in straight lines, with the ride's
@@ -9611,6 +9659,7 @@ class ReachOut(Schema):
     json_body_only,
     errors_as_json,
 )
+@on_trip_clock
 def reach_rings(request, body: ReachIn, response: HttpResponse):
     """Reach (Stephen, 2026-11-04): the router's isochrones for the ride type and its dials,
     from one point or several, with the places inside each ring. Nothing is stored past
@@ -10745,6 +10794,10 @@ class MeOut(Schema):
             " open /auth/sign-in."
         ),
     )
+    long_trips: bool = Field(
+        default=False,
+        description="This site plans trips over the planner's limit (core.long_trips).",
+    )
 
 
 def _private(response: HttpResponse) -> HttpResponse:
@@ -10889,6 +10942,7 @@ def me(request, response: HttpResponse):
             # The sign-ins this browser is offered (core.sign_in_views): ["discord"] alone keeps
             # "Sign in with Discord"; more, and the buttons say "Sign in" and open the choice.
             "sign_in_choices": offered(request),
+            "long_trips": settings.LONG_TRIPS,
         },
     )
 
@@ -12434,13 +12488,19 @@ def _purge_shared(now) -> None:
     errors_as_json,
 )
 def shared_route_add(request):
+    return _add_shared_route(request)
+
+
+def _add_shared_route(request, max_bytes: int | None = None):
+    """POST /api/shared-routes, and the site's MCP connector's link to a very long trip, which may
+    be as large as a saved route (`max_bytes`; core.connector)."""
     from django.db import IntegrityError, transaction
     from django.utils import timezone
 
     from . import shared_routes
     from .models import SharedRoute
 
-    body, refusal = _json_body(request, shared_routes.MAX_BYTES)
+    body, refusal = _json_body(request, max_bytes or shared_routes.MAX_BYTES)
     if refusal is not None:
         return refusal
     problem = shared_routes.body_problem(body)
@@ -12689,8 +12749,233 @@ def my_draft_delete(request, route_id: str):
     )
     if link is None:
         return _stress_error(404, "That draft is not one of yours.", code="not_found")
-    delete_route_drafts(link.connector_draft)
+    draft = link.connector_draft
+    if trip_id := draft.data.get("trip"):
+        # Or the trip it came from would take its place in the list.
+        long_trips.cancel(request.user, trip_id)
+    delete_route_drafts(draft)
     return _private(JsonResponse({"deleted": True}))
+
+
+# Trips over the planner's limit, planned in the background (core.long_trips, which says what each
+# answer holds): the account's own. Off unless LONG_TRIPS=1: then every one of these is a 404.
+
+
+class LongPlanIn(RouteIn):
+    """A route request for a very long trip: as POST /api/route's, however far apart its points
+    (`long_trips.create` has the limit)."""
+
+    span_limited: ClassVar[bool] = False
+
+
+class LongTripIn(Schema):
+    model_config = ConfigDict(extra="forbid")
+
+    plan: LongPlanIn
+    names: list[Annotated[str, Field(max_length=300)]] = Field(
+        default_factory=list, max_length=2, description="The start's and the end's names."
+    )
+    places: str = Field(
+        default="",
+        max_length=16,
+        description=(
+            '"picked": the start and the end are places the rider typed or picked, their Home or a'
+            ' Favorite, never their location. "start": only the start is, which is refused'
+            " (`location_end`), as is anything else (`location_start`)."
+        ),
+    )
+    day_mi: float = Field(
+        default=long_ways.DAY_MI,
+        ge=10,
+        le=300,
+        description="About how far a day, in miles: how far apart the towns on each way are.",
+    )
+    always_pick: StrictBool = Field(
+        default=False, description="Wait for a pick though only one way is found."
+    )
+    reuse: StrictBool = Field(
+        default=False,
+        description="Answer the kept trip of the same places and settings, where there is one.",
+    )
+    test: StrictBool = Field(
+        default=False, description="An assistant's trip that only checks the app: never listed."
+    )
+
+
+class NightIn(Schema):
+    model_config = ConfigDict(extra="forbid")
+
+    point: LonLat
+    name: str = Field(default="", max_length=300)
+
+
+class LongTripPickIn(Schema):
+    model_config = ConfigDict(extra="forbid")
+
+    way: StrictInt = Field(description="The way's `n`.")
+    nights: list[NightIn] = Field(
+        default_factory=list, description="Places to stop for the night, in order along the way."
+    )
+
+
+# Each refusal (`long_trips.Refused.code`): its status, and what the rider reads.
+LONG_TRIP_REFUSALS = {
+    "location_start": (
+        400,
+        "Pick a start from search or the map. Very long trips can't start from your location.",
+    ),
+    "location_end": (
+        400,
+        "Pick an end from search or the map. Very long trips can't end at your location.",
+    ),
+    "ride_type": (400, "This ride type can't plan over 124 mi (200 km) yet. Everyday can."),
+    "two_points": (400, "Over 124 mi (200 km), use just a start and an end."),
+    "not_long": (400, "This trip isn't over 124 mi (200 km). Plan it as usual."),
+    "too_long": (400, "That's too far to plan, even as a very long trip."),
+    "way": (400, "That isn't one of this trip's ways."),
+    "nights": (400, f"Use at most {long_trips.NIGHTS_MAX} night stops."),
+    "not_found": (404, "This trip is gone. Trips are kept 7 days."),
+    "not_ready": (409, "This trip isn't ready for that."),
+    "two_open": (429, "You have two long trips open. Cancel one first."),
+    "too_many": (429, "Too many long trips started in the last hour. Try later."),
+    "queue_full": (503, "Too many long trips are waiting. Try later."),
+}
+
+
+def _long_trip_refusal(refused: long_trips.Refused) -> JsonResponse:
+    status, message = LONG_TRIP_REFUSALS[refused.code]
+    body: dict = {"error": message, "code": refused.code}
+    if refused.index is not None:
+        body["index"] = refused.index
+        body["error"] = (
+            f"Night stop {refused.index + 1} is over 15 mi (24 km) from this way, or out of order."
+        )
+    response = _private(JsonResponse(body, status=status))
+    if refused.retry_after_s:
+        response["Retry-After"] = str(refused.retry_after_s)
+    return response
+
+
+def _long_trips_on(view):
+    """Outside the sign-in: with LONG_TRIPS off, nothing is here."""
+
+    @wraps(view)
+    def wrapped(request, *args, **kwargs):
+        if not settings.LONG_TRIPS:
+            return _stress_error(404, "Not found.", code="not_found")
+        return view(request, *args, **kwargs)
+
+    return wrapped
+
+
+def _says_why(view):
+    """Innermost: `long_trips.Refused` as its answer."""
+
+    @wraps(view)
+    def wrapped(request, *args, **kwargs):
+        try:
+            return view(request, *args, **kwargs)
+        except long_trips.Refused as refused:
+            return _long_trip_refusal(refused)
+
+    return wrapped
+
+
+LONG_TRIP_READ = (
+    signed_in_only,
+    same_site_editor,
+    ratelimit.rate_limited(ratelimit.ME),
+    _long_trips_on,
+    errors_as_json,
+)
+LONG_TRIP_WRITE = (
+    ratelimit.user_rate_limited(ratelimit.ACCOUNT_WRITES),
+    csrf_protected,
+    signed_in_only,
+    same_site_editor,
+    ratelimit.rate_limited(ratelimit.STRESS_EDIT_CLIENT),
+    _long_trips_on,
+    errors_as_json,
+)
+
+
+@api.post("/me/long-trips", summary="Start planning a trip over the planner's limit")
+@decorate_view(json_body_only, *LONG_TRIP_WRITE)
+@_says_why
+def long_trip_start(request, body: LongTripIn):
+    """201 {"id", "state"}; then GET the trip until its state says what is next."""
+    plan = body.plan
+    if plan.loop or plan.out_and_back or plan.follow or plan.straight_legs:
+        raise long_trips.Refused("two_points")
+    started = long_trips.create(
+        request.user,
+        plan.points,
+        body.names,
+        plan.preset,
+        _bike_dials(plan),
+        picked_start=body.places in ("picked", "start"),
+        picked_end=body.places == "picked",
+        language=plan.lang,
+        day_mi=body.day_mi,
+        always_pick=body.always_pick,
+        reuse=body.reuse,
+        test=body.test,
+    )
+    return _private(JsonResponse(started, status=201))
+
+
+@api.get("/me/long-trips", summary="The signed-in rider's trips over the planner's limit")
+@decorate_view(*LONG_TRIP_READ)
+def long_trips_list(request):
+    from django.middleware.csrf import get_token
+
+    get_token(request)
+    return _private(JsonResponse({"trips": long_trips.listed(request.user)}))
+
+
+@api.get("/me/long-trips/{trip_id}", summary="One very long trip: where it stands, and its ways")
+@decorate_view(*LONG_TRIP_READ)
+@_says_why
+def long_trip_read(request, trip_id: str):
+    from django.middleware.csrf import get_token
+
+    get_token(request)
+    trip = long_trips.get(request.user, trip_id)
+    if trip is None:
+        raise long_trips.Refused("not_found")
+    return _private(JsonResponse(trip))
+
+
+@api.post("/me/long-trips/{trip_id}/pick", summary="Plan a very long trip by one of its ways")
+@decorate_view(json_body_only, *LONG_TRIP_WRITE)
+@_says_why
+def long_trip_pick(request, trip_id: str, body: LongTripPickIn):
+    nights = [{"point": night.point, "name": night.name} for night in body.nights]
+    return _private(JsonResponse(long_trips.pick(request.user, trip_id, body.way, nights)))
+
+
+@api.post("/me/long-trips/{trip_id}/retry", summary="Go on with a very long trip that stopped")
+@decorate_view(*LONG_TRIP_WRITE)
+@_says_why
+def long_trip_retry(request, trip_id: str):
+    return _private(JsonResponse(long_trips.retry(request.user, trip_id)))
+
+
+@api.delete("/me/long-trips/{trip_id}", summary="Cancel a very long trip, and delete it")
+@decorate_view(*LONG_TRIP_WRITE)
+@_says_why
+def long_trip_cancel(request, trip_id: str):
+    if not long_trips.cancel(request.user, trip_id):
+        raise long_trips.Refused("not_found")
+    return _private(HttpResponse(status=204))
+
+
+@api.get("/me/long-trips/{trip_id}/route", summary="A planned very long trip, to open or to save")
+@decorate_view(*LONG_TRIP_READ)
+@_says_why
+def long_trip_route(request, trip_id: str):
+    """As GET /api/me/routes/{id}, `fixed`; 409 `not_ready` until it is done."""
+    return _private(JsonResponse(long_trips.route(request.user, trip_id)))
 
 
 @api.post("/me/shared-routes/{route_id}/revoke", summary="Turn off one of your shared links")
@@ -12989,7 +13274,7 @@ def closures_check(request):
         except (TypeError, ValueError):
             problem = "depart_at is an ISO 8601 time within a year of now."
         else:
-            at = at if at.tzinfo is not None else at.replace(tzinfo=ridetime.ZONE)
+            at = at if at.tzinfo is not None else at.replace(tzinfo=time_zones.zone_of(line))
     bypass = extra.get("bypass") or []
     if problem is None and (
         not isinstance(bypass, list)
@@ -13005,7 +13290,10 @@ def closures_check(request):
         return _error(400, problem)
     # The dialog's own words in the rider's language (lib/closureCheck.ts sends it).
     asked = extra.get("lang")
-    with lang.speaking(asked if isinstance(asked, str) else None):
+    with (
+        lang.speaking(asked if isinstance(asked, str) else None),
+        time_zones.for_trip((line[0], line[-1])),
+    ):
         found = work_zones.closures_on(line, at=at, when=when, bypass=bypass, now_only=now_only)
     return JsonResponse(found)
 
@@ -14908,12 +15196,13 @@ def reviewed_closure_extend(
     except stress_edits.EditRefused as refused:
         return _edit_refusal(request, refused)
     _private(response)
-    from routemaker import ridetime
 
     if closure.end is None:
         said = "Closed until a reviewer ends it."
     else:
-        last = (closure.end.astimezone(ridetime.ZONE) - timedelta(seconds=1)).date()
+        last = (
+            closure.end.astimezone(time_zones.zone_of(closure.lines[0])) - timedelta(seconds=1)
+        ).date()
         at_least = "at least " if closure.open_ended else ""
         said = f"Closed {at_least}through {last.isoformat()}."
     return Status(200, {"id": closure.pk, "message": said})

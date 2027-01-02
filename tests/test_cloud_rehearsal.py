@@ -528,7 +528,9 @@ def test_a_box_the_key_may_not_start_fails_a_numbered_test_before_any_upload(wor
     assert done.returncode != 0
     assert format_problems(done) == []
     assert "FAIL" in [r for _, _, r in numbered_lines(done)]
-    assert not {"s3api upload-part", "s3api create-multipart-upload", "s3 cp"} & set(world.ops())
+    assert not {"s3api upload-part", "s3api create-multipart-upload"} & set(world.ops())
+    copies = [argv for argv in world.calls() if strict_aws.operation(argv) == "s3 cp"]
+    assert all("-" in argv for argv in copies), "only reads to the screen (the queue's record)"
 
 
 def test_closing_the_window_after_the_hand_off_leaves_the_box_running(world) -> None:

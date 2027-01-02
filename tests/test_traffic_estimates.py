@@ -16,6 +16,7 @@ import pytest
 
 from core import junction_facts
 from core import segment_info as si
+from pipeline import conflation, forked
 from pipeline import traffic_estimates as te
 from routemaker import hpms
 
@@ -154,7 +155,7 @@ def test_both_carriageways_take_the_roads_figure_and_marylands_is_marked():
     assert all(row["maryland"] is True for row in found.values())
 
 
-def test_matching_by_tile_answers_as_matching_at_once_does():
+def test_matching_by_tile_answers_as_matching_at_once_does(monkeypatch):
     # Roads and lines on and across the tiles' edges.
     ways, rows = [], []
     for i in range(40):
@@ -172,6 +173,11 @@ def test_matching_by_tile_answers_as_matching_at_once_does():
     assert len(at_once) == 40
     assert te.lookup_by_tile(ways, raw, set(range(40))) == at_once
     assert te.lookup_by_tile([], raw, set()) == te.lookup_by_tile(ways, [], {1}) == {}
+    # And on forked workers, in the same order, whatever a tile's roads are held as.
+    serial = te.lookup_by_tile(ways, raw, set(range(40)))
+    monkeypatch.setattr(forked, "available_cores", lambda: 8)
+    monkeypatch.setattr(conflation, "WORKERS", 3)
+    assert repr(te.lookup_by_tile(ways, raw, set(range(40)))) == repr(serial)
 
 
 @pytest.mark.parametrize(

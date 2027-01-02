@@ -25,7 +25,7 @@ import { stationNearSpot } from "./lib/stationLinks.ts";
 import { reorder } from "./lib/pointMover.ts";
 import { canDragLine, dropStillValid, insertIntoRide, legEnds, legPoints } from "./lib/lineEdit.ts";
 import { EditHistory, isRedoKey, isUndoKey, typesText } from "./lib/editHistory.ts";
-import { askTwice, cancelRoute, newPlanId, requestNeighbours, requestRoute, routeErrorShown, routeRequestBody, unanswered, waitingSaid, type NeighbourOption, type NeighboursResult, type RouteResponse, type RouteResult } from "./lib/api.ts";
+import { LONGEST_M, askTwice, cancelRoute, newPlanId, requestNeighbours, requestRoute, routeErrorShown, routeRequestBody, unanswered, waitingSaid, type NeighbourOption, type NeighboursResult, type RouteResponse, type RouteResult } from "./lib/api.ts";
 import { choiceColour, choiceFeatures, choicesShownFor } from "./lib/routeChoice.ts";
 import { useChooseThenStart } from "./lib/chooseThenStart.ts";
 import { routeRegionSaid, typedPlaces, useCalmerLater, useCalmerOffer } from "./lib/calmerLater.ts";
@@ -60,6 +60,7 @@ import { OUT, PATIENCE_MS, answerOrOut, plannerOut } from "./lib/plannerOut.ts";
 import { MAX_WAITS, REPLACE_PATIENCE_S, RouteScheduler, type SchedulerState } from "./lib/routeScheduler.ts";
 import { confirmedUpTo, sendsConfirmation, spanKm } from "./lib/longRide.ts";
 import { forgetPlan, isPlainClick, planToOpen, rememberPlanForSignIn, tabSession } from "./lib/signIn.ts";
+import { rememberTripForSignIn, tripToOpen } from "./lib/tripSignIn.ts";
 import { STILL_PLANNING_AFTER_MS, announceRoute, stillPlanningSaid } from "./lib/summary.ts";
 import { focusesPlanButton, opensSheet, sheetOrder, type SheetSection } from "./lib/sheet.ts";
 import { neutralPaletteSearch, mtbMinZoom, mtbTrailsOn, setAccessibility, setMtbTrails, setRoutableMtb, storedMtbTrails } from "./stressStyle.js";
@@ -181,6 +182,7 @@ import {
   LOCATE_MESSAGES,
   LOCATION_OUTSIDE,
   browserEnv,
+  atHome,
   linkLocationNote,
   locate,
   locateSupport,
@@ -276,6 +278,7 @@ import type { Crossing, FerryActionFor } from "./lib/ferries.ts";
 import { BoundaryStones, Ferries, GhostBikes, ghostRowsNear, PlanetWalk, Wilderness } from "./app/wildernessNear.ts";
 import { closeStopCard, openStopCard, setStopCardFrame } from "./app/mapOverlay.ts";
 import { ADD_AS_STOP, ADD_TO_ROUTE, ROUTE_HERE, type StopActionFor, type StopCardWords } from "./lib/stopCard.ts";
+import { setTrip } from "./lib/zones.ts";
 import { foodWords, nearbyWords, repairWords, sightWords } from "./lib/stopWords.ts";
 import { foodSpotPlaces, metroSpotPlaces, rackSpotRows, repairSpotPlaces, sightSpotPlaces, SPOT_NEAR_M, spotFarLine, spotNearby, waterSpotPlaces, type SpotRow } from "./lib/spotNearby.ts";
 import { useSpotPins } from "./app/spotPins.ts";
@@ -395,7 +398,7 @@ import { goRide, matchingOwn, ownNow, ownSetup, reloadOwn, setGoOwn, setGoRide, 
 import { takesGoDefault, type GoDefault } from "./lib/rideTypeCards.ts";
 import { ACCOUNT_SETTINGS_USED, applyToDevice, deviceSettings, fetchSettings, planFromSetting, retryUntil, sameSettings, saveSettings, saveUnitsUnsynced, SAVE_SETTLE_MS, setUnitsPending, signInLate, unitsPending, type SettingsDoc } from "./lib/accountSettings.ts";
 import { HOME_KEPT, HOME_MOVED, answerHomeOffer, deviceHome, homeOffer, type HomeOffer } from "./lib/homeMove.ts";
-import { FULL_HEADING, OPENED_FIXED_SAID, OPENED_SAID, SAVED_SAID, SAVE_FAILED, UNCHANGED_SAID, UPDATE_ROUTE, VERSION_SAID, defaultRouteName, differenceLine, differsTooMuch, directionsLine, gpxSave, afterDelete, afterRename, planSave, saveAsVersion, saveRoute, savedAnswer, savedLine, versionOf, withTodaysDirections, withoutOldClosures, type OpenSaved, type RoomProposal, type SaveBody, type SavedRoute, type SavedSummary } from "./lib/savedRoutes.ts";
+import { FULL_HEADING, OPENED_FIXED_SAID, OPENED_SAID, SAVED_SAID, SAVE_FAILED, UNCHANGED_SAID, UPDATE_ROUTE, VERSION_SAID, defaultRouteName, differenceLine, differsTooMuch, directionsLine, gpxSave, afterDelete, afterRename, planSave, saveAsVersion, saveRoute, savedAnswer, savedLine, tooFarToPlan, versionOf, withTodaysDirections, withoutOldClosures, type OpenSaved, type RoomProposal, type SaveBody, type SavedRoute, type SavedSummary } from "./lib/savedRoutes.ts";
 import { DRAFT_UNREACHABLE, draftLeft, saveDraft, type OpenDraft } from "./lib/drafts.ts";
 import { checkClosures, closedStretches, closureLead, reroutedSaid, spliceDetours, type Closure, type CheckFor } from "./lib/closureCheck.ts";
 import type { Planner, WorstStretch } from "./lib/worstStretches.ts";
@@ -413,7 +416,7 @@ import { downloadText, trackGpx, verbatimDownload, verbatimFileName } from "./li
 import { readGpx } from "./lib/gpxImport.ts";
 import { GPX_SAID_OPENED, GPX_SAID_ROUTE, GPX_SAID_TRACK, downloadCourse, downloadGpx, routeGpxFile, sendCourseToGarmin, sendCourseToWahoo, type FileFormat, type Said } from "./GpxPanel.tsx";
 import type { DeviceProfileId } from "./lib/deviceProfiles.ts";
-import { LEAD_PARAM, RIDE_PARAM, SHARED_GONE, SHARED_INPUTS_ONLY, SHARED_OPENED, SHARED_PATH, SHARED_REVOKED, SHARED_REVOKED_ERROR, SHARED_EXPIRED_ERROR, SHARED_UNREAD_ERROR, SHARE_KEEP_DEFAULT, SHARE_RIDE_WAIT, BROADCAST_NO_LEAD, BROADCAST_RIDE_FAILED, BROADCAST_RIDE_NO_LEAD, BROADCAST_SHARE_FAILED, asRideLink, leadKeyFrom, gpxShareFile, keepFields, newSharedId, previewImageOk, readShared, rideLinkFrom, sharedBody, sharedIdFrom, storeShared, withSharedId, type ShareKeep, type SharedRoute } from "./lib/sharedRoutes.ts";
+import { LEAD_PARAM, RIDE_PARAM, SHARED_GONE, SHARED_INPUTS_ONLY, SHARED_TOO_LONG, SHARED_OPENED, SHARED_PATH, SHARED_REVOKED, SHARED_REVOKED_ERROR, SHARED_EXPIRED_ERROR, SHARED_UNREAD_ERROR, SHARE_KEEP_DEFAULT, SHARE_RIDE_WAIT, BROADCAST_NO_LEAD, BROADCAST_RIDE_FAILED, BROADCAST_RIDE_NO_LEAD, BROADCAST_SHARE_FAILED, asRideLink, leadKeyFrom, gpxShareFile, keepFields, newSharedId, previewImageOk, readShared, rideLinkFrom, sharedBody, sharedIdFrom, storeShared, withSharedId, type ShareKeep, type SharedRoute } from "./lib/sharedRoutes.ts";
 import { ClosureDialog, type ClosureAsk } from "./ClosureDialog.tsx";
 import { StartOnComputerDialog } from "./StartOnComputerDialog.tsx";
 import { FullAccountDialog } from "./FullAccountDialog.tsx";
@@ -445,6 +448,8 @@ const IceFirstDialog = later(() => loadIceFirst().then((m) => m.IceFirstDialog))
 const WinterMarks = later(() => import("./app/WinterMarks.ts").then((m) => m.WinterMarks));
 // Load route's popup: nothing of it shows until its button is pressed, so loaded then (the first-load budget).
 const LoadRouteDialog = later(() => import("./LoadRouteDialog.tsx").then((m) => m.LoadRouteDialog));
+/** Plan's card for a trip over 124 mi, planned on the server while the page may be closed (lib/longTrips.ts). */
+const LongTripCard = later(() => import("./app/LongTripCard.tsx").then((m) => m.LongTripCard));
 const StartRoutes = later(() => import("./app/StartRoutes.tsx").then((m) => m.StartRoutes));
 const ShareCardDialog = later(() => import("./ShareCardDialog.tsx").then((m) => m.ShareCardDialog));
 // Check a route (Plan, an opened file only): loaded on first use, its module with it.
@@ -1643,6 +1648,15 @@ export function App() {
   // A route's own name (a save, a shared line, a GPX file) never carries the Home's label (review privacy-2).
   const fileNamed = nameWithoutHome((point) => namer.name(point)?.name, myGo.home?.point ?? null);
 
+  // A trip over 124 mi (app/LongTripCard.tsx): the plan the planner called so (`body`, its request; `pressed`: by Route,
+  // not a link opened), or one opened from Load route, for the points it was shown with; `id`: the trip started for it.
+  const [long, setLong] = useState<{ points: LonLat[]; preset: PresetId; planKey: string; body: string | null; pressed: boolean; id: string | null; names?: readonly string[] } | null>(null);
+  // Whether its ways are on the map (app/LongWaysOverlay.ts), in place of the straight line between its ends.
+  const [longWays, setLongWays] = useState<LonLat[][] | null>(null);
+  const longFitted = useRef<string | null>(null);
+  // Whether the server plans such trips (GET /api/me): without it nothing of them is here.
+  const longTripsOn = useRef(false);
+  const routePressed = useRef<LonLat[] | null>(null);
   // One scheduler for the page: one request in flight, the latest plan only,
   // Retry-After waited out (routeScheduler.ts); Go's full plan, replaced, is cancelled (routing audit S7).
   const scheduler = useRef<RouteScheduler<Plan, AfterAnswer> | null>(null);
@@ -1732,6 +1746,8 @@ export function App() {
     if (!final.ok || final.route.provisional || final.route.offline || now.riding) return null;
     // Nor for a plan with legs drawn in Plan's manual mode: the rider drew that way on purpose.
     if (!offersNeighbours(plan.preset) || plan.confirmLong || drawnLegs(plan.points).length) return null;
+    // A trip past the planner's limit (lib/longTrips.ts), finished or saved: the planner would refuse these too.
+    if (longTripsOn.current && plan.points.slice(1).reduce((sum, point, i) => sum + haversineM(plan.points[i], point), 0) > LONGEST_M) return null;
     const kinds = neighbourKinds(final.route, modeRef.current === "go");
     if (!kinds) return null;
     // Bikeshare keeps the plan's own docks: only the ride between them changes.
@@ -1988,6 +2004,10 @@ export function App() {
           setOfflineKept(true);
         } else {
           setRoute(null);
+          if (result.error.kind === "very-long") {
+            const asked = { ...askedOf(plan), quick: false };
+            setLong({ points: plan.points, preset: plan.preset, planKey: plan.dialsKey ?? "", body: routeRequestBody(plan.points, plan.preset, asked), pressed: modeRef.current === "plan" && routePressed.current === plan.points, id: null });
+          }
           setStatus({ kind: "error", error: result.error });
           const was = keptNotice.current;
           keptNotice.current = null;
@@ -2677,6 +2697,7 @@ export function App() {
     void fetchMe(origin).then(async (found) => {
       if (!live) return;
       setMe(found);
+      longTripsOn.current = found.long_trips === true;
       // A tab left in Review by an account that may no longer review opens in Plan; this device's last Review
       // comes back once the account is known to be one that may (lib/appMode.ts reopenReview).
       const reviews = found.can_change_lts;
@@ -2700,6 +2721,8 @@ export function App() {
         if (forgetAccountCopies(found !== NO_ME)) setMyGo(readStartMyGo().myGo);
         return;
       }
+      const trip = tripToOpen(tabSession());
+      if (trip && found.long_trips) showLongTripRef.current(trip, []);
       stopSync = retryUntil(() => syncSettingsOnSignIn(origin, () => live), window);
       // The 311 checklist (lib/report311Log.ts): this device's and the account's, merged by entry.
       void report311Log().signIn();
@@ -4734,6 +4757,8 @@ export function App() {
     let link = withSecret(linkToCopy(window.location, from.points, from.preset, from.dials, viaIndices(from.points, VIA_MARKS.isVia)), isRideLinkType(from.preset) ? secret : null);
     const exact = shareExact();
     let kept: Promise<boolean> | null = null;
+    // Too big to keep and too far to plan again: its link would open nothing.
+    let tooLong = false;
     if (exact) {
       // Permanently and Until a date are a signed-in owner's (core.shared_routes.OWNER_KEEPS); signed out, the year.
       const keepChoice = me.signed_in ? shareKeep : SHARE_KEEP_DEFAULT;
@@ -4746,9 +4771,13 @@ export function App() {
         link = withSharedId(link, id);
         kept = before?.kept ?? storeShared(origin, body!.json);
         if (!before) sharedLine.current = { of: exact.of, keep, id, kept };
-      } else kept = Promise.resolve(false);
+      } else {
+        kept = Promise.resolve(false);
+        const ends = exact.save.inputs.points;
+        tooLong = longTripsOn.current && haversineM(ends[0] as LonLat, ends[ends.length - 1] as LonLat) > LONGEST_M;
+      }
     }
-    return { link, kept, exact };
+    return { link, kept, exact, tooLong };
   };
   // Share as image's QR code (lib/shareCard.ts): the link only once its exact line is kept; a line not kept is
   // tried again under a new id next time, as Share does.
@@ -4876,6 +4905,11 @@ export function App() {
     const now = again ? null : sharedLinkNow(secret);
     const kept = again ? Promise.resolve(true) : now!.kept;
     const exact = again ? null : now!.exact;
+    if (now?.tooLong) {
+      sharing.current = false;
+      if (!quiet) setShareSaid((before) => ({ text: SHARED_TOO_LONG, count: before.count + 1 }));
+      return { led: false, said: SHARED_TOO_LONG, box: "" };
+    }
     const sharedId = again ? again.id : (sharedLine.current?.id ?? null);
     const lead = ride && kept ? rideLeadFor(again, sharedId, leads.current, leadPrep.current) : null;
     // A ride link carries its own leader's secret, never the plan's (a Group Ride's): one without a leader carries none.
@@ -5181,6 +5215,8 @@ export function App() {
   // A fixed saved route's line (the owner, 2026-11-10), while it is the route shown: a ride on it is never re-routed
   // (lib/rideTrip.ts fixedRide), off it the way back. Matched by the line's own array, which no re-plan reuses.
   const fixedLine = useRef<RouteResponse["geometry"]["coordinates"] | null>(null);
+  // That of a trip over 124 mi: Save offers it fixed, since it cannot be planned again in one go.
+  const longLine = useRef<RouteResponse["geometry"]["coordinates"] | null>(null);
   // The assistant's draft on screen, if one was opened (lib/drafts.ts).
   const draftOpen = useRef<OpenDraft | null>(null);
   // Counts the routes and files opened, so a file read late does not open over the plan opened after it.
@@ -5245,6 +5281,8 @@ export function App() {
         // but on a fixed route); Go's Save stays a name alone (the owner, 2026-11-10: "Go shouldn't include it. Those
         // are intended for transportation and the like").
         ...(mode === "plan" ? { defaultTags: () => openSavedRoute.current?.tags ?? [], defaultFixed: () => openSavedRoute.current?.fixed ?? false } : {}),
+        // A very long trip just opened: ticked, as its line cannot be planned again in one go.
+        ...(mode === "plan" && longLine.current ? { defaultFixed: () => openSavedRoute.current?.fixed ?? longLine.current === shown?.geometry.coordinates } : {}),
       }
     : null;
 
@@ -5946,11 +5984,14 @@ export function App() {
     showPlanner(true);
     setSharedNote(null);
     setSavedNote(null);
+    const tooFar = tooFarToPlan(saved);
+    const fixed = saved.fixed === true || tooFar;
     // A saved route's own id (a shared route's is a string, and is not one of the rider's).
-    const own: OpenSaved | null = typeof saved.id === "number" ? { id: saved.id, name: saved.name, tags: saved.tags ?? [], fixed: saved.fixed === true } : null;
+    const own: OpenSaved | null = typeof saved.id === "number" ? { id: saved.id, name: saved.name, tags: saved.tags ?? [], fixed } : null;
     openSavedRoute.current = own;
     // A fixed route's own line, as the page will show it; any other route opened is ridden as before.
-    fixedLine.current = saved.fixed && saved.answer ? saved.answer.geometry.coordinates : null;
+    fixedLine.current = fixed && saved.answer ? saved.answer.geometry.coordinates : null;
+    if (tooFar) longLine.current = fixedLine.current;
     if (saved.source === "gpx" && saved.gpx) {
       // Kept with the route shown for it (v0.9.0, "share the exact route"): the file opens on the plan it was kept
       // with (its points, ride type and sliders) and that very line answers it, in the mode it was followed in.
@@ -5993,7 +6034,7 @@ export function App() {
     else retry();
     announce(said);
     // A fixed route with closures on its line now: Update route offered after all, under the closure's own question.
-    const closedNote = saved.fixed
+    const closedNote = fixed
       ? () => {
           if (savedShown.current?.key === key) setSavedNote({ key, closed: true });
         }
@@ -6017,7 +6058,7 @@ export function App() {
     // Today's map, asked quietly: more than 5% apart in distance offers Update route; nothing changes without it. A
     // fixed route is never compared: its line is the route. With the same via points.
     const todaysMap = async () => {
-      if (saved.fixed) return;
+      if (fixed) return;
       const today = await requestRoute(plan.points, plan.preset, asked);
       if (today.ok && savedShown.current?.key === key && differsTooMuch(saved.distance_m, today.route.distance_m))
         setSavedNote({ key, savedM: saved.distance_m, todayM: today.route.distance_m });
@@ -6032,6 +6073,21 @@ export function App() {
       },
     };
   };
+  // A finished trip over 124 mi, from its card or Load route: a fixed route, not yet one of My routes.
+  const openLongTrip = (saved: SavedRoute, names: readonly string[]) => {
+    const { points: ends } = saved.inputs;
+    [ends[0], ends[ends.length - 1]].forEach((point, i) => names[i] && namer.remember([point[0], point[1]], names[i]));
+    setLong(null);
+    openSaved({ ...saved, id: undefined }, t("Opened {name}.", { name: saved.name }));
+  };
+  // One still under way: its card, in Plan.
+  const showLongTrip = (id: string, names: readonly string[]) => {
+    if (modeRef.current !== "plan") changeMode("plan");
+    setPanelOpen(true);
+    setLong({ points: pointsRef.current, preset, planKey, body: null, pressed: false, id, names });
+  };
+  const showLongTripRef = useRef(showLongTrip);
+  showLongTripRef.current = showLongTrip;
   const exportSaved = (saved: SavedRoute) => {
     if (saved.gpx) return downloadText(saved.gpx, verbatimFileName(saved.name));
     const answer = savedAnswer(saved);
@@ -6750,6 +6806,9 @@ export function App() {
 
   const stale = status.kind === "loading" || status.kind === "waiting";
   const shown = status.kind === "error" || status.kind === "confirm" ? null : route;
+  // The trip whose zones its times are read in (lib/zones.ts), set before anything below says one: the ride's own line,
+  // else the route shown, else the points so far.
+  setTrip((((riding ? (rideView?.route ?? rideStart?.route) : null) ?? shown)?.geometry.coordinates as LonLat[] | undefined) ?? points);
   // The ride's own line, its re-plans and next legs too, never the plan's; a simulated ride has none.
   const riddenRoute = riding && !sim ? (rideView?.route ?? rideStart?.route) : null;
   useRideMaps(shown ? (shown.geometry.coordinates as LonLat[]) : null, riding, riddenRoute ? (riddenRoute.geometry.coordinates as LonLat[]) : null);
@@ -7871,7 +7930,19 @@ export function App() {
   // On a phone the sheet is half the screen; a route that is showing (a
   // shared link, usually), a question or an error comes first in it, before
   // the ride types (sheet.ts).
-  const order = sheetOrder(narrow, status.kind, shown !== null);
+  const veryLong = status.kind === "error" && status.error.kind === "very-long";
+  const longShown = long !== null && planFirst && long.points === points && (long.id !== null || veryLong) ? long : null;
+  // All its ways in view, once a trip, when the map is there too.
+  const longId = longShown?.id ?? null;
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !longWays || longFitted.current === longId) return;
+    longFitted.current = longId;
+    map.fitBounds(frameAround(longWays.flat()), { padding: framePadding(), duration: 0 });
+  }, [longWays, longId, mapReady, framePadding]);
+  // The plan as it stands is the card's: Route would only ask for the same trip.
+  const longStands = longShown?.body != null && longShown.preset === preset && longShown.planKey === planKey;
+  const order = sheetOrder(narrow, longShown ? "error" : status.kind, shown !== null);
   const routeFirst = order[0] === "route";
   // Plan on a phone with a route drawn: the points and the ride fold into the ride card (app/RideCard.tsx).
   const cardFolds = narrow && mode === "plan" && shown !== null;
@@ -8001,6 +8072,7 @@ export function App() {
     sendNow.current = true;
     setRouteAsk((n) => n + 1);
     announce(PLANNING_SAID);
+    routePressed.current = pointsRef.current;
     pointTyped.current = null;
     // On a phone the sheet shows the route's numbers from here on, wherever it was scrolled to. A focus left in the sheet
     // (Add a stop, Ride settings) goes with it to the Route heading, which also closes the keyboard; one on the map bar,
@@ -8088,7 +8160,7 @@ export function App() {
   // Clear small beside it while each has something to do. A focus left on a button of the bar that went (the
   // big one after routing, Clear after clearing) moves to the plan panel where it shows, else the map (never to
   // Clear, where a second Enter would clear the plan). The bar's Route is the only one (P10: the panel's went).
-  const barRoute = planFirst && (waitingNow || routeNow.unavailable === null);
+  const barRoute = planFirst && (waitingNow || (routeNow.unavailable === null && !longStands));
   // Once the route is up to date and chosen, the big button saves it (the owner, 2026-10-21: "plan should offer an
   // option to save the route in the same button location as the update route ... Basically once an option was
   // chosen"). A route without others to choose from is chosen as drawn. Its form also downloads the GPX ("Save should
@@ -8136,6 +8208,11 @@ export function App() {
     onOpenSaved: fromList((route: SavedRoute) => openSaved(route)),
     onOpenDraft: fromList((route: SharedRoute) => openSaved(route, SHARED_OPENED(route.name))),
     onOpenKept: fromList(openKept),
+    onOpenTrip: (route: SavedRoute, names: readonly string[]) => fromList((r: SavedRoute) => openLongTrip(r, names))(route),
+    onTrip: (id: string, names: readonly string[]) => {
+      setLoadOpen(null);
+      showLongTrip(id, names);
+    },
   };
   const gpxChoice = useRef<GpxChoice | null>(null);
   const barFocused = useRef(false);
@@ -8531,6 +8608,7 @@ export function App() {
       announce(noviceTransitSaid(label));
     },
     noviceTrips: noviceTripsShown,
+    onOpenPlan: () => changeMode("plan"),
     onGroupRideNoTrails: () => {
       choosePreset("group-ride", { ...chooseRideType("group-ride", null, dials, preset), trailsOff: true });
       // One press, as a transit pick is: in Plan too it plans at once rather than waiting for Route.
@@ -8614,12 +8692,53 @@ export function App() {
     onMissed: retry,
     onRideRest: rideRestFromPanel,
   };
+  const longTrip = longShown && (
+    <LongTripCard
+      key={longShown.body ?? longShown.id}
+      id={longShown.id}
+      plan={
+        longShown.body === null
+          ? null
+          : {
+              points: longShown.points,
+              body: longShown.body,
+              pressed: longShown.pressed,
+              names: [longShown.points[0], longShown.points[longShown.points.length - 1]].map((point) =>
+                myGo.home && atHome(point, myGo.home.point) ? t("Home") : (VIA_MARKS.nameOf(point) ?? namer.name(point)?.name ?? ""),
+              ),
+              located: fromHere,
+              isPicked: VIA_MARKS.isPicked,
+              places: [...(myGo.home ? [myGo.home] : []), ...(favoritePlaces ?? [])].map((place) => place.point),
+            }
+      }
+      names={longShown.names}
+      focus={longShown.body === null}
+      signedIn={me.signed_in}
+      signIn={
+        signInFromSave &&
+        ((e) => {
+          signInFromSave(e);
+          // The plan's own trip is found again by its plan.
+          if (isPlainClick(e) && longShown.id && longShown.body === null) rememberTripForSignIn(tabSession(), longShown.id);
+        })
+      }
+      onTrip={(id) => setLong((now) => now && (id === null && now.body === null ? null : { ...now, id, pressed: false }))}
+      onStarted={() => {
+        routePressed.current = null;
+        setLong((now) => now && { ...now, pressed: false });
+      }}
+      getMap={getMap}
+      mapOn={!riding && !reviewing}
+      onWays={setLongWays}
+      onOpen={openLongTrip}
+    />
+  );
   const routeSection = (
     <RouteSection key="route"
       {...{
         part: cardFolds ? "top" : undefined, mode, actions, stations, go, transitControls,
         stale, routeHeadingRef, status, announcement, slow, preset, dials, points, cancelLong, planButtonRef,
-        confirmLong, errorRef, retry, shown, answer: picked, choice, aroundAvoid, setAroundAvoid, routedPoints, federalRoute,
+        confirmLong, errorRef, retry, longTrip, shown, answer: picked, choice, aroundAvoid, setAroundAvoid, routedPoints, federalRoute,
         narrow, setJunctionFocus, setScrubPoint, choose, startRide: pressStart, startChoice, startBusy: rideOpening === "start", startWaits: oldRoute ? (stale ? "planning" : "offline") : undefined, broadcastRide: { onPress: broadcastRide, onHold: broadcastQr, note: broadcastNote }, startRideRef, rideSize, setDials,
         mapOffer: shown && !riding ? <RouteMapOffer line={shown.geometry.coordinates as LonLat[]} after={startRideRef} /> : null,
         waterStatus, waterAlong, addWaterStop, climbsAlong, light, beachText, arriveMs, weather, weatherLead, offline: offlineError,
@@ -8854,6 +8973,7 @@ export function App() {
         ghost={riding ? (rideView?.other ?? null) : reviewing ? null : ((planFirst && keptDashed && compareKept ? compareKept.route.geometry.coordinates : null) ?? ghost ?? shown?.closure_through?.geometry.coordinates ?? null)}
         wayBackTo={riding ? (rideView?.wayBackTo ?? null) : null}
         planLegs={riding || reviewing || mode !== "plan" ? null : loopVias ? NO_LEGS : planDrawn}
+        {...(longShown && longWays && !riding && !reviewing ? { ghost: null, planLegs: null } : {})}
         lightMarks={riding || mode !== "plan" ? null : light}
         stressVisible={stressVisible && stress === "available"}
         when={mapWhen(dials.when ?? null)}
@@ -9130,6 +9250,7 @@ export function App() {
           onClose={() => setLoadOpen(null)}
           signedIn={me.signed_in}
           signIn={signInFromSave}
+          tripsOn={me.long_trips}
           preset={preset}
           inGo={mode === "go"}
           onGpx={(choice, file) => {

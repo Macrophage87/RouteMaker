@@ -224,6 +224,19 @@ running_routers() {
 	done
 	echo
 }
+# The very long trips' planner (`longtrips`, docs/BETA-RUNBOOK.md "Very long trips"): started after the
+# api, worker and routers only with LONG_TRIPS=1 in .env, the routers' shared limit in force and a checkout that
+# has it. Never a reason a release fails: without it the trips only wait.
+long_trips_up() {
+	[ "$(env_value LONG_TRIPS)" = 1 ] && grep -q '^  longtrips:' "$RM_SRC/compose.beta.yaml" || return 0
+	"$RM_SRC/scripts/beta/router-limit.sh" check >/dev/null 2>&1 </dev/null ||
+		{ say "WARNING: LONG_TRIPS=1, but longtrips is not started: the routers' shared limit is not in force (router-limit.sh check)"; return 0; }
+	step "start the very long trips' planner" bc up -d longtrips </dev/null ||
+		say "WARNING: longtrips did not start; very long trips wait until it does"
+}
+long_trips_running() { # its name where it runs, to stop it with the api and worker
+	[ -z "$(bc ps -q --status running longtrips </dev/null 2>/dev/null)" ] || echo longtrips
+}
 gitc() { git -C "$RM_SRC" "$@"; }
 # The pass runs under umask 022: the release's files are read inside the containers as another
 # user, and the v0.8.1 deploy failed at the migration on an unreadable manage.py written under 077.
@@ -985,7 +998,8 @@ rollback() { # old-sha old-short
 	for action in $plan; do
 		say "rollback: $action"
 		case "$action" in
-			stop-app) step "stop the api and worker" bc stop api worker </dev/null || ok=0 ;;
+			# shellcheck disable=SC2046 # a name or nothing
+			stop-app) step "stop the api and worker" bc stop api worker $(long_trips_running) </dev/null || ok=0 ;;
 			checkout-old) step "check out the previous release" checkout_at "$old" && [ "$(gitc rev-parse HEAD)" = "$old" ] || ok=0 ;;
 			tag-old) step "set TAG back" set_tag "$old_short" || ok=0 ;;
 			gate) compose_gate || { say "FAILED: the compose gate on the previous release"; ok=0; } ;;
@@ -1030,6 +1044,8 @@ rollback() { # old-sha old-short
 			smoke) { wait_healthy && smoke; } || { say "FAILED: the smoke tests on the previous release"; ok=0; } ;;
 		esac
 	done
+	# After the routers, as a deploy starts it.
+	case " $(xargs <<<"$plan") " in *" start-app "*) long_trips_up ;; esac
 	[ "$ok" = 1 ]
 }
 
@@ -1154,7 +1170,8 @@ deploy() { # tag new-sha gate-file
 		# it). The quick path's swap takes seconds, so it says nothing.
 		rider_status updating
 		mark stopped "stop the api and worker" || return 1
-		step "stop the api and worker" bc stop api worker </dev/null || return 1
+		# shellcheck disable=SC2046 # a name or nothing
+		step "stop the api and worker" bc stop api worker $(long_trips_running) </dev/null || return 1
 		mark snapshot "snapshot the database (pre-release)" || return 1
 		dump=$(RECEIVE_DATA_REPO="$RM_SRC" "$receive" --env-file "$RM_SRC/.env" --backups-dir "$cd_dir/backups" snapshot-db --label release </dev/null 2>>"$run_log") && [ -s "$dump" ] ||
 			{ say "FAILED: the database snapshot"; return 1; }
@@ -1255,6 +1272,8 @@ deploy() { # tag new-sha gate-file
 	sync_rows
 	# Before the smoke tests, which then plan on warm routers. warm-routers.sh skips a name twice.
 	[ "${#warm[@]}" = 0 ] || warm_routers "${warm[@]}"
+	# After the routers are recreated, restarted and warm: a whole search they are stopped under is lost.
+	long_trips_up
 	step "migrations check" bc exec -T api ./manage.py migrate --check </dev/null || return 1
 	step "collectstatic" bc exec -T api ./manage.py collectstatic --noinput </dev/null || return 1
 	# A new tile format leaves every tile cold: the smoke test's tile is drawn first (it can run
@@ -2147,6 +2166,26 @@ swap_links() { # variant: current and previous trade places, each by rename, as 
 	[ "$(basename "$(readlink "$dir/current")")" = "$prev" ] || { say "FAILED: $v current is not $prev after the move"; return 1; }
 	say "tiles: $v current -> $prev (previous -> $cur)"
 }
+# Why a graph's previous build cannot be served here, or nothing. One that is packed in the shared
+# store (docs/OPERATIONS.md, "A map shipped packed") has no tiles.tar, and is read only by a router
+# whose container was made with the switch on: `restart` keeps a container's old settings.
+unservable() { # variant
+	local dir="$RM_DATA/tiles/$1/previous" store ids id up="$RM_SRC/scripts/beta/beta-compose.sh --profile offroad up -d valhalla-$1"
+	store="$RM_DATA/tiles/shared/$(basename "$(readlink "$dir")")"
+	[ ! -e "$dir/tiles.tar" ] || return 0
+	if [ ! -r "$store/$1.map" ] || [ ! -r "$store/store.bin" ]; then
+		echo "$1's previous build has neither a tiles.tar nor its shared store ($store)"
+	elif [ "$(env_value BETA_SHARED_GRAPHS)" != 1 ]; then
+		echo "$1's previous build is packed in the shared store, and .env does not set BETA_SHARED_GRAPHS=1: set it, then $up"
+	elif ! ids=$(bc --profile offroad ps -a -q "valhalla-$1" </dev/null 2>>"$run_log"); then
+		echo "$1's previous build is packed in the shared store, and docker did not say how valhalla-$1 starts"
+	else
+		for id in $ids; do
+			"${DOCKER:-docker}" inspect -f '{{json .Config.Entrypoint}}' "$id" </dev/null 2>>"$run_log" | grep -q '/conf/shared/serve\.py' ||
+				{ echo "$1's previous build is packed in the shared store, and valhalla-$1 was started before BETA_SHARED_GRAPHS=1 and cannot read it: $up"; return 0; }
+		done
+	fi
+}
 has_live_old() { # postgis answers whether a live_old schema is there
 	local pguser pgdb n
 	pguser=$(env_value PGUSER); pguser=${pguser:-routemaker}
@@ -2190,7 +2229,8 @@ map_areas_back() {
 		sed -i "s/^RM_COVERAGE_AREAS=.*/RM_COVERAGE_AREAS=$1/" "$RM_SRC/.env" && [ "$(env_value RM_COVERAGE_AREAS)" = "$1" ]
 	}
 	step "set RM_COVERAGE_AREAS to $want, this map's areas" set_map_areas "$want" || return 1
-	step "start the api and worker on them" bc up -d api worker </dev/null
+	step "start the api and worker on them" bc up -d api worker </dev/null || return 1
+	long_trips_up
 }
 rollback_map_pass() { # dry-run graphs-only keep-ratings
 	local dry=$1 graphs_only=$2 keep_ratings=$3 variants v tables=0 r ok=1 done_what="" mark misfit served=""
@@ -2199,6 +2239,10 @@ rollback_map_pass() { # dry-run graphs-only keep-ratings
 	variants=$(map_variants | tr '\n' ' '); variants=${variants% }
 	[ -n "$variants" ] || { finish error "no graph under $RM_DATA/tiles has a previous build recorded: nothing to go back to"; return 1; }
 	for v in $variants; do say "graph $v: $(basename "$(readlink "$RM_DATA/tiles/$v/current")") now, back to $(basename "$(readlink "$RM_DATA/tiles/$v/previous")")"; done
+	for v in $variants; do
+		misfit=$(unservable "$v")
+		[ -z "$misfit" ] || { finish error "$misfit; nothing changed"; return 1; }
+	done
 	if [ "$graphs_only" = 0 ]; then
 		has_live_old; case $? in
 			0) tables=1; say "map tables: live and live_old trade names (home's overrides and approved junction ratings stay as they are)"

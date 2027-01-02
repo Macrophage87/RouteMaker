@@ -210,6 +210,19 @@ def test_a_graph_missing_from_the_import_refuses_the_whole_of_it(deployment) -> 
     assert serving(deployment) == {OLD}
 
 
+def test_a_result_with_packed_graphs_only_is_refused_plainly(deployment) -> None:
+    store = deployment / "shared" / NEW
+    store.mkdir(parents=True)
+    (store / "store.bin").write_bytes(b"store")
+    (store / "weekend.map").write_bytes(b"map")
+    (deployment / "weekend" / NEW / "tiles.tar").unlink()
+
+    with pytest.raises(CommandError, match="packed in the shared store.*only the beta can serve"):
+        run(NEW, "--overrides-read-at", READ_AT, "--confirm")
+
+    assert serving(deployment) == {OLD}
+
+
 def test_a_build_already_served_is_refused(deployment) -> None:
     with pytest.raises(CommandError) as refused:
         run(OLD, "--overrides-read-at", READ_AT)

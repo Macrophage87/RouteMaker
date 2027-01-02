@@ -9,7 +9,9 @@
  */
 import type { RouteResponse } from "./api.ts";
 import { runs, twoPointsOnly, type PresetId } from "./presets.ts";
+import type { LonLat } from "./geo.ts";
 import { whenAt } from "./rideTime.ts";
+import { EASTERN, zoneAt, type Zone } from "./zones.ts";
 
 /** How many routes, the one on screen included (our default): a long one is a few MB, and phones are the target. */
 export const KEEP_ROUTES = 5;
@@ -24,7 +26,12 @@ const cutShort = (part: object, depth = 2): boolean =>
   );
 
 /** The ride time and the day a plan made now is for, where its request names neither. */
-const moment = (now: number) => whenAt(new Date(now)) + new Date(now).toLocaleDateString("en-US", { timeZone: "America/New_York" });
+const moment = (now: number, zone: Zone) => whenAt(new Date(now), zone) + new Date(now).toLocaleDateString("en-US", { timeZone: zone });
+/** Where the route starts. */
+const zoneOf = (route: RouteResponse): Zone => {
+  const at = route.geometry?.coordinates[0] as LonLat | undefined;
+  return at ? zoneAt(at) : EASTERN;
+};
 
 export class RouteMemory {
   private kept: { body: string; route: RouteResponse; at: number; moment: string }[] = [];
@@ -33,12 +40,12 @@ export class RouteMemory {
   keep(body: string, preset: PresetId, route: RouteResponse, now = Date.now()): void {
     this.kept = this.kept.filter((k) => k.body !== body);
     if (route.provisional || route.offline || twoPointsOnly(preset) || runs(preset) || (route as { unread_m?: number }).unread_m || cutShort(route)) return;
-    this.kept = [...this.kept, { body, route, at: now, moment: moment(now) }].slice(-KEEP_ROUTES);
+    this.kept = [...this.kept, { body, route, at: now, moment: moment(now, zoneOf(route)) }].slice(-KEEP_ROUTES);
   }
 
   /** The route planned for this very request, where it may still be shown; used, it is the last to go. */
   find(body: string | null, now = Date.now()): RouteResponse | undefined {
-    this.kept = this.kept.filter((k) => now - k.at < KEEP_MS && k.moment === moment(now));
+    this.kept = this.kept.filter((k) => now - k.at < KEEP_MS && k.moment === moment(now, zoneOf(k.route)));
     const found = this.kept.find((k) => k.body === body);
     if (found) this.kept = [...this.kept.filter((k) => k !== found), found];
     return found?.route;

@@ -27,6 +27,7 @@ import os
 import shlex
 import shutil
 import sqlite3
+import struct
 import subprocess
 import sys
 import time
@@ -405,6 +406,55 @@ def promoted_build_id(tiles_dir: Path, variant: Variant, link: str = CURRENT) ->
 SAME_PRICE = ({1, 1.5, 2}, {4, 4.5})
 
 
+# A map's graphs may also be packed in one store, with or without a tiles.tar each
+# (scripts/pack_graphs.py). Only the beta serves a graph that has no tiles.tar.
+SHARED_STORE = "shared"
+# Where a packed graph's map file keeps its tiles.tar's time, in ns (valhalla/shared/serve.py's
+# HEADER).
+MAP_MTIME = struct.Struct("<40xQ")
+
+
+def packed_graph(tiles_dir: Path, variant: str, build_id: str) -> Path | None:
+    """The map file of a graph in its build's shared store, or None where it is not packed."""
+    folder = Path(tiles_dir) / SHARED_STORE / build_id
+    path = folder / f"{variant}.map"
+    return path if path.is_file() and (folder / "store.bin").is_file() else None
+
+
+def has_graph(tiles_dir: Path, variant: str, build_id: str) -> bool:
+    """Whether a build's graph is there, as a tiles.tar or packed."""
+    return (Path(tiles_dir) / variant / build_id / "tiles.tar").is_file() or packed_graph(
+        tiles_dir, variant, build_id
+    ) is not None
+
+
+def no_tar_reason(tiles_dir: Path, variant: str, build_id: str) -> str:
+    """Why a graph without a tiles.tar cannot be used here."""
+    if packed_graph(tiles_dir, variant, build_id) is None:
+        return "holds no tiles.tar"
+    return (
+        "is packed in the shared store and has no tiles.tar, which only the beta can serve; "
+        f"make the files again first: scripts/pack_graphs.py unpack --build {build_id}"
+    )
+
+
+def served_graph_mtime(tiles_dir: Path, variant: str) -> float:
+    """The time a router reports for the graph `current` names: its tiles.tar's, which a packed
+    graph's map file keeps. Raises OSError where neither can be read."""
+    current = Path(tiles_dir) / variant / CURRENT
+    try:
+        return os.stat(current / "tiles.tar").st_mtime
+    except FileNotFoundError:
+        packed = packed_graph(tiles_dir, variant, os.path.basename(os.readlink(current)))
+        if packed is None:
+            raise
+        with open(packed, "rb") as handle:
+            head = handle.read(MAP_MTIME.size)
+        if len(head) < MAP_MTIME.size:
+            raise OSError(f"{packed} is cut short") from None
+        return MAP_MTIME.unpack(head)[0] / 1e9
+
+
 def same_price(one: float, other: float) -> bool:
     """Whether the routers price a road the same at both levels."""
     return one == other or any({one, other} <= alike for alike in SAME_PRICE)
@@ -497,7 +547,8 @@ def promote(tiles_dir: Path, variant: Variant, build_id: str) -> str | None:
     variant_dir = Path(tiles_dir) / variant.value
     target = variant_dir / build_id
     if not (target / "tiles.tar").is_file():
-        raise FileNotFoundError(f"{target} holds no tiles.tar; nothing to promote")
+        reason = no_tar_reason(tiles_dir, variant.value, build_id)
+        raise FileNotFoundError(f"{target} {reason}; nothing to promote")
     before = promoted_build_id(tiles_dir, variant)
     if before is not None:
         _replace_symlink(variant_dir / PREVIOUS, before)
@@ -1108,6 +1159,12 @@ def export_bytes(tiles_dir: Path, build_id: str, extras: Iterable[Path] = ()) ->
     return total
 
 
+def export_need(tiles_dir: Path, build_id: str, extras: Iterable[Path] = ()) -> int:
+    """The room an export asks for: what it copies, a margin, and the database dump beside it."""
+    need = export_bytes(tiles_dir, build_id, extras)
+    return need + need // 20 + GIB
+
+
 # --- Called from the cloud scripts (python -m pipeline.tiles ...) ---------------------
 # Standard library only, as is everything this module imports, so a box runs it with the
 # host's python3 and PYTHONPATH=<checkout>/src before any image is pulled.
@@ -1127,6 +1184,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     room.add_argument("build_id")
     room.add_argument("out", type=Path)
     room.add_argument("extras", type=Path, nargs="*")
+    asked = commands.add_parser("export-need", help="that room, in whole GB (10^9 bytes)")
+    asked.add_argument("tiles_dir", type=Path)
+    asked.add_argument("build_id")
+    asked.add_argument("extras", type=Path, nargs="*")
     sized = commands.add_parser("set-bytes", help="the size of the set TILES_DIR serves")
     sized.add_argument("tiles_dir", type=Path)
     fetch = commands.add_parser("fetch-timezones", help="the timezone database, to DEST")
@@ -1156,9 +1217,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "set-bytes":
         print(current_set_bytes(args.tiles_dir))
         return 0
+    if args.command == "export-need":
+        print(-(-export_need(args.tiles_dir, args.build_id, args.extras) // 10**9))
+        return 0
     if args.command == "export-room":
-        need = export_bytes(args.tiles_dir, args.build_id, args.extras)
-        need += need // 20 + GIB  # a margin, and the database dump beside the graphs
+        need = export_need(args.tiles_dir, args.build_id, args.extras)
         free = shutil.disk_usage(args.out).free
         if free < need:
             print(

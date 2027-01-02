@@ -1616,7 +1616,9 @@ Routes may walk your bike along a dock's footpath. Tap one for its
 landings, its website and, where bikes may board, <strong>Add to route</strong> (<strong>Ride here</strong> with no route
 yet). Check the schedule. A route takes a ferry only where it saves at least 10 minutes and a tenth of the time by land, with
 30 minutes counted for each boarding, and no crossing over 30 mi [48 km] unless you put a point on it or there is no other way
-(our defaults). On a trip where one is possible, Plan shows <strong>Avoid ferries</strong>.</li>
+(our defaults). A seasonal ferry is left out on a day outside its season (May to October where we have no dates: our
+default), unless there is no other way or a point is on it: the route then says it may not be running. Days of the week
+and timetables are not checked. On a trip where one is possible, Plan shows <strong>Avoid ferries</strong>.</li>
 <li><strong>Gray land</strong> has no routes.</li>
 <li><strong>Ghost bikes</strong>: white bikes, close in, where cyclists were killed. An outline means the bike may be
 gone. Tap for the name, a few words and any news; during a ride, only the name.</li>
@@ -1808,6 +1810,16 @@ file saved with Add GPX). A row of
 tag chips (All, then each tag in use) filters the list in one tap. Each saved route has <strong>Archive</strong>, which
 leaves <strong>Undo</strong> in its place for 8 seconds; <strong>Archived (n)</strong> under the list opens the archived
 ones, each with <strong>Restore</strong>.</li>
+<li><strong>Trips over 124 mi [200 km]</strong>, in straight lines, are planned on our server where this is switched on
+and you are signed in. Only some ride types work so far: Everyday, Trailmaxxing, Group Ride, Direct, Cargo,
+Tandem and Calm, without an electric motor. In Plan, set a start and an end and press <strong>Route</strong>. The start and the end must be places you
+pick, your Home or a favorite, not your live location. Then there are three steps:
+<ol>
+<li><strong>Find ways:</strong> we look for whole ways there.</li>
+<li><strong>Pick a way:</strong> compare their miles, climb and busy miles. Each has its own color on the map, with a boat on any ferry crossing.</li>
+<li><strong>Plan it:</strong> it is planned stretch by stretch. You can close the page; Load route lists the trip.</li>
+</ol>
+<strong>Cancel trip</strong> deletes it. A finished trip is kept a week (our default): save it to keep it longer, or <strong>Delete</strong> it.</li>
 <li><strong>Add GPX</strong>, in Load route, picks one or more files and asks the ride type and, in Plan,
 <strong>Snap to roads</strong> (the default) or <strong>Exactly as drawn</strong>. <strong>Save</strong> lists each by
 its track's name, or the file's; it is planned when opened. A RouteMaker file starts with its own ride type and settings, unless it is a loop or uses bikeshare or transit. Likely duplicates among several files are skipped, and if

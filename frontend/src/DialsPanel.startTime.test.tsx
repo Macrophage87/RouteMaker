@@ -5,7 +5,8 @@ import { act } from "react";
 import { render, type } from "./testSupport/render.ts";
 import { DialsPanel } from "./DialsPanel.tsx";
 import { startDials, type Dials } from "./lib/dials.ts";
-import { wallClock } from "./lib/startTime.ts";
+import { startMs, wallClock } from "./lib/startTime.ts";
+import { EASTERN, isoIn, setTrip } from "./lib/zones.ts";
 
 /** The When dropdown (the owner, 2026-11-21: "When is better as a dropdown"). */
 function whenPick(screen: { container: HTMLElement }): HTMLSelectElement {
@@ -42,7 +43,7 @@ test("Go's When has no Leave at; Plan's has it, and no time box until it is pick
   await choose(screen, "Leave at");
   assert.equal(commits.length, 1);
   // Our default: the next whole hour, in Washington's time.
-  assert.match(commits[0].startAt ?? "", /^\d{4}-\d{2}-\d{2}T\d{2}:00$/);
+  assert.match(commits[0].startAt ?? "", /^\d{4}-\d{2}-\d{2}T\d{2}:00-0[45]:00$/, "with its offset from UTC");
   assert.equal(commits[0].when, null);
 });
 
@@ -59,7 +60,7 @@ test("with a start set, the box shows it; a time typed in the past stays as type
   assert.match(screen.text(), /Pick a time from now to a year ahead\./);
   const next = wallClock(Date.now() + 3 * 86_400_000).slice(0, 11) + "09:30";
   await type(box, next);
-  assert.equal(commits.at(-1)?.startAt, next);
+  assert.equal(commits.at(-1)?.startAt, isoIn(startMs(next)!, EASTERN));
   assert.doesNotMatch(screen.text(), /Pick a time/);
 });
 
@@ -71,4 +72,20 @@ test("Now and the ride-time bands take the start time away", async () => {
   await choose(screen, "Weekend");
   assert.equal(commits.at(-1)?.startAt, undefined);
   assert.equal(commits.at(-1)?.when, "weekend");
+});
+
+test("a start picked before the start point stays the same moment when that point is in Central time", async () => {
+  setTrip([]);
+  const first = await panel(startDials("default"));
+  await choose(first.screen, "Leave at");
+  await first.screen.unmount();
+  const picked = first.commits[0].startAt!;
+  setTrip([[-87.2169, 30.4213]]); // Pensacola
+  const { screen, commits } = await panel({ ...startDials("default"), startAt: picked });
+  const box = screen.container.querySelector<HTMLInputElement>('input[type="datetime-local"]')!;
+  assert.equal(Date.parse(`${box.value}:00Z`), Date.parse(`${picked.slice(0, 16)}:00Z`) - 3_600_000, "the box shows it on the start's clock");
+  assert.equal(startMs(picked), startMs(box.value));
+  assert.equal(commits.length, 0);
+  await screen.unmount();
+  setTrip(null);
 });

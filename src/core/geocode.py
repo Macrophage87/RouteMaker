@@ -977,6 +977,26 @@ def reverse(lat: float, lon: float, *, lang: str, address: bool = False) -> list
     ]
 
 
+def towns_near(lat: float, lon: float, *, radius_km: float, lang: str = "en") -> list[dict]:
+    """The places within `radius_km` of a point on Photon's "city" layer (cities, towns, villages
+    and townships; `results`' rows, each at its own point): those mapped as a city or town
+    first, nearest first in each.
+
+    Raises Unavailable when Photon did not answer."""
+    answer = _get(
+        "/reverse",
+        {"lat": lat, "lon": lon, "lang": lang, "limit": 20, "radius": radius_km, "layer": "city"},
+    )
+    here = Point(lon, lat)
+    return sorted(
+        results(answer, reverse=True),
+        key=lambda row: (
+            row["osm_value"] not in ("city", "town"),
+            haversine(here, Point(row["lon"], row["lat"])),
+        ),
+    )
+
+
 def area(lat: float, lon: float, *, lang: str) -> dict | None:
     """The state, county and city Photon names for a point (its nearest object's), for the 311
     log's site (core.report_log.where); None when Photon knows nothing near it.

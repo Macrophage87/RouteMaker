@@ -1,7 +1,7 @@
 /**
  * OpenStreetMap's `opening_hours` in a rider's words (place sheets, P7 of the 2026-10-28 audit: "Opening hours show
  * as raw OpenStreetMap ("Mo-Th 07:00-11:00,16:00-22:00"). Show "Open now · closes 10 PM""): open or closed now and
- * when that changes, on the region's own clock (America/New_York, whatever the phone's zone), or where that cannot
+ * when that changes, on the place's own clock (lib/zones.ts, whatever the phone's zone), or where that cannot
  * be read, the hours themselves cleaned up ("Mon–Thu 7–11 AM, 4–10 PM"), never the raw tag.
  *
  * Read (the OSM wiki's Key:opening_hours specification, the common part of it): "24/7"; rules split on ";" (and on
@@ -15,9 +15,8 @@
  * Plain data in, plain data out, so node --test runs all of it.
  */
 import { t } from "./i18n.ts";
+import { startZone, zoneSuffix, type Zone } from "./zones.ts";
 
-/** The region's clock: the place's hours are its local time, whatever zone the phone is in. */
-export const HOURS_ZONE = "America/New_York";
 /** Where older data files cut the tag: one of just this length may have lost its end; a longer one is whole. */
 export const HOURS_CUT_AT = 80;
 
@@ -129,10 +128,10 @@ function readHours(hours: string): Week | null {
   return anyRead ? week.map((day) => (day === undefined ? (cut ? null : []) : day)) : null;
 }
 
-/** The weekday (0 Sunday) and the minute of the day at `at` on the region's clock. */
+/** The weekday (0 Sunday) and the minute of the day at `at` on the place's clock. */
 const CLOCKS = new Map<string, Intl.DateTimeFormat>();
 let lastClock: { time: number; zone: string; value: { day: number; minute: number } } | null = null;
-export function regionClock(at: Date, zone = HOURS_ZONE): { day: number; minute: number } {
+export function regionClock(at: Date, zone: Zone): { day: number; minute: number } {
   // A list says every row's hours for the same moment: the clock is read once for it.
   if (lastClock && lastClock.time === at.getTime() && lastClock.zone === zone) return lastClock.value;
   const value = readClock(at, zone);
@@ -178,17 +177,17 @@ export interface HoursNow {
   open: boolean;
   /** When it changes (closes when open, opens when closed), minutes from now; null when not known or never. */
   changeIn: number | null;
-  /** The change's weekday (0 Sunday) and minute of the day, on the region's clock. */
+  /** The change's weekday (0 Sunday) and minute of the day, on the place's clock. */
   changeAt: { day: number; minute: number } | null;
   /** Open all week round. */
   always: boolean;
 }
 
 /** Open or closed at `at`, and when that changes; null when the hours do not say. */
-export function hoursNow(hours: string, at: Date): HoursNow | null {
+export function hoursNow(hours: string, at: Date, zone: Zone = startZone()): HoursNow | null {
   const week = parseHours(hours);
   if (!week) return null;
-  const { day, minute } = regionClock(at);
+  const { day, minute } = regionClock(at, zone);
   const now = day * DAY + minute;
   const { opens, unknowns } = timeline(week);
   const inside = (list: Array<[number, number]>, m: number) => list.find(([a, b]) => m >= a && m < b) ?? null;
@@ -277,22 +276,22 @@ export function hoursClean(hours: string): string {
 
 /**
  * The hours in a rider's words at `at`: "Open now · closes 10 PM", "Closed now · opens 11 AM", "Open 24 hours";
- * where open-now cannot be read, "Hours: Mon–Fri 9 AM–5 PM". No full stop: the caller ends the sentence.
+ * where open-now cannot be read, "Hours: Mon–Fri 9 AM–5 PM". `zone` is the place's. No full stop: the caller ends the sentence.
  */
-export function hoursText(hours: string, at: Date): string {
-  const now = hoursNow(hours, at);
+export function hoursText(hours: string, at: Date, zone: Zone = startZone()): string {
+  const now = hoursNow(hours, at, zone);
   if (!now) return t("Hours: {hours}", { hours: hoursClean(hours) });
   if (now.always) return t("Open 24 hours");
   if (now.changeIn === null || now.changeAt === null) return now.open ? t("Open now") : t("Closed now");
-  const time = clockText(now.changeAt.minute);
+  const time = clockText(now.changeAt.minute) + zoneSuffix(at.getTime(), zone);
   if (now.open) return t("Open now · closes {time}", { time });
-  const today = regionClock(at).day;
+  const today = regionClock(at, zone).day;
   if (now.changeAt.day === today && now.changeIn < DAY) return t("Closed now · opens {time}", { time });
   if (now.changeAt.day === (today + 1) % 7) return t("Closed now · opens {time} tomorrow", { time });
   return t("Closed now · opens {day} {time}", { day: DAY_NAMES()[now.changeAt.day], time });
 }
 
 /** Whether the place is open at `at`: true, false, or null when its hours do not say. */
-export function openAt(hours: string, at: Date): boolean | null {
-  return hoursNow(hours, at)?.open ?? null;
+export function openAt(hours: string, at: Date, zone: Zone = startZone()): boolean | null {
+  return hoursNow(hours, at, zone)?.open ?? null;
 }

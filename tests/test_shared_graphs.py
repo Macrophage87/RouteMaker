@@ -24,7 +24,8 @@ from pathlib import Path
 import pytest
 import yaml
 
-from pipeline import retention
+from pipeline import graph_patch, retention
+from pipeline.tiles import TILE_PATH_KEYS
 
 REPO = Path(__file__).resolve().parents[1]
 SHARED_DIR = REPO / "valhalla" / "shared"
@@ -362,6 +363,9 @@ def test_a_router_with_no_store_for_its_build_serves_the_plain_file(packed, rout
     packed.rename(packed.with_name("20261231T000000Z"))
     router.start()
     assert router.served() == "plain"
+    router.tar.unlink()
+    assert router.start() == 1  # never a router with no graph at all
+    assert router.started is None
 
 
 def other_build(tmp_path: Path) -> Path:
@@ -576,3 +580,355 @@ def test_rendered_it_only_adds_to_each_router_with_or_without_the_shared_limit(l
             assert service["volumes"].pop()["target"] == str(serve.SHARED.parent)
             plain["services"][name].pop("entrypoint", None)
     assert shared["services"] == plain["services"]
+
+
+# --- a map shipped packed: the store in place of the tiles.tar files ------------------------------
+
+VARIANTS = ("no-trail", "paved", "standard", "weekend")
+# ship-data.sh sends all eight; each of these is made the same as one of the four above.
+TWINS = {"ebike": "standard", "mtb": "paved", "offroad": "weekend", "paved-weekend": "paved"}
+ALL = sorted((*VARIANTS, *TWINS))
+NEXT = "20270108T000000Z"
+SMALL = ("admin.sqlite", "tz_world.sqlite", "build-config.json")
+needs_shipping = pytest.mark.skipif(
+    sys.platform != "linux"
+    or platform.machine() != "x86_64"
+    or any(shutil.which(tool) is None for tool in ("bash", "rsync", "sha256sum")),
+    reason="needs bash, rsync, sha256sum and x86-64 Linux",
+)
+
+
+def tars(tiles: Path, build: str = BUILD) -> dict[str, Path]:
+    return {name: tiles / name / build / "tiles.tar" for name in VARIANTS}
+
+
+def drop_tars(tiles: Path, build: str = BUILD) -> dict[str, tuple[bytes, int]]:
+    kept = {n: (p.read_bytes(), p.stat().st_mtime_ns) for n, p in tars(tiles, build).items()}
+    for path in tars(tiles, build).values():
+        path.unlink()
+    return kept
+
+
+def test_unpack_makes_every_tiles_tar_again_byte_for_byte(packed, tiles):
+    whole = drop_tars(tiles)
+    assert run("verify", "--tiles", str(tiles)) == 0
+    assert run("unpack", "--tiles", str(tiles)) == 0
+    for name, path in tars(tiles).items():
+        assert (path.read_bytes(), path.stat().st_mtime_ns) == whole[name], name
+    # Only what is missing is made, and what is there is not touched.
+    paths = tars(tiles)
+    inode = paths["standard"].stat().st_ino
+    paths["paved"].unlink()
+    assert run("unpack", "--tiles", str(tiles)) == 0
+    assert paths["standard"].stat().st_ino == inode
+    assert paths["paved"].read_bytes() == whole["paved"][0]
+
+
+def test_unpack_keeps_bytes_between_and_after_the_tiles(tiles):
+    """A tar's closing blocks, and a tile the index names out of order."""
+    path = tars(tiles)["paved"]
+    path.write_bytes(path.read_bytes() + b"the end".ljust(10240, b"\0"))
+    assert run("pack", "--tiles", str(tiles)) == 0
+    whole = drop_tars(tiles)
+    assert run("unpack", "--tiles", str(tiles)) == 0
+    assert path.read_bytes() == whole["paved"][0]
+
+
+@pytest.mark.parametrize("name", ["store.bin", "paved.map", "paved.rest"])
+def test_a_damaged_store_is_never_unpacked(packed, tiles, capsys, name):
+    drop_tars(tiles)
+    # In the store, a byte of a tile: the last ones only fill a page.
+    flip(packed / name, PAGE * 8 if name == "store.bin" else (packed / name).stat().st_size - 5)
+    assert run("verify", "--tiles", str(tiles)) == 1
+    assert "damaged" in capsys.readouterr().err
+    assert run("unpack", "--tiles", str(tiles)) == 1
+    assert "FAILED" in capsys.readouterr().err
+    assert not tars(tiles)["paved"].exists()
+    assert not list(tiles.glob("*/*/.tiles.tar.part"))
+
+
+def test_unpack_needs_room(packed, tiles, capsys):
+    drop_tars(tiles)
+    assert packer.main(["unpack", "--tiles", str(tiles), "--keep-free", "1e9"]) == 1
+    assert "too little room" in capsys.readouterr().err
+    assert not any(path.exists() for path in tars(tiles).values())
+
+
+class Beta:
+    """A beta's data folder and .env, the scripts run against it with docker a stub."""
+
+    def __init__(self, tmp_path: Path) -> None:
+        self.tmp, self.home = tmp_path, tmp_path / "home" / "tiles"
+        self.data, self.bundle = tmp_path / "srv" / "routemaker", tmp_path / "incoming"
+        self.data.mkdir(parents=True)
+        self.env = tmp_path / "beta.env"
+        self.calls = tmp_path / "docker-calls"
+        self.stub = tmp_path / "docker"
+        self.containers("/conf/shared/serve.py")
+        self.switch("BETA_SHARED_GRAPHS=1")
+
+    def switch(self, line: str) -> None:
+        self.env.write_text(f"COMPOSE_PROJECT_NAME=test\nDATA_ROOT={self.data}\n{line}\n")
+
+    def containers(self, entrypoint: str) -> None:
+        """Every router has a container, started with `entrypoint`."""
+        self.stub.write_text(
+            f'#!/bin/sh\necho "$*" >>{self.calls}\n'
+            'case "$*" in *" ps -a -q "*) echo c1 ;; '
+            f'inspect*) echo \'["python3","{entrypoint}"]\' ;; esac\n'
+        )
+        self.stub.chmod(0o755)
+
+    def ship(self, build: str = BUILD, seed: int = 1, *options: str) -> dict:
+        """Home's map, and the bundle ship-data.sh makes of it in incoming/."""
+        graphs = make_graphs(self.home, build, seed)
+        for name, like in TWINS.items():
+            graphs[name] = graphs[like]
+            write_tar(self.home / name / build / "tiles.tar", graphs[like])
+            (self.home / name / "current").unlink(missing_ok=True)
+            (self.home / name / "current").symlink_to(build)
+        for name in graphs:
+            for small in SMALL:
+                (self.home / name / build / small).write_text(f"{small} {name} {build}")
+        live = self.tmp / "live"
+        live.mkdir(exist_ok=True)
+        (live / "compose.yaml").write_text("services: {}\n")
+        (live / ".env").write_text(f"DATA_ROOT={self.home.parent}\n")
+        args = ["--live-dir", str(live), "--stage", str(self.bundle), "--no-transfer"]
+        for part in ("db", "frontend", "elevation", "basemap", "photon", "transit", "packs"):
+            args += ["--without", part]
+        done = self.script("ship-data.sh", *args, *options)
+        assert done.returncode == 0, done.stderr
+        return graphs
+
+    def script(self, name: str, *args: str) -> subprocess.CompletedProcess:
+        return subprocess.run(
+            ["bash", str(REPO / "scripts" / "beta" / name), *args],
+            env={
+                "PATH": os.environ["PATH"],
+                "HOME": str(self.tmp),
+                "DOCKER": str(self.stub),
+                "BETA_ENV_FILE": str(self.env),
+            },
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=120,
+        )
+
+    def receive(self, command: str = "files") -> subprocess.CompletedProcess:
+        return self.script(
+            "receive-data.sh", "--bundle", str(self.bundle), "--env-file", str(self.env), command
+        )
+
+    def served(self) -> dict[str, str]:
+        links = (self.data / "tiles").glob("*/current")
+        return {link.parent.name: os.readlink(link) for link in links}
+
+    def resum(self) -> None:
+        """SHA256SUMS made again: what a store damaged before the bundle was summed looks like."""
+        names = [line[66:] for line in (self.bundle / "SHA256SUMS").read_text().splitlines()]
+        sums = subprocess.run(
+            ["sha256sum", *names], cwd=self.bundle, capture_output=True, text=True, check=True
+        )
+        (self.bundle / "SHA256SUMS").write_text(sums.stdout)
+
+
+PACK = ("--pack-graphs", "--pack-keep-free", "0")
+
+
+@pytest.fixture
+def beta(tmp_path) -> Beta:
+    return Beta(tmp_path)
+
+
+def manifest(bundle: Path) -> dict[str, str]:
+    lines = (bundle / "MANIFEST.txt").read_text().splitlines()
+    return dict(line.split("=", 1) for line in lines if "=" in line)
+
+
+@needs_shipping
+def test_a_map_goes_packed_from_home_to_the_beta_and_serves_every_tile(beta, tmp_path, monkeypatch):
+    graphs = beta.ship(BUILD, 1, *PACK)
+    assert not list(beta.bundle.rglob("tiles.tar"))
+    assert not (beta.home / "shared").exists()  # home's own folder is only read
+    assert manifest(beta.bundle)["tiles"] == ""
+    sent = manifest(beta.bundle)["packed_tiles"].split()
+    assert sorted(sent) == sorted(f"{name}={BUILD}" for name in ALL)
+    done = beta.receive()
+    assert done.returncode == 0, done.stderr
+    tiles = beta.data / "tiles"
+    assert beta.served() == dict.fromkeys(ALL, BUILD)
+    assert not list(tiles.rglob("tiles.tar"))
+    store = tiles / "shared" / BUILD
+    assert (store / "store.bin").samefile(beta.bundle / "tiles" / "shared" / BUILD / "store.bin")
+    for name in ALL:
+        assert (tiles / name / "current" / "build-config.json").exists()
+        graph = serve.read_map(store, name)
+        view = through_library(store, name, tmp_path, graph.pages * PAGE, DUMP).stdout
+        size = int(view[124:135], 8)
+        index = struct.iter_unpack("<QII", view[512 : 512 + size])
+        assert {tile: view[at : at + length] for at, tile, length in index} == graphs[name]
+    router = Router(tmp_path, tiles, monkeypatch)
+    router.start()
+    assert router.served() == "shared"
+    # Run again, and with the bundle gone: still whole.
+    assert beta.receive().returncode == 0
+    shutil.rmtree(beta.bundle)
+    assert run("verify", "--tiles", str(tiles)) == 0
+    # What a spot fix starts from: the files as they were at home.
+    assert run("unpack", "--tiles", str(tiles)) == 0
+    for name in ALL:
+        made, home = (t / name / BUILD / "tiles.tar" for t in (tiles, beta.home))
+        assert made.read_bytes() == home.read_bytes()
+
+
+@needs_shipping
+def test_a_damaged_store_is_refused_before_the_swap_and_the_old_map_stays(beta):
+    beta.ship()
+    assert beta.receive().returncode == 0
+    before = {name: path.read_bytes() for name, path in tars(beta.data / "tiles").items()}
+    beta.ship(NEXT, 2, *PACK)
+    store = beta.bundle / "tiles" / "shared" / NEXT / "store.bin"
+    flip(store, store.stat().st_size - 5)
+    done = beta.receive()
+    assert done.returncode != 0
+    beta.resum()
+    for command in ("verify", "files"):
+        done = beta.receive(command)
+        assert done.returncode == 2 and "failed their check" in done.stderr, done.stderr
+    assert beta.served() == dict.fromkeys(ALL, BUILD)
+    assert {n: p.read_bytes() for n, p in tars(beta.data / "tiles").items()} == before
+    assert not (beta.data / "tiles" / "shared").exists()
+    assert not (beta.data / "tiles" / "standard" / NEXT).exists()
+
+
+@needs_shipping
+@pytest.mark.parametrize("gone", ["store.bin", "paved.map", "paved.rest"])
+def test_a_store_sent_without_a_part_is_refused(beta, gone):
+    beta.ship(BUILD, 1, *PACK)
+    (beta.bundle / "tiles" / "shared" / BUILD / gone).unlink()
+    sums = (beta.bundle / "SHA256SUMS").read_text().splitlines(keepends=True)
+    (beta.bundle / "SHA256SUMS").write_text("".join(x for x in sums if gone not in x))
+    text = (beta.bundle / "MANIFEST.txt").read_text()
+    (beta.bundle / "MANIFEST.txt").write_text(
+        "".join(x for x in text.splitlines(keepends=True) if not x.startswith("files="))
+    )
+    done = beta.receive()
+    assert done.returncode == 2 and gone in done.stderr, done.stderr
+    assert beta.served() == {}
+
+
+@needs_shipping
+def test_a_beta_not_set_up_for_packed_graphs_refuses_in_one_line(beta):
+    beta.ship(BUILD, 1, *PACK)
+    for line in ("", "BETA_SHARED_GRAPHS=0"):
+        beta.switch(line)
+        for command in ("ready", "verify", "files", "db"):
+            done = beta.receive(command)
+            assert done.returncode == 2
+            assert "not set up to serve one" in done.stderr
+            assert len(done.stderr.strip().splitlines()) == 1, done.stderr
+    beta.switch("BETA_SHARED_GRAPHS=1")
+    assert beta.receive("ready").returncode == 0
+    beta.containers("/conf/run.sh")  # made before the switch
+    done = beta.receive()
+    assert done.returncode == 2 and "was started before BETA_SHARED_GRAPHS=1" in done.stderr
+    # A command that is not about the bundle does not look at it.
+    beta.switch("")
+    done = beta.receive("snapshot-db")
+    assert "packed" not in done.stderr and "shared store" not in done.stderr, done.stderr
+    assert list(beta.data.iterdir()) == []
+
+
+@needs_shipping
+def test_without_the_option_a_bundle_is_as_it_was(beta):
+    beta.switch("")
+    beta.ship()
+    assert len(list(beta.bundle.rglob("tiles.tar"))) == len(ALL)
+    assert not (beta.bundle / "tiles" / "shared").exists()
+    assert "packed_tiles" not in manifest(beta.bundle)
+    assert beta.receive("ready").returncode == 0
+    done = beta.receive()
+    assert done.returncode == 0, done.stderr
+    assert beta.served() == dict.fromkeys(ALL, BUILD)
+    asked = beta.calls.read_text()
+    assert "inspect" not in asked and OVERLAY.name not in asked
+
+
+@needs_shipping
+def test_the_room_check_counts_the_store(beta):
+    beta.ship(BUILD, 1, *PACK)
+    for free, code in ((10, 2), (10**9, 0)):
+        df = beta.tmp / "bin" / "df"
+        df.parent.mkdir(exist_ok=True)
+        df.write_text(f"#!/bin/sh\necho Avail\necho {free}\n")
+        df.chmod(0o755)
+        ln = df.with_name("ln")  # a disk the files cannot be linked on: every one is counted
+        ln.write_text(
+            f'#!/bin/sh\ncase "$1" in -s*) exec {shutil.which("ln")} "$@" ;; esac\nexit 1\n'
+        )
+        ln.chmod(0o755)
+        path = os.environ["PATH"]
+        os.environ["PATH"] = f"{df.parent}:{path}"
+        try:
+            done = beta.receive()
+        finally:
+            os.environ["PATH"] = path
+        assert done.returncode == code, done.stderr
+        if code:
+            size = sum(p.stat().st_size for p in beta.bundle.joinpath("tiles").rglob("*.bin"))
+            assert "not enough room" in done.stderr
+            assert size > 10 and beta.served() == {}
+
+
+@needs_shipping
+def test_a_router_of_a_packed_map_is_not_started_without_the_switch(beta):
+    beta.ship(BUILD, 1, *PACK)
+    assert beta.receive().returncode == 0
+    beta.switch("BETA_SHARED_GRAPHS=0")
+    for command in (["restart", "valhalla-paved"], ["restart"], ["up", "-d", "valhalla-paved"]):
+        done = beta.script("beta-compose.sh", *command)
+        assert done.returncode == 2 and "has no tiles.tar" in done.stderr, command
+    for command in (["up", "-d", "api"], ["stop", "valhalla-paved"], ["ps"]):
+        assert beta.script("beta-compose.sh", *command).returncode == 0, command
+    assert run("unpack", "--tiles", str(beta.data / "tiles")) == 0
+    assert beta.script("beta-compose.sh", "restart", "valhalla-paved").returncode == 0
+
+
+@needs_shipping
+def test_a_map_that_is_packed_only_at_home_is_not_shipped(beta):
+    beta.ship()
+    assert run("pack", "--tiles", str(beta.home)) == 0
+    drop_tars(beta.home)
+    done = beta.script(
+        "ship-data.sh", "--live-dir", str(beta.tmp / "live"), "--stage", str(beta.bundle),
+        "--no-transfer", "--without", "db", "--without", "frontend",
+    )  # fmt: skip
+    assert done.returncode == 2 and "pack_graphs.py unpack" in done.stderr
+
+
+def test_a_spot_fix_after_unpack_gives_the_same_bytes_as_on_the_files(packed, tiles, tmp_path):
+    """`manage.py spot_fix_routers` refuses a graph with no tiles.tar (tests/test_router_fix.py);
+    unpacked, it writes what it would have written."""
+    plain = tars(tiles)
+    writes = {}
+    for name, path in plain.items():
+        path.with_name("build-config.json").write_text(
+            json.dumps({"mjolnir": {k: f"/data/{name}/{BUILD}/x" for _, k in TILE_PATH_KEYS}})
+        )
+        raw = path.read_bytes()
+        words = [at - at % 8 for at in (len(raw) // 3, len(raw) // 2)]
+        writes[name] = {at: (int.from_bytes(raw[at : at + 8], "little") ^ 1, 0xFF) for at in words}
+
+    def fixed(folder: Path) -> dict[str, bytes]:
+        folder.mkdir()
+        for name, path in plain.items():
+            graph_patch.write_graph(path.parent, folder / name, writes[name], {"of": BUILD})
+        return {name: (folder / name / "tiles.tar").read_bytes() for name in plain}
+
+    on_files = fixed(tmp_path / "one")
+    whole = drop_tars(tiles)
+    assert run("unpack", "--tiles", str(tiles)) == 0
+    assert fixed(tmp_path / "two") == on_files
+    assert all(on_files[name] != whole[name][0] for name in plain)

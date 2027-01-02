@@ -38,6 +38,8 @@ import {
 import { setStressPalette } from "./lib/mapGlue.ts";
 import { ROUTE_BLUE, ROUTE_BLUE_DARK_MAP, ROUTE_CASING_CVD, ROUTE_CASING_CVD_DARK_MAP, casingOnMap, routePaint } from "./lib/routeColours.ts";
 import { baseSurfaces } from "./testSupport/baseSurfaces.ts";
+import { WAY_COLORS, WAY_COLORS_DARK } from "./lib/longTrips.ts";
+import { VISIONS, closestPair } from "./testSupport/colourVision.ts";
 import { DARK_PAINT, GHOST_LAYER, GHOST_PAINT, MASK_DARK, MASK_EDGE_DARK, SCENIC_DARK_COLOUR, applyDarkPaint, withDarkPaint } from "./lib/darkPaint.ts";
 import { MAP_DARK_CLASS, applyMapFlavour, basemapLayers, basemapPaintChanges, flavourColours, isDark, mapFlavourFor, nextLightChange, overlayDarkPaint, overlayLightPaint, spriteFor } from "./lib/mapFlavour.ts";
 import { coverageMaskLayers } from "./lib/mapGlue.ts";
@@ -292,6 +294,11 @@ test("the route before the last change is 3:1 on every dark surface, as it is on
   for (const [colour, surfaces] of [[paint["line-color"], darkSurfaces()], [GHOST_PAINT["line-color"], baseSurfaces()]] as const) {
     for (const [name, surface] of Object.entries(surfaces)) assert.ok(contrastRatio(over(colour, paint["line-opacity"], surface), surface) >= FLOOR, `${colour} on ${name}`);
   }
+});
+
+test("a very long trip's ways: 3:1 on every dark surface, and told apart with any color vision, on dark and light", () => {
+  for (const color of WAY_COLORS_DARK) for (const [name, surface] of Object.entries(darkSurfaces())) assert.ok(contrastRatio(color, surface) >= FLOOR, `${color} on ${name}`);
+  for (const colors of [WAY_COLORS, WAY_COLORS_DARK]) for (const vision of VISIONS) assert.ok(closestPair(colors, vision).delta >= 10, `${colors} ${vision} ${closestPair(colors, vision).delta}`);
 });
 
 test("withDarkPaint: the dark paint over the layer's own on the dark map; the layer as given on the light one", () => {

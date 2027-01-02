@@ -709,8 +709,13 @@ case "$*" in
   "ps --status running --services") [ -n "${STUB_RUNNING:-}" ] && printf '%s\\n' $STUB_RUNNING ;;
   # STUB_PAVED_UP=1: valhalla-paved is running; STUB_IDS: this project's container ids
   "ps -q --status running valhalla-paved") [ -n "${STUB_PAVED_UP:-}" ] && echo paved1 ;;
+  # STUB_ROUTER_ENTRYPOINT: every router has a container, started with it
+  "--profile offroad ps -a -q valhalla-"*) [ -n "${STUB_ROUTER_ENTRYPOINT:-}" ] && echo router1 ;;
   # STUB_ROUTERS_UP=1: every other router is running
   "ps -q --status running valhalla-"*) [ -n "${STUB_ROUTERS_UP:-}" ] && echo router1 ;;
+  # STUB_LONG_UP=1: the very long trips' planner is running
+  "ps -q --status running longtrips") [ -n "${STUB_LONG_UP:-}" ] && echo long1 ;;
+  "up -d longtrips") exit "${STUB_LONG_RC:-0}" ;;
   # a router's container id: old-NAME, and new-NAME once `up -d photon ...` has run for each
   # router named in STUB_RECREATED (the ones whose compose settings changed)
   "ps -q valhalla-"*) r=${*##* }
@@ -794,6 +799,7 @@ case "$*" in
   # STUB_STATS: MemUsage lines, "|" between them; STUB_STATS_RC: docker stats fails
   stats*) [ -n "${STUB_STATS_RC:-}" ] && exit "$STUB_STATS_RC"
     printf '%s\n' "${STUB_STATS:-}" | tr '|' '\n'; exit 0 ;;
+  *Config.Entrypoint*) echo "${STUB_ROUTER_ENTRYPOINT:-}"; exit 0 ;;
   inspect*) echo "stub/postgis:16"; exit 0 ;;
   run*)
     out=""; src=""; dest=""; saved=""; tiles=""; prev=""
@@ -1288,6 +1294,74 @@ def test_a_build_that_fails_once_is_tried_again_and_deploys(beta: Beta) -> None:
     assert "deployed: v0.2.0" in beta.status()
     assert beta.calls().count("docker build -f") == 2
     assert "try 2 of 3" in done.stdout
+
+
+def _long_trips(beta: Beta, limit_rc: int = 0, flag: str = "1") -> None:
+    (beta.src / ".env").open("a").write(f"LONG_TRIPS={flag}\n")
+    beta.release(
+        "v0.2.0",
+        {
+            "src/core/a.py": "x = 2\n",
+            "scripts/beta/router-limit.sh": f"#!/bin/sh\nexit {limit_rc}\n",
+            "compose.beta.yaml": "services:\n  longtrips:\n    command: [x]\n",
+            **MIG,
+        },
+    )
+
+
+DEPLOYS = {"STUB_HAS_IMAGES": "1", "STUB_RUNNING": "postgis", "STUB_PENDING": "1"}
+
+
+def test_the_long_trips_planner_stops_and_starts_with_the_api_and_worker(beta: Beta) -> None:
+    _long_trips(beta)
+    done = beta.agent("run", STUB_LONG_UP="1", **DEPLOYS)
+    assert "deployed: v0.2.0" in beta.status(), done.stdout + done.stderr
+    _order(
+        beta.calls(), "stop api worker longtrips", "pg_dump", "up -d api worker", "up -d longtrips"
+    )
+
+
+@pytest.mark.parametrize("rolled_back", [False, True])
+def test_the_long_trips_planner_starts_after_the_routers(beta: Beta, rolled_back: bool) -> None:
+    """A search under way when its router is recreated or restarted is lost."""
+    _long_trips(beta)
+    beta.agent("run", **DEPLOYS)
+    assert "deployed: v0.2.0" in beta.status()
+    before = len(beta.calls())
+    beta.release(
+        "v0.3.0",
+        {
+            "compose.yaml": "services: {valhalla-standard: {mem_limit: 1g}}\n",
+            "valhalla/valhalla-standard.json": _vjson(logging__color=True),
+            **({"scripts/beta/smoke-test.sh": STUB_SMOKE_FAILS} if rolled_back else {}),
+        },
+    )
+    done = beta.agent("run", **DEPLOYS)
+    assert ("rolled-back" if rolled_back else "deployed: v0.3.0") in beta.status(), done.stdout
+    routers = ("up -d photon", "restart valhalla")
+    passes = beta.calls()[before:].split("up -d api worker\n")[1:]
+    assert len(passes) == 1 + rolled_back
+    for calls in passes:
+        for call in routers:
+            assert calls.rindex(call) < calls.index("up -d longtrips")
+
+
+@pytest.mark.parametrize(("flag", "limit_rc"), [("", 0), ("0", 0), ("1", 1)])
+def test_the_long_trips_planner_is_not_started_without_the_flag_or_the_shared_limit(
+    beta: Beta, flag: str, limit_rc: int
+) -> None:
+    _long_trips(beta, limit_rc, flag)
+    done = beta.agent("run", **DEPLOYS)
+    assert "deployed: v0.2.0" in beta.status(), done.stdout + done.stderr
+    assert "up -d longtrips" not in beta.calls()
+    assert ("WARNING: LONG_TRIPS=1" in done.stdout) == (flag == "1")
+
+
+def test_a_long_trips_planner_that_does_not_start_is_a_warning(beta: Beta) -> None:
+    _long_trips(beta)
+    done = beta.agent("run", STUB_LONG_RC="1", **DEPLOYS)
+    assert "deployed: v0.2.0" in beta.status(), done.stdout + done.stderr
+    assert "WARNING: longtrips did not start" in done.stdout
 
 
 def test_a_failure_after_the_stop_rolls_back_and_starts_the_old_release(beta: Beta) -> None:
@@ -3267,6 +3341,7 @@ def _two_builds(beta: Beta, variant: str = "standard") -> Path:
     d = beta.data / "tiles" / variant
     for build in ("b1", "b2"):
         (d / build).mkdir(parents=True)
+        (d / build / "tiles.tar").write_text(build)
     (d / "current").symlink_to("b2")
     (d / "previous").symlink_to("b1")
     return d
@@ -3311,6 +3386,35 @@ def test_rollback_map_trades_the_graphs_and_tables_and_a_second_run_undoes_it(be
     assert (std / "current").readlink() == Path("b2")
 
 
+def test_rollback_map_goes_back_to_a_packed_map_only_where_it_can_be_served(beta: Beta) -> None:
+    std = _two_builds(beta)
+    env = {**UP, "STUB_ROUTERS_UP": "1", "STUB_LIVE_OLD": "1"}
+    (std / "b1" / "tiles.tar").unlink()
+    store = beta.data / "tiles" / "shared" / "b1"
+
+    def refused(why: str) -> None:
+        for args in (("--dry-run",), ()):
+            done = beta.agent("rollback-map", *args, **env)
+            assert done.returncode == 1 and why in done.stdout + done.stderr
+        assert (std / "current").readlink() == Path("b2") and "RENAME" not in beta.calls()
+
+    refused("neither a tiles.tar nor its shared store")  # nor the folder of stores
+    store.mkdir(parents=True)
+    refused("neither a tiles.tar nor its shared store")
+    (store / "store.bin").write_text("store")
+    (store / "standard.map").write_text("map")
+    refused("does not set BETA_SHARED_GRAPHS=1")
+    with open(beta.src / ".env", "a") as handle:
+        handle.write("BETA_SHARED_GRAPHS=1\n")
+    # Set, and the router still the container made before it: a restart would keep its entrypoint.
+    env["STUB_ROUTER_ENTRYPOINT"] = '["/conf/run.sh"]'
+    refused("beta-compose.sh --profile offroad up -d valhalla-standard")
+    env["STUB_ROUTER_ENTRYPOINT"] = '["python3","-I","/conf/shared/serve.py"]'
+    done = beta.agent("rollback-map", **env)
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert (std / "current").readlink() == Path("b1")
+
+
 def test_rollback_map_takes_the_areas_back_with_the_map_and_forward_again(beta: Beta) -> None:
     _two_builds(beta)
     env_file = beta.src / ".env"
@@ -3341,6 +3445,7 @@ def test_rollback_map_still_goes_back_to_an_older_build(beta: Beta) -> None:
     std = beta.data / "tiles" / "standard"
     for build in (old, new):
         (std / build).mkdir(parents=True)
+        (std / build / "tiles.tar").write_text(build)
     (std / "current").symlink_to(new)
     (std / "previous").symlink_to(old)
     done = beta.agent("rollback-map", **UP, STUB_ROUTERS_UP="1", STUB_LIVE_OLD="1")
@@ -4389,7 +4494,9 @@ def test_a_code_first_tag_never_ships_a_migration_that_reads_the_map_tables(beta
 def test_rollback_map_that_fails_part_way_marks_broken_with_what_moved(beta: Beta) -> None:
     std = _two_builds(beta)  # "standard" sorts after "mtb", so mtb moves first
     odd = beta.data / "tiles" / "mtb"
-    (odd / "b1").mkdir(parents=True)
+    for build in ("b1", "b@0"):
+        (odd / build).mkdir(parents=True)
+        (odd / build / "tiles.tar").write_text(build)
     (odd / "current").symlink_to("b1")
     (odd / "previous").symlink_to("b@0")  # a name the move refuses
     done = beta.agent("rollback-map", **UP)
