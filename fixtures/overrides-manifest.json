@@ -327,6 +327,11 @@
    "file": "2026-12-31-new-dc-bike-lanes.json",
    "state": "live",
    "note": "37 pieces of four DC bike lanes new in OpenStreetMap (7th St SW, Vermont Ave NW, New Jersey Ave NW, Pennsylvania Ave SE), rated for the first time; no row to retire. The owner's go 2026-12-31 (\"All three of them\"). Loaded on the PC and on the beta 2027-01-01, before the re-rate agent's first night on v0.56.0 (37 ways, 0.76 mi; the beta's routers have them from the next map)."
+  },
+  {
+   "file": "2027-01-02-closed-by-raters.json",
+   "state": "pending",
+   "note": "117 road pieces (21 mi) from northern Pennsylvania to northern New England that a rater answered \"closed\"; the answer was left out of the load for map 20270101T111657Z. Load with the owner's go for this file, with load_access_overrides, before the next map build."
   }
  ]
 }

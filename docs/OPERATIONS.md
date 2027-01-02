@@ -4931,6 +4931,8 @@ Before the build:
    steps under "When the map grows to a new area".
 4. The trained model's levels for the roads no rater read: put `first-pass-levels.csv.gz` in
    `DATA_ROOT/reference/` (docs/stress/rating-model.md, "New and changed streets"), and load the raters' own.
+   A rater's "closed" is not a level: load it as a `bicycle=no` access override
+   (`fixtures/overrides/2027-01-02-closed-by-raters.json`). Left out, the road can stay open in the map.
 5. In the release that ships with the map, show PAD-US in the app's credits (docs/SOURCES.md).
 
 The build: "A map too large for this PC", with the areas above as `--areas`, and `--rate-areas

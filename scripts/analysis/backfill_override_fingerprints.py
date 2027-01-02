@@ -83,7 +83,7 @@ def main() -> int:
     if not args.pbf and not args.ways_jsonl:
         parser.error("give --pbf or --ways-jsonl")
 
-    files = sorted(Path(args.overrides).glob("2026-*.json"))
+    files = sorted(Path(args.overrides).glob("*.json"))
     documents = {path: json.loads(path.read_text()) for path in files}
     ids = {row["osm_way_id"] for document in documents.values() for row in file_rows(document)}
     current = read_pbf(args.pbf, ids) if args.pbf else read_jsonl(args.ways_jsonl, ids)

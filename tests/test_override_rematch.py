@@ -505,7 +505,7 @@ def test_the_report_lists_every_missing_row_and_writes_markdown_and_csv() -> Non
 
 
 def fixture_documents():
-    return {p.name: json.loads(p.read_text()) for p in sorted(OVERRIDES.glob("2026-*.json"))}
+    return {p.name: json.loads(p.read_text()) for p in sorted(OVERRIDES.glob("20*.json"))}
 
 
 def test_every_row_of_every_override_file_carries_a_valid_fingerprint() -> None:
@@ -729,7 +729,10 @@ def test_the_fixture_fingerprints_load_by_kind_and_way() -> None:
         + 105  # Virginia roads re-rated on their own count (#2079, #2083, loaded 2026-12-27): 105
         # ways no earlier file fingerprints
         + 37  # new DC bike lanes, rated for the first time (#2200, #2213, 2026-12-31)
+        + 117  # roads raters called closed, Pennsylvania to New England (pending, 2027-01-02)
     )
+    closed = json.loads((OVERRIDES / "2027-01-02-closed-by-raters.json").read_text())["groups"]
+    assert all(set(g["fingerprints"]) == {str(w) for w in g["ways"]} for g in closed)
     assert ("access", 50426889) in found and ("stress", 1562097556) in found
 
 
