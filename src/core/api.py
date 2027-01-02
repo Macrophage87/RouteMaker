@@ -3644,9 +3644,9 @@ class RouteBody(Schema):
     climb_m: float
     descent_m: float
     stress_m: StressOut
-    # The metres of the route's legs the router would not trace, or the plan's time ran out
-    # on, so whose stress is not rated (in `stress_m.unknown`); 0 where every leg was read
-    # (review 2026-12-02, R1).
+    # The metres of the route's legs (or of a long leg's windows, `routing.trace_leg`) the
+    # router would not trace, or the plan's time ran out on, so whose stress is not rated (in
+    # `stress_m.unknown`); 0 where every leg was read (review 2026-12-02, R1).
     unrated_m: float = 0.0
     # The part of `unrated_m` not read because the plan's time ran out (a leg's trace, or the
     # stress join past the budget). An answer with any is `provisional` and is not kept in the

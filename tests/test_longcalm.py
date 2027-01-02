@@ -1252,52 +1252,58 @@ class TestTheLongSearch:
         trip, info = refine.refine_long(whole, ctx)
         assert trip is whole and info["limited"] == "time" and "long" not in info
 
-    def test_a_leg_the_time_does_not_reach_keeps_the_routers_route(self, monkeypatch) -> None:
-        legs_world(monkeypatch, {1: [("L1c", 13.5, None)], 2: []})
-        ctx = long_context(ceiling_m=45_000.0)
-        # 13.5 s from the start, less the 6 s kept for the whole's junctions: 7.5 s (7 s
-        # before audit round 3, S31, which a last leg now needs a little more than), and
-        # the red pass's own reserve after it (the 2026-11-08 hunt, S2).
-        ctx.deadline = routing.Deadline(routing.clock() + 13.5 + refine.LONG_RED_RESERVE_S, 45)
-        trip, info = refine.refine_long(whole_trip(), ctx)
-        # The worst leg's share is under a round; the last has the whole of what is left.
-        assert info["limited"] == "time" and info["long"]["skipped"] == 1
-        assert info["long"]["searched"] == 1
-
-    def test_a_leg_whose_share_cannot_finish_a_round_is_not_searched(self, monkeypatch) -> None:
-        # Audit round 3, S31: a leg's rounds have LONG_SEARCH_SHARE of its share, and a round
-        # starts only with REFINE_ROUND_MIN_S left, so a 6.5 s share (4.55 s of rounds) can
-        # change nothing. It is skipped, never read with its junctions, keeps the router's
-        # route, and the next leg has the time.
-        world = legs_world(monkeypatch, {1: [("L1c", 13.5, None)], 2: []})
-        shares = []
+    def searched_in(self, monkeypatch, left_s: float) -> tuple[list, dict, float]:
+        """The legs searched with `left_s` seconds for them all, each using its whole share:
+        (the leg, its share, when it must end), the search's info and the searches' end."""
+        now = [1000.0]
+        monkeypatch.setattr(routing, "clock", lambda: now[0])
+        searched = []
         real = refine.refine
 
         def spy(trip, ctx):
-            shares.append((trip["legs"][0]["shape"], ctx.stop_at - routing.clock()))
-            return real(trip, ctx)
+            searched.append((trip["legs"][0]["shape"], ctx.stop_at - now[0], ctx.stop_at))
+            out = real(trip, ctx)
+            now[0] = ctx.stop_at
+            return out
 
         monkeypatch.setattr(refine, "refine", spy)
         ctx = long_context(ceiling_m=45_000.0)
-        # 13.7 s to share once the whole's junctions are kept back: L1's 1,800 of 3,800 is
-        # 6.5 s, over the old gate of a round and a second (6 s), under a round of searching.
-        # And the red pass's own reserve (S2), which the legs' shares leave.
-        ctx.deadline = routing.Deadline(
-            routing.clock()
-            + refine.LONG_FINAL_RESERVE_S
-            + refine.LONG_RED_RESERVE_S
-            + 6.5 * 3800 / 1800,
-            45,
-        )
-        trip, info = refine.refine_long(whole_trip(), ctx)
+        # Past the 6 s kept for the whole's junctions, and the red pass's own reserve (the
+        # 2026-11-08 hunt, S2).
+        reserves = refine.LONG_FINAL_RESERVE_S + refine.LONG_RED_RESERVE_S
+        ctx.deadline = routing.Deadline(now[0] + left_s + reserves, 45)
+        _trip, info = refine.refine_long(whole_trip(), ctx)
+        return searched, info, 1000.0 + left_s
+
+    def test_the_worst_leg_has_the_least_time_a_leg_needs(self, monkeypatch) -> None:
+        # Audit round 3, S31: a leg's rounds have LONG_SEARCH_SHARE of its share, and a round
+        # starts only with REFINE_ROUND_MIN_S left. L1's 1,800 of 3,800 of 13.7 s is 6.5 s,
+        # under a round: until 2027-01-02 the worst leg was skipped for it, and the calmer L2
+        # searched. It has the least a round needs, and L2, whose time is gone, is skipped.
+        world = legs_world(monkeypatch, {1: [("L1c", 13.5, None)], 2: []})
+        searched, info, _stop = self.searched_in(monkeypatch, 6.5 * 3800 / 1800)
         assert refine.LONG_LEG_MIN_S * refine.LONG_SEARCH_SHARE > refine.REFINE_ROUND_MIN_S
-        assert [name for name, _share in shares] == ["L2"]
-        assert shares[0][1] == pytest.approx(6.5 * 3800 / 1800, abs=0.5)
-        assert ("L1", True) not in world.analysed
+        assert [(name, share) for name, share, _at in searched] == [
+            ("L1", pytest.approx(refine.LONG_LEG_MIN_S))
+        ]
         assert info["long"]["skipped"] == 1 and info["long"]["searched"] == 1
         assert info["limited"] == "time"
-        (l1,) = [leg for leg in info["long"]["per_leg"] if leg["leg"] == 1]
-        assert l1["searched"] is False and l1["m"] == l1["first_m"]
+        # The leg the time did not reach keeps the router's route.
+        assert ("L2", True) not in world.analysed
+        (l2,) = [leg for leg in info["long"]["per_leg"] if leg["leg"] == 2]
+        assert l2["searched"] is False and l2["m"] == l2["first_m"]
+
+    def test_legs_are_searched_in_order_never_past_the_searches_end(self, monkeypatch) -> None:
+        legs_world(monkeypatch, {1: [("L1c", 13.5, None)], 2: []})
+        searched, info, stop = self.searched_in(monkeypatch, 2 * refine.LONG_LEG_MIN_S + 0.3)
+        assert [name for name, _share, _at in searched] == ["L1", "L2"]
+        assert info["long"]["skipped"] == 0
+        assert all(at <= stop + 1e-6 for _name, _share, at in searched)
+
+    def test_no_leg_is_searched_in_less_than_a_round_needs(self, monkeypatch) -> None:
+        legs_world(monkeypatch, {1: [("L1c", 13.5, None)], 2: []})
+        searched, info, _stop = self.searched_in(monkeypatch, refine.LONG_LEG_MIN_S - 0.1)
+        assert searched == [] and info["long"]["skipped"] == 2 and info["limited"] == "time"
 
     def test_the_time_is_shared_by_weight(self, monkeypatch) -> None:
         legs_world(monkeypatch, {1: [("L1c", 13.5, None)], 2: []})

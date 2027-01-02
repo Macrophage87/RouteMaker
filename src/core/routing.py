@@ -128,6 +128,7 @@ from routemaker import (
     time_marks,
     trace_junctions,
     trace_match,
+    trace_windows,
     unnamed,
     walk_shared,
     zoo,
@@ -2281,10 +2282,13 @@ def _adjustment_entry(adjustment_id, tier, direction, category, note, display, m
 # the route API's 200 km of straight line (`core.api.MAX_SPAN_M`) at up to 2.5 times that once
 # routed and stretched by the calm search. At 200 km a leg of about 155 km of straight line came
 # back unrated (review 2026-12-02, R1); tests/test_valhalla_config.py ties the two.
+# It is a limit on one call, and a leg past CLOSE_SNAP_ONLY_M is asked in windows far under it,
+# so a longer leg is traced too: no leg needs the 500 km now. The routers keep it.
 TRACE_MAX_ROUTED_M = 500_000
-# Past this a leg whose edge walk is refused is asked again by the close (10 m) map snap only: a
-# plain 50 m one of a 319 km leg wound through a city took a router past 1 GB. Until v0.57.0 it
-# was not asked again at all, so one refused corner left a whole ride unrated (DC to
+# Past this a leg is traced in windows of about 50 miles (`routemaker.trace_windows`), and a
+# window whose edge walk is refused is asked again by the close (10 m) map snap only: a plain
+# 50 m one of a 319 km leg wound through a city took a router past 1 GB. Until v0.57.0 the leg
+# was asked whole, so one refused corner could leave the whole ride unrated (DC to
 # Charlottesville on Gravel, 2027-01-02). The close snap's own cost is in pull request 2266. GPX
 # matching keeps its own 200 km (`core.map_match`): a rider's track is not on the graph.
 CLOSE_SNAP_ONLY_M = 200_000
@@ -2329,11 +2333,50 @@ def trace_leg(
     variant: str, costing: dict, shape: str, deadline: Deadline, length_m: float | None = None
 ) -> dict | None:
     """The leg's edges, by edge walk, then by a close map snap, then by a plain one; None if
-    none works. A leg past CLOSE_SNAP_ONLY_M is not asked the plain snap: `length_m`, its
-    routed length where the caller has it, else its shape's (a decode, small beside the call)."""
+    none works. A leg past CLOSE_SNAP_ONLY_M is asked window by window, never the plain snap
+    (`_trace_windows`): a window refused both ways is an unrated stretch of the trace, its
+    `unrated_m` (`_trace`). `length_m`: the leg's routed length where the caller has it, else
+    its shape's (a decode, small beside the call)."""
     if length_m is None:
         length_m = _shape_length_m(shape)
-    matches = TRACE_MATCHES[:2] if length_m > CLOSE_SNAP_ONLY_M else TRACE_MATCHES
+    if length_m > CLOSE_SNAP_ONLY_M:
+        trace = _trace_windows(variant, costing, shape, deadline)
+    else:
+        trace = _trace_line(variant, costing, shape, deadline, length_m, TRACE_MATCHES)
+    if trace is None:
+        # Said in the answer as `unrated_m` (`plan`), not only here.
+        logger.warning("no trace of a leg on %s: its stress is not rated", variant)
+    return trace
+
+
+def _trace_windows(variant: str, costing: dict, shape: str, deadline: Deadline) -> dict | None:
+    """A long leg's trace, asked one window at a time (`routemaker.trace_windows`), each by
+    edge walk and, only where that is refused, by the close map snap; None where every window
+    was refused. Each call keeps the plan's deadline and its cancel check (`_call`)."""
+    from .dedodge import encode_polyline6
+
+    lines = trace_windows.windows(decode_polyline6(shape))
+    parts = []
+    for line in lines:
+        asked = shape if len(lines) == 1 else encode_polyline6(line)
+        metres = _line_length_m(line)
+        trace = _trace_line(variant, costing, asked, deadline, metres, TRACE_MATCHES[:2])
+        if trace is None:
+            logger.warning("no trace of %.0f km of a long leg on %s", metres / 1000.0, variant)
+        parts.append((line, trace))
+    if len(parts) == 1:
+        return parts[0][1]
+    whole = trace_windows.joined(parts)
+    if whole is None:
+        return None
+    points, trace = whole
+    return {**trace, "shape": encode_polyline6(points)}
+
+
+def _trace_line(
+    variant: str, costing: dict, shape: str, deadline: Deadline, length_m: float, matches: tuple
+) -> dict | None:
+    """One line's trace by the first of `matches` the router takes; None if it takes none."""
     for match, options in matches:
         payload = {
             "encoded_polyline": shape,
@@ -2374,8 +2417,6 @@ def trace_leg(
                 variant,
                 refusal,
             )
-    # Said in the answer as `unrated_m` (`plan`), not only here.
-    logger.warning("no trace of a leg on %s: its stress is not rated", variant)
     return None
 
 
@@ -2388,7 +2429,7 @@ def busy_and_waits(
     ride types' candidate rides (core.transit), which are routed without a trace."""
     from .flashing_signals import active as active_beacons
 
-    trace = trace_leg(variant, costing, shape, deadline)
+    trace = _trace(variant, costing, shape, deadline)
     if trace is None:
         return None
     # Read on the graph it was routed on (`car_free_reading`): outside a plan no graph is
@@ -4169,10 +4210,27 @@ def _trace(
     deadline: Deadline,
     traces: dict | None = None,
     length_m: float | None = None,
+    partial: bool = False,
 ) -> dict | None:
     """`trace_leg`, remembered in `traces` (one plan's) so that a route traced
     for a guard is not traced again for the answer. A trace that raised is not
-    remembered. `length_m`: the leg's routed length, where known (`trace_leg`)."""
+    remembered. `length_m`: the leg's routed length, where known (`trace_leg`).
+    A long leg's trace with a stretch the router refused is None, as where the whole leg was
+    refused, unless `partial` (the answer's own reading): a route weighed against another
+    would read calmer for the miles not rated."""
+    trace = _remembered_trace(variant, costing, shape, deadline, traces, length_m)
+    return None if trace is not None and not partial and trace.get("unrated_m") else trace
+
+
+def _remembered_trace(
+    variant: str,
+    costing: dict,
+    shape: str,
+    deadline: Deadline,
+    traces: dict | None,
+    length_m: float | None,
+) -> dict | None:
+    """`_trace`'s, unrated stretches and all."""
     if traces is None:
         return trace_leg(variant, costing, shape, deadline, length_m)
     key = _trace_key(variant, costing, shape)
@@ -4244,7 +4302,10 @@ def prefetch_traces(
 
 def _shape_length_m(shape: str) -> float:
     """An encoded shape's length in metres."""
-    points = decode_polyline6(shape)
+    return _line_length_m(decode_polyline6(shape))
+
+
+def _line_length_m(points: list[tuple[float, float]]) -> float:
     return sum(haversine(Point(*a), Point(*b)) for a, b in zip(points, points[1:], strict=False))
 
 
@@ -12963,10 +13024,12 @@ def _plan(
         # along the traced length it has got.
         raw_junctions: list = []
         traced_m = 0.0
-        # The metres of legs the router would not trace (`trace_leg` refused every match), said
+        # The metres the router would not trace (`trace_leg`: it refused every match), said
         # in the answer rather than shown only as "not rated" (review 2026-12-02, R1). A drawn
         # leg, or one the budget ran out on, is not counted.
         refused_m = 0.0
+        # The part of it inside legs traced but for a stretch (`trace_leg`'s windows).
+        gaps_m = 0.0
         # The metres left unread because the plan's time ran out (a leg's trace, or the stress
         # join past the budget): said in the answer too (`unread_m`), which is then marked
         # `provisional` and not kept, rather than answered as a finished plan (residual
@@ -13013,6 +13076,7 @@ def _plan(
                         deadline,
                         traces,
                         _leg_length_m(leg),
+                        partial=True,
                     )
                 )
                 refused = trace is None and not leg.get("drawn")
@@ -13034,12 +13098,14 @@ def _plan(
                 leg_runs.append(untraced)
                 traced_m += untraced
             else:
+                gaps_m += trace.get("unrated_m", 0.0)
                 start = len(pieces)
                 made, read = trace_reading(trace, shape, edges=True)
                 pieces.extend(made)
                 leg_runs.append((start, len(pieces)))
                 raw_junctions.extend(trace_junctions.junctions_along(read, traced_m))
                 traced_m += sum(piece.metres for piece in pieces[start:])
+        refused_m += gaps_m
         # The router's seconds along the line, read before a long plan's legs are grouped.
         router_at = time_marks.router_marks(legs, coordinates, leg_ends)
         dirt_trails = False
@@ -13082,7 +13148,7 @@ def _plan(
         analysed = None
         if over_budget:
             untraced = sum(piece.metres for piece in pieces)
-            unread_m += untraced
+            unread_m += untraced - gaps_m
             stress["unknown"] += untraced
             facility["unknown"] += untraced
             used_adjustments: list[dict] = []
