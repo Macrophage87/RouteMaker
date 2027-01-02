@@ -8782,7 +8782,7 @@ COORDINATES_RE = re.compile(r"(?=.*\d)[\s\d.,;+°'\"NSEW\[\]()-]*")
 LONG_TRIP_RETRY_S = (30, 300)
 LONG_TRIP_LOOK_S = 60
 # core.long_ways.SAME_PLACE_M: nights this near are one stop.
-SAME_PLACE_MI = 0.1 / 1.609344
+SAME_NIGHT_MI = 0.1 / 1.609344
 # Why a trip stopped (core/long_trips.py Failed).
 LONG_TRIP_ERRORS = {
     "no_way": "no way was found between these places",
@@ -11209,7 +11209,7 @@ class Server:
                 raise ToolError(f"night {n}: {name} is not one of the way's towns; give lon_lat")
             lon, lat = point
             point = [finite(lon), finite(lat)]
-            if nights and haversine_mi(nights[-1]["point"], point) < SAME_PLACE_MI:
+            if nights and haversine_mi(nights[-1]["point"], point) < SAME_NIGHT_MI:
                 continue
             nights.append({"point": point, "name": name})
         return nights

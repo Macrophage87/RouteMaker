@@ -303,6 +303,24 @@ class TestSeasons:
         said, _ = settle(Bay(by_boat(20), by_land(60)), points=(START, MID_BAY, END), day=JANUARY)
         assert boats(said.answer) == 1
 
+    def test_a_point_on_a_short_one_keeps_it_and_one_by_its_dock_does_not(self):
+        """The ferry card puts a point on the water, here 110 m from a landing."""
+        boat = next(b for b in ferries.seasonal_boats() if b.name.startswith("Local Motion"))
+        (x, y), (x2, y2) = boat.line[0], boat.line[-1]
+        before, after = (x, y - 0.01), (x2, y2 + 0.01)
+        sails = trip(
+            ([before, boat.line[0]], 0.7, 4, None),
+            (list(boat.line), 0.2, 32, boat.name),
+            ([boat.line[-1], after], 0.7, 4, None),
+        )
+        land = trip(([before, (x - 0.1, y), after], 20.0, 100, None))
+        on_it = (-73.31135, 44.59121)
+        said, _ = settle(Bay(sails, land), points=(before, on_it, after), day=JANUARY)
+        assert boats(said.answer) == 1 and not said.left_out
+        for by_it in (boat.line[0], (x - 0.001, y), (x, y - 0.001)):
+            said, _ = settle(Bay(sails, land), points=(by_it, after), day=JANUARY)
+            assert boats(said.answer) == 0
+
     def test_with_no_day_no_season_is_checked(self, season):
         season()
         assert boats(settle(Bay(by_boat(20), by_land(600)))[0].answer) == 1

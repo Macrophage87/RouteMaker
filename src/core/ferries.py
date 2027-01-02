@@ -599,14 +599,15 @@ def _cruises(trip: dict, found: list[Crossing], points: list, read) -> list[Cros
 
 
 def _asked_for(one: Crossing, points: list) -> bool:
-    """Whether a point of the rider's is out on the boat's line, past its docks."""
+    """Whether a point of the rider's is out on the boat's line, past its docks. A short boat's
+    docks reach a quarter of its line, and the point is on the line, not ashore beside it: the
+    ferry card's own point on a river ferry is under `DOCK_M` from both landings."""
+    length = sum(metres_between(a, b) for a, b in zip(one.line, one.line[1:], strict=False))
     for lon, lat in (p[:2] for p in points):
         place = (float(lon), float(lat))
-        docks = (one.line[0], one.line[-1])
-        if (
-            min(metres_between(place, dock) for dock in docks) > DOCK_M
-            and _off(place, one.line) < ASKED_M
-        ):
+        dock_m = min(metres_between(place, dock) for dock in (one.line[0], one.line[-1]))
+        off_m = _off(place, one.line)
+        if off_m < ASKED_M and (dock_m > DOCK_M or (dock_m > length / 4 and off_m < dock_m / 3)):
             return True
     return False
 
