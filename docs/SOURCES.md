@@ -90,7 +90,8 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   told only of the closure sources of the states it enters (`core.workzones.SOURCE_STATES`). The
   outlines of New Jersey, New York and the six New England states beside them are not OSM's: US Census
   Bureau TIGER/Line 2023 states, public domain, to about 0.002 degrees, read 2026-12-24, by
-  `scripts/build_state_outlines.py`.
+  `scripts/build_state_outlines.py`; those of North Carolina, South Carolina, Georgia and Florida
+  are from the same file, read 2027-01-02.
 - Also: **the Washington Monument grounds and Constitution Gardens** (v0.12.4,
   `src/routemaker/mallgrounds.py`): the grounds' two outlines and the six walk-only places
   (the Monument's plaza, the Vietnam Veterans Memorial, the Three Soldiers, the Vietnam Women's
@@ -802,7 +803,8 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
 - Credit: `Wilderness Connect, University of Montana`
 - Dataset: **Wilderness Areas in the United States**, ArcGIS item
   `52c7896cdfab4660a595e6f6a7ef0e4d`, redrawn yearly from the agencies' own boundaries. Fetched
-  2026-12-24 by `scripts/build_wilderness.py`: the 58 areas that touch the map's areas (fetched again 2027-01-01, the same 58), simplified
+  2026-12-24 by `scripts/build_wilderness.py`: the 58 areas that touch the map's areas (fetched again 2027-01-02, with North
+  Carolina to Florida: 109), simplified
   to about 5 m in `src/core/geodata/wilderness.geojson` (the rebuild's rule,
   `restricted_areas.wilderness_closures`; its `boxes` are the map boxes asked for) and about 10 m in
   `frontend/src/amenity-data/wilderness.json` (the map).
@@ -1203,13 +1205,13 @@ No credit: nothing from these is used.
 - Dataset: **2023 cartographic boundary files, places and counties, 1:500,000**, with the 2020
   population base of the city estimates (`sub-est2023.csv`, 6,714,548 bytes, sha256
   `493161c5f342e587b10fcbfbfca6768f8b828c80ff9ac2283ef16225ccd653e9`, from
-  <https://www2.census.gov/programs-surveys/popest/datasets/2020-2023/cities/totals/>): the 43
-  major cities besides the District from Virginia to Maine and in Florida, those of 100,000
+  <https://www2.census.gov/programs-surveys/popest/datasets/2020-2023/cities/totals/>): the 44
+  major cities besides the District from Florida to Maine, those of 100,000
   people or more and 3,500 or more a square mile (`core.city_limits`), whose signals take the
   cities' shorter waits (`routemaker.junction_delay`; the owner, 2026-11-08). Written by
   `scripts/build_city_boundaries.py`, simplified to 0.0001 degrees with the topology kept and
-  snapped to 1e-5 degrees, in `src/core/geodata/city-boundaries.geojson` (120,488 bytes, sha256
-  `e80039644aac1d1810fda83306c43a8785129164eae32d4dd4eb892091e7aeea`). Retrieved 2026-12-24:
+  snapped to 1e-5 degrees, in `src/core/geodata/city-boundaries.geojson` (132,135 bytes, sha256
+  `07b1a9471c2a0a2235cc6294bc9a51b5ec785c45ed571b61fe9ff10983c8fe64`). Retrieved 2026-12-24:
   `cb_2023_us_place_500k.zip`, 22,856,787 bytes, sha256
   `27562072c8e7890cafa6b3ac7a44e5e394b34da210501b48500052bc56b8a18d`, and
   `cb_2023_us_county_500k.zip`, 11,630,077 bytes,

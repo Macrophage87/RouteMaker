@@ -20,6 +20,9 @@ const CITY = "the search box says the map does not reach this city (due before t
 const KNOWN: Record<string, string> = {
   "city new-york-city": CITY,
   "city new-england": CITY,
+  "city carolinas": CITY,
+  "city georgia": CITY,
+  "city florida": CITY,
 };
 
 function check(name: string, area: string, run: () => void): void {

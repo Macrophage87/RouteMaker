@@ -41,6 +41,7 @@ Contents:
 - [Joined areas: Western Maryland and Pittsburgh](#joined-areas-western-maryland-and-pittsburgh)
 - [Joined areas: all of Virginia, West Virginia and the Delmarva](#joined-areas-all-of-virginia-west-virginia-and-the-delmarva)
 - [Joined areas: Pennsylvania to Maine](#joined-areas-pennsylvania-to-maine)
+- [Joined areas: North Carolina to Florida](#joined-areas-north-carolina-to-florida)
 - [When the map grows to a new area](#when-the-map-grows-to-a-new-area)
 - [Map chunks (groundwork)](#map-chunks-groundwork)
 - [The beach path (Southwest Florida)](#the-beach-path-southwest-florida)
@@ -5125,6 +5126,56 @@ fetch per box. Measured on them that day; the older areas' files come on top.
 Massachusetts, Rhode Island and, without their own layers, New York, Vermont, New Hampshire and
 Maine have no counts here, so the rebuild warns of uncounted squares there; their roads get the federal
 estimate, which no level reads.
+
+## Joined areas: North Carolina to Florida
+
+Three areas, each off until its first map is built. The numbers are the order their outlines were
+cut in; the preflight refuses an area without every one before it:
+
+1. `carolinas` (NC, SC): needs `virginia` and `virginia-rest`.
+2. `georgia` (GA): needs `carolinas`.
+3. `florida` (FL): all but the southwest. Needs `georgia` and `southwest-florida`.
+
+The shortest list the preflight takes with all three, for a trial build:
+
+```
+dc-baltimore,virginia,virginia-rest,carolinas,georgia,southwest-florida,florida
+```
+
+It needs no Maryland, West Virginia or Pennsylvania area: Virginia's two outlines meet the home box
+with or without them. That list is for a build to look at, never for a server that already has the
+other areas: add the three to the whole list there.
+
+**Southwest Florida joins the home map with `florida`.** Without `florida`, `southwest-florida` is a
+map of its own, as before. With it, `settings.JOINED_WITH` makes it a joined area with the same box,
+so a route can go from Naples to Miami. Its name in `RM_COVERAGE_AREAS`, its closure pages, transit
+and offline map stay the same.
+
+**The outlines** are whole counties from the Census Bureau's 2023 files, drawn by
+`scripts/areas/draw_south_outlines.py`. They run 2 km past the Tennessee and Alabama lines, as
+elsewhere, so downtown Phenix City AL is on the map, as downtown Bristol TN already is. Neither
+state has an entry in `state_law`; the build logs their few roads. Downtown Augusta GA lies in the
+Carolinas' 2 km, so it is counted with the Carolinas; its law is still Georgia's. The counties run
+out over the water, so the ferries stay whole.
+
+**Before the build,** besides "When the map grows to a new area":
+
+1. Each state's speed and bike law, 311 sites and trail land managers.
+2. Each state's road layers, counts and signals, and the urban areas, counties and census blocks.
+3. Transit, bikeshare, ghost bikes and ferries. `frontend/src/amenity-data/ferries.json` has been
+   read for the older areas only: run `scripts/build_ferries.py`.
+4. Offline maps: `core.offline_packs` has none for the three yet.
+5. Memory and time: the three and the older areas are about 8 million ways (our estimate). The
+   cloud box's sizes were set for less; measure on the trial build.
+
+**Once the map is in, and not before,** reword what says "Florida is not joined to the rest" or names
+the map's reach: `COVERS_LINE` and `CITIES_OUTSIDE` (Raleigh, Charlotte, Atlanta, Miami and others),
+the connector's instructions, and the help pages. Give the three their level in `AREAS`
+(`docs/generator/coverage.py`).
+
+**Time zone:** the Florida Panhandle west of the Apalachicola River keeps Central time. The app
+reads New York time everywhere, so clock times there are an hour ahead. The map build gives each
+road its own zone.
 
 ## When the map grows to a new area
 

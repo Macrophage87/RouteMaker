@@ -42,6 +42,9 @@ JOINED = {
     "new-york-city": ("34", "36"),
     "new-england": ("09", "23", "25", "33", "36", "44", "50"),
     "upstate-new-york": ("36",),
+    "carolinas": ("37", "45"),
+    "georgia": ("13",),
+    "florida": ("12",),
 }
 LEFT_OUT = {"02", "15", "60", "66", "69", "72", "78"}
 SCALE = 4
