@@ -12,6 +12,7 @@ import type { LonLat } from "./geo.ts";
 import { tEs } from "./i18n.ts";
 import type { RailVisibility, Station } from "./railStations.ts";
 import { markWords, place, shownLines, stationTimesUrl, type TimesRow } from "./stationTimes.ts";
+import { zoneNamed } from "./zones.ts";
 import { lineMark } from "./transitMarks.ts";
 import "./stationTimetable.css";
 
@@ -57,7 +58,7 @@ export function timetableRows(times: StationTimes | null, visibility: RailVisibi
     }
     if (run.length) parts.push(compactTimes(run));
     const mark = lineMark(line.system, line.line, line.mode, markWords());
-    const body = `${tEs("to {place}", { place: place(usual, line.system) })}: ${parts.join(", ")}`;
+    const body = `${tEs("to {place}", { place: place(usual, line.system) })}: ${parts.join(", ")}${zoneNamed(line.at)}`;
     // "🚆Penn" names its line in the mark; a mark that does not is followed by the line's name.
     const shown = /[A-Za-z0-9]/.test(mark.mark) ? `${mark.mark} ${body}` : `${mark.mark} ${mark.spoken} ${body}`;
     rows.push({ key: `${line.system}|${line.line}|${index}`, shown, spoken: `${mark.spoken} ${body}` });

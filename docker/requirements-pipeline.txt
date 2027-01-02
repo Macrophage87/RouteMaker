@@ -4,3 +4,5 @@
 # <DATA_ROOT>/reference/ the rebuild refuses to run without. It is run in this
 # image because this is the image with the data volume mounted.
 shapely==2.1.2
+# shapely needs it, and pipeline.tree_batch needs 2.0 or later (np.bitwise_count).
+numpy==2.6.0

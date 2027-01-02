@@ -11,14 +11,15 @@ import { repairDetails, repairHowFar, repairTitle, type RepairNearby, type Repai
 import { t, tEs } from "./i18n.ts";
 import { openNowText, sightLinks, type StopCardWords } from "./stopCard.ts";
 import { WATER_CAUTION } from "./waterRestrooms.ts";
+import { zoneAt } from "./zones.ts";
 
 export const REPAIR_CAUTION = WATER_CAUTION;
 
 const sentence = (text: string) => (text ? `${text.charAt(0).toUpperCase()}${text.slice(1)}.` : "");
 
 /** "Open now · closes 10 PM." where it can be read, else the hours cleaned up; with none mapped, `fallback` (a farm stand's seasonal note). */
-function hoursLine(hours: string | undefined, at: Date, fallback: string): string {
-  return openNowText(hours, at) ?? fallback;
+function hoursLine(place: SightPlace, at: Date, fallback: string): string {
+  return openNowText(place.hours, at, zoneAt([place.lon, place.lat])) ?? fallback;
 }
 
 export function foodWords(result: FoodResult, at: Date): StopCardWords {
@@ -39,7 +40,7 @@ export function sightFacts(place: SightPlace, lines: readonly string[]): StopCar
 }
 
 export function sightWords(place: SightPlace, at: Date, result?: SightResult): StopCardWords {
-  const hours = hoursLine(place.hours, at, "");
+  const hours = hoursLine(place, at, "");
   const how = result ? sightHowFar(result) : "";
   // "+0.4 mi (0.6 km)" alone is a detour off the route (lib/places.ts sightHowFar).
   const far = how.startsWith("+") ? tEs("{far} detour.", { far: how }) : sentence(how);

@@ -95,6 +95,19 @@ def test_a_build_without_an_extract_cannot_be_promoted(tmp_path) -> None:
         tiles.promote(tmp_path, Variant.EBIKE, "b1")
 
 
+def test_a_build_that_is_only_packed_cannot_be_promoted_and_is_still_a_graph(tmp_path) -> None:
+    (tmp_path / "ebike" / "b1").mkdir(parents=True)
+    store = tmp_path / "shared" / "b1"
+    store.mkdir(parents=True)
+    (store / "ebike.map").write_bytes(b"map")
+    assert not tiles.has_graph(tmp_path, "ebike", "b1"), "a map with no store is no graph"
+    (store / "store.bin").write_bytes(b"store")
+    assert tiles.has_graph(tmp_path, "ebike", "b1")
+    with pytest.raises(FileNotFoundError, match="pack_graphs.py unpack --build b1"):
+        tiles.promote(tmp_path, Variant.EBIKE, "b1")
+    assert not (tmp_path / "ebike" / "current").exists()
+
+
 def test_the_empty_directory_docker_creates_for_a_missing_mount_is_replaced(tmp_path) -> None:
     """A bind mount of a path that does not exist yet makes Docker create an
     empty directory there, so on a first deploy `current` is a real directory.

@@ -37,11 +37,13 @@ from __future__ import annotations
 
 import math
 import re
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime, time, timedelta
+from functools import wraps
 
 from routemaker import lang
+from routemaker import zones as time_zones
 from routemaker.lang import spanish, t
 
 CLOSED, UNKNOWN, PENALTY = "closed", "unknown", "penalty"
@@ -509,17 +511,34 @@ def parse_feed(document: Mapping, source: str) -> list[Zone]:
     return zones
 
 
+def _local(moment: datetime) -> datetime:
+    """The moment on the clock in hand (`time_zones.here`): a closure's own while its words are
+    made (`_by_its_clock`)."""
+    return moment.astimezone(time_zones.here())
+
+
+def _by_its_clock(words: Callable) -> Callable:
+    """Words about a closure, made on the clock of the place it is at."""
+
+    @wraps(words)
+    def made(zone: Zone, *args, **kwargs):
+        with time_zones.for_place(zone.line):
+            return words(zone, *args, **kwargs)
+
+    return made
+
+
 def active(zone: Zone, at: datetime) -> bool:
     """Whether the ride at `at` falls inside the zone's window. A zone with no start
     is in force now; one with no end has not been said to end. One with daily hours
-    (`Zone.daily`) holds only in those hours of each of its days, in the region's time."""
+    (`Zone.daily`) holds only in those hours of each of its days, in its own place's time."""
     if zone.start is not None and at < zone.start:
         return False
     if zone.end is not None and at >= zone.end:
         return False
     if zone.daily is None:
         return True
-    local = _local(at)
+    local = at.astimezone(time_zones.zone_of(zone.line))
     now_min = local.hour * 60 + local.minute
     first, last = zone.daily[0] * 60 + zone.daily[1], zone.daily[2] * 60 + zone.daily[3]
     if first < last:
@@ -542,9 +561,10 @@ def reached(zone: Zone, at: datetime, start: Sequence[float]) -> datetime:
     return at + timedelta(hours=metres / 1609.344 / ARRIVAL_MPH)
 
 
+@_by_its_clock
 def soon(zone: Zone, now: datetime) -> str | None:
     """ "today 9 pm" or "tomorrow 6:30 am" where a closure not in force now next starts then, in
-    the region's time; "tomorrow" alone from midnight, as whole days are given. None for any
+    its own place's time; "tomorrow" alone from midnight, as whole days are given. None for any
     other. The owner, 2026-12-31: "a different icon and color for a closure that would be either
     later that day or the next one", "Put clearly on the map when that closure would start". A
     daily one's hours count, so tonight's of a week of nights is "today 9 pm"."""
@@ -1825,6 +1845,7 @@ def source_name(zone: Zone) -> str:
     return SOURCES.get(zone.source, zone.source)
 
 
+@_by_its_clock
 def citation(zone: Zone) -> str:
     """The small print under a zone's sentence: its source, and until when."""
     source = source_name(zone)
@@ -1864,14 +1885,18 @@ _DAYS_ES = ("lun", "mar", "mié", "jue", "vie", "sáb", "dom")
 _MONTHS_ES = ("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sept", "oct", "nov", "dic")
 
 
-def _local(moment: datetime) -> datetime:
-    from .ridetime import ZONE
-
-    return moment.astimezone(ZONE)
-
-
 def clock_text(moment: datetime) -> str:
-    """'4:30 am', '1 pm', 'noon', in the region's time."""
+    """'4:30 am', '1 pm', 'noon', on the clock in hand; '4:30 am CT' where it is named."""
+    return _clock_words(moment) + time_zones.suffix()
+
+
+def clock_span(start: datetime, end: datetime) -> tuple[str, str]:
+    """A range's two ends as `clock_text` says them, the zone named once, after the last: "9 am"
+    and "5 pm CT"."""
+    return _clock_words(start), clock_text(end)
+
+
+def _clock_words(moment: datetime) -> str:
     local = _local(moment)
     if local.hour == 12 and local.minute == 0:
         return lang.es("noon")
@@ -1882,18 +1907,19 @@ def clock_text(moment: datetime) -> str:
     return f"{hour}:{local.minute:02d} {half}" if local.minute else f"{hour} {half}"
 
 
+@_by_its_clock
 def daily_clocks(zone: Zone) -> tuple[str, str]:
-    """A daily closure's start and end, as `clock_text` says them."""
-    from .ridetime import ZONE
-
-    return tuple(
-        clock_text(datetime(2000, 1, 1, hour, minute, tzinfo=ZONE))
-        for hour, minute in (zone.daily[:2], zone.daily[2:])
+    """A daily closure's start and end, as `clock_span` says them."""
+    return clock_span(
+        *(
+            datetime(2000, 1, 1, hour, minute, tzinfo=time_zones.here())
+            for hour, minute in (zone.daily[:2], zone.daily[2:])
+        )
     )
 
 
 def date_text(moment: datetime, now: datetime | None = None) -> str:
-    """'Oct 20', in the region's time; 'Aug 31, 2027' when that is not `now`'s year, so a
+    """'Oct 20', on the clock in hand; 'Aug 31, 2027' when that is not `now`'s year, so a
     closure through next summer, or a notice posted years ago, does not read as this
     year's (P11). With no `now`, no year. In Spanish '20 de oct', '31 de ago de 2027'."""
     local = _local(moment)
@@ -1922,7 +1948,7 @@ def last_day(source: str, end: datetime) -> datetime | None:
     """A reviewer's closure, or a DDOT project advisory's, ends at the midnight after its last
     day (`core.reviewed_closures.window`, `routemaker.ddot_advisories`): that last day, to say
     "through Feb 28" rather than "until Mar 1". None for any other end. The day is taken off in
-    the region's time, so a last day that starts or ends daylight saving is not 23 or 25 hours
+    the place's time, so a last day that starts or ends daylight saving is not 23 or 25 hours
     long."""
     if source in WHOLE_DAY_SOURCES and _local(end).time() == time(0):
         return _local(end) - timedelta(days=1)
@@ -1930,7 +1956,7 @@ def last_day(source: str, end: datetime) -> datetime | None:
 
 
 def day_text(moment: datetime, now: datetime | None) -> str:
-    """'today', 'tomorrow', or 'Sat, Oct 17', in the region's time; in Spanish with its article,
+    """'today', 'tomorrow', or 'Sat, Oct 17', on the clock in hand; in Spanish with its article,
     'el sáb 17 de oct', so one sentence takes any of them."""
     local = _local(moment)
     if now is not None:
@@ -1944,6 +1970,7 @@ def day_text(moment: datetime, now: datetime | None) -> str:
     return f"{_DAYS[local.weekday()]}, {date_text(moment, now)}"
 
 
+@_by_its_clock
 def when_text(zone: Zone, now: datetime | None, future: bool, possible: bool = False) -> str:
     """When the closure applies, as the card says it: "Closed today 4:30 am to 1:30 pm",
     "Permit: road closed until Oct 20", "Closed from today 9 am; no end given"."""
@@ -2035,19 +2062,20 @@ def when_text(zone: Zone, now: datetime | None, future: bool, possible: bool = F
 
 def hours_text(start: datetime, end: datetime, now: datetime | None) -> str:
     """'today 4:30 am to 1:30 pm', or 'today 9 pm to tomorrow 5 am' where it ends another day."""
+    opens, closes = clock_span(start, end)
     if _local(start).date() == _local(end).date():
         return lang.es(
             "{day} {opens} to {closes}",
             day=day_text(start, now),
-            opens=clock_text(start),
-            closes=clock_text(end),
+            opens=opens,
+            closes=closes,
         )
     return lang.es(
         "{day} {opens} to {last} {closes}",
         day=day_text(start, now),
-        opens=clock_text(start),
+        opens=opens,
         last=day_text(end, now),
-        closes=clock_text(end),
+        closes=closes,
     )
 
 

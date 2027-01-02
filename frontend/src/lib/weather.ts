@@ -17,7 +17,7 @@
  */
 import { haversineM, type LonLat } from "./geo.ts";
 import { KMH_PER_MPH, formatDuration, formatMilePost, formatSpeed } from "./format.ts";
-import { lightClock } from "./lightTimes.ts";
+import { clockRange, lightClock } from "./lightTimes.ts";
 import { t } from "./i18n.ts";
 
 /** One NWS alert, as core.weather.parse_alerts answers it. */
@@ -173,7 +173,8 @@ function alertWhen(alert: WeatherAlert, now: number): { kind: "from-to" | "from"
   const ends = ms(alert.ends);
   const event = alert.event;
   if (onset !== null && onset > now + 60_000) {
-    return ends !== null ? { kind: "from-to", places: { event, start: lightClock(onset), end: lightClock(ends) } } : { kind: "from", places: { event, start: lightClock(onset) } };
+    const range = clockRange(onset, ends ?? onset);
+    return ends !== null ? { kind: "from-to", places: { event, start: range.from, end: range.to } } : { kind: "from", places: { event, start: lightClock(onset) } };
   }
   return ends !== null ? { kind: "until", places: { event, end: lightClock(ends) } } : { kind: "plain", places: { event } };
 }

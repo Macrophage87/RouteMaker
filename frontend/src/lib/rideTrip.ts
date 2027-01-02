@@ -26,7 +26,7 @@ import { ridesHidden } from "./nativeShell.ts";
 import { pointAlong } from "./lightTimes.ts";
 import { byElevator, drawOf, placed, stopName, transitOf } from "./transit.ts";
 import { englishOf, language, t } from "./i18n.ts";
-import { sourceWord, wallClockOf } from "./departure.ts";
+import { boardZone, sourceWord, wallClockOf } from "./departure.ts";
 import { onwardOf, walkPart, type OnwardPart } from "./onward.ts";
 import { walkModel } from "./walkCues.ts";
 import type { ShareDocks } from "./dockWatch.ts";
@@ -363,7 +363,7 @@ export function stepText(planned: TransitStep): string {
       const words = [
         step.mode === "bus" && step.with_bike ? t("Put your bike on the bus's front rack.") : "",
         board,
-        step.departs ? t("Departs {time}.", { time: `${wallClockOf(step.departs)} ${sourceWord(step)}` }) : "",
+        step.departs ? t("Departs {time}.", { time: `${wallClockOf(step.departs, undefined, boardZone(step))} ${sourceWord(step)}` }) : "",
         off ? t("About {m} min on board to {place}.", { m, place: off }) : t("About {m} min on board.", { m }),
       ];
       return words.filter(Boolean).join(" ");

@@ -141,8 +141,9 @@ from itertools import chain, pairwise
 from pathlib import Path
 from statistics import median
 from typing import BinaryIO, NamedTuple, Protocol
+from zoneinfo import ZoneInfo
 
-from routemaker import compact
+from routemaker import compact, zones
 from routemaker.geo import Point, distance_to_line, haversine
 from routemaker.lang import spanish, t
 from routemaker.ridetime import ZONE, is_federal_holiday
@@ -443,6 +444,9 @@ class System:
     # Its stops and routes are held by the numbers riders see, not their GTFS ids (systems.json
     # `public_ids`). False in a file built before v0.54.0.
     public_ids: bool = False
+    # Minutes its own clock is behind the schedule's (`ZONE`): 60 for an agency in Central time
+    # (scripts/build_transit_schedule.py `zone_shift_min`). Its rules by the hour go by its own.
+    shift_min: int = 0
     # Its bans on bikes by day, hour and way (systems.json `bike.bans`, core.transit_bans), on top
     # of `vehicle`. Empty in a file built before v0.50.0.
     bans: tuple[transit_bans.Ban, ...] = ()
@@ -932,6 +936,7 @@ def _systems(doc: dict) -> list[System]:
                 (str(rid), str(name)) for rid, name in (s.get("route_ids") or {}).items()
             ),
             public_ids=bool(s.get("public_ids")),
+            shift_min=int(s.get("shift_min") or 0),
             bans=_bans(s["bike"], s["name"]),
         )
         for i, s in enumerate(doc["systems"])
@@ -2038,15 +2043,16 @@ def moments_of(when: datetime) -> list[Moment]:
     return [first, _moment(when, other)]
 
 
-def clock(minute: float, service_day: date | None = None) -> str:
-    """A service-day minute as a clock: "7:42 am". With its service day, the wall-clock time
+def clock(minute: float, service_day: date | None = None, zone: ZoneInfo = ZONE) -> str:
+    """A service-day minute as a clock: "7:42 am". With its service day, the wall-clock time in
+    `zone`, the stop's own
     (as `_local`), so a daylight-saving night says the time the station clock shows; without
     one, the minute read as a plain day (tests and day-free notes). The minute it is in, never
     the next one: a 7:10:52 bus is the 7:10, as its sign and the app's card have it, and told
     "7:11" a rider could miss it."""
     minute = math.floor(minute + 1e-6)
     if service_day is not None:
-        at = (day_zero(service_day) + timedelta(minutes=minute)).astimezone(ZONE)
+        at = (day_zero(service_day) + timedelta(minutes=minute)).astimezone(zone)
         total = at.hour * 60 + at.minute
     else:
         total = minute % 1440
@@ -2200,6 +2206,22 @@ class Leg:
         """`source` in a sentence, in the language in force ("scheduled", "live")."""
         return t("live") if self.live else t("scheduled")
 
+    @property
+    def zone(self) -> ZoneInfo:
+        """The zone of the stop it leaves from, whose clock its departures are said by."""
+        if self.stops:
+            return zones.zone_of([self.stops[0][1]])
+        return zones.zone_of(self.coordinates[:1])
+
+    def clock(self, minute: float) -> str:
+        """`clock` at the stop it leaves from."""
+        return clock(minute, self.service_day, self.zone)
+
+    def _clock_said(self, minute: float) -> str:
+        """The same in a sentence, its zone named where the trip's times need it."""
+        with zones.for_place(self.stops and [self.stops[0][1]] or self.coordinates[:1]):
+            return self.clock(minute) + zones.suffix()
+
     def _after_words(self) -> str:
         if self.after is None:
             if self.live and self.every is not None:
@@ -2210,7 +2232,7 @@ class Leg:
             if self.mode == FERRY:
                 return t("no later ferry within the hour")
             return t("no later train within the hour")
-        time = clock(self.after, self.service_day)
+        time = self._clock_said(self.after)
         source = self._source_said() + (f" ({self.after_line})" if self.after_line else "")
         if self.mode == BUS:
             return t("next bus after that: {time} {source}", time=time, source=source)
@@ -2295,7 +2317,7 @@ class Leg:
                 return t(
                     "{board} (first train {time} {source}; {wait}); {ride}.",
                     board=board,
-                    time=clock(self.first, self.service_day),
+                    time=self._clock_said(self.first),
                     source=source,
                     wait=wait,
                     ride=ride,
@@ -2323,14 +2345,14 @@ class Leg:
         head = t(
             "{board} at {time} {source}{from}",
             board=board,
-            time=clock(self.depart, self.service_day),
+            time=self._clock_said(self.depart),
             source=self._source_said(),
             **{"from": place},
         )
         return t(
             "{head}: you arrive {time}, {spare} min spare; {after}. {ride}.",
             head=head,
-            time=clock(round(self.arrive), self.service_day),
+            time=self._clock_said(round(self.arrive)),
             spare=round(self.wait_s / 60),
             after=self._after_words(),
             ride=ride[:1].upper() + ride[1:],
@@ -2402,8 +2424,9 @@ class _Day:
             self._names[pattern.index] = tuple(stops[s].name.lower() for s in pattern.stops)
         names, runs = self._names[pattern.index], pattern.runs_at(start)
         day = self.moment.service_day
+        own = start - self.schedule.systems[pattern.system].shift_min  # by the agency's own clock
         return any(
-            ban.bars(day, pattern.route, names, lambda i: start + runs[i] / 60.0, pos, later)
+            ban.bars(day, pattern.route, names, lambda i: own + runs[i] / 60.0, pos, later)
             for ban in bans
         )
 
@@ -2445,7 +2468,7 @@ class _Day:
         rule = system.vehicle
         if rule == "none" or not encoded & 1:
             return False
-        return not (rule == "offpeak" and self.moment.rush(minute))
+        return not (rule == "offpeak" and self.moment.rush(minute - system.shift_min))
 
     def departures(self, pattern: Pattern, pos: int, minute: float) -> list[float]:
         """The next `DEPARTURES_SEEN` departures of `pattern` from its stop `pos` at or after
@@ -5228,7 +5251,7 @@ def _retimed(
                                     "As walked, you may miss the {time} {source} ({vehicle}), and"
                                     " no later one leaves within the hour: leave earlier, or plan"
                                     " another way.",
-                                    time=clock(missed, leg.service_day),
+                                    time=leg._clock_said(missed),
                                     source=leg._source_said(),
                                     vehicle=leg._vehicle_said(),
                                 ),
@@ -5243,7 +5266,7 @@ def _retimed(
                             t(
                                 "You would miss the {time} {source} ({vehicle}) and no later one"
                                 " leaves within the hour: that trip is left out.",
-                                time=clock(missed, leg.service_day),
+                                time=leg._clock_said(missed),
                                 source=leg._source_said(),
                                 vehicle=leg._vehicle_said(),
                             ),
@@ -5267,11 +5290,11 @@ def _retimed(
 CLOSE_S = 300.0
 
 
-def _local(moment: Moment, minute: float) -> str:
-    """A service-day minute as a local ISO time, for the page's clock (real elapsed time from
-    the service day's GTFS zero, so right across a daylight-saving change)."""
+def _local(moment: Moment, minute: float, zone: ZoneInfo = ZONE) -> str:
+    """A service-day minute as a local ISO time in `zone`, for the page's clock (real elapsed
+    time from the service day's GTFS zero, so right across a daylight-saving change)."""
     at = day_zero(moment.service_day) + timedelta(minutes=minute)
-    return at.astimezone(ZONE).isoformat(timespec="seconds")
+    return at.astimezone(zone).isoformat(timespec="seconds")
 
 
 def departure(plan: Plan) -> dict | None:
@@ -5285,24 +5308,25 @@ def departure(plan: Plan) -> dict | None:
         reach = plan.when.minute + _total(legs[:index]) / 60.0
         if leg.change:
             reach += TRANSFER_S / 60.0  # as the step says it (`Leg.arrive`)
+        zone = leg.zone
         return {
             "step": index,
             "system": leg.system,
             "vehicle": leg.vehicle,
             "board_at": leg.board_at,
-            "departs": clock(leg.depart, plan.when.service_day),
-            "departs_at": _local(plan.when, leg.depart),
-            "arrive_at": _local(plan.when, reach),
-            "next": None if leg.after is None else clock(leg.after, plan.when.service_day),
-            "next_at": None if leg.after is None else _local(plan.when, leg.after),
+            "departs": clock(leg.depart, plan.when.service_day, zone),
+            "departs_at": _local(plan.when, leg.depart, zone),
+            "arrive_at": _local(plan.when, reach, zone),
+            "next": None if leg.after is None else clock(leg.after, plan.when.service_day, zone),
+            "next_at": None if leg.after is None else _local(plan.when, leg.after, zone),
             "next_line": leg.after_line,
             "spare_s": round(leg.wait_s),
             "close": leg.wait_s < CLOSE_S,
-            "planned_at": _local(plan.when, plan.when.minute),
+            "planned_at": _local(plan.when, plan.when.minute, zones.here()),
             "point": _pt(leg.coordinates[0]) if leg.coordinates else None,
             "source": leg.source,
             "label": (
-                f"{leg.system} {clock(leg.depart, plan.when.service_day)} {leg.source}"
+                f"{leg.system} {clock(leg.depart, plan.when.service_day, zone)} {leg.source}"
                 f" · {round(leg.wait_s / 60)} min spare"
             ),
         }
@@ -5471,10 +5495,10 @@ def _missed_said(plan: Plan) -> list[str]:
             said["moved", m.index] = t(
                 "You would miss the {time} {source} ({vehicle}): planned on the {next}"
                 " {next_source} instead.",
-                time=clock(m.leg.depart, m.leg.service_day),
+                time=m.leg._clock_said(m.leg.depart),
                 source=m.leg._source_said(),
                 vehicle=m.leg._vehicle_said(),
-                next=clock(leg.depart, leg.service_day),
+                next=leg._clock_said(leg.depart),
                 next_source=leg._source_said(),
             )
     return list(dict.fromkeys(text for text in said.values() if text))
@@ -5626,12 +5650,12 @@ def block(
                 # The line of the departure taken, where the step has one of its own.
                 "line": leg.taken,
                 "system": leg.system or None,
-                "departs": None if leg.depart is None else clock(leg.depart, leg.service_day),
+                "departs": None if leg.depart is None else leg.clock(leg.depart),
                 "every_min": None if leg.every is None else max(1, round(leg.every)),
                 # Where a transit step's times are from: "scheduled", or "live" where WMATA's
                 # predictions time its departure (core.transit_live).
                 "source": leg.source if leg.transit else None,
-                "first_train": None if leg.first is None else clock(leg.first, leg.service_day),
+                "first_train": None if leg.first is None else leg.clock(leg.first),
                 "with_bike": leg.bike,
                 "elevator": leg.mode in (ENTER, EXIT) and leg.bike and leg.elevator,
                 "bike": leg.share_bike if leg.mode == TAKE else None,

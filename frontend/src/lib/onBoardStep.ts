@@ -3,7 +3,7 @@
  * and says "Next stop" and "Get off here". Loaded with Ride mode alone, not with the page.
  */
 import { platformSaid } from "./boardSaid.ts";
-import { phoneTime, stationNow, wallClockAt } from "./departure.ts";
+import { boardZone, phoneTime, stationNow, wallClockAt } from "./departure.ts";
 import { haversineM, type LonLat } from "./geo.ts";
 import { t } from "./i18n.ts";
 import { lineAlong, POOR_FIX_M, snap, type RideFix } from "./navigate.ts";
@@ -199,7 +199,7 @@ function byClock(leg: OnBoardLeg, boardedAt: number, now: number): { at: number;
 
 /** When the plan has the rider's train leave: a timed one still ahead at its own time (a rider early at the stop, or with less to spare than planned), else the planned wait on. */
 function plannedDeparture(leg: OnBoardLeg, since: number): number {
-  const timed = leg.departs && !leg.everyMin ? wallClockAt(leg.departs, stationNow(since)) : null;
+  const timed = leg.departs && !leg.everyMin ? wallClockAt(leg.departs, stationNow(since), boardZone(leg)) : null;
   return timed !== null && phoneTime(timed) >= since ? phoneTime(timed) : since + leg.waitS * 1000;
 }
 

@@ -22,7 +22,8 @@ nothing finer. Three things read it:
 Night is 21:00 to 07:00 on any day, weekend nights included; it routes on the
 standard graph, as a weekday does, and a road counts as car-free at night only
 if its closure covers every night instant. Rush hours are Monday to Friday,
-07:00-10:00 and 16:00-19:00 in the region's time.
+07:00-10:00 and 16:00-19:00 by the clock where the ride starts (`zones.here`, which a plan
+sets to its start's zone; Eastern anywhere else).
 
 A US federal holiday on a weekday is weekday off-peak all day, rush hours
 included; one on a Saturday or Sunday stays the weekend. The owner, 2026-11-08:
@@ -51,9 +52,12 @@ from __future__ import annotations
 import math
 import re
 from datetime import UTC, date, datetime, timedelta
-from zoneinfo import ZoneInfo
 
-ZONE = ZoneInfo("America/New_York")
+from . import zones
+
+# The home region's zone: the District's, Maryland's and Virginia's own closures and notices, and
+# what the service itself counts by the day. A time about a place reads `zones.zone_at` instead.
+ZONE = zones.EASTERN
 
 WEEKEND = "weekend"
 WEEKDAY_RUSH = "weekday_rush"
@@ -136,11 +140,11 @@ def is_federal_holiday(day: date) -> bool:
 
 
 def when_at(moment: datetime) -> str:
-    """The setting a moment falls in, read in the region's time.
+    """The setting a moment falls in, read in the time of `zones.here`.
 
     A weekday federal holiday is off-peak all day, and Sunday 18:00-21:00 is
     off-peak (the module's docstring: the owner, 2026-11-08)."""
-    local = moment.astimezone(ZONE)
+    local = moment.astimezone(zones.here())
     minute = local.hour * 60 + local.minute
     if minute >= NIGHT_START or minute < NIGHT_END:
         return NIGHT
@@ -158,7 +162,7 @@ def when_at(moment: datetime) -> str:
 def representative_time(when: str, now: datetime) -> str:
     """Valhalla's local `date_time` value for a setting: the next such instant."""
     weekday, hour, minute = REPRESENTATIVE_TIME[when]
-    local = now.astimezone(ZONE)
+    local = now.astimezone(zones.here())
     candidate = (local + timedelta(days=(weekday - local.weekday()) % 7)).replace(
         hour=hour, minute=minute, second=0, microsecond=0
     )
@@ -168,14 +172,14 @@ def representative_time(when: str, now: datetime) -> str:
 
 
 def soonest_instant(when: str, now: datetime) -> datetime:
-    """The soonest of a setting's `INSTANTS` after `now`, in the region's time: the moment a
+    """The soonest of a setting's `INSTANTS` after `now`, in `zones.here`'s time: the moment a
     ride planned for that setting, not for now, is taken to start (`workzones.ride_moment`).
 
     Hunt 3, T3-7: the closures were matched at `representative_time`, so on Saturday night
     with the dial on Weekend (tomorrow) they were next Saturday 09:00's, six and a half days
     out, though Sunday 11:00 is a weekend instant too. The router's `date_time` stays
     `representative_time`."""
-    local = now.astimezone(ZONE)
+    local = now.astimezone(zones.here())
     found = []
     for weekday, minute in INSTANTS[when]:
         candidate = (local + timedelta(days=(weekday - local.weekday()) % 7)).replace(
@@ -208,7 +212,7 @@ def soonest_start(when: str, now: datetime) -> datetime:
     end = now + START_LOOK
     while moment <= end:
         if when_at(moment) == when:
-            return moment.astimezone(ZONE)
+            return moment.astimezone(zones.here())
         moment += START_STEP
     return soonest_instant(when, now)
 

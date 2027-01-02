@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { choose, click, render } from "./testSupport/render.ts";
 import { WeatherSheet } from "./WeatherSheet.tsx";
 import { WeatherLead } from "./WeatherLead.tsx";
+import { setTrip } from "./lib/zones.ts";
 import { setUnitsForTest } from "./lib/units.ts";
 import type { HourCell, HoursReport, LinePoint } from "./lib/rideWeather.ts";
 import type { WeatherAlert } from "./lib/weather.ts";
@@ -50,6 +51,26 @@ test("Leaving starts at Now and offers later times", async () => {
   const leaving = screen.get("combobox", "Leaving") as HTMLSelectElement;
   assert.equal(leaving.value, "now");
   assert.ok(leaving.options.length > 10);
+});
+
+test("the later times' days are those where the ride starts, not the phone's", async () => {
+  const device = process.env.TZ;
+  process.env.TZ = "Pacific/Auckland";
+  setTrip([[-86.7816, 36.1627]]); // Nashville
+  try {
+    const { screen } = await sheet(cell({}));
+    const there = new Intl.DateTimeFormat("en-US", { timeZone: "America/Chicago", weekday: "short" });
+    const today = there.format(Date.now());
+    const options = [...(screen.get("combobox", "Leaving") as HTMLSelectElement).options].slice(1);
+    for (const option of options) {
+      const day = there.format(Number(option.value));
+      assert.equal(/^(?:Sun|Mon|Tue|Wed|Thu|Fri|Sat)/.exec(option.text.trim())?.[0] ?? today, day, option.text);
+    }
+    await screen.unmount();
+  } finally {
+    process.env.TZ = device;
+    setTrip(null);
+  }
 });
 
 test("a ride under way has no Leaving: the sheet is the rest of the ride", async () => {

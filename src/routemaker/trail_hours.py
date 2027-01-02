@@ -27,7 +27,7 @@ from pathlib import Path
 
 from . import ddot_advisories, lang
 from . import workzones as wz
-from .ridetime import ZONE
+from . import zones as time_zones
 
 SOURCE = wz.TRAIL_HOURS
 GEODATA = Path(__file__).resolve().parents[1] / "core" / "geodata" / "trail-hours.json"
@@ -132,9 +132,10 @@ def _windows(trail: Trail, today: date) -> Iterable[tuple[date, date, Season | N
 
 def zones(now: datetime, trails: Iterable[Trail] | None = None) -> list[wz.Zone]:
     """The trails' closures in force now or in the next `AHEAD_DAYS`."""
-    today = now.astimezone(ZONE).date()
     out = []
     for trail in _loaded()[0] if trails is None else trails:
+        zone = time_zones.zone_of(trail.lines[0])
+        today = now.astimezone(zone).date()
         for first, last, season in _windows(trail, today):
             if last < today:
                 continue
@@ -155,8 +156,8 @@ def zones(now: datetime, trails: Iterable[Trail] | None = None) -> list[wz.Zone]
                     line=line,
                     road=trail.road,
                     description=trail.reason,
-                    start=datetime.combine(first, time(0), ZONE),
-                    end=datetime.combine(last + timedelta(days=1), time(0), ZONE),
+                    start=datetime.combine(first, time(0), zone),
+                    end=datetime.combine(last + timedelta(days=1), time(0), zone),
                     reason=trail.reason,
                     title=f"{trail.road}: closed",
                     url=trail.page,
@@ -189,18 +190,19 @@ def closing_soon(zone: wz.Zone, now: datetime, every: Iterable[wz.Zone]) -> bool
 def hours_words(way_id: int | None, now: datetime) -> str | None:
     """A trail's hours today, for its road card: "Open 7 am to 5 pm", "Closed today". None for
     any other way."""
-    day = now.astimezone(ZONE).date()
     for trail in _loaded()[0]:
         if way_id not in trail.ways:
             continue
+        zone = time_zones.zone_of(trail.lines[0])
+        day = now.astimezone(zone).date()
         for first, last, season in _windows(trail, day):
             if first <= day <= last:
                 if season is None:
                     return "Closed today"
-                opens, closes = (
-                    wz.clock_text(datetime.combine(day, at, ZONE))
-                    for at in (season.opens, season.closes)
-                )
+                with time_zones.for_place(trail.lines[0]):
+                    opens, closes = wz.clock_span(
+                        *(datetime.combine(day, at, zone) for at in (season.opens, season.closes))
+                    )
                 return f"Open {opens} to {closes}"
     return None
 

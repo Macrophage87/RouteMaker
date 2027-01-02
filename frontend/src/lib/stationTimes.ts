@@ -18,6 +18,7 @@
  * transitMarks.ts's, aria-hidden: a screen reader hears the words instead ("Red Line every 8
  * minutes, scheduled"). Where the server has no timetable, or does not answer, the card has no times.
  */
+import { zoneNamed } from "./zones.ts";
 import { language, t, tEs } from "./i18n.ts";
 import type { LiveArrival, StationLineTime, StationLive, StationTimes } from "./api.ts";
 import type { LonLat } from "./geo.ts";
@@ -116,7 +117,7 @@ export function stationTimeRows(lines: readonly StationLineTime[]): TimesRow[] {
     for (const [i, item] of group.entries()) {
       const to = item.toward ? toward(item.toward, system) : "";
       const none = to ? `${to}: ${noneWords(item)}` : noneWords(item);
-      const body = item.kind === "next" ? `${to && item.time ? `${to} ${item.time}` : none}, ${SCHEDULED_WORD}` : none;
+      const body = item.kind === "next" ? `${to && item.time ? `${to} ${item.time}${zoneNamed(item.at)}` : none}, ${SCHEDULED_WORD}` : none;
       rows.push(lineRow(`${key}|${i}`, system, line, mode, color, body, body, to ? "to" : undefined));
     }
   }

@@ -55,7 +55,7 @@ export interface ClosureAnswer {
 /** The plan's ride time and the closures it routes through anyway, sent with the line (v0.7.0). */
 export interface CheckAt {
   when?: When | null;
-  /** Plan's Leave at (lib/startTime.ts), "YYYY-MM-DDTHH:MM": the closures on then, as the plan was routed for. */
+  /** Plan's Leave at (lib/startTime.ts), "2027-07-04T08:00-05:00": the closures on then, as the plan was routed for. */
   startAt?: string;
   bypass?: readonly string[];
   /** v0.9.1, Go and a ride: only the closures known to be on, not DDOT's permits (lib/dials.ts closuresNow). */

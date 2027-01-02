@@ -329,17 +329,18 @@ _closures_memo: tuple[object, str, tuple, tuple] | None = None
 
 
 def _daily_edges(zones, now: datetime) -> list[datetime]:
-    """The moments today (in the region's time) at which a closure with daily hours
+    """The moments today (by the closure's own place's clock) at which a closure with daily hours
     (`Zone.daily`) opens or closes, inside its own window. Hunt 2, T8: only a zone's start and
     end were moments, so a plan at 8:58 kept through a daily 9:00-15:00 closure from 9:00 until
     its time to live ran out. Today's alone: a key is kept no later than midnight
     (`key_for`)."""
-    from routemaker import ridetime
+    from routemaker import zones as time_zones
 
-    local = now.astimezone(ridetime.ZONE)
-    day = datetime(local.year, local.month, local.day, tzinfo=ridetime.ZONE)
     edges = []
     for zone in zones:
+        clock = time_zones.zone_of(zone.line)
+        local = now.astimezone(clock)
+        day = datetime(local.year, local.month, local.day, tzinfo=clock)
         for hour, minute in (zone.daily[:2], zone.daily[2:]):
             edge = (day + timedelta(hours=hour, minutes=minute)).astimezone(UTC)
             if zone.start is not None and edge < zone.start:
@@ -519,6 +520,7 @@ def key_for(
     `long_plan` ("", "long_ride", "long_calm" or "long_calm_ride"). None where the state it
     depends on cannot be read: that request is planned, and not kept."""
     from routemaker import ridetime
+    from routemaker import zones as time_zones
 
     if ttl_s() <= 0:
         return None
@@ -553,9 +555,10 @@ def key_for(
     valid_s = ttl_s()
     if next_change is not None:
         valid_s = min(valid_s, (next_change - now).total_seconds())
-    local = now.astimezone(ridetime.ZONE)
-    midnight = (local + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
-    valid_s = min(valid_s, (midnight - local).total_seconds())
+    for clock in time_zones.in_hand():
+        local = now.astimezone(clock)
+        midnight = (local + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+        valid_s = min(valid_s, (midnight - local).total_seconds())
     return Key(digest, valid_s)
 
 

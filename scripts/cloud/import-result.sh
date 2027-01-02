@@ -9,7 +9,9 @@
 #   scripts/cloud/import-result.sh --beta [options] RUN_URL   on the beta server (below)
 #   scripts/cloud/import-result.sh --approve-beta RUN_URL     at home: the owner's go for the beta
 #
-#   RUN_URL   the same s3://<bucket>/rebuild-checkpoints/transfer/<run> as the other two
+#   RUN_URL   the same s3://<bucket>/rebuild-checkpoints/transfer/<run> as the other two, or a
+#             kept map's s3://<bucket>/kept-maps/<run> (scripts/cloud/keep_map.py --list). The swap
+#             takes the address the install was given
 #
 # Without --swap (changes nothing that is served):
 #   1. checks first, each a numbered "Test N of 6" line, from the run's MANIFEST.txt and the
@@ -185,7 +187,7 @@ while [ $# -gt 0 ]; do
 		*) [ -z "$url" ] || die "one RUN_URL only"; url=$1; shift ;;
 	esac
 done
-[ -n "$url" ] || die "usage: import-result.sh [--swap] [options] s3://<bucket>/rebuild-checkpoints/transfer/<run>"
+[ -n "$url" ] || die "usage: import-result.sh [--swap] [options] s3://<bucket>/rebuild-checkpoints/transfer/<run> (or s3://<bucket>/kept-maps/<run>)"
 url=${url%/}
 case "$url" in s3://?*/?*) ;; *) die "RUN_URL must be s3://<bucket>/.../<run>, not $url" ;; esac
 run=${url##*/}
@@ -235,7 +237,7 @@ areas_check() {
 	local served
 	if ! read_built_areas "${1:-}"; then
 		[ "$allow_areas" = 1 ] ||
-			die "cannot read $url/in/MANIFEST.txt, which names the areas the map was built for. Signed in to AWS? Right --profile? If the file is gone (the bucket keeps runs 14 days), pass --allow-other-areas once you know the areas match"
+			die "cannot read $url/in/MANIFEST.txt, which names the areas the map was built for. Signed in to AWS? Right --profile? If the file is gone (the bucket keeps runs 14 days), use the kept copy's address (scripts/cloud/keep_map.py --list), or pass --allow-other-areas once you know the areas match"
 		note "WARNING: cannot read $url/in/MANIFEST.txt; the map's areas are not checked (--allow-other-areas)"
 		return 0
 	fi
@@ -446,6 +448,16 @@ if [ "$beta" = 1 ]; then
 	incoming_mark=.routemaker-incoming
 	target_areas="" added_areas=""
 	bundle_value() { sed -n "s/^$1=//p" "$2/MANIFEST.txt" | tail -n1; }
+	# "<variant>=<build> ..." of a bundle's graphs, sent as files or packed in one store (ship-data.sh).
+	bundle_graphs() { bundle_value tiles "$1" | grep . || bundle_value packed_tiles "$1"; }
+	# Before the download and before the go: whether this server can serve the bundle in $1, whose
+	# graphs are packed. The line saying why not is receive-data.sh's own (this script's copy, asked
+	# about the live checkout, which ship-held may not have moved to the new release yet).
+	packed_check() {
+		[ -n "$(bundle_value packed_tiles "$1")" ] || return 0
+		RECEIVE_DATA_REPO=$live_dir "${CLOUD_RECEIVE:-$here/../beta/receive-data.sh}" --bundle "$1" --env-file "$env_file" ready ||
+			die "this map cannot be installed here yet (above)"
+	}
 	current_build() { basename "$(readlink "$data_root/tiles/standard/current" 2>/dev/null)" 2>/dev/null || true; }
 	# Does the base map whose stamp is file $1 hold every box of the areas $2?
 	basemap_covers() {
@@ -544,7 +556,9 @@ if [ "$beta" = 1 ]; then
 		rm -f "$probe" "$probe-2"
 		if [ "$(stat -c '%d %m' "$incoming")" = "$(stat -c '%d %m' "$to")" ] &&
 			: >"$probe" && ln "$probe" "$probe-2" 2>/dev/null; then
-			graphs=$(bundle_value tiles "$1")
+			graphs=$(bundle_graphs "$1")
+			# The store packed graphs share is linked like the graphs' own folders.
+			[ -z "$(bundle_value packed_tiles "$1")" ] || graphs+=" shared=${graphs##*=}"
 		fi
 		rm -f "$probe" "$probe-2"
 		GRAPHS=$graphs awk 'BEGIN { n = split(ENVIRON["GRAPHS"], g, " "); for (i = 1; i <= n; i++) { sub("=", "/", g[i]); g[i] = "tiles/" g[i] "/" } }
@@ -573,7 +587,7 @@ if [ "$beta" = 1 ]; then
 	}
 	live_schema=$(env_value ROUTEMAKER_LIVE_SCHEMA); live_schema=${live_schema:-live}
 	case "$pguser$pgdb$live_schema" in *[!A-Za-z0-9_]*) die "odd database, user or schema name in $env_file" ;; esac
-	room_help="grow the disk, or remove what nothing serves (graph builds under $data_root/tiles that no current or previous link names, $data_root/photon.prev)"
+	room_help="grow the disk, or remove what nothing serves (graph builds under $data_root/tiles that no current or previous link names, then their stores: pack_graphs.py prune; $data_root/photon.prev)"
 	# The nightly backup reads every table for minutes and would hold up the table rename.
 	near_backup() {
 		local m="" h="" now
@@ -628,7 +642,7 @@ if [ "$beta" = 1 ]; then
 	# passes, so a swap that stopped can be run again.
 	older_check() {
 		local new live why link
-		new=$(sed -n 's/^tiles=//p' "$1/MANIFEST.txt" | tr ' ' '\n' | sed 's/^[^=]*=//' | by_age | sed -n 1p) || new=""
+		new=$(bundle_graphs "$1" | tr ' ' '\n' | sed 's/^[^=]*=//' | by_age | sed -n 1p) || new=""
 		live=$(for link in "$data_root"/tiles/*/current; do
 			[ ! -L "$link" ] || basename "$(readlink "$link")"
 		done | by_age | tail -n1) || live=""
@@ -649,6 +663,7 @@ if [ "$beta" = 1 ]; then
 		aws_ s3 cp "$url/beta/MANIFEST.txt" "$gd/MANIFEST.txt" --only-show-errors &&
 			aws_ s3 cp "$url/beta/SHA256SUMS" "$gd/SHA256SUMS" --only-show-errors ||
 			{ rm -rf "$gd"; die "$url/beta/ has no finished bundle"; }
+		packed_check "$gd"
 		beta_areas stop "$gd"
 		go_check "$gd"
 		older_check "$gd"
@@ -734,6 +749,7 @@ if [ "$beta" = 1 ]; then
 		there=$(grep -cvxE 'MANIFEST\.txt|SHA256SUMS' "$pre/names") || there=0
 		[ -z "$counted" ] || [ "$there" = "$counted" ] ||
 			die "$url/beta/ holds $there files and its MANIFEST.txt counts $counted: an unfinished upload, or the bucket's 14-day rule"
+		packed_check "$pre"
 		sf_pass
 		sf_test "this checkout is on the commit the bundle was built at"
 		sent_sha=$(bundle_value git_sha "$pre")
@@ -841,7 +857,7 @@ if [ "$beta" = 1 ]; then
 	older_check "$incoming"
 	say_added
 	old_build=$(current_build)
-	new_build=$(bundle_value tiles "$incoming" | tr ' ' '\n' | sed -n 's/^standard=//p')
+	new_build=$(bundle_graphs "$incoming" | tr ' ' '\n' | sed -n 's/^standard=//p')
 	# Once this map's graphs are in, the sooner its tables follow the better, whatever the hour.
 	if [ "$old_build" != "$new_build" ]; then
 		! near_backup || die "the nightly backup is near, and it would hold up the table rename: run this again from 30 minutes after it. Nothing was changed"
@@ -1049,7 +1065,7 @@ if [ "$approve" = 1 ]; then
 	aws_ s3 cp "$url/beta/MANIFEST.txt" "$gd/MANIFEST.txt" --only-show-errors &&
 		aws_ s3 cp "$url/beta/SHA256SUMS" "$gd/SHA256SUMS" --only-show-errors ||
 		die "$url/beta/ has no finished bundle (the box ran without --beta-bundle?)"
-	tiles=$(sed -n 's/^tiles=//p' "$gd/MANIFEST.txt" | tail -n1)
+	tiles=$(sed -n 's/^tiles=\(..*\)/\1/p; s/^packed_tiles=//p' "$gd/MANIFEST.txt" | tail -n1)
 	[ -n "$tiles" ] && ! grep -qv "=$build\$" <<<"${tiles// /$'\n'}" ||
 		die "$url/beta/ is not build $build (tiles: ${tiles:-none}); not approved"
 	now=$(psql_ "$(cat "$here/ratings-fingerprint.sql")") || die "could not read home's ratings"

@@ -6,7 +6,6 @@ import {
   REPAIR_NONE,
   kitWords,
   nearestRepair,
-  openNow,
   parseRepair,
   repairDetails,
   repairFoundSaid,
@@ -17,6 +16,7 @@ import {
   type RepairPlace,
 } from "./repair.ts";
 import type { LonLat } from "./geo.ts";
+import { openAt } from "./openingHours.ts";
 
 const file = {
   source: "OpenStreetMap contributors, ODbL 1.0",
@@ -68,16 +68,16 @@ test("opening hours: read when simple, null (nothing claimed) when not; on the r
   const sunNoon = new Date("2026-10-18T12:00:00-04:00");
   const satLate = new Date("2026-10-17T23:30:00-04:00");
   const sunEarly = new Date("2026-10-18T01:00:00-04:00");
-  assert.equal(openNow("Mo-Sa 10:00-19:00; Su off", wedNoon), true);
-  assert.equal(openNow("Mo-Sa 10:00-19:00; Su off", sunNoon), false);
-  assert.equal(openNow("24/7", sunNoon), true);
-  assert.equal(openNow("10:00-12:00,13:00-18:00", wedNoon), false);
-  assert.equal(openNow("Sa 22:00-02:00", satLate), true);
-  assert.equal(openNow("Sa 22:00-02:00", sunEarly), true);
-  assert.equal(openNow("Mo-Fr sunrise-sunset", wedNoon), null);
-  assert.equal(openNow("Apr-Oct Mo-Fr 09:00-17:00", wedNoon), null);
+  assert.equal(openAt("Mo-Sa 10:00-19:00; Su off", wedNoon), true);
+  assert.equal(openAt("Mo-Sa 10:00-19:00; Su off", sunNoon), false);
+  assert.equal(openAt("24/7", sunNoon), true);
+  assert.equal(openAt("10:00-12:00,13:00-18:00", wedNoon), false);
+  assert.equal(openAt("Sa 22:00-02:00", satLate), true);
+  assert.equal(openAt("Sa 22:00-02:00", sunEarly), true);
+  assert.equal(openAt("Mo-Fr sunrise-sunset", wedNoon), null);
+  assert.equal(openAt("Apr-Oct Mo-Fr 09:00-17:00", wedNoon), null);
   // Holidays are left out (the app does not know them), so the rest is read.
-  assert.equal(openNow("PH off; Mo-Fr 09:00-17:00", wedNoon), true);
+  assert.equal(openAt("PH off; Mo-Fr 09:00-17:00", wedNoon), true);
 });
 
 test("words: a stand's kit and fee, a shop's hours, US units first with metric in brackets", () => {

@@ -278,6 +278,7 @@ import type { Crossing, FerryActionFor } from "./lib/ferries.ts";
 import { BoundaryStones, Ferries, GhostBikes, ghostRowsNear, PlanetWalk, Wilderness } from "./app/wildernessNear.ts";
 import { closeStopCard, openStopCard, setStopCardFrame } from "./app/mapOverlay.ts";
 import { ADD_AS_STOP, ADD_TO_ROUTE, ROUTE_HERE, type StopActionFor, type StopCardWords } from "./lib/stopCard.ts";
+import { setTrip } from "./lib/zones.ts";
 import { foodWords, nearbyWords, repairWords, sightWords } from "./lib/stopWords.ts";
 import { foodSpotPlaces, metroSpotPlaces, rackSpotRows, repairSpotPlaces, sightSpotPlaces, SPOT_NEAR_M, spotFarLine, spotNearby, waterSpotPlaces, type SpotRow } from "./lib/spotNearby.ts";
 import { useSpotPins } from "./app/spotPins.ts";
@@ -6805,6 +6806,9 @@ export function App() {
 
   const stale = status.kind === "loading" || status.kind === "waiting";
   const shown = status.kind === "error" || status.kind === "confirm" ? null : route;
+  // The trip whose zones its times are read in (lib/zones.ts), set before anything below says one: the ride's own line,
+  // else the route shown, else the points so far.
+  setTrip((((riding ? (rideView?.route ?? rideStart?.route) : null) ?? shown)?.geometry.coordinates as LonLat[] | undefined) ?? points);
   // The ride's own line, its re-plans and next legs too, never the plan's; a simulated ride has none.
   const riddenRoute = riding && !sim ? (rideView?.route ?? rideStart?.route) : null;
   useRideMaps(shown ? (shown.geometry.coordinates as LonLat[]) : null, riding, riddenRoute ? (riddenRoute.geometry.coordinates as LonLat[]) : null);

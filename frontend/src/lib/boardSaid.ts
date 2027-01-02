@@ -2,7 +2,7 @@
  * What is said of a train or bus still to board, as it is said: its line and way at the station's door and again on the
  * platform, short, and never a departure already gone. Loaded with Ride mode alone, not with the page.
  */
-import { clockOf, noLaterText, sourceWord, stationNow, wallClockAt, wallClockOf } from "./departure.ts";
+import { boardZone, clockOf, noLaterText, sourceWord, stationNow, wallClockAt, wallClockOf } from "./departure.ts";
 import { t } from "./i18n.ts";
 import { boardingGroups, type OnBoardLeg } from "./onBoard.ts";
 import type { OnwardPart } from "./onward.ts";
@@ -32,7 +32,7 @@ function timeSaid({ leg, departure }: TransitPart, nowMs: number): string {
   const times = departure
     ? [departure.departs_at, departure.next_at ?? ""].map((iso) => ({ at: Date.parse(iso), time: clockOf(iso) }))
     : leg.departs
-      ? [{ at: wallClockAt(leg.departs, now) ?? NaN, time: wallClockOf(leg.departs) }]
+      ? [{ at: wallClockAt(leg.departs, now, boardZone(leg)) ?? NaN, time: wallClockOf(leg.departs, undefined, boardZone(leg)) }]
       : [];
   const next = times.find(({ at }) => at >= now);
   return next ? `${t("Departs {time}.", { time: `${next.time} ${sourceWord(departure ?? leg)}` })} ${departure ? noLaterText(departure) : ""}`.trimEnd() : "";

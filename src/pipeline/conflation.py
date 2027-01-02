@@ -119,8 +119,7 @@ SOURCE_PRECEDENCE = ("locality", "state", "osm")
 # killed when it passes. tests/conftest.py puts both back after every test.
 WORKERS = 1
 DEADLINE: float | None = None
-# How many lines a forked worker of `conflate_blocks` keeps ready to measure (`_prepare`);
-# our default.
+# How many lines a forked worker keeps ready to measure (`_prepare`); our default.
 PREPARED_LINES_KEPT = 5_000
 
 
@@ -916,9 +915,14 @@ def _prepare(
     """Make the line at `position` ready to measure. Where `view` is in order of
     place, a full table is mostly lines the worker has gone past, so it is emptied; in any
     other order each line may be wanted again at any time, and all are kept."""
+    _make_room(prepared, view)
+    prepared[position] = _PreparedFeature(line, tolerance_m)
+
+
+def _make_room(prepared: dict[int, _PreparedFeature], view: WayView) -> None:
+    """Empty a full table of ready lines, where `view` is in order of place (`_prepare`)."""
     if view.reordered and len(prepared) >= PREPARED_LINES_KEPT:
         prepared.clear()
-    prepared[position] = _PreparedFeature(line, tolerance_m)
 
 
 class _FeatureIndex:
@@ -1083,7 +1087,8 @@ def conflate(
     # Built on first use and kept: a feature is a candidate for every way along
     # it, and a way's probes are the same whichever feature they are measured
     # against. What `_PreparedFeature` saves is described there.
-    prepared: list[_PreparedFeature | None] = [None] * len(features)
+    # A forked worker keeps only so many at once (`_make_room`).
+    prepared: dict[int, _PreparedFeature] = {}
 
     nameless = frozenset(name_required)
     ways = _as_sequence(ways)
@@ -1126,8 +1131,8 @@ def conflate(
                 delta = bearing_delta(way_bearing, feature_bearing)
                 if min(delta, 180.0 - delta) > bearing_tolerance_deg:
                     continue
-                if prepared[position] is None:
-                    prepared[position] = _PreparedFeature(lines[position][1], max_separation_m)
+                if position not in prepared:
+                    _prepare(prepared, position, lines[position][1], max_separation_m, view)
                 if probes is None:
                     probes = _probes(coordinates, max_separation_m)
                     box = _bounds(coordinates)
@@ -1274,6 +1279,7 @@ def conflate(
                 or len(coordinates) < 2
             ):
                 continue
+            _make_room(prepared, along_view)
             along = _along_counts(
                 coordinates,
                 features,
@@ -1429,7 +1435,7 @@ def _along_counts(
     coordinates: Sequence[tuple[float, float]],
     features: Sequence[AgencyFeature],
     index: _FeatureIndex,
-    prepared: list[_PreparedFeature | None],
+    prepared: dict[int, _PreparedFeature],
     agencies: Collection[str] | None,
     bearing_tolerance_deg: float,
     min_overlap: float,
@@ -1459,7 +1465,7 @@ def _along_counts(
     alongs: dict[int, list[float]] = {}
     positions: list[list[float]] = [[] for _ in probes]
     for position in near:
-        if prepared[position] is None:
+        if position not in prepared:
             line = features[position].coordinates if lines is None else lines[position][1]
             prepared[position] = _PreparedFeature(line, max_separation_m)
         measured = prepared[position].measure(probes, box)

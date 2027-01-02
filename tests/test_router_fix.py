@@ -548,3 +548,18 @@ def test_an_edge_is_changed_only_from_the_copy_it_equals(built, new, found) -> N
         graph_patch.Way(WAY, 2, 4),
     )
     assert found in made if isinstance(found, str) else made == words(found)
+
+
+def test_a_map_that_is_only_packed_is_refused_with_the_way_out(fix, host, settings) -> None:  # noqa: F811
+    fix(document(row(tier=4)))
+    store = settings.TILES_DIR / "shared" / BUILT
+    store.mkdir(parents=True)
+    (store / "store.bin").write_bytes(b"store")
+    for variant in Variant:
+        (store / f"{variant.value}.map").write_bytes(b"map")
+        (graph(BUILT, variant) / "tiles.tar").unlink()
+    before = state()
+    for args in ((), ("--confirm",)):
+        with pytest.raises(CommandError, match=f"pack_graphs.py unpack --build {BUILT}"):
+            run(*args)
+    assert state() == before

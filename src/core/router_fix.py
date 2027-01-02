@@ -82,9 +82,12 @@ def _graph(build: str, variant: Variant = Variant.STANDARD) -> Path:
 
 
 def _graphs(build: str) -> dict[Variant, Path]:
-    """A build's eight graphs; Refused where one is gone."""
+    """A build's eight graphs; Refused where one is gone, or only packed in the shared store."""
     paths = {v: _graph(build, v) / "tiles.tar" for v in Variant}
     if absent := [v.value for v, path in paths.items() if not path.is_file()]:
+        if tiles.packed_graph(settings.TILES_DIR, absent[0], build):
+            reason = tiles.no_tar_reason(settings.TILES_DIR, absent[0], build)
+            raise Refused(f"{absent[0]}/{build} {reason}")
         raise Refused(f"build {build}'s graphs are gone for {', '.join(absent)}")
     return paths
 

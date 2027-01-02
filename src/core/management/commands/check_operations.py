@@ -26,7 +26,6 @@ from __future__ import annotations
 
 import http.client
 import json
-import os
 import sys
 import urllib.request
 from collections.abc import Callable, Iterable
@@ -51,6 +50,7 @@ from core.runs import (
     unmeasured_disk_message,
     wedged_jobs,
 )
+from pipeline.tiles import served_graph_mtime
 
 # Deliberately the shell convention rather than a richer set: monitoring tools
 # read "zero or not zero", and a scheme with more codes in it invites a check
@@ -90,19 +90,18 @@ def stale_routers(
     """One line per router still serving a build other than its promoted one.
 
     A router loads `<variant>/current/tiles.tar` when it starts and reports that
-    file's modification time; after a swap or a rollback `current` names another
-    file, so a router that was not restarted reports a time that is not the
-    promoted file's. Rows changed inside the grace are skipped, and so is a router
-    that does not answer, and a variant whose tiles this container cannot see.
+    file's modification time (or the one a packed graph's map keeps for it); after a
+    swap or a rollback `current` names another file, so a router that was not
+    restarted reports a time that is not the promoted file's. Rows changed inside the
+    grace are skipped, and so is a router that does not answer, and a variant whose
+    tiles this container cannot see.
     """
     lines = []
     for row in rows:
         if not row.build_id or now - row.updated_at < ROUTER_RESTART_GRACE:
             continue
         try:
-            promoted = int(
-                os.stat(Path(tiles_dir) / row.variant / "current" / "tiles.tar").st_mtime
-            )
+            promoted = int(served_graph_mtime(tiles_dir, row.variant))
         except OSError:
             continue
         loaded = status(row.url)

@@ -27,6 +27,7 @@ from django.db import connection, transaction
 
 from pipeline.schema import validate_schema_name
 from pipeline.spot_fixes import FIXED, LISTED, REPORT_NAME
+from pipeline.tiles import has_graph
 from pipeline.variants import Variant
 from routemaker.agency_lts import source_name
 
@@ -148,9 +149,7 @@ def agencies(old: str, new: str) -> list[dict]:
 
 
 def graphs(build: str) -> dict[str, bool]:
-    return {
-        v.value: (settings.TILES_DIR / v.value / build / "tiles.tar").is_file() for v in Variant
-    }
+    return {v.value: has_graph(settings.TILES_DIR, v.value, build) for v in Variant}
 
 
 class _Undo(Exception):

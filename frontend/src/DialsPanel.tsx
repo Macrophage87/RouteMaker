@@ -36,7 +36,7 @@ import { Debounce, KEY_SETTLE_MS } from "./lib/settle.ts";
 import { RideSettingsOpen } from "./lib/sidebarParts.ts";
 import { SURFACE_ABOUT, SURFACE_LABEL, withSurface } from "./lib/surface.ts";
 import { t } from "./lib/i18n.ts";
-import { defaultStart, fitStart, startBounds } from "./lib/startTime.ts";
+import { defaultStart, fitStart, startBounds, startBox, startMs } from "./lib/startTime.ts";
 import { Bullets } from "./lib/bullets.ts";
 import { planScoped } from "./lib/planScope.ts";
 
@@ -731,7 +731,7 @@ export const DialsPanel = planScoped(function DialsPanel({ preset, dials, onComm
               type="datetime-local"
               step={300}
               {...startBounds(Date.now())}
-              value={startDraft ?? dials.startAt}
+              value={startDraft ?? startBox(dials.startAt)}
               aria-invalid={startDraft !== undefined}
               aria-describedby={startDraft !== undefined ? startHintId : undefined}
               onChange={(event) => {
@@ -744,7 +744,7 @@ export const DialsPanel = planScoped(function DialsPanel({ preset, dials, onComm
                   return;
                 }
                 setStartDraft(undefined);
-                if (next === dials.startAt) return;
+                if (startMs(next) === startMs(dials.startAt)) return;
                 setLastStart(next);
                 onCommit({ ...dials, when: null, startAt: next });
               }}

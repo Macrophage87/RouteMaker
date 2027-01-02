@@ -8,6 +8,7 @@ import { Fragment, useEffect, useState } from "react";
 import { boardingGroups, lineBadge, moreStopsText, onBoardCardRows, onBoardSecondsLeft, onBoardSecondsTo, stopsLeftText, type OnBoardLeg, type OnBoardState } from "./lib/onBoard.ts";
 import { liveNextText, type LiveTrain } from "./lib/liveBoarding.ts";
 import { arrivalClock } from "./lib/arrival.ts";
+import { zoneAt, type Zone } from "./lib/zones.ts";
 import { formatDuration } from "./lib/format.ts";
 import { formatDurationSpoken } from "./lib/spokenFigures.ts";
 import { t } from "./lib/i18n.ts";
@@ -84,7 +85,7 @@ export function OnBoardCard({
                   {row.off && <span className="onboard-mark"> · {t("get off")}</span>}
                 </span>
                 {/* Each stop ahead's clock time (Stephen, 2026-11-04: "the etas for each intermediate station"). */}
-                {left !== null && row.index > state.at && <StopClock seconds={onBoardSecondsTo(leg, state, now, row.index) ?? 0} nowMs={now} />}
+                {left !== null && row.index > state.at && <StopClock seconds={onBoardSecondsTo(leg, state, now, row.index) ?? 0} nowMs={now} zone={zoneAt(leg.stops[row.index].point)} />}
               </li>
             </Fragment>
           ))}
@@ -95,11 +96,11 @@ export function OnBoardCard({
 }
 
 /** A stop's clock time at the row's end: "5:31 PM", heard as "arriving about 5:31 PM". */
-function StopClock({ seconds, nowMs }: { seconds: number; nowMs: number }) {
+function StopClock({ seconds, nowMs, zone }: { seconds: number; nowMs: number; zone?: Zone }) {
   return (
     <span className="onboard-eta">
       <span className="visually-hidden">{t(", arriving about")} </span>
-      {arrivalClock(nowMs, seconds)}
+      {arrivalClock(nowMs, seconds, undefined, zone)}
     </span>
   );
 }

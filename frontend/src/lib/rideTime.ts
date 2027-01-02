@@ -3,7 +3,8 @@
  * planning" the setting of the moment, worked out as the API does
  * (routemaker.ridetime.when_at): night is 21:00 to 07:00 on any day, the
  * weekend is Saturday and Sunday to 18:00, rush hours are Monday to Friday
- * 07:00-10:00 and 16:00-19:00, all in the region's time. A weekday federal
+ * 07:00-10:00 and 16:00-19:00, all in the time where the trip
+ * starts (lib/zones.ts). A weekday federal
  * holiday is off-peak all day and Sunday 18:00-21:00 is off-peak (the owner,
  * 2026-11-08: "Holidays should use the weekday off-peak graph." "Unless it's a
  * weekend."; Sunday evening, after the car-free windows end, plans as
@@ -12,8 +13,8 @@
  * which draw as off-road paths in the ride times they are closed in.
  */
 import type { When } from "./dials.ts";
+import { startZone, wallMs, type Zone } from "./zones.ts";
 
-const ZONE = "America/New_York";
 const RUSH_WINDOWS: ReadonlyArray<[number, number]> = [
   [7 * 60, 10 * 60],
   [16 * 60, 19 * 60],
@@ -68,23 +69,11 @@ export function federalHolidays(year: number): Set<string> {
   ]);
 }
 
-/** The setting a moment falls in, read in the region's time. */
-export function whenAt(moment: Date): When {
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat("en-US", {
-      timeZone: ZONE,
-      year: "numeric",
-      month: "numeric",
-      day: "numeric",
-      hour: "numeric",
-      minute: "numeric",
-      hourCycle: "h23",
-    })
-      .formatToParts(moment)
-      .map((p) => [p.type, p.value]),
-  );
-  const [year, month, day] = [Number(parts.year), Number(parts.month), Number(parts.day)];
-  const minute = Number(parts.hour) * 60 + Number(parts.minute);
+/** The setting a moment falls in, read in `zone`'s time. */
+export function whenAt(moment: Date, zone: Zone = startZone()): When {
+  const wall = new Date(wallMs(moment.getTime(), zone));
+  const [year, month, day] = [wall.getUTCFullYear(), wall.getUTCMonth() + 1, wall.getUTCDate()];
+  const minute = wall.getUTCHours() * 60 + wall.getUTCMinutes();
   if (minute >= NIGHT_START || minute < NIGHT_END) return "night";
   const wd = weekday(year, month, day);
   if (wd === 6 && minute >= SUNDAY_EVENING_START) return "weekday_offpeak";

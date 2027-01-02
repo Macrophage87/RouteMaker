@@ -17,6 +17,7 @@ import { t } from "./i18n.ts";
 import { lightClock } from "./lightTimes.ts";
 import { metricFirst } from "./units.ts";
 import { distinctAlerts, type WeatherAlert } from "./weather.ts";
+import { zoneAt } from "./zones.ts";
 
 /** One cell's hours as the server answers them (core.ride_weather.HOURLY and GRID_FIELDS). */
 export interface HourCell {
@@ -374,7 +375,7 @@ function moments(report: HoursReport, points: LinePoint[], startMs: number): Mom
 const atStart = (m: Moment, first: Moment) => m.point.alongM - first.point.alongM < 160;
 const where = (m: Moment, first: Moment, riding: boolean) => (atStart(m, first) ? (riding ? t("here") : t("at the start")) : t("near {mile}", { mile: formatMilePost(m.point.alongM) }));
 
-const when = (m: Moment, startMs: number, riding: boolean) => (m.atMs - startMs < 10 * 60_000 ? (riding ? t("now") : t("from the start")) : t("from {time}", { time: lightClock(m.atMs) }));
+const when = (m: Moment, startMs: number, riding: boolean) => (m.atMs - startMs < 10 * 60_000 ? (riding ? t("now") : t("from the start")) : t("from {time}", { time: lightClock(m.atMs, zoneAt([m.point.lon, m.point.lat])) }));
 
 /** The rain in the day before leaving where it was wettest along the line: how much fell, how much is left undried, when it stopped. */
 interface PastRain {

@@ -53,8 +53,10 @@ What is kept, and nothing else (core.transit's docstring has the method):
 - **colours:** a rail system's lines by name and their GTFS `route_color` ("Red Line": "#FB1303"),
   or systems.json `colors` where the feed has none; the map's stations and their cards show them.
 
-Times past 24:00 stay on their service day, as GTFS writes them. The file is the agencies' data,
-derived: it stays on the host and is never committed (docs/SOURCES.md).
+Times past 24:00 stay on their service day, as GTFS writes them. All are on New York's clock: a feed
+whose `agency_timezone` is Central has an hour added and says so (`shift_min`, for the rules that go
+by its own clock: rush hour, the bans on bikes), so a trip between two zones adds up. The file is
+the agencies' data, derived: it stays on the host and is never committed (docs/SOURCES.md).
 
 Standard library only, so it runs on the host without the virtualenv. The committed fixture
 `tests/data/transit/` holds small synthetic feeds this is tested against.
@@ -78,7 +80,7 @@ from datetime import date, datetime, timedelta
 from functools import lru_cache
 from operator import itemgetter
 from pathlib import Path
-from zoneinfo import ZoneInfo
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 REPO = Path(__file__).resolve().parents[1]
 RAIL_DATA = REPO / "frontend" / "src" / "rail-data"
@@ -491,6 +493,26 @@ def route_colours(feed, names: dict[str, str], used: set[str], config: dict) -> 
     return dict(sorted(out.items()))
 
 
+# The schedule's one clock (core.transit.ZONE): every system's minutes are New York's.
+SCHEDULE_ZONE = ZoneInfo("America/New_York")
+
+
+def zone_shift_min(feed, day: date) -> int:
+    """Minutes to add to the feed's times to have them on `SCHEDULE_ZONE`'s clock: 60 for a feed
+    in Central time, 0 for an Eastern one. GTFS times are all in agency.txt's `agency_timezone`,
+    at stops across a zone line too. Both clocks change on the same nights and a service day
+    counts from noon less 12 hours, so it is the same every day of the year."""
+    row = next(_rows(feed, "agency.txt"), None) or {}
+    name = (row.get("agency_timezone") or "").strip()
+    try:
+        zone = ZoneInfo(name) if name else SCHEDULE_ZONE
+    except (ValueError, ZoneInfoNotFoundError):
+        raise ValueError(f"agency.txt's agency_timezone is not a time zone: {name!r}") from None
+    noon = datetime(day.year, day.month, day.day, 12)
+    behind = noon.replace(tzinfo=zone).timestamp() - noon.replace(tzinfo=SCHEDULE_ZONE).timestamp()
+    return round(behind / 60)
+
+
 def band_index(minute: float) -> int | None:
     for index, (start, end, _name) in enumerate(BANDS):
         if start <= minute < end:
@@ -571,6 +593,7 @@ def patterns(
     bike_rule: str,
     routes: set[str] | None = None,
     no_bike: frozenset[str] | set[str] = frozenset(),
+    shift_min: int = 0,
 ) -> list[dict]:
     """Per (route, stop order, where riders get on and off): median runs per band, and each trip's
     first departure (minutes of the service day, times two, plus 1 where it takes a bike) by
@@ -578,7 +601,7 @@ def patterns(
 
     `stop_key` maps a GTFS stop id to the output's stop index, or None to drop the stop.
     `routes` (`kept_routes`): only these route ids' trips, None for all; `no_bike`: route ids
-    whose trips take no bike.
+    whose trips take no bike; `shift_min`: `zone_shift_min`, added to every departure.
     """
 
     def wanted(row) -> bool:
@@ -686,7 +709,7 @@ def patterns(
         # The first trip's track that names one: the pattern's line on the map (shapes.txt).
         if not pattern["shape"] and shape_of.get(trip):
             pattern["shape"] = shape_of[trip]
-        for first in starts:
+        for first in (start + shift_min * 60 for start in starts):
             # A trip that starts before 3 am of its own service day (SEPTA's) is a late-night one:
             # a pattern of such trips alone had no run times, and every plan near it failed.
             band = band_index(first / 60)
@@ -1069,6 +1092,7 @@ def build(
                     sides_by_name=config["mode"] != "ferry",
                 )
             routes, no_bike = kept_routes(feed, config)
+            shift_min = zone_shift_min(feed, start)
             names = route_names(
                 feed,
                 metro=config.get("stations") == "wmata-map",
@@ -1086,6 +1110,7 @@ def build(
                 config["bike"]["vehicle"],
                 routes,
                 no_bike,
+                shift_min,
             )
             # Rail's tracks (a bus runs the streets the map shows already; its shapes would be
             # most of the file).
@@ -1158,6 +1183,7 @@ def build(
                 **({"colors": colours} if colours else {}),
                 **({"route_ids": route_ids} if route_ids else {}),
                 **({"public_ids": True} if config.get("public_ids") else {}),
+                **({"shift_min": shift_min} if shift_min else {}),
                 "source": _source(path),
                 **({"first_day": first_day.isoformat()} if first_day is not None else {}),
                 **({"last_day": last_day.isoformat()} if last_day is not None else {}),
@@ -1185,8 +1211,8 @@ def build(
 def default_start(now: datetime | None = None) -> date:
     """Yesterday in Washington, whatever the host's zone: tonight's owl trips run on yesterday's
     service day until 3 am, and a host on UTC is already "tomorrow" from 8 pm Eastern."""
-    now = now or datetime.now(ZoneInfo("America/New_York"))
-    return now.astimezone(ZoneInfo("America/New_York")).date() - timedelta(days=1)
+    now = now or datetime.now(SCHEDULE_ZONE)
+    return now.astimezone(SCHEDULE_ZONE).date() - timedelta(days=1)
 
 
 def main(argv: list[str] | None = None) -> int:
