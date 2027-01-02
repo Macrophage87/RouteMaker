@@ -874,7 +874,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Full: also what the app is doing": "完整：仲有App做緊咩",
   "Riding speed": "踩車速度",
   "Your usual pace on the flat. The faster it is, the more time each stop costs, so your route may have fewer.": "你喺平路嘅平常速度。踩得越快，每次停低嘥嘅時間越多，所以路線可能會少啲停。",
-  "Make default": "設為預設",
+  "Make default for this ride type": "設為呢個踩車類型嘅預設",
   "traffic tolerant": "唔怕多車",
   "direct": "直接",
   "balanced traffic": "車流適中",

@@ -155,7 +155,7 @@ test("signed in, a moved speed offers Make default in the line under the slider,
   const make = () => row.querySelector<HTMLButtonElement>(".dial-ends button");
   assert.equal(make(), null);
   await slide(slider, "20");
-  assert.equal(make()?.textContent, "Make default");
+  assert.equal(make()?.textContent, "Make default for this ride type");
   assert.deepEqual(made, [], "moving it keeps nothing");
   await click(make()!);
   assert.deepEqual(made, [20]);

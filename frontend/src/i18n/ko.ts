@@ -874,7 +874,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Full: also what the app is doing": "자세히: 앱이 하는 일까지",
   "Riding speed": "주행 속도",
   "Your usual pace on the flat. The faster it is, the more time each stop costs, so your route may have fewer.": "평지에서 평소 속도입니다. 빠를수록 멈출 때마다 잃는 시간이 커서, 덜 멈추는 경로가 나올 수 있습니다.",
-  "Make default": "기본값으로 설정",
+  "Make default for this ride type": "이 라이드 유형의 기본값으로 설정",
   "traffic tolerant": "차량 많아도 괜찮음",
   "direct": "직선",
   "balanced traffic": "적당한 교통량",

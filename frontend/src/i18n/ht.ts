@@ -874,7 +874,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Full: also what the app is doing": "Konplè: tou sa aplikasyon an ap fè",
   "Riding speed": "Vitès woulib",
   "Your usual pace on the flat. The faster it is, the more time each stop costs, so your route may have fewer.": "Ritm nòmal ou sou plat. Plis ou ale vit, plis chak arè pran tan, kidonk wout ou ka gen mwens arè.",
-  "Make default": "Fè l pa defo",
+  "Make default for this ride type": "Fè l pa defo pou kalite woulib sa a",
   "traffic tolerant": "aksepte sikilasyon",
   "direct": "dirèk",
   "balanced traffic": "sikilasyon mwayen",

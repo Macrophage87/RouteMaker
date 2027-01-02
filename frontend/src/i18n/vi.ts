@@ -874,7 +874,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Full: also what the app is doing": "Đầy đủ: cả những gì ứng dụng đang làm",
   "Riding speed": "Tốc độ đạp",
   "Your usual pace on the flat. The faster it is, the more time each stop costs, so your route may have fewer.": "Tốc độ quen thuộc của bạn trên đường bằng. Đi càng nhanh, mỗi lần dừng càng tốn thời gian, nên tuyến đường có thể ít điểm dừng hơn.",
-  "Make default": "Đặt làm mặc định",
+  "Make default for this ride type": "Đặt làm mặc định cho kiểu chuyến đi này",
   "traffic tolerant": "chịu được xe đông",
   "direct": "trực tiếp",
   "balanced traffic": "xe vừa phải",

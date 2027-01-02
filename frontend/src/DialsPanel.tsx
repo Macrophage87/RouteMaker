@@ -169,7 +169,7 @@ export const Slider = planScoped(function Slider(props: {
 /**
  * Riding speed as a slider (the owner, 2026-11-21: "Maybe put speed on a slider too"), 6 to 30 mph, standing at the ride
  * type's default (the rider's, else its `own`) until moved. It moves freely while held and is set when let go, as the
- * other sliders plan. Moved off the default, Make default takes the place of the default's name.
+ * other sliders plan. Moved off the default, its button takes the place of the default's name.
  */
 const SpeedSlider = planScoped(function SpeedSlider({ speed, own }: { speed: RidingSpeedControl; own: number }) {
   const [draft, setDraft] = useState<number | null>(speed.mph);
@@ -186,7 +186,7 @@ const SpeedSlider = planScoped(function SpeedSlider({ speed, own }: { speed: Rid
       about="riding speed"
       view={speedSliderView(draft, own, speed.saved)}
       value={draft ?? own}
-      action={save && draft !== speed.saved ? { label: t("Make default"), press: () => save(draft) } : undefined}
+      action={save && draft !== speed.saved ? { label: t("Make default for this ride type"), press: () => save(draft) } : undefined}
       onDraft={(position) => setDraft(position === own ? null : position)}
       onRelease={(keys) => {
         settle.current ??= new Debounce(KEY_SETTLE_MS);
