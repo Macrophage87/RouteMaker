@@ -325,8 +325,8 @@
   },
   {
    "file": "2026-12-31-new-dc-bike-lanes.json",
-   "state": "pending",
-   "note": "37 pieces of four DC bike lanes new in OpenStreetMap (7th St SW, Vermont Ave NW, New Jersey Ave NW, Pennsylvania Ave SE), rated for the first time; no row to retire. The owner's go 2026-12-31 (\"All three of them\"). Load at home and on the beta before the re-rate agent's first night on v0.56.0, which would rate the same lanes itself, and before the next map build, dry run first; an `absent` way was split or redrawn since."
+   "state": "live",
+   "note": "37 pieces of four DC bike lanes new in OpenStreetMap (7th St SW, Vermont Ave NW, New Jersey Ave NW, Pennsylvania Ave SE), rated for the first time; no row to retire. The owner's go 2026-12-31 (\"All three of them\"). Loaded on the PC and on the beta 2027-01-01, before the re-rate agent's first night on v0.56.0 (37 ways, 0.76 mi; the beta's routers have them from the next map)."
   }
  ]
 }
