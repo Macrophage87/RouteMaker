@@ -8368,8 +8368,9 @@ page into `src/core/geodata/trail-hours.json` (`routemaker.trail_hours`, source 
 "Posted trail hours"), and no map rebuild is needed.
 
 - **Routing.** The trail is a closure from each closing to the next opening, to people on foot too
-  where the entry says so, and routes go round it. What counts is when the rider gets there, not
-  when they leave: the start time plus 1.3 times the straight line from the start, at 10 mph
+  where the entry says so, and routes go round it. What counts is when the rider is through it, not
+  when they leave: the start time plus 1.3 times the straight line from the start and the trail's own
+  length, at 10 mph
   (`workzones.ARRIVAL_DETOUR` and `ARRIVAL_MPH`, our defaults, unmeasured). It is the same 10 mph
   for every ride type and on foot, and it takes no account of stops or of a loop's way back. The
   closures a ride under way asks about turn over at each closing and opening, and so do the

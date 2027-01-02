@@ -165,7 +165,13 @@ def test_a_longer_walk_is_kept_through_a_tunnel():
     walk = {"highway": "footway", "bicycle": "dismount"}
     tunnel = {**walk, "tunnel": "yes"}
     assert ta.is_tunnel_walk(tunnel)
-    for other in ({"tunnel": "no"}, {"highway": "path"}, {"bicycle": "no"}):
+    for other in (
+        {"tunnel": "no"},
+        {"tunnel": "building_passage"},
+        {"indoor": "yes"},
+        {"highway": "path"},
+        {"bicycle": "no"},
+    ):
         assert not ta.is_tunnel_walk({**tunnel, **other}), other
 
     def kept(*chain: tuple[dict, float]) -> bool:

@@ -96,9 +96,7 @@ class TestTheHours:
     def test_the_words(self) -> None:
         now = local(2027, 1, 4, 20)
         (zone,) = shut(now)
-        assert wz.when_text(zone, now, False) == (
-            "Closed 5 pm to 7 am each day, Dec 26, 2026 to Mar 14"
-        )
+        assert wz.when_text(zone, now, False) == "Closed 5 pm to 7 am each day"
         assert wz.source_text(zone, now) == "nationalzoo.si.edu"
         assert wz.citation(zone) == "Source: nationalzoo.si.edu."
         # Shut on foot too, so no "walk through".
@@ -128,6 +126,7 @@ class TestThePlan:
     def test_it_is_judged_when_the_ride_gets_there(self) -> None:
         assert not planned(local(2027, 1, 4, 16, 30), GATE).any
         assert planned(local(2027, 1, 4, 16, 30), TEN_MI).excluded
+        assert planned(local(2027, 1, 4, 16, 58), GATE).any  # shut before they are through
         assert planned(local(2027, 1, 4, 6, 50), GATE).any
         assert not planned(local(2027, 1, 4, 6, 50), THREE_MI).any
 
@@ -233,12 +232,15 @@ def test_the_closure_card_gives_the_tunnel_sidewalk_as_the_other_way() -> None:
     night = datetime(2027, 1, 2, 20, tzinfo=ZONE)
     zone = next(z for z in trail_hours.real_zones(night) if wz.active(z, night))
 
-    def words(effect: str) -> str:
-        return workzones.closure_row(zone, effect, None, night, False)["effect_text"]
+    def words(effect: str, on_foot: bool = False) -> str:
+        return workzones.closure_row(zone, effect, None, night, False, on_foot=on_foot)[
+            "effect_text"
+        ]
 
-    other = "Or walk your bike on the tunnel sidewalk."
-    assert words(wz.ROUTED_ROUND) == f"Your route goes round it. {other}"
-    assert words(wz.ON_ROUTE) == f"On your route: no way round found. {other}"
-    assert words(wz.NO_EFFECT) == "No effect on your route"
+    said = "On your route: no way round found."
+    assert words(wz.ON_ROUTE) == f"{said} Or walk your bike on the tunnel sidewalk."
+    assert words(wz.ON_ROUTE, on_foot=True) == said
+    # The route may be in the tunnel already.
+    assert words(wz.ROUTED_ROUND) == "Your route goes round it."
     with lang.speaking("es"):
-        assert words(wz.ROUTED_ROUND).endswith("O camine con su bici por la acera del túnel.")
+        assert words(wz.ON_ROUTE).endswith("O camine con su bici por la acera del túnel.")

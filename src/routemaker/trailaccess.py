@@ -422,7 +422,8 @@ def is_tunnel_walk(tags: dict[str, str]) -> bool:
         is_dismount(tags)
         and tags.get("highway") == "footway"
         and tags.get("footway") in (None, "sidewalk")
-        and tags.get("tunnel") not in (None, "no")
+        and tags.get("tunnel") == "yes"  # not a passage through a building
+        and tags.get("indoor") in (None, "no")
     )
 
 

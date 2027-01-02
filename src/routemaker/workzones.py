@@ -535,10 +535,10 @@ ARRIVAL_MPH = 10.0
 
 def reached(zone: Zone, at: datetime, start: Sequence[float]) -> datetime:
     """The moment a ride leaving `start` at `at` is judged to meet the zone: for a trail's opening
-    hours, about when it gets there, as they open and shut every day; for any other, `at`."""
+    hours, about when it is ridden through, as they open and shut daily; for any other, `at`."""
     if zone.source != TRAIL_HOURS or not zone.line:
         return at
-    metres = _stops_distance(zone, [start]) * ARRIVAL_DETOUR
+    metres = _stops_distance(zone, [start]) * ARRIVAL_DETOUR + line_m(zone.line)
     return at + timedelta(hours=metres / 1609.344 / ARRIVAL_MPH)
 
 
@@ -1966,6 +1966,9 @@ def when_text(zone: Zone, now: datetime | None, future: bool, possible: bool = F
         # Each day's hours, then the days (hunt K6): "Closed 9 pm to 5 am each day, Nov 14 to
         # Nov 22".
         first, last = daily_clocks(zone)
+        if zone.source == TRAIL_HOURS:
+            # Every day of the year: its season's dates read like a passing closure's.
+            return f"{verb} {lang.es('{opens} to {closes} each day', opens=first, closes=last)}"
         # A nightly window's last night starts the day before its end.
         final = end - timedelta(days=1) if zone.daily[2:] <= zone.daily[:2] else end
         return lang.es(

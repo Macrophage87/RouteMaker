@@ -1574,12 +1574,14 @@ def _effect(zone: rules.Zone, plan: rules.PlanZones, on_route: set[str]) -> str:
     return rules.NO_EFFECT
 
 
-def _with_instead(zone: rules.Zone, text: str, effect: str | None = None) -> str:
+def _with_instead(
+    zone: rules.Zone, text: str, effect: str | None = None, on_foot: bool = False
+) -> str:
     """A shut trail's effect words, then the other way there is (`trail_hours.instead`)."""
     from routemaker import trail_hours
 
-    if effect not in (None, rules.ROUTED_ROUND, rules.ON_ROUTE):
-        return text
+    if effect not in (None, rules.ON_ROUTE) or on_foot:
+        return text  # a route that goes round may be on that other way already
     other = trail_hours.instead(zone)
     return f"{text.rstrip('.')}. {other}" if other else text
 
@@ -1618,7 +1620,7 @@ def closure_row(
         "effect": effect,
         "delay_s": None if delay_s is None else round(delay_s),
         "effect_text": _with_instead(
-            zone, rules.effect_text(zone, effect, delay_s, on_foot), effect
+            zone, rules.effect_text(zone, effect, delay_s, on_foot), effect, on_foot
         ),
         "can_bypass": zone.kind in (rules.CLOSED, rules.UNKNOWN) and effect != rules.POSSIBLE,
         "bypassed": effect == rules.BYPASSED,
