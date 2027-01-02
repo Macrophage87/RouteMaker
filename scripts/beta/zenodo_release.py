@@ -80,6 +80,14 @@ class SameHostAuth(urllib.request.HTTPRedirectHandler):
 OPEN = urllib.request.build_opener(SameHostAuth).open
 
 
+def words_of(error: urllib.error.HTTPError) -> str:
+    """What a refusal says, or nothing when its connection drops too."""
+    try:
+        return error.read(2000).decode("utf-8", "replace")
+    except (OSError, http.client.HTTPException):
+        return ""
+
+
 def call(method: str, url: str, token: str, body=None, timeout: int = 120) -> dict | list:
     """One JSON request. A refusal is a Failed with the server's own words."""
     headers = {"User-Agent": AGENT, "Accept": "application/json"}
@@ -94,12 +102,11 @@ def call(method: str, url: str, token: str, body=None, timeout: int = 120) -> di
         with OPEN(request, timeout=timeout) as answer:
             text = answer.read()
     except urllib.error.HTTPError as error:
-        words = error.read(2000).decode("utf-8", "replace")
-        failed = Failed(f"{method} {url} answered {error.code}: {words}")
+        failed = Failed(f"{method} {url} answered {error.code}: {words_of(error)}")
         failed.code = error.code
         raise failed from None
-    except OSError as error:
-        raise Failed(f"{method} {url}: {error}") from None
+    except (OSError, http.client.HTTPException) as error:
+        raise Failed(f"{method} {url}: {error or type(error).__name__}") from None
     return json.loads(text) if text.strip() else {}
 
 
@@ -142,9 +149,8 @@ def copy_file(asset: dict, bucket: str, token: str) -> str:
             with OPEN(put, timeout=1800) as answer:
                 kept = json.loads(answer.read())
     except urllib.error.HTTPError as error:
-        words = error.read(500).decode("utf-8", "replace")
         kind = Again if error.code in (408, 429) or error.code >= 500 else Failed
-        raise kind(f"copying {name} answered {error.code}: {words}") from None
+        raise kind(f"copying {name} answered {error.code}: {words_of(error)}") from None
     except (OSError, http.client.HTTPException, ValueError) as error:
         raise Again(f"copying {name}: {error or type(error).__name__}") from None
     digest = asset.get("digest") or ""
@@ -294,11 +300,11 @@ class Run:
             # those this release's files went into whole stay, the rest go.
             whole = {tuple(row) for row in self.lines("copied")}
             digests = {asset["name"]: asset.get("digest") for asset in assets}
-            kept = set()
+            kept = {}
             for old in call("GET", f"{self.api}/{number}/files", self.token):
                 name, md5 = old["filename"], (old.get("checksum") or "").removeprefix("md5:")
                 if (str(number), str(digests.get(name)), md5, name) in whole:
-                    kept.add(name)
+                    kept[name] = md5
                 else:
                     call("DELETE", f"{self.api}/{number}/files/{old['id']}", self.token)
             for asset in assets:
@@ -307,10 +313,14 @@ class Run:
                     say(f"already there: {name}")
                     continue
                 say(f"copying {name}")
-                md5 = copy_with_tries(asset, deposit["links"]["bucket"], self.token)
+                md5 = kept[name] = copy_with_tries(asset, deposit["links"]["bucket"], self.token)
                 if digest:
                     with (self.dir / "copied").open("a") as record:
                         record.write(f"{number} {digest} {md5} {name}\n")
+            # Looked at once more, as what is published can't be taken back.
+            held = call("GET", f"{self.api}/{number}/files", self.token)
+            if {f["filename"]: f["checksum"].removeprefix("md5:") for f in held} != kept:
+                raise Failed("the draft on Zenodo does not hold exactly this release's files")
             deposit = call(
                 "PUT", f"{self.api}/{number}", self.token, {"metadata": metadata(build, release)}
             )
