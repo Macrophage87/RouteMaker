@@ -240,8 +240,13 @@ def _time_marks(parts, begins, lengths, distance_m) -> list[list[float]] | None:
     out: list[list[float]] = []
     before_s = 0.0
     for part, begin, length in zip(parts, begins, lengths, strict=True):
-        for share, seconds in part.get("time_marks") or [[0.0, 0.0], [1.0, part["duration_s"]]]:
-            mark = [round((begin + share * length) / distance_m, 7), round(before_s + seconds, 1)]
+        marks = part.get("time_marks") or [[0.0, 0.0], [1.0, part["duration_s"]]]
+        # A plan's marks may end up to a minute past its duration, and the page scales them to it
+        # (navigate.ts `timelineOf`). Here each stretch's are: or the clock goes back at a cut.
+        scale = part["duration_s"] / marks[-1][1] if marks[-1][1] else 1.0
+        for share, seconds in marks:
+            at_s = before_s + seconds * scale
+            mark = [round((begin + share * length) / distance_m, 7), round(at_s, 1)]
             if not out or mark != out[-1]:
                 out.append(mark)
         before_s += part["duration_s"]

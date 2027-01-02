@@ -153,6 +153,17 @@ def test_the_join_is_the_sum_of_its_stretches():
     assert whole["time_marks"][-1] == [1.0, pytest.approx(whole["duration_s"], abs=1)]
 
 
+def test_the_clock_never_goes_back_at_a_cut():
+    """A plan's marks may run past its duration: the next stretch then began earlier."""
+    parts = chain(KINDS)
+    for part in parts:
+        part["time_marks"] = [[share, s * 1.02] for share, s in part["time_marks"]]
+    whole = joined(parts)
+    seconds = [s for _, s in whole["time_marks"]]
+    assert seconds == sorted(seconds)
+    assert seconds[-1] == pytest.approx(whole["duration_s"], abs=0.1)
+
+
 def test_every_turn_is_kept_in_order_and_where_it_was():
     parts = chain(KINDS)
     whole = joined(parts)

@@ -1868,6 +1868,10 @@ scripts/beta/beta-compose.sh up -d api longtrips
 
 First see how far the standard router manages on the live map (`manage.py long_trip_probe`), and lower
 `LONG_TRIP_MAX_MI` in `.env` (straight miles; 1240 if unset) to that.
+It prints a command that watches the router's own memory: run that beside it. Do not go by `memory.peak`, which
+counts the map's pages too and so always reads the cap. On the real Virginia-to-Maine map in the cloud (2027-01-02, this
+router's settings, 3 GiB cap, six ways in a row) the most was 1.9 GiB for DC to Boston and 2.7 GiB for DC to Bangor, the
+slowest search 22 and 33 s. Without compose.yaml's `MALLOC_` lines DC to Bangor was killed at the cap.
 
 - **What turns on with it:** the API's `/api/me/long-trips` (404 without), the `very_long` code on `/api/route`'s
   refusal of such a trip, and the assistant connector's `plan_long_trip`, `pick_long_way` and `cancel_long_trip`.

@@ -674,6 +674,30 @@ def test_a_search_waits_for_memory_and_gives_the_long_slot_back(user, monkeypatc
     assert long_trips.get(user, key)["error"] == "no_way"
 
 
+def test_the_gap_between_two_searches_is_not_told_as_a_pause(user, monkeypatch):
+    """The page said "Paused: shorter trips go first" after every search, with nobody planning."""
+    monkeypatch.setattr(long_trips, "SLOT_GAP_S", 0.05)
+    told = []
+    alive = long_trips.Watch._alive
+
+    def heard(self, paused=False):
+        told.append(paused)
+        alive(self, paused)
+
+    monkeypatch.setattr(long_trips.Watch, "_alive", heard)
+
+    def finding(*args, searching, searched, **kwargs):
+        for key in ("own", "dial 40"):
+            searching(key)
+            searched()
+        raise routing.NoRoute("none")
+
+    monkeypatch.setattr(long_ways, "find_ways", finding)
+    start(user)
+    work()
+    assert len(told) > 8 and not any(told), "it waited, and said nothing of it"
+
+
 @pytest.mark.usefixtures("corridors", "no_closures")
 def test_the_long_slot_is_held_through_a_search_and_not_its_rating(router, user):  # noqa: F811
     fake = atlas()

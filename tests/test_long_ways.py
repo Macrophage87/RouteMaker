@@ -613,6 +613,7 @@ class TestFindingThem:
         call_command("long_trip_probe", "--trip", "1", stdout=out)
         said = out.getvalue()
         assert "trip 1: 134 straight mi" in said and "5 ways asked for" in said
-        assert "memory.peak" in said
+        # The router's own memory: the container's `memory.peak` counts the map's pages too.
+        assert "anon" in said and "memory.peak" not in said
         for secret in ("77.0", "39.0", "74.5", "South"):
             assert secret not in said

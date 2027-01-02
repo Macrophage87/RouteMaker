@@ -519,14 +519,15 @@ class Watch:
         if self._riders():
             self.wait(lambda: not self._riders(), GIVE_WAY_S)
 
-    def wait(self, ready: Callable[[], bool], most_s: float) -> bool:
-        """Wait until `ready`, at most `most_s`; whether it was."""
+    def wait(self, ready: Callable[[], bool], most_s: float, paused: bool = True) -> bool:
+        """Wait until `ready`, at most `most_s`; whether it was. `paused`: the trip's page says so
+        meanwhile ("Paused: shorter trips go first")."""
         end = time.monotonic() + most_s
         with self.pause.hold():
             while not ready():
                 if time.monotonic() >= end:
                     return False
-                self._alive(paused=True)
+                self._alive(paused=paused)
                 self.stop.wait(WAIT_STEP_S)
             self._alive()
         return True
@@ -701,7 +702,8 @@ def _find(trip: LongTrip, watch: Watch) -> None:
         return held is not None
 
     def searching(key: str) -> None:
-        watch.wait(lambda: time.monotonic() >= free_until, 2 * SLOT_GAP_S)
+        # Nobody is planning: the gap between two searches is no pause to a rider.
+        watch.wait(lambda: time.monotonic() >= free_until, 2 * SLOT_GAP_S, paused=False)
         if not watch.wait(_memory_free, AWAY_S):
             raise Failed("busy")
         watch.wait(lambda: not ratelimit.riders_planning(), QUIET_S)
