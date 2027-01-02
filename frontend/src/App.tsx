@@ -1651,7 +1651,7 @@ export function App() {
   // not a link opened), or one opened from Load route, for the points it was shown with; `id`: the trip started for it.
   const [long, setLong] = useState<{ points: LonLat[]; preset: PresetId; planKey: string; body: string | null; pressed: boolean; id: string | null; names?: readonly string[] } | null>(null);
   // Whether its ways are on the map (app/LongWaysOverlay.ts), in place of the straight line between its ends.
-  const [longWays, setLongWays] = useState(false);
+  const [longWays, setLongWays] = useState<LonLat[][] | null>(null);
   const longFitted = useRef<string | null>(null);
   // Whether the server plans such trips (GET /api/me): without it nothing of them is here.
   const longTripsOn = useRef(false);
@@ -7928,6 +7928,14 @@ export function App() {
   // the ride types (sheet.ts).
   const veryLong = status.kind === "error" && status.error.kind === "very-long";
   const longShown = long !== null && planFirst && long.points === points && (long.id !== null || veryLong) ? long : null;
+  // All its ways in view, once a trip, when the map is there too.
+  const longId = longShown?.id ?? null;
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !longWays || longFitted.current === longId) return;
+    longFitted.current = longId;
+    map.fitBounds(frameAround(longWays.flat()), { padding: framePadding(), duration: 0 });
+  }, [longWays, longId, mapReady, framePadding]);
   // The plan as it stands is the card's: Route would only ask for the same trip.
   const longStands = longShown?.body != null && longShown.preset === preset && longShown.planKey === planKey;
   const order = sheetOrder(narrow, longShown ? "error" : status.kind, shown !== null);
@@ -8717,13 +8725,7 @@ export function App() {
       }}
       getMap={getMap}
       mapOn={!riding && !reviewing}
-      onWays={(lines) => {
-        setLongWays(lines !== null);
-        // Once a trip: all its ways in view.
-        if (!lines || longFitted.current === longShown.id) return;
-        longFitted.current = longShown.id;
-        mapRef.current?.fitBounds(frameAround(lines.flat()), { padding: framePadding(), duration: 0 });
-      }}
+      onWays={setLongWays}
       onOpen={openLongTrip}
     />
   );

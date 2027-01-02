@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { Point, type Map as MapLibreMap } from "maplibre-gl";
 import { act, useState } from "react";
 import { click, render, type Screen } from "../testSupport/render.ts";
-import { stopPresses } from "./mapOverlay.ts";
+import { stopLayers, stopPresses } from "./mapOverlay.ts";
 import { ferryMarks } from "./LongWaysOverlay.ts";
 import { LongTripCard, type LongTripCardProps } from "./LongTripCard.tsx";
 import { LONG_POLL_MS, keepTrip, tripOf, wayLine, type LongPlan, type LongTrip, type LongWay } from "../lib/longTrips.ts";
@@ -35,13 +35,13 @@ function waysMap() {
     on: (type: string, f: unknown) => void (type === "click" && clicks.add(f as never)),
     off: (_: string, f: unknown) => void clicks.delete(f as never),
     once: () => undefined,
-    queryRenderedFeatures: () => (under === null ? [] : [{ properties: { n: under } }]),
+    queryRenderedFeatures: (_: unknown, { layers: asked }: { layers: string[] }) => (asked.includes("a-stop") ? [{}] : under === null ? [] : [{ properties: { n: under } }]),
     getCanvasContainer: () => container,
     getContainer: () => container,
     project: () => new Point(0, 0),
     _canvasContainer: container,
     _getUIString: () => "",
-    _camera: { transform: { getCoveringTilesDetailsProvider: () => ({ allowWorldCopies: () => false }), width: 400, height: 600 } },
+    _camera: { transform: { getCoveringTilesDetailsProvider: () => ({ allowWorldCopies: () => false }), isLocationOccluded: () => false, width: 400, height: 600 } },
   } as unknown as MapLibreMap;
   return {
     map,
@@ -83,7 +83,7 @@ afterEach(() => {
 const settle = () => act(async () => new Promise<void>((done) => setTimeout(done, 10)));
 /** Five seconds on. */
 const later = async () => {
-  await act(async () => polls.at(-1)?.());
+  await act(async () => polls.forEach((run) => run()));
   await settle();
 };
 
@@ -106,6 +106,7 @@ async function card(now: LongTrip | null, props: Partial<LongTripCardProps> = {}
     if (one.path.endsWith("/route")) return json({ name: "Home to Boston", fixed: true, inputs: { points: [HOME, BOSTON] } });
     if (one.method === "POST") return json({ id: (server.now = trip()).id, state: "finding" }, 201);
     if (one.path.endsWith("/long-trips")) return json(server.now ? [server.now] : []);
+    if (!server.now) return json({ code: "not_found" }, 404);
     return json({ ...server.now, ways: server.now!.ways.map((w) => ({ ...w, line: encodePolyline6(LINE), boats: w.ferries ? [BOAT] : [] })) });
   }) as typeof fetch;
   const seen = { lines: [] as (LonLat[][] | null)[], opened: [] as string[], map: waysMap() };
@@ -205,6 +206,12 @@ test("the rider picks a way: each by its name and figures, then it is planned an
   assert.equal(checked(), 2);
   assert.equal(await seen.map.press(null), false);
   assert.equal(checked(), 2, "beside the lines it is the map's");
+  stopLayers.add("a-stop");
+  seen.map.map.addLayer({ id: "a-stop" } as never);
+  assert.equal(await seen.map.press(1), false, "a stop's dot on a line keeps its press");
+  assert.equal(checked(), 2);
+  seen.map.map.removeLayer("a-stop");
+  stopLayers.delete("a-stop");
   await seen.map.press(1);
   assert.deepEqual(seen.lines, [[LINE, LINE, LINE]], "framed once, all of them");
   assert.deepEqual(posts(), [], "choosing plans nothing");
@@ -218,6 +225,15 @@ test("the rider picks a way: each by its name and figures, then it is planned an
   assert.equal(await seen.map.press(1), false);
   await screen.unmount();
   assert.deepEqual([seen.map.drawn(), seen.map.layers()], [[], []], "gone with the card");
+});
+
+test("lines that could not be read are asked for again", async () => {
+  let down = true;
+  const { seen } = await card(trip({ state: "pick", ways: [way(0), way(1)] }), {}, (sent) => (down && sent.path.endsWith("/9f") ? [503, "busy"] : null));
+  assert.deepEqual(seen.map.drawn(), []);
+  down = false;
+  await later();
+  assert.equal(seen.map.drawn().length, 2);
 });
 
 test("two ways on one ferry share its mark", () => {

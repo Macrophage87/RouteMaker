@@ -7,7 +7,7 @@ import { wayColor } from "../lib/longTrips.ts";
 import { firstBaseLabel } from "../lib/mapStyle.ts";
 import { darkMapOn } from "../stressStyle.js";
 import { useStressStyle } from "../useStressStyle.ts";
-import { setSource, stopPresses, useMap } from "./mapOverlay.ts";
+import { setSource, stopLayers, stopPresses, useMap } from "./mapOverlay.ts";
 
 export const LONG_WAYS_SOURCE = "long-ways";
 export const LONG_WAYS_CASING = "long-ways-casing";
@@ -85,6 +85,9 @@ export function LongWaysOverlay({ getMap, ways, chosen, onChoose }: LongWaysProp
       if (!onChoose) return;
       const at = ({ x, y }: { x: number; y: number }): number | null => {
         if (!map.getLayer(LONG_WAYS_LINE)) return null;
+        // A stop's dot on the line opens its own card.
+        const dots = [...stopLayers].filter((id) => map.getLayer(id));
+        if (dots.length > 0 && map.queryRenderedFeatures([x, y], { layers: dots }).length > 0) return null;
         // The nearest: a wider box each time, the line on top first.
         for (const px of [2, PRESS_PX / 2, PRESS_PX]) {
           const [found] = map.queryRenderedFeatures([[x - px, y - px], [x + px, y + px]], { layers: [LONG_WAYS_LINE] });

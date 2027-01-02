@@ -159,10 +159,20 @@ export const LongTripCard = planScoped(function LongTripCard({ id, plan, names, 
   useEffect(() => {
     if (!needed) return;
     let on = true;
-    void readTrip(id!).then((answered) => {
-      if (on && answered.ok) setRead({ id: id!, ways: answered.got.ways.flatMap(({ n, line, boats }) => (line ? [{ n, line: wayLine(line), boats: boats ?? [] }] : [])) });
-    });
-    return () => void (on = false);
+    const look = () =>
+      void readTrip(id!).then((answered) => {
+        if (!on) return;
+        if (answered.ok) setRead({ id: id!, ways: answered.got.ways.flatMap(({ n, line, boats }) => (line ? [{ n, line: wayLine(line), boats: boats ?? [] }] : [])) });
+        else if (answered.code === "gone") setGone(true);
+        else if (answered.code === "signed_out") setSignedOut(true);
+      });
+    look();
+    // Again until it answers: the boxes' colors mean nothing without the lines.
+    const timer = setInterval(() => document.visibilityState !== "hidden" && look(), LONG_POLL_MS);
+    return () => {
+      on = false;
+      clearInterval(timer);
+    };
   }, [id, needed]);
   const onlyWay = picking ? null : way;
   const drawn = useMemo(() => (way === null || read?.id !== id ? [] : read!.ways.filter((one) => onlyWay === null || one.n === onlyWay)), [way === null, read, id, onlyWay]); // eslint-disable-line react-hooks/exhaustive-deps -- not for each way chosen
