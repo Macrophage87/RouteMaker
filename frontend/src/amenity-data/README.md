@@ -162,7 +162,7 @@ Latest refresh (2027-01-01, `scripts/refresh_places.py` run on the cloud box by 
 | water-restrooms.json | 17,837 | 1,184,586 | `ed249105291ebc3e3bd02fc48bab578d9d697bb0eea4133d1ef3e4f1a2cce115` |
 | food.json | 112,906 | 15,519,964 | `00e0ee565b701733d6fb835417b07e0d8676fdd4a75a1aa86b826bf656d4015f` |
 | places.json (one description kept, above) | 20,120 | 2,767,171 | `e0613c64e50ac92ee8e1a25bd0781e78a285e314f0795d97336eae48c54cdc5c` |
-| ghost-bikes.json (as before) | 303 | 104,866 | `da16fb39c303bd2d5ce097a63fd5e647e89e203af601650211bae164124efaa6` |
+| ghost-bikes.json (2027-01-02, Overpass) | 406 | 142,014 | `16fb3008852af58f0da2f697a09775ad693ec5f8adb5d7da1979d3596d5abed7` |
 | trail-miles.json | 403 markers | 134,585 | `7a72a9c9c7d96465a1605f8a7394a97c42432554b9133e28e5a87881c95a2793` |
 | bike-parking.json | 27,734 | 1,491,458 | `3d1b5c61f4c01e747cdff356c2279e8f7a1476042c2e702ddef46994e85ce2c3` |
 | campsites.json | 1,732 | 228,650 | `7658290f9a6b8c4b329d13b9f8b33be4f79df2fd435c68a5e1084297eacb68a4` |
@@ -325,8 +325,8 @@ A peak is kept only when at least 3 wikis cover it (`PEAK_WIKIS`, our default, u
 2026-12-26), one per line: `id`, `x`, `y`, `n` (the person's name), `a` (a short text) and `l` (links:
 `u` address, `t` title, `p` publisher, `d` date), the last three left out where not known, and `g` on one
 drawn as an outline (`r` removed, `u` not confirmed), and `q`, `1` where the place is approximate. Of the
-303 on 2027-01-01, 150 are OpenStreetMap's and 153 are from the hand list (20 removed, 98 not confirmed); 246
-have a name and 213 a text.
+406 on 2027-01-02, 150 are OpenStreetMap's and 256 are from the hand list (30 removed, 158 not confirmed); 363
+have a name and 293 a text.
 
 `ghost-bikes-found.json` is kept by hand (the owner, 2026-12-26: "See if you can extend the ghost bikes",
 "news articles, etc, maybe a short summary"). `scripts/ghost_bikes.py` checks it and lays it over

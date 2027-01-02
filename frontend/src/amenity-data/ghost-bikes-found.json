@@ -2,18 +2,18 @@
  "about": "Ghost bikes OpenStreetMap misses, and the names, short texts and news links for those it has: a hand list, each fact from the page named. scripts/build_places.py lays the ones with a place over OpenStreetMap's (scripts/ghost_bikes.py) into ghost-bikes.json. A cyclist's death is not a ghost bike: an entry needs a source that says one was put there. standing: a source from 2021 or later shows it, or it is in OpenStreetMap; unverified: older or thinner word; removed: a source says so (these two are drawn as an outline); unplaced: no source says where, or that it was ever put there, not drawn. approximate: the source names a road, a block or a crash site, not the corner. about says who the person was, where and when, only as the links do: no injuries, blame, drivers, family names, or age of anyone under 18. Positions are corners from OpenStreetMap, the US Census geocoder or ghostbikes.org, never Google Maps or Street View. See README.md.",
  "read": "2027-01-01",
  "searched": {
-  "dc-baltimore": "2026-12-26",
-  "virginia": "2026-12-26",
-  "western-md-pittsburgh": "2026-12-26",
-  "southwest-florida": "2026-12-26",
-  "virginia-rest": "2026-12-26",
-  "west-virginia": "2026-12-26",
-  "maryland-delaware": "2026-12-26",
-  "pennsylvania-south-jersey": "2026-12-27",
-  "northern-pennsylvania": "2027-01-01",
-  "new-york-city": "2027-01-01",
-  "new-england": "2027-01-01",
-  "upstate-new-york": "2027-01-01"
+  "dc-baltimore": "2027-01-02",
+  "virginia": "2027-01-02",
+  "western-md-pittsburgh": "2027-01-02",
+  "southwest-florida": "2027-01-02",
+  "virginia-rest": "2027-01-02",
+  "west-virginia": "2027-01-02",
+  "maryland-delaware": "2027-01-02",
+  "pennsylvania-south-jersey": "2027-01-02",
+  "northern-pennsylvania": "2027-01-02",
+  "new-york-city": "2027-01-02",
+  "new-england": "2027-01-02",
+  "upstate-new-york": "2027-01-02"
  },
  "bikes": [
   {
@@ -3353,8 +3353,10 @@
   {
    "id": "ghost-glenn-colville-jr",
    "name": "Glenn Colville Jr.",
-   "status": "unplaced",
-   "placement": "Aramingo and Lehigh Avenues, Philadelphia; no source shows the bike was put there",
+   "status": "standing",
+   "lat": 39.981481,
+   "lon": -75.117355,
+   "placement": "US Census geocoder, the corner of Aramingo Ave and E Lehigh Ave, Philadelphia",
    "about": "A 43-year-old killed while riding at Aramingo and Lehigh Avenues in Port Richmond on April 12, 2026.",
    "links": [
     {
@@ -3376,14 +3378,20 @@
      "date": "2026-04-20"
     }
    ],
+   "last_seen": "2026-08",
    "sources": [
     {
      "url": "https://bicyclecoalition.org/events/glenn-colville-jr-memorial-ride/",
      "read": "2026-12-27",
      "says": "August 14, 2026: a ride to install a ghost bike at Aramingo and Lehigh"
+    },
+    {
+     "url": "https://6abc.com/post/community-honors-bicyclist-killed-aramingo-ave-memorial-ride-ghost-bike-dedication/19680546/",
+     "read": "2027-01-02",
+     "says": "August 2026: a memorial ride and ghost bike dedication at the site on Aramingo Avenue"
     }
    ],
-   "notes": "The page is the plan for the day. Make it standing once a page shows the bike in place."
+   "notes": "6abc says the dedication was at the site where he was killed but names only Aramingo Avenue; Lehigh is from the Coalition's event page. 6abc is a source only, not a card link: it describes the crash."
   },
   {
    "id": "ghost-samuel-ozer",
@@ -3701,15 +3709,43 @@
   {
    "id": "ghost-june-rodriguez",
    "name": "June Rodriguez",
-   "status": "unplaced",
-   "placement": "West Philadelphia; the source names no street",
+   "status": "standing",
+   "lat": 39.980402,
+   "lon": -75.234068,
+   "placement": "US Census geocoder, the corner of N 56th St and Lancaster Ave, Philadelphia, the crash’s corner in the news; the Coalition's map has his point at this corner",
+   "about": "A longtime DJ at Bob and Barbara's Lounge, killed while riding home from work at North 56th Street and Lancaster Avenue in West Philadelphia on December 20, 2025.",
+   "links": [
+    {
+     "url": "https://www.nbcphiladelphia.com/news/local/cyclist-killed-philly-bob-and-barbaras-dj/4321094/",
+     "title": "Cyclist killed in Philly hit-and-run ID'd as longtime Philly DJ: ‘Forever loved'",
+     "publisher": "NBC10 Philadelphia",
+     "date": "2025-12-21"
+    },
+    {
+     "url": "https://www.audacy.com/kywnewsradio/news/local/cyclist-killed-west-philly-hit-run-bob-and-barbaras-dj",
+     "title": "Cyclist killed in West Philly hit-and-run identified as longtime DJ at Bob and Barbara's Lounge",
+     "publisher": "KYW Newsradio",
+     "date": "2025-12-22"
+    }
+   ],
    "sources": [
     {
      "url": "https://www.google.com/maps/d/viewer?mid=1O8df6U6JChY9NlnwIxAT0aLjcqo0gsM",
      "read": "2026-12-27",
      "says": "The Bicycle Coalition's map of ghost bikes: a point with this name, existing"
+    },
+    {
+     "url": "https://6abc.com/post/bicyclist-killed-hit-run-crash-west-philadelphia/18302995/",
+     "read": "2027-01-02",
+     "says": "December 20, 2025: the crash was at North 56th Street and Lancaster Avenue"
+    },
+    {
+     "url": "https://www.google.com/maps/d/kml?mid=1O8df6U6JChY9NlnwIxAT0aLjcqo0gsM&forcekml=1",
+     "read": "2027-01-02",
+     "says": "The Coalition's map as a file: June Rodriguez, existing, a point at this corner"
     }
-   ]
+   ],
+   "notes": "The Coalition's map is undated, but he died on December 20, 2025, so its 'Existing' point for him is later than that. The Coalition also listed a ride for June 30, 2026 to 56th and Lancaster to install the bike; seen only in a search result, the page would not open."
   },
   {
    "id": "ghost-linwood-2011",
@@ -3762,7 +3798,7 @@
   {
    "id": "ghost-diva-de-loyaza",
    "name": "Diva de Loyaza",
-   "status": "unverified",
+   "status": "removed",
    "lat": 42.676189,
    "lon": -73.822213,
    "approximate": true,
@@ -3780,6 +3816,11 @@
      "url": "https://ghostbikes.org/ghostbikes.org/albany/diva-de-loyaza/index.html",
      "read": "2027-01-01",
      "says": "A page of its ghost bike list; its text says the bike was put there"
+    },
+    {
+     "url": "https://albanybicyclecoalition.com/2020/07/14/roads-remain-unsafe-for-people-on-bicycles/",
+     "read": "2027-01-02",
+     "says": "The City of Albany removed all its ghost bikes in 2014"
     }
    ]
   },
@@ -3810,7 +3851,7 @@
   {
    "id": "ghost-jose-perez",
    "name": "Jose Perez",
-   "status": "unverified",
+   "status": "removed",
    "lat": 42.645955,
    "lon": -73.749729,
    "approximate": true,
@@ -3828,6 +3869,11 @@
      "url": "https://ghostbikes.org/ghostbikes.org/albany/jose-perez/index.html",
      "read": "2027-01-01",
      "says": "A page of its ghost bike list; its text says the bike was put there"
+    },
+    {
+     "url": "https://albanybicyclecoalition.com/2020/07/14/roads-remain-unsafe-for-people-on-bicycles/",
+     "read": "2027-01-02",
+     "says": "The City of Albany removed all its ghost bikes in 2014"
     }
    ]
   },
@@ -3930,7 +3976,7 @@
   {
    "id": "ghost-alexander-motsenigos",
    "name": "Alexander Motsenigos",
-   "status": "unverified",
+   "status": "removed",
    "lat": 42.296797,
    "lon": -71.292388,
    "approximate": true,
@@ -3948,13 +3994,18 @@
      "url": "https://ghostbikes.org/ghostbikes.org/boston/alexander-motsenigos/index.html",
      "read": "2027-01-01",
      "says": "A page of its ghost bike list; its text says the bike was put there"
+    },
+    {
+     "url": "https://bostonbiker.org/tag/ghost-bike/",
+     "read": "2027-01-02",
+     "says": "His ghost bike in Wellesley was taken down in November 2012 at his family's request"
     }
    ]
   },
   {
    "id": "ghost-doan-bui",
    "name": "Doan Bui",
-   "status": "unverified",
+   "status": "removed",
    "lat": 42.315813,
    "lon": -71.037598,
    "approximate": true,
@@ -3967,34 +4018,62 @@
      "publisher": "ghostbikes.org"
     }
    ],
+   "last_seen": "2012-09",
    "sources": [
     {
      "url": "https://ghostbikes.org/ghostbikes.org/boston/doan-bui/index.html",
      "read": "2027-01-01",
      "says": "A page of its ghost bike list; its text says the bike was put there"
+    },
+    {
+     "url": "https://www.bostonmagazine.com/news/2012/09/25/ghost-bike-installed-death-dorchester/",
+     "read": "2027-01-02",
+     "says": "The ghost bike was installed on Morrissey Boulevard in September 2012"
+    },
+    {
+     "url": "https://bostonbiker.org/2012/11/15/ghost-bike-stolen-on-morrissey-blvd/",
+     "read": "2027-01-02",
+     "says": "November 15, 2012: the Morrissey Boulevard ghost bike has been stolen"
     }
-   ]
+   ],
+   "notes": "The theft page names no rider, but it is the only Morrissey Boulevard ghost bike found, put up two months before."
   },
   {
    "id": "ghost-eric-michael-hunt",
    "name": "Eric Michael Hunt",
-   "status": "unplaced",
-   "placement": "Huntington Avenue, Boston, with no cross street; ghostbikes.org's own point is not on that avenue",
+   "status": "unverified",
+   "lat": 42.33194,
+   "lon": -71.112096,
+   "approximate": true,
+   "placement": "Corner of Huntington Avenue and South Huntington Avenue, Boston; the US Census geocoder's corner",
    "about": "A cyclist killed on Huntington Avenue, Boston, on April 7, 2010.",
    "links": [
     {
-     "url": "https://ghostbikes.org/ghostbikes.org/boston/eric-michael-hunt/index.html",
-     "title": "Eric Michael Hunt",
-     "publisher": "ghostbikes.org"
+     "url": "https://bostoncyclistsunion.org/bcu-response-to-the-death-of-eric-hunt",
+     "title": "BCU response to the death of Eric Hunt",
+     "publisher": "Boston Cyclists Union",
+     "date": "2010-04-15"
     }
    ],
+   "last_seen": "2010-04",
    "sources": [
     {
      "url": "https://ghostbikes.org/ghostbikes.org/boston/eric-michael-hunt/index.html",
      "read": "2027-01-01",
      "says": "A page of its ghost bike list; its text says the bike was put there"
+    },
+    {
+     "url": "https://jamaicaplaingazette.com/2010/04/30/bicyclist_killed_in_bus_accident/",
+     "read": "2027-01-02",
+     "says": "Photo caption: the ghost bike was set up on the corner of Huntington and South Huntington Avenues"
+    },
+    {
+     "url": "https://bostoncyclistsunion.org/bcu-response-to-the-death-of-eric-hunt",
+     "read": "2027-01-02",
+     "says": "Photo of the ghost bike near the site on Huntington Avenue, April 2010"
     }
-   ]
+   ],
+   "notes": "Nothing after 2010 found. The Gazette page describes the crash and the MBTA account, so it is a source, not a link."
   },
   {
    "id": "ghost-gordon-riker",
@@ -4262,32 +4341,29 @@
   },
   {
    "id": "ghost-edward-coil",
+   "osm": "n10866679548",
    "name": "Edward Coil",
-   "status": "unverified",
-   "lat": 42.442387,
-   "lon": -76.506784,
-   "approximate": true,
+   "status": "standing",
    "placement": "Court and Washington Streets, Ithaca; the point is ghostbikes.org's own",
-   "about": "A cyclist killed at Court and Washington Streets, Ithaca, on October 19, 2007.",
-   "links": [
-    {
-     "url": "https://ghostbikes.org/ghostbikes.org/ithaca/edwardcoil/index.html",
-     "title": "Edward Coil",
-     "publisher": "ghostbikes.org"
-    }
-   ],
+   "last_seen": "2023-05",
    "sources": [
     {
      "url": "https://ghostbikes.org/ghostbikes.org/ithaca/edwardcoil/index.html",
      "read": "2027-01-01",
      "says": "A page of its ghost bike list; its text says the bike was put there"
+    },
+    {
+     "url": "https://www.openstreetmap.org/node/10866679548",
+     "read": "2027-01-02",
+     "says": "Read through Overpass: an unnamed ghost bike memorial, last edited May 4, 2023"
     }
-   ]
+   ],
+   "notes": "Standing rests only on the list's rule that a bike in OpenStreetMap counts. The map already shows one point with his name there, so nothing new is drawn."
   },
   {
    "id": "ghost-aaron-padwee",
    "name": "Aaron Padwee",
-   "status": "unverified",
+   "status": "standing",
    "lat": 40.745979,
    "lon": -73.948069,
    "approximate": true,
@@ -4300,11 +4376,12 @@
      "publisher": "ghostbikes.org"
     }
    ],
+   "last_seen": "2023-04",
    "sources": [
     {
-     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/aaron-padwee/index.html",
-     "read": "2027-01-01",
-     "says": "A page of its ghost bike list; its text says the bike was put there"
+     "url": "https://bri-caszatt.github.io/ghost_bikes_queens/photos.html",
+     "read": "2027-01-02",
+     "says": "Photo 2 shows the white bike and plaque, captioned with the name and 21 St & 46 Ave; the photo file is dated April 10, 2023"
     }
    ]
   },
@@ -4479,7 +4556,7 @@
   {
    "id": "ghost-antonio-flores",
    "name": "Antonio Flores",
-   "status": "unverified",
+   "status": "standing",
    "lat": 40.74396,
    "lon": -73.885125,
    "approximate": true,
@@ -4492,11 +4569,12 @@
      "publisher": "ghostbikes.org"
     }
    ],
+   "last_seen": "2023-04",
    "sources": [
     {
-     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/antonio-flores/index.html",
-     "read": "2027-01-01",
-     "says": "A page of its ghost bike list; its text says the bike was put there"
+     "url": "https://bri-caszatt.github.io/ghost_bikes_queens/photos.html",
+     "read": "2027-01-02",
+     "says": "Photo 8 shows the white bike with flowers and the plaque, captioned with the name and Broadway & Baxter Ave; the photo file is dated April 8, 2023"
     }
    ]
   },
@@ -4887,8 +4965,11 @@
   {
    "id": "ghost-dr-carl-henry-nacht",
    "name": "Dr. Carl Henry Nacht",
-   "status": "unplaced",
-   "placement": "the West Side Highway and 38th Street, Manhattan; ghostbikes.org gives no point",
+   "status": "unverified",
+   "lat": 40.7597,
+   "lon": -74.00327,
+   "approximate": true,
+   "placement": "the Hudson River Greenway at West 38th Street, Manhattan; worked out from OpenStreetMap's lines for the two",
    "about": "A cyclist fatally injured at the West Side Highway and 38th Street, Manhattan, in 2006.",
    "links": [
     {
@@ -4897,13 +4978,15 @@
      "publisher": "ghostbikes.org"
     }
    ],
+   "last_seen": "2006",
    "sources": [
     {
-     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/dr/index.html",
-     "read": "2027-01-01",
-     "says": "A page of its ghost bike list; its text says the bike was put there"
+     "url": "https://times-up.org/campaigns/memorials/ghost-bike-memorials",
+     "read": "2027-01-02",
+     "says": "Lists his ghost bike at West Side Greenway at 38th Street, Manhattan"
     }
-   ]
+   ],
+   "notes": "The point is where OpenStreetMap's West 38th Street, carried on across the highway, meets the greenway."
   },
   {
    "id": "ghost-edward-marrow",
@@ -5243,12 +5326,10 @@
   },
   {
    "id": "ghost-hugo-ramirez",
+   "osm": "n5658819507",
    "name": "Hugo Ramirez",
-   "status": "unverified",
-   "lat": 40.732188,
-   "lon": -73.919008,
-   "approximate": true,
-   "placement": "48th Street and the Long Island Expressway, Queens; the point is ghostbikes.org's own",
+   "status": "standing",
+   "placement": "48th Street and the Long Island Expressway entrance, Queens; OpenStreetMap's own point",
    "about": "A cyclist killed at 48th Street and the Long Island Expressway, Queens, on December 18, 2017.",
    "links": [
     {
@@ -5257,13 +5338,20 @@
      "publisher": "ghostbikes.org"
     }
    ],
+   "last_seen": "2022-07",
    "sources": [
     {
-     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/hugo-ramirez/index.html",
-     "read": "2027-01-01",
-     "says": "A page of its ghost bike list; its text says the bike was put there"
+     "url": "https://bri-caszatt.github.io/ghost_bikes_queens/photos.html",
+     "read": "2027-01-02",
+     "says": "Photo 5 shows the plaque and a white bike chained to a post in weeds, captioned with the name and 48 St & Long Island Expwy; the photo file is dated July 26, 2022"
+    },
+    {
+     "url": "https://bri-caszatt.github.io/ghost_bikes_queens/map.html",
+     "read": "2027-01-02",
+     "says": "Its marker is within 2 m or so of OpenStreetMap's unnamed bike"
     }
-   ]
+   ],
+   "notes": "Merge with the unnamed n5658819507, or the map shows two bikes. The bike was in poor shape in the photo."
   },
   {
    "id": "ghost-jacobo-villano-pardo",
@@ -6001,13 +6089,20 @@
      "publisher": "ghostbikes.org"
     }
    ],
+   "last_seen": "2016-06",
    "sources": [
     {
-     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/pedro-lopez/index.html",
-     "read": "2027-01-01",
-     "says": "A page of its ghost bike list; its text says the bike was put there"
+     "url": "https://bri-caszatt.github.io/ghost_bikes_queens/photos.html",
+     "read": "2027-01-02",
+     "says": "Photo 4, captioned with the name and Maurice Ave & Borden Ave, shows a white plaque on a street sign and no bike; the photo file is dated April 9, 2023"
+    },
+    {
+     "url": "https://junipercivic.com/?p=2562",
+     "read": "2027-01-02",
+     "says": "A June 2016 article: the bike put there in March 2014 was still up, missing its seat and handlebars"
     }
-   ]
+   ],
+   "notes": "Inferred from the photo (no page says in words that it was taken away); the plaque was still up."
   },
   {
    "id": "ghost-rigoberto-diaz",
@@ -6060,10 +6155,9 @@
   {
    "id": "ghost-robert-spencer",
    "name": "Robert Spencer",
-   "status": "unverified",
+   "status": "standing",
    "lat": 40.742181,
    "lon": -73.958872,
-   "approximate": true,
    "placement": "Borden Avenue and Second Street, Queens; OpenStreetMap's corner",
    "about": "A cyclist killed at Borden Avenue and Second Street, Queens, on March 20, 2019.",
    "links": [
@@ -6073,22 +6167,21 @@
      "publisher": "ghostbikes.org"
     }
    ],
+   "last_seen": "2023-04",
    "sources": [
     {
-     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/robert-spencer/index.html",
-     "read": "2027-01-01",
-     "says": "A page of its ghost bike list; its text says the bike was put there"
+     "url": "https://bri-caszatt.github.io/ghost_bikes_queens/photos.html",
+     "read": "2027-01-02",
+     "says": "Photo 1 shows the white bike and plaque, captioned with the name and Borden Ave & 2 St; the photo file is dated April 10, 2023"
     }
    ]
   },
   {
    "id": "ghost-robyn-avril-hightman",
+   "osm": "n8390776327",
    "name": "Robyn Avril Hightman",
-   "status": "unverified",
-   "lat": 40.74356,
-   "lon": -73.99232,
-   "approximate": true,
-   "placement": "Sixth Avenue and 24th Street, Manhattan; the point is ghostbikes.org's own",
+   "status": "removed",
+   "placement": "Sixth Avenue between 23rd and 24th Streets, Manhattan; OpenStreetMap's own point",
    "about": "A cyclist killed at Sixth Avenue and 24th Street, Manhattan, on June 24, 2019.",
    "links": [
     {
@@ -6097,13 +6190,15 @@
      "publisher": "ghostbikes.org"
     }
    ],
+   "last_seen": "2026-02",
    "sources": [
     {
-     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/robyn-avril-hightman/index.html",
-     "read": "2027-01-01",
-     "says": "A page of its ghost bike list; its text says the bike was put there"
+     "url": "https://nyc.streetsblog.org/2026/02/25/business-improvement-district-removes-memorial-to-killed-cyclist-robyn-hightman-ghost-bike",
+     "read": "2027-01-02",
+     "says": "Cleaners removed the ghost bike on February 18, 2026, from a pole on Sixth Avenue between 23rd and 24th Streets; the family hopes to put it back"
     }
-   ]
+   ],
+   "notes": "OpenStreetMap marked it removed on February 25, 2026 but keeps memorial=ghost_bike. No page found says it was put back."
   },
   {
    "id": "ghost-ronald-james-burke",
@@ -6327,6 +6422,3413 @@
    "name": "Sara Rogers",
    "status": "standing",
    "notes": "OpenStreetMap's name is the memorial's whole inscription, years of birth and death included: the name alone is shown."
+  },
+  {
+   "id": "ghost-rocco-della-serra",
+   "name": "Rocco Della Serra",
+   "status": "standing",
+   "lat": 40.671592,
+   "lon": -74.357655,
+   "approximate": true,
+   "placement": "US Census geocoder, the corner of New Providence Rd and US 22, Mountainside; the page says New Providence Road near Route 22",
+   "about": "A Cranford marathon runner, recently retired from a state career, killed while riding on New Providence Road near Route 22 in Mountainside on August 6, 2026.",
+   "links": [
+    {
+     "url": "https://www.unioncountylife.com/news/2026/09/his-memory-will-ride-with-us-forever-cycling-community-honors-rocco-dell-24cb3fd0",
+     "title": "His Memory Will Ride With Us Forever: Cycling Community Honors Rocco Della Serra",
+     "publisher": "Union County Life",
+     "date": "2026-09-01"
+    }
+   ],
+   "last_seen": "2026-08",
+   "sources": [
+    {
+     "url": "https://www.unioncountylife.com/news/2026/09/his-memory-will-ride-with-us-forever-cycling-community-honors-rocco-dell-24cb3fd0",
+     "read": "2027-01-02",
+     "says": "August 26, 2026: about 120 cyclists rode to Mountainside for the ghost bike installation, at New Providence Road near Route 22"
+    }
+   ],
+   "notes": "Union County is at the edge of this region; the New York area file may have him too. The page is a rewrite of a TAPinto story, which was not found."
+  },
+  {
+   "id": "ghost-louisa-gag",
+   "name": "Louisa Gag",
+   "status": "standing",
+   "lat": 42.331785,
+   "lon": -71.09715,
+   "approximate": true,
+   "placement": "Tremont Street at Parker Street, Mission Hill, Boston; OpenStreetMap's corner",
+   "about": "A City of Boston transportation planner, killed while riding at Tremont and Parker Streets in Mission Hill in July 2026.",
+   "links": [
+    {
+     "url": "https://www.wbur.org/news/2026/11/04/gag-family-city-council-bike-safety",
+     "title": "Family of cyclist killed in Mission Hill pleads for action to improve Boston street safety",
+     "publisher": "WBUR",
+     "date": "2026-11-04"
+    },
+    {
+     "url": "https://www.wbur.org/news/2026/10/09/boston-tremont-parker-street-intersection-road-safety-improvements",
+     "title": "A separated bike lane and new paint: Boston to make changes to Mission Hill junction where Louisa Gag died",
+     "publisher": "WBUR",
+     "date": "2026-10-09"
+    }
+   ],
+   "last_seen": "2026-09",
+   "sources": [
+    {
+     "url": "https://www.bostonglobe.com/2026/09/18/metro/makeshift-bike-lane-in-mission-hill-revives-dialogue-of-bike-safety-failures/",
+     "read": "2027-01-02",
+     "says": "September 2026: a ghost bike stands where she was killed, by the Tremont and Parker intersection"
+    },
+    {
+     "url": "https://www.wbur.org/news/2026/11/04/gag-family-city-council-bike-safety",
+     "read": "2027-01-02",
+     "says": "Photo of her ghost bike on Tremont Street"
+    },
+    {
+     "url": "https://www.wbur.org/news/2026/10/09/boston-tremont-parker-street-intersection-road-safety-improvements",
+     "read": "2027-01-02",
+     "says": "Names the Tremont and Parker intersection"
+    }
+   ]
+  },
+  {
+   "id": "ghost-kim-staley",
+   "name": "Kim Staley",
+   "status": "standing",
+   "lat": 42.371115,
+   "lon": -71.116118,
+   "approximate": true,
+   "placement": "Mount Auburn and DeWolfe Streets, Harvard Square, Cambridge; OpenStreetMap's corner",
+   "about": "Killed while cycling at Mount Auburn and DeWolfe Streets in Harvard Square, Cambridge, in June 2024.",
+   "links": [
+    {
+     "url": "https://www.cambridgeday.com/2026/06/08/staley-ghost-bike-put-in-place/",
+     "title": "Staley ghost bike put in place",
+     "publisher": "Cambridge Day",
+     "date": "2026-06-08"
+    }
+   ],
+   "last_seen": "2026-06",
+   "sources": [
+    {
+     "url": "https://www.cambridgeday.com/2026/06/08/staley-ghost-bike-put-in-place/",
+     "read": "2027-01-02",
+     "says": "Ghost bike placed at Mount Auburn and DeWolfe Streets in June 2026"
+    },
+    {
+     "url": "https://www.thecrimson.com/article/2026/6/17/harvard-square-ghost-bike/",
+     "read": "2027-01-02",
+     "says": "Same corner; she was from Florida"
+    }
+   ],
+   "notes": "The Crimson page describes another rider's injuries, so it is a source, not a link."
+  },
+  {
+   "id": "ghost-shiloh-skalka",
+   "name": "Shiloh Skalka",
+   "status": "standing",
+   "lat": 44.462909,
+   "lon": -73.214685,
+   "approximate": true,
+   "placement": "Pine and Locust Streets, Burlington, where the ghost bike was put; the memorial was moved in September 2026 to 645 Pine Street, about 170 m south, and no page says whether the bike went too",
+   "about": "Remembered for her kindness and a knack for art, killed while riding at Pine and Locust Streets, Burlington, on July 16, 2026.",
+   "links": [
+    {
+     "url": "https://www.sevendaysvt.com/news/vigil-and-ride-for-teen-cyclist-killed-in-crash-draws-hundreds/",
+     "title": "Vigil and Ride for Teen Cyclist Killed in Crash Draws Hundreds",
+     "publisher": "Seven Days",
+     "date": "2026-08-12"
+    }
+   ],
+   "last_seen": "2026-08",
+   "sources": [
+    {
+     "url": "https://www.sevendaysvt.com/?p=214778",
+     "read": "2027-01-02",
+     "says": "August 2026: the memorial at Pine and Locust now includes a ghost bike (same article as the link)"
+    },
+    {
+     "url": "https://www.wcax.com/2026/09/09/roadside-memorial-teen-cyclist-killed-crash-moved-new-location/",
+     "read": "2027-01-02",
+     "says": "September 9, 2026: the roadside memorial was moved to in front of the retaining wall at 645 Pine Street"
+    }
+   ],
+   "notes": "WCAX says the memorial of flowers and other items moved to 645 Pine Street (Census: 44.461380, -73.214683, about 170 m south) and does not say whether the bike went with it. A minor: no age given."
+  },
+  {
+   "id": "ghost-sean-hayes",
+   "name": "Sean Hayes",
+   "status": "standing",
+   "lat": 44.437267,
+   "lon": -73.21039,
+   "approximate": true,
+   "placement": "Shelburne Road at Fayette Drive, South Burlington; the US Census geocoder's corner",
+   "about": "Killed on Shelburne Road near Fayette Drive, South Burlington, on November 11, 2024.",
+   "links": [
+    {
+     "url": "https://www.wvmtradio.com/2024/11/17/memorial-to-bicyclist-killed-on-busy-south-burlington-road/",
+     "title": "Memorial to bicyclist killed on busy South Burlington road",
+     "publisher": "WVMT",
+     "date": "2024-11-17"
+    },
+    {
+     "url": "https://vtdigger.org/2024/11/18/jonathon-weber-we-need-to-reduce-the-speed-of-cars-on-shelburne-road/",
+     "title": "Jonathon Weber: We need to reduce the speed of cars on Shelburne Road",
+     "publisher": "VTDigger",
+     "date": "2024-11-18"
+    }
+   ],
+   "last_seen": "2024-11",
+   "sources": [
+    {
+     "url": "https://www.sevendaysvt.com/news/activists-want-to-remake-shelburne-road-after-cyclist-is-killed-42353585/",
+     "read": "2027-01-02",
+     "says": "Photo of the ghost bike where he was killed; names the Fayette Drive intersection"
+    },
+    {
+     "url": "https://www.wvmtradio.com/2024/11/17/memorial-to-bicyclist-killed-on-busy-south-burlington-road/",
+     "read": "2027-01-02",
+     "says": "The group placed a ghost bike"
+    }
+   ],
+   "notes": "Seven Days also speaks of his housing; the WVMT page is the gentler link. Pages disagree on his home town."
+  },
+  {
+   "id": "ghost-jerome-blocker",
+   "name": "Jerome Blocker",
+   "status": "standing",
+   "lat": 43.186906,
+   "lon": -77.595218,
+   "placement": "1023 Norton Street, near North Street, Rochester; the US Census geocoder's address point",
+   "about": "A Rochester man remembered as a prankster and a jokester, killed while riding at Norton and North Streets on February 21, 2025.",
+   "links": [
+    {
+     "url": "https://www.wxxinews.org/local-news/2025-04-27/family-honors-cyclist-killed-in-crash-with-ghost-bike-memorial",
+     "title": "Family honors cyclist killed in crash with 'ghost bike' memorial",
+     "publisher": "WXXI News",
+     "date": "2025-04-27"
+    }
+   ],
+   "last_seen": "2025-04",
+   "sources": [
+    {
+     "url": "https://www.wxxinews.org/local-news/2025-04-27/family-honors-cyclist-killed-in-crash-with-ghost-bike-memorial",
+     "read": "2027-01-02",
+     "says": "The ghost bike is installed at 1023 Norton St."
+    }
+   ],
+   "notes": "Not the unnamed OpenStreetMap bike n10606946388, which dates from January 2023 and is about 560 m south."
+  },
+  {
+   "id": "ghost-devin-griffiths",
+   "name": "Devin Griffiths",
+   "status": "standing",
+   "lat": 41.931971,
+   "lon": -74.010815,
+   "approximate": true,
+   "placement": "Near East St. James Street and Broadway, Kingston; the US Census geocoder's corner",
+   "about": "Killed while riding near East St. James Street and Broadway, Kingston, on September 18, 2021.",
+   "links": [
+    {
+     "url": "https://www.chronogram.com/river-newsroom/life-cycle-18194543/",
+     "title": "Life Cycle: Kingston’s String of Deadly Bicycle Accidents",
+     "publisher": "Chronogram",
+     "date": "2023-02-17"
+    }
+   ],
+   "last_seen": "2023-02",
+   "sources": [
+    {
+     "url": "https://www.chronogram.com/river-newsroom/life-cycle-18194543/",
+     "read": "2027-01-02",
+     "says": "Names the corner; photo of his ghost bike"
+    },
+    {
+     "url": "https://www.chronogram.com/news-politics/life-cycle-bicycle-deaths-in-kingston-17534124/",
+     "read": "2027-01-02",
+     "says": "Caption: the ghost bike marks the spot where he was killed"
+    }
+   ]
+  },
+  {
+   "id": "ghost-keon-ho-lim",
+   "name": "Keon Ho Lim",
+   "status": "unverified",
+   "lat": 41.304896,
+   "lon": -72.934266,
+   "approximate": true,
+   "placement": "York Street and South Frontage Road, New Haven; OpenStreetMap's corner",
+   "about": "A Yale law student, killed while biking at York Street and South Frontage Road, New Haven, in October 2020.",
+   "links": [
+    {
+     "url": "https://www.newhavenarts.org/arts-paper/articles/cyclists-mourn-another-year-of-traffic-violence",
+     "title": "Cyclists Mourn Another Year Of Traffic Violence",
+     "publisher": "Arts Council of Greater New Haven",
+     "date": "2020-11-15"
+    }
+   ],
+   "last_seen": "2020-11",
+   "sources": [
+    {
+     "url": "https://www.newhavenarts.org/arts-paper/articles/cyclists-mourn-another-year-of-traffic-violence",
+     "read": "2027-01-02",
+     "says": "A ghost bike is chained to a pole at the corner"
+    }
+   ],
+   "notes": "The New Haven Independent spells it Keonho Lim."
+  },
+  {
+   "id": "ghost-julio-ruiz",
+   "name": "Julio Ruiz",
+   "status": "unverified",
+   "lat": 41.308985,
+   "lon": -72.895476,
+   "approximate": true,
+   "placement": "Grand Avenue and Ferry Street, New Haven; the US Census geocoder's corner",
+   "about": "A cyclist killed at Grand Avenue and Ferry Street, New Haven, in 2020.",
+   "links": [
+    {
+     "url": "https://www.newhavenarts.org/arts-paper/articles/cyclists-mourn-another-year-of-traffic-violence",
+     "title": "Cyclists Mourn Another Year Of Traffic Violence",
+     "publisher": "Arts Council of Greater New Haven",
+     "date": "2020-11-15"
+    }
+   ],
+   "last_seen": "2020-11",
+   "sources": [
+    {
+     "url": "https://www.newhavenarts.org/arts-paper/articles/cyclists-mourn-another-year-of-traffic-violence",
+     "read": "2027-01-02",
+     "says": "Ghost bike installed at Grand Avenue and Ferry Street"
+    }
+   ]
+  },
+  {
+   "id": "ghost-david-toles",
+   "name": "David Toles",
+   "status": "unverified",
+   "lat": 41.34969,
+   "lon": -72.932099,
+   "approximate": true,
+   "placement": "Dixwell Avenue near Collins Street, Hamden: the crash site; the US Census geocoder's corner",
+   "about": "A cyclist killed on Dixwell Avenue in September 2020.",
+   "links": [
+    {
+     "url": "https://www.newhavenarts.org/arts-paper/articles/cyclists-mourn-another-year-of-traffic-violence",
+     "title": "Cyclists Mourn Another Year Of Traffic Violence",
+     "publisher": "Arts Council of Greater New Haven",
+     "date": "2020-11-15"
+    }
+   ],
+   "last_seen": "2020-11",
+   "sources": [
+    {
+     "url": "https://www.newhavenarts.org/arts-paper/articles/cyclists-mourn-another-year-of-traffic-violence",
+     "read": "2027-01-02",
+     "says": "Ghost bike installed for him; stop made on Dixwell Avenue, where he was killed"
+    },
+    {
+     "url": "https://patch.com/connecticut/hamden/bicyclist-struck-killed-dui-driver-hamden-police",
+     "read": "2027-01-02",
+     "says": "The crash was by Dixwell Avenue and Collins Street, Hamden"
+    }
+   ]
+  },
+  {
+   "id": "ghost-donald-carrelli",
+   "name": "Donald \"Donny\" Carrelli",
+   "status": "unplaced",
+   "placement": "Wallingford, Connecticut; the source names no street",
+   "about": "A Marine veteran from Milford, killed while cycling in Wallingford.",
+   "links": [
+    {
+     "url": "https://www.newhavenarts.org/arts-paper/articles/cyclists-mourn-another-year-of-traffic-violence",
+     "title": "Cyclists Mourn Another Year Of Traffic Violence",
+     "publisher": "Arts Council of Greater New Haven",
+     "date": "2020-11-15"
+    }
+   ],
+   "last_seen": "2020-11",
+   "sources": [
+    {
+     "url": "https://www.newhavenarts.org/arts-paper/articles/cyclists-mourn-another-year-of-traffic-violence",
+     "read": "2027-01-02",
+     "says": "A bike was installed in Wallingford for him in November 2020"
+    }
+   ],
+   "notes": "The source says last May; a search result says May 2019 on South Turnpike Road, but that page (FOX61) would not open."
+  },
+  {
+   "id": "ghost-jeffrey-harrison",
+   "name": "Jeffrey Harrison",
+   "status": "unverified",
+   "lat": 41.248821,
+   "lon": -72.870943,
+   "approximate": true,
+   "placement": "Coe Avenue by Wilkenda Avenue, East Haven; the US Census geocoder's corner",
+   "last_seen": "2012-08",
+   "sources": [
+    {
+     "url": "https://patch.com/connecticut/easthaven/letter-a-ghost-bike-for-jeffrey-harrison",
+     "read": "2027-01-02",
+     "says": "Ghost bike fixed to a utility pole in front of the store by Coe and Wilkenda Avenues"
+    }
+   ],
+   "notes": "The only page found is graphic, so no link and no about."
+  },
+  {
+   "id": "ghost-rick-archer",
+   "name": "Rick Archer",
+   "status": "unverified",
+   "lat": 42.352264,
+   "lon": -71.07598,
+   "approximate": true,
+   "placement": "Clarendon Street and Commonwealth Avenue, Back Bay, Boston; the US Census geocoder's corner",
+   "about": "A South Boston man, fatally struck while riding in the Back Bay on April 30, 2017.",
+   "links": [
+    {
+     "url": "https://www.wbur.org/news/2017/05/11/ghost-bike-rick-archer",
+     "title": "'Ghost Bike' Ceremony Held For Cyclist Killed In Boston's Back Bay",
+     "publisher": "WBUR",
+     "date": "2017-05-11"
+    }
+   ],
+   "last_seen": "2017-05",
+   "sources": [
+    {
+     "url": "https://www.wbur.org/news/2017/05/11/ghost-bike-rick-archer",
+     "read": "2027-01-02",
+     "says": "Ghost bike ceremony at Clarendon Street and Commonwealth Avenue"
+    }
+   ]
+  },
+  {
+   "id": "ghost-eli-bender",
+   "name": "Eli Bender",
+   "status": "standing",
+   "lat": 40.725483,
+   "lon": -74.045403,
+   "placement": "Sixth Street and Jersey Avenue, Jersey City; the US Census geocoder's corner",
+   "about": "Killed while riding a bike at Jersey Avenue and Sixth Street, Jersey City, on June 13, 2025.",
+   "links": [
+    {
+     "url": "https://hudpost.com/bikejc-leads-jersey-citys-world-day-of-remembrance-ride-honoring-traffic-victims/",
+     "title": "BikeJC Leads Jersey City’s World Day of Remembrance Ride Honoring Traffic Victims",
+     "publisher": "HudPost",
+     "date": "2025-11-19"
+    }
+   ],
+   "last_seen": "2025-11",
+   "sources": [
+    {
+     "url": "https://hudpost.com/bikejc-leads-jersey-citys-world-day-of-remembrance-ride-honoring-traffic-victims/",
+     "read": "2027-01-02",
+     "says": "The November 2025 memorial ride began at the white ghost bike at Sixth Street and Jersey Avenue"
+    },
+    {
+     "url": "https://patch.com/new-jersey/hoboken/nj-ceremony-honor-jersey-city-boy-6-killed-bike-others-who-died-traffic-violence",
+     "read": "2027-01-02",
+     "says": "Community members placed the white bike at the corner weeks after he was killed"
+    }
+   ],
+   "notes": "A child: the Patch page's headline gives his age, so it is a source only, not a link."
+  },
+  {
+   "id": "ghost-peggy-mcgeary",
+   "name": "Peggy McGeary",
+   "status": "removed",
+   "lat": 40.751282,
+   "lon": -74.039612,
+   "placement": "Palisade Avenue and Paterson Plank Road, Jersey City; the US Census geocoder's corner",
+   "about": "A Hoboken artist, killed while bicycling to her studio in 2019.",
+   "links": [
+    {
+     "url": "https://patch.com/new-jersey/hoboken/after-being-hit-car-hoboken-councilman-urges-safer-bike-lanes",
+     "title": "After Being Hit By Car, Hoboken Councilman Draws Attention To Bike Safety",
+     "publisher": "Patch",
+     "date": "2022-11-17"
+    },
+    {
+     "url": "https://hudpost.com/bikejc-leads-jersey-citys-world-day-of-remembrance-ride-honoring-traffic-victims/",
+     "title": "BikeJC Leads Jersey City’s World Day of Remembrance Ride Honoring Traffic Victims",
+     "publisher": "HudPost",
+     "date": "2025-11-19"
+    }
+   ],
+   "last_seen": "2022-11",
+   "sources": [
+    {
+     "url": "https://patch.com/new-jersey/hoboken/nj-ceremony-honor-jersey-city-boy-6-killed-bike-others-who-died-traffic-violence",
+     "read": "2027-01-02",
+     "says": "The white bike placed in 2019 has disappeared and will be replaced this year (November 2025)"
+    },
+    {
+     "url": "https://patch.com/new-jersey/hoboken/after-being-hit-car-hoboken-councilman-urges-safer-bike-lanes",
+     "read": "2027-01-02",
+     "says": "In November 2022 a bike still marked the location"
+    }
+   ],
+   "notes": "No page found says the replacement went up; if one does, this is standing."
+  },
+  {
+   "id": "ghost-charles-ovono-oluwole",
+   "name": "Charles Ovono Oluwole",
+   "status": "standing",
+   "lat": 40.867716,
+   "lon": -73.879536,
+   "placement": "The northwest corner of Mosholu Parkway and Southern Boulevard, the Bronx; OpenStreetMap's corner",
+   "about": "A cyclist killed at Southern Boulevard and Mosholu Parkway, the Bronx, on October 6, 2025.",
+   "links": [
+    {
+     "url": "https://www.bxtimes.com/bronx-volunteers-turn-donated-bikes-into-memorials/",
+     "title": "Bronx volunteers turn donated bikes into memorials for cyclists killed on NYC streets",
+     "publisher": "Bronx Times",
+     "date": "2026-08-17"
+    }
+   ],
+   "last_seen": "2026-05",
+   "sources": [
+    {
+     "url": "https://www.norwoodnews.org/ghost-bike-memorials-and-ride-of-silence-honor-fallen-cyclists-and-e-bikers/",
+     "read": "2027-01-02",
+     "says": "The bike was placed the night before the May 20, 2026 Ride of Silence, at the northwest corner; a photo shows it"
+    },
+    {
+     "url": "https://www.bxtimes.com/bronx-volunteers-turn-donated-bikes-into-memorials/",
+     "read": "2027-01-02",
+     "says": "The last Bronx ghost bike put up was his, at Southern Boulevard and Mosholu Parkway"
+    }
+   ],
+   "notes": "Norwood News is a source only: it describes injuries and immigration details."
+  },
+  {
+   "id": "ghost-34th-street-and-30th-avenue",
+   "status": "standing",
+   "lat": 40.765771,
+   "lon": -73.918986,
+   "placement": "34th Street and 30th Avenue, Astoria, Queens; the US Census geocoder's corner",
+   "last_seen": "2024-03",
+   "sources": [
+    {
+     "url": "https://bri-caszatt.github.io/ghost_bikes_queens/photos.html",
+     "read": "2027-01-02",
+     "says": "Photo 7 shows a white bike chained to a rack, captioned Unnamed, 34 St & 30 Ave; the photo file is dated March 15, 2024"
+    },
+    {
+     "url": "https://bri-caszatt.github.io/ghost_bikes_queens/about.html",
+     "read": "2027-01-02",
+     "says": "Found by the author on 34th Street at 30th Avenue, put there by another group, with no information at the site"
+    }
+   ],
+   "notes": "The site's map popup says 34 St & 34 Ave; its photo caption, About page and marker all say 30th Avenue."
+  },
+  {
+   "id": "ghost-amanda-servedio",
+   "osm": "n12337773114",
+   "name": "Amanda Servedio",
+   "status": "standing",
+   "placement": "37th Street and 34th Avenue, Astoria, Queens; OpenStreetMap's own point",
+   "about": "An Astoria native and avid cyclist, killed while riding home at 37th Street and 34th Avenue, Queens, on October 22, 2024.",
+   "links": [
+    {
+     "url": "https://queenseagle.com/all/2024/11/1/family-friends-remember-cyclist-killed-by-driver-fleeing-police",
+     "title": "Family, friends remember cyclist killed by driver fleeing police",
+     "publisher": "Queens Daily Eagle",
+     "date": "2024-11-01"
+    },
+    {
+     "url": "https://abc7ny.com/post/astoria-fatal-crash-family-friends-biker-killed-queens-hit-run-hold-tribute-call-justice/15486714/",
+     "title": "Family, friends of bicyclist killed in Astoria, Queens hit-and-run hold tribute, call for justice",
+     "publisher": "ABC7 New York",
+     "date": "2024-10-30"
+    }
+   ],
+   "last_seen": "2024-10",
+   "sources": [
+    {
+     "url": "https://abc7ny.com/post/astoria-fatal-crash-family-friends-biker-killed-queens-hit-run-hold-tribute-call-justice/15486714/",
+     "read": "2027-01-02",
+     "says": "A ghost bike was installed on October 29, 2024, where she was killed, 37th Street and 34th Avenue"
+    },
+    {
+     "url": "https://queenseagle.com/all/2024/11/1/family-friends-remember-cyclist-killed-by-driver-fleeing-police",
+     "read": "2027-01-02",
+     "says": "Tells of the vigil and the placement of a ghost bike"
+    }
+   ],
+   "notes": "Matched to OpenStreetMap's bike by position; the corner is about 20 m away."
+  },
+  {
+   "id": "ghost-salvador-chairez-rodriguez",
+   "osm": "n8732086703",
+   "name": "Salvador Chairez-Rodriguez",
+   "status": "standing",
+   "placement": "31st Avenue and 51st Street, Woodside, Queens; OpenStreetMap's own point",
+   "about": "A cyclist fatally injured at 31st Avenue and 51st Street, Woodside, Queens, on September 9, 2020.",
+   "links": [
+    {
+     "url": "https://bri-caszatt.github.io/ghost_bikes_queens/map.html",
+     "title": "Ghost Bikes of Queens",
+     "publisher": "Ghost Bikes of Queens"
+    }
+   ],
+   "last_seen": "2024-04",
+   "sources": [
+    {
+     "url": "https://bri-caszatt.github.io/ghost_bikes_queens/about.html",
+     "read": "2027-01-02",
+     "says": "The author filmed his ghost bike at 31st Avenue and 51st Street on April 5, 2024"
+    },
+    {
+     "url": "https://bri-caszatt.github.io/ghost_bikes_queens/photos.html",
+     "read": "2027-01-02",
+     "says": "Photo 9 shows the white bike, captioned with the name and corner"
+    },
+    {
+     "url": "https://bri-caszatt.github.io/ghost_bikes_queens/map.html",
+     "read": "2027-01-02",
+     "says": "Gives the date and corner"
+    }
+   ],
+   "notes": "Matched to OpenStreetMap's bike by position; the corner is about 20 m away."
+  },
+  {
+   "id": "ghost-xellea-samonte",
+   "osm": "n10031752945",
+   "name": "Xellea Samonte",
+   "status": "standing",
+   "placement": "35th Street and 23rd Avenue, Astoria, Queens; OpenStreetMap's own point",
+   "about": "A cyclist killed at 35th Street and 23rd Avenue, Astoria, Queens, in 2018.",
+   "links": [
+    {
+     "url": "https://bri-caszatt.github.io/ghost_bikes_queens/map.html",
+     "title": "Ghost Bikes of Queens",
+     "publisher": "Ghost Bikes of Queens"
+    }
+   ],
+   "last_seen": "2023-04",
+   "sources": [
+    {
+     "url": "https://bri-caszatt.github.io/ghost_bikes_queens/photos.html",
+     "read": "2027-01-02",
+     "says": "Photo 6 shows the white bike and plaque, captioned with the name and corner; the photo file is dated April 7, 2023"
+    },
+    {
+     "url": "https://givemeastoria.com/2018/07/30/22-year-old-cyclist-struck-on-35th-street-has-died/",
+     "read": "2027-01-02",
+     "says": "Dated July 30, 2018: struck at that corner, and died the next day"
+    }
+   ],
+   "notes": "Matched to OpenStreetMap's bike by position; the corner is about 15 m away. The map and ghostbikes.org head their entries June 23, 2018; the news of July 30 shows it was July. News pages opened blame the rider, so none is linked."
+  },
+  {
+   "id": "ghost-michael-schenkman",
+   "osm": "n5281900863",
+   "name": "Michael Schenkman",
+   "status": "standing",
+   "placement": "Northern Boulevard near 223rd Street, Bayside, Queens; OpenStreetMap's own point",
+   "about": "A cyclist killed on Northern Boulevard, Queens, on August 24, 2016, on his daily ride to the Joe Michaels Mile path.",
+   "links": [
+    {
+     "url": "https://nyc.streetsblog.org/2016/09/08/the-campaign-for-a-safer-bike-connection-to-joe-michaels-mile",
+     "title": "The Campaign for a Safer Bike Connection to Joe Michaels Mile",
+     "publisher": "Streetsblog New York City",
+     "date": "2016-09-08"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://bri-caszatt.github.io/ghost_bikes_queens/map.html",
+     "read": "2027-01-02",
+     "says": "Lists the ghost bike for the rider at 223 St & Northern Blvd"
+    },
+    {
+     "url": "https://nyc.streetsblog.org/2016/09/08/the-campaign-for-a-safer-bike-connection-to-joe-michaels-mile",
+     "read": "2027-01-02",
+     "says": "Killed on Northern Boulevard on August 24, 2016"
+    }
+   ],
+   "notes": "Matched to OpenStreetMap's bike by position; the map's marker is about 55 m away."
+  },
+  {
+   "id": "ghost-thomas-panto",
+   "osm": "n9188172206",
+   "name": "Thomas Panto",
+   "status": "standing",
+   "placement": "Honeywell Street and Northern Boulevard, Long Island City, Queens; OpenStreetMap's own point",
+   "about": "A North Corona man, killed while riding in the bike lane on the Honeywell Street Bridge, Queens, on October 11, 2021.",
+   "links": [
+    {
+     "url": "https://qns.com/2021/10/pickup-truck-driver-loses-control-on-honeywell-bridge-in-lic-kills-e-bike-rider/",
+     "title": "Pickup Truck Driver Loses Control on Honeywell Bridge in LIC, Kills e-Bike Rider",
+     "publisher": "QNS",
+     "date": "2021-10-12"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://bri-caszatt.github.io/ghost_bikes_queens/map.html",
+     "read": "2027-01-02",
+     "says": "Lists the ghost bike for the rider at Honeywell St & Northern Blvd"
+    },
+    {
+     "url": "https://qns.com/2021/10/pickup-truck-driver-loses-control-on-honeywell-bridge-in-lic-kills-e-bike-rider/",
+     "read": "2027-01-02",
+     "says": "Killed in the bike lane on the bridge on the Monday, October 11, 2021"
+    }
+   ],
+   "notes": "Matched to OpenStreetMap's bike by position; the map's marker is within 10 m."
+  },
+  {
+   "id": "ghost-yau-teg-fung",
+   "osm": "n9831885572",
+   "name": "Yau-Teg Fung",
+   "status": "standing",
+   "placement": "Alderton and Fleet Streets, Rego Park, Queens; OpenStreetMap's own point",
+   "about": "A cyclist fatally injured at Alderton and Fleet Streets, Rego Park, Queens, on November 17, 2017.",
+   "links": [
+    {
+     "url": "https://bri-caszatt.github.io/ghost_bikes_queens/map.html",
+     "title": "Ghost Bikes of Queens",
+     "publisher": "Ghost Bikes of Queens"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://bri-caszatt.github.io/ghost_bikes_queens/map.html",
+     "read": "2027-01-02",
+     "says": "Lists the ghost bike for the rider at Alderton St & Fleet St"
+    },
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/yau-teg-fung/index.html",
+     "read": "2027-01-02",
+     "says": "Fatally injured there on November 17, 2017; died 10 days later"
+    }
+   ],
+   "notes": "Matched to OpenStreetMap's bike by position; the map's marker is about 15 m away. ghostbikes.org's page describes injuries, so it is a source only."
+  },
+  {
+   "id": "ghost-gary-zammett-sr",
+   "osm": "n11007989093",
+   "name": "Gary Zammett Sr.",
+   "status": "standing",
+   "placement": "84th Street and 160th Avenue, Howard Beach, Queens; OpenStreetMap's own point",
+   "about": "A Canarsie man, killed while riding his bicycle at 84th Street and 160th Avenue, Howard Beach, Queens, in August 2013.",
+   "links": [
+    {
+     "url": "https://qns.com/2013/08/bicyclist-dies-after-being-hit-by-suv-in-howard-beach",
+     "title": "Bicyclist dies after being hit by SUV in Howard Beach",
+     "publisher": "QNS",
+     "date": "2013-08-23"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://bri-caszatt.github.io/ghost_bikes_queens/map.html",
+     "read": "2027-01-02",
+     "says": "Lists the ghost bike for the rider at 160 Ave & 84 St"
+    },
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/gary-zammett/index.html",
+     "read": "2027-01-02",
+     "says": "Quotes the Queens Chronicle: a white bike is tied to a stop sign steps from where he was killed"
+    }
+   ],
+   "notes": "Matched to OpenStreetMap's bike by position; the map's marker is about 12 m away."
+  },
+  {
+   "id": "ghost-ada-martinez",
+   "osm": "n13050987050",
+   "name": "Ada Martinez",
+   "status": "standing",
+   "placement": "Rockaway Freeway and Beach 94th Street, Queens; OpenStreetMap's own point",
+   "about": "A cyclist fatally injured at Rockaway Freeway and Beach 94th Street, Queens, on September 27, 2019.",
+   "links": [
+    {
+     "url": "https://bri-caszatt.github.io/ghost_bikes_queens/map.html",
+     "title": "Ghost Bikes of Queens",
+     "publisher": "Ghost Bikes of Queens"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://bri-caszatt.github.io/ghost_bikes_queens/map.html",
+     "read": "2027-01-02",
+     "says": "Lists the ghost bike for the rider at Rockaway Fwy & Beach 94 St"
+    },
+    {
+     "url": "https://qns.com/2019/10/queens-cyclist-dies-15-days-after-rockaway-beach-motor-vehicle-collision-nypd",
+     "read": "2027-01-02",
+     "says": "Struck there on September 27, 2019, and died on October 12"
+    }
+   ],
+   "notes": "Matched to OpenStreetMap's bike by position; the map's marker is about 35 m away. QNS describes injuries, so it is a source only."
+  },
+  {
+   "id": "ghost-amanda-phillips",
+   "name": "Amanda Phillips",
+   "status": "unverified",
+   "lat": 42.373748,
+   "lon": -71.100834,
+   "approximate": true,
+   "placement": "Inman Square (Cambridge and Hampshire Streets), Cambridge; the US Census geocoder's corner",
+   "about": "A nursing student who worked at Diesel Cafe in Somerville, killed while riding in Inman Square, Cambridge, in June 2016.",
+   "links": [
+    {
+     "url": "https://www.wbur.org/all-things-considered/2016/06/24/amanda-phillips-inman-square-cyclist",
+     "title": "Cyclist Killed In Inman Square Remembered As Strong, Passionate",
+     "publisher": "WBUR",
+     "date": "2016-06-24"
+    }
+   ],
+   "last_seen": "2016-06",
+   "sources": [
+    {
+     "url": "https://www.boston.com/news/local-news/2016/06/29/friends-of-cambridge-woman-killed-in-bike-crash-mourn-her-loss-dedicate-ghost-bike-at-vigil",
+     "read": "2027-01-02",
+     "says": "A ghost bike was dedicated at a vigil, a white bike locked to a lamppost"
+    },
+    {
+     "url": "https://www.cambridgeday.com/?p=45846",
+     "read": "2027-01-02",
+     "says": "She was killed June 23, 2016 in Inman Square"
+    }
+   ],
+   "notes": "Inman Square has since been rebuilt; no later page shows the bike. The point is the square, not the lamppost."
+  },
+  {
+   "id": "ghost-fritz-philogene",
+   "name": "Fritz Philogene",
+   "status": "removed",
+   "lat": 42.291739,
+   "lon": -71.077181,
+   "approximate": true,
+   "placement": "Norwell Street and Talbot Avenue, Dorchester, Boston; the US Census geocoder's corner",
+   "about": "From Dorchester, killed while out with his bicycle in May 2015.",
+   "links": [
+    {
+     "url": "https://wbur.org/news/2015/08/21/ghost-bike-back-bay",
+     "title": "Mourners Commemorate Cyclist Killed In Back Bay With Ghost Bike Tribute",
+     "publisher": "WBUR",
+     "date": "2015-08-21"
+    }
+   ],
+   "last_seen": "2015-08",
+   "sources": [
+    {
+     "url": "https://wbur.org/news/2015/08/21/ghost-bike-back-bay",
+     "read": "2027-01-02",
+     "says": "His ghost bike was retouched in August 2015"
+    },
+    {
+     "url": "https://lincolnsquirrel.com/2016/08/ghost-bike-removal-stirs-debate/",
+     "read": "2027-01-02",
+     "says": "His ghost bike is named among those since removed"
+    },
+    {
+     "url": "https://bostonbiker.org/tag/cyclist-killed/page/2/",
+     "read": "2027-01-02",
+     "says": "The crash was at Norwell Street and Talbot Avenue on May 19, 2015"
+    }
+   ],
+   "notes": "The removal is reported, with hearsay that his family asked for it. The WBUR page is mainly about another rider. He was 18."
+  },
+  {
+   "id": "ghost-kelsey-rennebohm",
+   "name": "Kelsey Rennebohm",
+   "status": "unverified",
+   "lat": 42.339766,
+   "lon": -71.09066,
+   "approximate": true,
+   "placement": "Huntington Avenue, outbound, at Forsyth Street, Boston; the US Census geocoder's corner",
+   "about": "A Boston College graduate student, killed while riding on Huntington Avenue, Boston, in June 2012.",
+   "links": [
+    {
+     "url": "https://cbsnews.com/boston/news/cyclist-mourned-mayor-vows-serious-look-at-notorious-stretch-of-road",
+     "title": "Cyclist Mourned, Mayor Vows 'Serious Look' At Notorious Stretch Of Road",
+     "publisher": "CBS Boston",
+     "date": "2012-06-04"
+    },
+    {
+     "url": "https://bostonbiker.org/2012/06/06/kelsey-rennebohm-ghost-bike-install-and-remembrance-ride/",
+     "title": "Kelsey Rennebohm Ghost Bike Install And Remembrance Ride",
+     "publisher": "Boston Biker",
+     "date": "2012-06-06"
+    }
+   ],
+   "last_seen": "2012-06",
+   "sources": [
+    {
+     "url": "https://bostonbiker.org/2012/06/06/kelsey-rennebohm-ghost-bike-install-and-remembrance-ride/",
+     "read": "2027-01-02",
+     "says": "Cyclists were to place her ghost bike at Huntington and Forsyth after a memorial ride"
+    },
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/boston/kelsey-rennebohm/index.html",
+     "read": "2027-01-02",
+     "says": "Huntington Avenue outbound at Forsyth Street; a photo is posted"
+    }
+   ],
+   "notes": "Same corner as Gordon Riker's entry. The Boston Biker page announces the placing; it is not a report afterward."
+  },
+  {
+   "id": "ghost-owen-mcgrory",
+   "name": "Owen McGrory",
+   "status": "unverified",
+   "lat": 42.383577,
+   "lon": -71.075349,
+   "approximate": true,
+   "placement": "Cambridge and Spice Streets, Charlestown, Boston; the US Census geocoder's corner",
+   "about": "Originally from Derry, he was killed while riding in Charlestown, Boston, in April 2014.",
+   "links": [
+    {
+     "url": "https://bostonbiker.org/?p=10994",
+     "title": "Ghost Bike Installed For Owen McGrory",
+     "publisher": "Boston Biker",
+     "date": "2014-04-15"
+    },
+    {
+     "url": "https://derrydaily.net/2014/04/06/boston-police-name-hit-and-run-victim-as-owen-mcgrory",
+     "title": "Boston Police name hit-and-run victim as Owen McGrory",
+     "publisher": "Derry Daily",
+     "date": "2014-04-06"
+    }
+   ],
+   "last_seen": "2014-04",
+   "sources": [
+    {
+     "url": "https://bostonbiker.org/?p=10994",
+     "read": "2027-01-02",
+     "says": "The ghost bike was installed"
+    },
+    {
+     "url": "https://derrydaily.net/2014/04/06/boston-police-name-hit-and-run-victim-as-owen-mcgrory",
+     "read": "2027-01-02",
+     "says": "The crash was at the corner of Cambridge and Spice Streets, Charlestown"
+    },
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/boston/eoin-mcgrory/index.html",
+     "read": "2027-01-02",
+     "says": "Spice Street and Cambridge Street, April 3, 2014"
+    }
+   ],
+   "notes": "ghostbikes.org spells his name Eoin. The Derry Daily page names the driver."
+  },
+  {
+   "id": "ghost-mark-himelfarb",
+   "name": "Mark Himelfarb",
+   "status": "removed",
+   "lat": 42.457947,
+   "lon": -71.296607,
+   "approximate": true,
+   "placement": "Stop sign near Virginia Road and Old Bedford Road, Lincoln; the corner in OpenStreetMap",
+   "about": "A cyclist from Westford, killed on Virginia Road, Lincoln, on August 17, 2016.",
+   "links": [
+    {
+     "url": "https://lincolnsquirrel.com/2016/08/ghost-bike-removal-stirs-debate/",
+     "title": "'Ghost bike' removal stirs debate",
+     "publisher": "The Lincoln Squirrel",
+     "date": "2016-08-23"
+    }
+   ],
+   "last_seen": "2016-08",
+   "sources": [
+    {
+     "url": "https://lincolnsquirrel.com/2016/08/ghost-bike-removal-stirs-debate/",
+     "read": "2027-01-02",
+     "says": "Police removed the ghost bike from a stop sign near the spot"
+    },
+    {
+     "url": "https://bostonbiker.org/2016/08/24/ghost-bike-removed-hours-after-installed/",
+     "read": "2027-01-02",
+     "says": "It was removed hours after it was installed; the crash was at Virginia Road and Old Bedford Road"
+    }
+   ],
+   "notes": "Another Squirrel story says 'Bedford and Virginia Roads'. That it was this corner's stop sign is inferred."
+  },
+  {
+   "id": "ghost-james-leandre",
+   "name": "James Leandre",
+   "status": "standing",
+   "lat": 41.67024,
+   "lon": -70.908124,
+   "approximate": true,
+   "placement": "Acushnet Council on Aging, 59 1/2 South Main Street, Acushnet; the US Census geocoder's address point",
+   "about": "A cyclist from Dartmouth, killed while riding on South Main Street, Acushnet, in December 2022.",
+   "links": [
+    {
+     "url": "https://fairhavenneighborhoodnews.com/?p=18769",
+     "title": "Ghost Bike dedicated to rider who was killed by truck",
+     "publisher": "Fairhaven Neighborhood News",
+     "date": "2023-10-04"
+    },
+    {
+     "url": "https://fun107.com/dartmouth-cyclist-james-leandre-killed-acushnet-crash/",
+     "title": "Dartmouth Cyclist Identified as Man Killed in Acushnet Crash",
+     "publisher": "FUN 107",
+     "date": "2022-12-27"
+    }
+   ],
+   "last_seen": "2023-09",
+   "sources": [
+    {
+     "url": "https://fairhavenneighborhoodnews.com/?p=18769",
+     "read": "2027-01-02",
+     "says": "The ghost bike was dedicated September 29, 2023 at the Council on Aging, near the crash site"
+    }
+   ]
+  },
+  {
+   "id": "ghost-miles-tibbetts",
+   "osm": "n11079092962",
+   "name": "Miles Tibbetts",
+   "status": "standing",
+   "placement": "Route 6, Wellfleet; the OpenStreetMap point",
+   "last_seen": "2023-07",
+   "sources": [
+    {
+     "url": "https://mass.streetsblog.org/2023/07/13/hit-and-run-driver-kills-man-on-route-6-in-wellfleet",
+     "read": "2027-01-02",
+     "says": "His ghost bike is near the planned end of the Cape Cod Rail Trail on Route 6"
+    },
+    {
+     "url": "https://www.cbsnews.com/boston/news/16-year-old-struck-killed-while-riding-bicycle-in-wellfleet/",
+     "read": "2027-01-02",
+     "says": "The crash was on Route 6 near Cumberland Farms"
+    }
+   ],
+   "notes": "He was a minor: every page found gives his age, so no link or text. Match: Streetsblog puts his ghost bike 500 feet from the July 2023 crash near Nauhaught Bluff Road, at the planned end of the rail trail; the OSM point is 157 m (515 feet) from that junction and 212 m from Cumberland Farms, where he was hit."
+  },
+  {
+   "id": "ghost-charlie-proctor",
+   "osm": "n9335299356",
+   "name": "Charlie Proctor",
+   "status": "standing",
+   "placement": "Massachusetts Avenue and Appleton Street, Arlington; the OpenStreetMap point",
+   "about": "A Somerville resident, killed at Massachusetts Avenue and Appleton Street, Arlington, in May 2020.",
+   "links": [
+    {
+     "url": "https://mass.streetsblog.org/2021/09/17/arlington-select-board-prioritizes-parking-over-bike-lanes-at-deadly-mass-ave-intersection",
+     "title": "Arlington Select Board Prioritizes Parking Over Bike Lanes At Deadly Mass. Ave. Intersection",
+     "publisher": "Streetsblog Massachusetts",
+     "date": "2021-09-17"
+    }
+   ],
+   "last_seen": "2021-09",
+   "sources": [
+    {
+     "url": "https://mass.streetsblog.org/2021/09/17/arlington-select-board-prioritizes-parking-over-bike-lanes-at-deadly-mass-ave-intersection",
+     "read": "2027-01-02",
+     "says": "Photo captioned as his ghost bike memorial in Arlington"
+    }
+   ],
+   "notes": "Also written Charles Proctor. The photo is undated."
+  },
+  {
+   "id": "ghost-li-dian-wu",
+   "name": "Li Dian Wu",
+   "status": "standing",
+   "lat": 42.254114,
+   "lon": -70.995363,
+   "approximate": true,
+   "placement": "Southern Artery and McGrath Highway, Quincy; the US Census geocoder's corner",
+   "about": "A Quincy resident, killed near Southern Artery and McGrath Highway in September 2023.",
+   "links": [
+    {
+     "url": "https://mass.streetsblog.org/2023/09/13/driver-kills-86-year-old-man-in-quincy",
+     "title": "Driver Kills 86-Year-Old Man in Quincy",
+     "publisher": "Streetsblog Massachusetts",
+     "date": "2023-09-13"
+    }
+   ],
+   "last_seen": "2023-11",
+   "sources": [
+    {
+     "url": "https://bostonbook.org/gordon-riker-ghost-bike-memorial/",
+     "read": "2027-01-02",
+     "says": "Photo of Ghost Bike Boston members installing his memorial in Quincy, November 2023"
+    },
+    {
+     "url": "https://mass.streetsblog.org/2023/09/13/driver-kills-86-year-old-man-in-quincy",
+     "read": "2027-01-02",
+     "says": "The crash was near Southern Artery and McGrath Highway"
+    }
+   ],
+   "notes": "The bike's own spot is not given; the point is the crash corner. One outlet spells the name Li Dai Wu."
+  },
+  {
+   "id": "ghost-john-kurty",
+   "name": "John Kurty",
+   "status": "unverified",
+   "lat": 42.12765,
+   "lon": -72.7896,
+   "placement": "Western Avenue near the west entrance to Stanley Park, Westfield; Waymarking's own coordinates",
+   "about": "A retired Westfield State teacher and soccer coach, killed while riding on Western Avenue, Westfield, on November 6, 2012.",
+   "links": [
+    {
+     "url": "https://www.waymarking.com/waymarks/WMZHVH_John_Kurty_Westfield_MA",
+     "title": "John Kurty - Westfield, MA",
+     "publisher": "Waymarking.com",
+     "date": "2018-11-16"
+    }
+   ],
+   "last_seen": "2018-11",
+   "sources": [
+    {
+     "url": "https://www.waymarking.com/waymarks/WMZHVH_John_Kurty_Westfield_MA",
+     "read": "2027-01-02",
+     "says": "His ghost bike is near the west entrance to Stanley Park, with coordinates"
+    }
+   ],
+   "notes": "The local paper's pages would not open."
+  },
+  {
+   "id": "ghost-scott-wright",
+   "name": "Scott Wright",
+   "status": "standing",
+   "lat": 42.0063,
+   "lon": -71.5845,
+   "placement": "Southeast corner of Routes 5 and 102, North Smithfield; Waymarking's own coordinates",
+   "last_seen": "2022-05",
+   "sources": [
+    {
+     "url": "https://www.waymarking.com/waymarks/WM164M3_Scott_Wright_ghost_bike_North_Smithfield_Rhode_Island",
+     "read": "2027-01-02",
+     "says": "His ghost bike is on a utility pole at the southeast corner, with coordinates"
+    }
+   ],
+   "notes": "He was a minor: no age in the text; the linked page gives it."
+  },
+  {
+   "id": "ghost-elias-velasquez-chavez",
+   "name": "Elias Velasquez Chavez",
+   "status": "standing",
+   "lat": 41.524333,
+   "lon": -71.298133,
+   "placement": "Harbor Village Drive and West Main Road, Middletown; Waymarking's own coordinates",
+   "about": "A Newport resident, killed while riding on West Main Road, Middletown, in May 2020.",
+   "links": [
+    {
+     "url": "https://new.patch.com/rhode-island/middletown/middletown-seeks-more-information-fatal-hit-run",
+     "title": "Middletown Seeks More Information On Fatal Hit-And-Run",
+     "publisher": "Patch",
+     "date": "2020-06-02"
+    }
+   ],
+   "last_seen": "2022-06",
+   "sources": [
+    {
+     "url": "https://www.waymarking.com/waymarks/WM16BEY_Elias_Velasquez_Chavez_ghost_bike_Middletown_Rhode_Island",
+     "read": "2027-01-02",
+     "says": "His ghost bike, with coordinates, posted June 22, 2022"
+    }
+   ],
+   "notes": "The Waymarking page has immigration and family details, so it is a source only."
+  },
+  {
+   "id": "ghost-elliot-kaminitz",
+   "name": "Elliot Kaminitz",
+   "status": "unverified",
+   "lat": 41.486271,
+   "lon": -71.29602,
+   "approximate": true,
+   "placement": "Memorial Boulevard near Old Beach Road, Newport; the US Census geocoder's corner",
+   "about": "A Middletown resident, killed on Memorial Boulevard, Newport, on June 19, 2012.",
+   "links": [
+    {
+     "url": "https://bikenewportri.org/ghost-bike-appears-on-memorial-blvd-to-honor-elliot-kaminitz/",
+     "title": "Ghost Bike appears on Memorial Blvd to honor Elliot Kaminitz",
+     "publisher": "Bike Newport",
+     "date": "2012-09-30"
+    },
+    {
+     "url": "https://ribike.org/abc6-coverage-of-middletown-ghost-bike/",
+     "title": "ABC6 Coverage of Middletown Ghost Bike",
+     "publisher": "Rhode Island Bicycle Coalition",
+     "date": "2012-10-04"
+    }
+   ],
+   "last_seen": "2018-05",
+   "sources": [
+    {
+     "url": "https://bikenewportri.org/ghost-bike-appears-on-memorial-blvd-to-honor-elliot-kaminitz/",
+     "read": "2027-01-02",
+     "says": "A ghost bike appeared at the site on September 29, 2012"
+    },
+    {
+     "url": "https://ridingrhody.blogspot.com/2018/05/",
+     "read": "2027-01-02",
+     "says": "It can still be seen, near Old Beach Road (May 2018)"
+    }
+   ],
+   "notes": "RI Bike puts Memorial Boulevard in Middletown; the blog says Newport. The blog gives October for the crash; Bike Newport says June 19."
+  },
+  {
+   "id": "ghost-mason-sterne",
+   "name": "Mason Sterne",
+   "status": "unverified",
+   "lat": 41.6796473,
+   "lon": -71.2795688,
+   "approximate": true,
+   "placement": "East Bay Bike Path at Poppasquash Road, Bristol; the crossing in OpenStreetMap",
+   "last_seen": "2018",
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/bristol-ri/index.html",
+     "read": "2027-01-02",
+     "says": "A ghost bike was installed for him in Bristol in 2018"
+    },
+    {
+     "url": "https://www.eastbayri.com/stories/citizens-install-new-safety-measures-at-fatal-bike-path-intersection,53859",
+     "read": "2027-01-02",
+     "says": "The crash was where the path crosses Poppasquash Road"
+    }
+   ],
+   "notes": "He was a minor: no age in the text; the linked page gives it. The bike's exact spot is not given."
+  },
+  {
+   "id": "ghost-art-weekley",
+   "name": "Art Weekley",
+   "status": "unplaced",
+   "placement": "Ocean Drive near Goose Neck Cove, Newport; no cross street",
+   "about": "A Middletown resident and avid cyclist who died in June 2014 after a crash on Ocean Drive, Newport.",
+   "links": [
+    {
+     "url": "https://patch.com/rhode-island/newport/in-memory-and-honor-of-art-weekley",
+     "title": "In Memory and Honor of Art Weekley",
+     "publisher": "Newport Patch",
+     "date": "2014-06-25"
+    }
+   ],
+   "last_seen": "2018-05",
+   "sources": [
+    {
+     "url": "https://ridingrhody.blogspot.com/2018/05/",
+     "read": "2027-01-02",
+     "says": "A ghost bike has been installed in his honor; the crash was on Ocean Drive near Goose Neck Cove"
+    }
+   ]
+  },
+  {
+   "id": "ghost-frank-cabral",
+   "name": "Frank Cabral",
+   "status": "removed",
+   "lat": 41.70182,
+   "lon": -71.386467,
+   "approximate": true,
+   "placement": "Hoxsie Four Corners (Warwick Avenue and West Shore Road), Warwick; the US Census geocoder's corner",
+   "about": "Killed while riding on Route 1 in Charlestown on September 4, 2007.",
+   "links": [
+    {
+     "url": "https://ribike.org/share-the-road-franks-ride/",
+     "title": "\"Share the Road\"; Frank's Ride",
+     "publisher": "Rhode Island Bicycle Coalition",
+     "date": "2008-08-05"
+    }
+   ],
+   "last_seen": "2009",
+   "sources": [
+    {
+     "url": "https://ridingrhody.blogspot.com/2018/05/",
+     "read": "2027-01-02",
+     "says": "His ghost bike stood for a year at Hoxie 4 Corners in his hometown, then was shown in a 2009 art show"
+    },
+    {
+     "url": "https://en.wikipedia.org/wiki/Hoxsie,_Rhode_Island",
+     "read": "2027-01-02",
+     "says": "Hoxsie Four Corners is Warwick Avenue, Airport Road and West Shore Road"
+    }
+   ],
+   "notes": "The bike was in his hometown, not where he died."
+  },
+  {
+   "id": "ghost-amanda-lynn-benge",
+   "name": "Amanda Lynn Benge",
+   "status": "removed",
+   "lat": 41.827699,
+   "lon": -71.408315,
+   "approximate": true,
+   "placement": "Outside the Providence Art Club, 11 Thomas Street, Providence; the US Census geocoder's address point",
+   "about": "She died on February 2, 2008, after a bicycle crash the month before.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/providence/amanda-lynn-benge/index.html",
+     "title": "Amanda Lynn Benge",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "last_seen": "2009",
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/providence/amanda-lynn-benge/index.html",
+     "read": "2027-01-02",
+     "says": "Her ghost bike was locked outside the Providence Art Club on Thomas Street; the page says it was later removed"
+    }
+   ]
+  },
+  {
+   "id": "ghost-kayla-watson",
+   "name": "Kayla Watson",
+   "status": "standing",
+   "lat": 41.507551,
+   "lon": -71.307853,
+   "approximate": true,
+   "placement": "Admiral Kalbfus Road and Hillside Avenue, Newport; the US Census geocoder's corner",
+   "about": "A Middletown resident, killed while riding to work on Admiral Kalbfus Road, Newport, on October 11, 2023.",
+   "links": [
+    {
+     "url": "https://bikenewportri.org/?p=30991",
+     "title": "Respond to This Tragedy with Action",
+     "publisher": "Bike Newport",
+     "date": "2023-10-13"
+    }
+   ],
+   "last_seen": "2025",
+   "sources": [
+    {
+     "url": "https://www.newportri.gov/CityOfNewport/media/City-Hall/Boards-Commissions/Boards/Planning%20Board/2025_Newport-Vision-Zero-Safety-Action-Plan.pdf",
+     "read": "2027-01-02",
+     "says": "Photo of a white bike with a sign bearing her name and October 11, 2023 (page xv, Figure 3)"
+    },
+    {
+     "url": "https://bikenewportri.org/?p=30991",
+     "read": "2027-01-02",
+     "says": "The crash was at Hillside Avenue"
+    }
+   ],
+   "notes": "The city's photo is undated and gives no spot; last seen is the plan's year and the point is the crash corner."
+  },
+  {
+   "id": "ghost-christopher-blanchard",
+   "name": "Christopher Blanchard",
+   "status": "unverified",
+   "lat": 41.7144229,
+   "lon": -72.5940338,
+   "approximate": true,
+   "placement": "Hebron Avenue near the Route 2 on-ramp to Hartford, Glastonbury; the ramp's start in OpenStreetMap",
+   "about": "Killed while riding on Hebron Avenue, Glastonbury, in December 2010.",
+   "links": [
+    {
+     "url": "https://nbcconnecticut.com/news/local/police-obtain-arrest-warrant-in-hit-and-run-death/2065481/?amp=1",
+     "title": "Police Charge Man in Hit-and-Run Death",
+     "publisher": "NBC Connecticut",
+     "date": "2011-01-13"
+    }
+   ],
+   "last_seen": "2011-11",
+   "sources": [
+    {
+     "url": "https://beatbikeblog.blogspot.com/2011/11/ghost-riders.html",
+     "read": "2027-01-02",
+     "says": "A ghost bike was installed on Hebron Avenue near the Route 2 on-ramp for the rider killed in December 2010"
+    },
+    {
+     "url": "https://nbcconnecticut.com/news/local/police-obtain-arrest-warrant-in-hit-and-run-death/2065481/?amp=1",
+     "read": "2027-01-02",
+     "says": "Names him; dated January 2011"
+    }
+   ],
+   "notes": "ghostbikes.org gives 2011, which cannot be right: a January 2011 report covers his death."
+  },
+  {
+   "id": "ghost-daniel-schultz",
+   "name": "Daniel Schultz",
+   "status": "unverified",
+   "lat": 41.775678,
+   "lon": -72.628636,
+   "approximate": true,
+   "placement": "242 Burnside Avenue, East Hartford; the US Census geocoder's address point",
+   "last_seen": "2011-11",
+   "sources": [
+    {
+     "url": "https://beatbikeblog.blogspot.com/2011/11/ghost-riders.html",
+     "read": "2027-01-02",
+     "says": "Three ghost bikes were installed on Burnside Avenue, one at each death site"
+    },
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/hartford/daniel-schultz/index.html",
+     "read": "2027-01-02",
+     "says": "242 Burnside Avenue"
+    }
+   ],
+   "notes": "The blog later says bikes on Burnside were taken by scrappers, without saying which. Sources differ on the day."
+  },
+  {
+   "id": "ghost-paul-hughes",
+   "name": "Paul Hughes",
+   "status": "unverified",
+   "lat": 41.8913658,
+   "lon": -72.7495224,
+   "approximate": true,
+   "placement": "Southbound Route 189 near the Tariffville Road exit, Bloomfield; the exit ramp's start in OpenStreetMap",
+   "last_seen": "2014-07",
+   "sources": [
+    {
+     "url": "https://beatbikeblog.blogspot.com/2014/07/a-ghost-bike-in-bloomfield.html",
+     "read": "2027-01-02",
+     "says": "Friends installed a ghost bike on southbound Route 189 near the Tariffville Road exit"
+    }
+   ],
+   "notes": "The blog page that names him also blames the driver, so it is a source only; the NBC page does not name him. His name comes from the blog, which also calls him a Bloomfield maple syrup maker and avid cyclist. The page opened describes the crash, so no text or link."
+  },
+  {
+   "id": "ghost-elijah-montalvan",
+   "name": "Elijah Montalvan",
+   "status": "unplaced",
+   "placement": "East Hartford; street not named",
+   "last_seen": "2012-09",
+   "sources": [
+    {
+     "url": "https://beatbikeblog.blogspot.com/2012/09/its-not-alright-he-was-8-yrs-old.html",
+     "read": "2027-01-02",
+     "says": "The writer and others put up a ghost bike for him in East Hartford in September 2012"
+    }
+   ],
+   "notes": "He was a minor. The only page found gives his age in its title and blames the driver, so no link or text."
+  },
+  {
+   "id": "ghost-marcia-deihl",
+   "osm": "n13123639174",
+   "name": "Marcia Deihl",
+   "status": "standing",
+   "placement": "Putnam Avenue, Cambridge; the OpenStreetMap point",
+   "about": "A singer and activist, killed while riding in Cambridgeport, Cambridge, in March 2015.",
+   "links": [
+    {
+     "url": "https://www.wbur.org/radioboston/2015/07/08/remembrance-marcia",
+     "title": "The Remembrance Project: Marcia Deihl",
+     "publisher": "WBUR",
+     "date": "2015-07-08"
+    },
+    {
+     "url": "https://www.cambridgeday.com/?p=35309",
+     "title": "Singer, activist Marcia Deihl, 65, identified as Cambridgeport bicycle accident fatality",
+     "publisher": "Cambridge Day",
+     "date": "2015-03-11"
+    }
+   ],
+   "last_seen": "2025-09",
+   "sources": [
+    {
+     "url": "https://www.wbur.org/radioboston/2015/07/08/remembrance-marcia",
+     "read": "2027-01-02",
+     "says": "Her ghost bike is chained where she died"
+    },
+    {
+     "url": "https://www.cambridgeday.com/?p=35309",
+     "read": "2027-01-02",
+     "says": "Spells her name Deihl"
+    },
+    {
+     "url": "https://api.openstreetmap.org/api/0.6/nodes.json?nodes=13123639174",
+     "read": "2027-01-02",
+     "says": "Ghost bike named for her, spelled Diehl; added to OpenStreetMap September 6, 2025"
+    }
+   ],
+   "notes": "Name correction. The OpenStreetMap point was added in September 2025; last_seen is that edit, not a photo."
+  },
+  {
+   "id": "ghost-roger-sawyer",
+   "name": "Roger Sawyer",
+   "status": "standing",
+   "lat": 42.69608,
+   "lon": -73.84969,
+   "approximate": true,
+   "placement": "Washington Avenue Extension at Springsteen Road, by Crossgates Commons, Albany; OpenStreetMap's corner",
+   "about": "A gifted wrestler, kind to strangers, killed while riding to work on Washington Avenue in October 2017.",
+   "links": [
+    {
+     "url": "https://altamontenterprise.com/node/26137",
+     "title": "Roger L. Sawyer",
+     "publisher": "The Altamont Enterprise",
+     "date": "2017-10-24"
+    },
+    {
+     "url": "https://www.wamc.org/news/2024-11-18/advocates-for-safe-streets-remember-those-killed-by-motorists-in-albany-county",
+     "title": "Advocates for safe streets remember those killed by motorists in Albany County",
+     "publisher": "WAMC",
+     "date": "2024-11-18"
+    },
+    {
+     "url": "https://albanybicyclecoalition.com/2026/12/11/remembering-those-lost-fighting-traffic-violence/",
+     "title": "Remembering Those Lost & Fighting Traffic Violence",
+     "publisher": "Albany Bicycle Coalition",
+     "date": "2026-12-11"
+    }
+   ],
+   "last_seen": "2026-11",
+   "sources": [
+    {
+     "url": "https://albanybicyclecoalition.com/2026/12/11/remembering-those-lost-fighting-traffic-violence/",
+     "read": "2027-01-02",
+     "says": "Photo of his ghost bike, with the November 2026 remembrance"
+    },
+    {
+     "url": "https://altamontenterprise.com/node/36053",
+     "read": "2027-01-02",
+     "says": "Stands near the main entrance to Crossgates Commons; was stolen and returned"
+    },
+    {
+     "url": "https://albanybicyclecoalition.com/2018/04/29/a-tale-of-two-deaths-ghost-bikes/",
+     "read": "2027-01-02",
+     "says": "Crash at Washington Ave. Ext. and Springsteen Rd."
+    },
+    {
+     "url": "https://albanybicyclecoalition.com/2018/05/17/ride-of-silence-2018/",
+     "read": "2027-01-02",
+     "says": "Ghost bike now installed at the crash site"
+    }
+   ],
+   "notes": "Pages differ on October 18 or 19, 2017, so the about gives the month."
+  },
+  {
+   "id": "ghost-anaisabel-crespo-leiva",
+   "name": "Anaisabel Crespo-Leiva",
+   "status": "standing",
+   "lat": 42.73251,
+   "lon": -73.69892,
+   "approximate": true,
+   "placement": "Trail crossing of the I-787 ramp at 23rd Street, Watervliet; OpenStreetMap's crossing",
+   "about": "Killed while biking to work, where the trail crosses the I-787 ramp at 23rd Street in Watervliet, on October 3, 2024.",
+   "links": [
+    {
+     "url": "https://www.wamc.org/news/2024-11-18/advocates-for-safe-streets-remember-those-killed-by-motorists-in-albany-county",
+     "title": "Advocates for safe streets remember those killed by motorists in Albany County",
+     "publisher": "WAMC",
+     "date": "2024-11-18"
+    },
+    {
+     "url": "https://albanybicyclecoalition.com/2026/12/11/remembering-those-lost-fighting-traffic-violence/",
+     "title": "Remembering Those Lost & Fighting Traffic Violence",
+     "publisher": "Albany Bicycle Coalition",
+     "date": "2026-12-11"
+    }
+   ],
+   "last_seen": "2026-11",
+   "sources": [
+    {
+     "url": "https://albanybicyclecoalition.com/2026/12/11/remembering-those-lost-fighting-traffic-violence/",
+     "read": "2027-01-02",
+     "says": "Photo of her ghost bike; crash where the multiuse path crosses the 787 South ramp"
+    },
+    {
+     "url": "https://www.wamc.org/news/2024-11-18/advocates-for-safe-streets-remember-those-killed-by-motorists-in-albany-county",
+     "read": "2027-01-02",
+     "says": "Killed at 23rd Street in Watervliet on October 3"
+    }
+   ],
+   "notes": "The exact side of the ramp was not stated."
+  },
+  {
+   "id": "ghost-joshua-santiago",
+   "name": "Joshua Santiago",
+   "status": "standing",
+   "lat": 42.730738,
+   "lon": -73.703788,
+   "placement": "4th Avenue and 19th Street, Watervliet; the US Census geocoder's corner",
+   "last_seen": "2023-05",
+   "sources": [
+    {
+     "url": "https://albanybicyclecoalition.com/2023/05/22/ride-of-silence-2023-2/",
+     "read": "2027-01-02",
+     "says": "A new ghost bike was recently installed at 4th Ave. and 19th St.; photo"
+    }
+   ],
+   "notes": "A minor, so no age."
+  },
+  {
+   "id": "ghost-william-drake",
+   "name": "William \"Billy\" Drake",
+   "status": "unverified",
+   "lat": 43.122893,
+   "lon": -74.252428,
+   "approximate": true,
+   "placement": "Route 30 north of Dennie Loop Road, Mayfield; the US Census geocoder's corner",
+   "last_seen": "2020-08",
+   "sources": [
+    {
+     "url": "https://albanybicyclecoalition.com/2020/08/20/william-drake-16-year-old-struck-and-killed/",
+     "read": "2027-01-02",
+     "says": "Ghost bike installed August 7, 2020, on Route 30 north of Dennie Loop Rd"
+    },
+    {
+     "url": "https://albanybicyclecoalition.com/2020/07/14/roads-remain-unsafe-for-people-on-bicycles/",
+     "read": "2027-01-02",
+     "says": "Named under \"Ghost bike memorial locations\""
+    }
+   ],
+   "notes": "A minor, so no age. Dennie Loop meets Route 30 twice, so the corner may be the wrong one of the two. The install page names the drivers: source only."
+  },
+  {
+   "id": "ghost-matthew-ratelle",
+   "name": "Matthew Ratelle",
+   "status": "unplaced",
+   "placement": "Route 22, Petersburgh, NY; no cross street",
+   "about": "A cyclist killed on Route 22, Petersburgh, in 2012.",
+   "links": [
+    {
+     "url": "https://albanybicyclecoalition.com/2018/05/17/ride-of-silence-2018/",
+     "title": "Ride of Silence – 2018",
+     "publisher": "Albany Bicycle Coalition",
+     "date": "2018-05-17"
+    }
+   ],
+   "last_seen": "2020-07",
+   "sources": [
+    {
+     "url": "https://albanybicyclecoalition.com/2018/03/04/why-ghost-bikes/",
+     "read": "2027-01-02",
+     "says": "Ghost bike installed January 13, 2013, near the point of impact on Route 22; photo from February 2018"
+    },
+    {
+     "url": "https://albanybicyclecoalition.com/2020/07/14/roads-remain-unsafe-for-people-on-bicycles/",
+     "read": "2027-01-02",
+     "says": "Named under \"Ghost bike memorial locations\""
+    }
+   ],
+   "notes": "Another coalition list puts the crash in Hoosick Falls."
+  },
+  {
+   "id": "ghost-paul-merges",
+   "name": "Paul Merges",
+   "status": "removed",
+   "lat": 42.672646,
+   "lon": -73.790799,
+   "placement": "Washington Avenue and Manning Boulevard, Albany; the US Census geocoder's corner",
+   "about": "A cyclist killed in Albany on November 24, 2012.",
+   "links": [
+    {
+     "url": "https://albanybicyclecoalition.com/2012/12/06/cyclists-and-others-gather-to-dedicate-the-ghost-bike-for-paul-merges/",
+     "title": "Cyclists and Others Gather to Dedicate the Ghost Bike for Paul Merges",
+     "publisher": "Albany Bicycle Coalition",
+     "date": "2012-12-06"
+    }
+   ],
+   "last_seen": "2014-04",
+   "sources": [
+    {
+     "url": "https://albanybicyclecoalition.com/2012/12/06/cyclists-and-others-gather-to-dedicate-the-ghost-bike-for-paul-merges/",
+     "read": "2027-01-02",
+     "says": "Ghost bike on Washington Ave. and Manning Blvd, dedicated by 32 people"
+    },
+    {
+     "url": "https://albanybicyclecoalition.com/2014/05/22/albany-ride-of-silence-52114/",
+     "read": "2027-01-02",
+     "says": "Ghost bikes within Albany city limits have been removed"
+    },
+    {
+     "url": "https://albanybicyclecoalition.com/2020/07/14/roads-remain-unsafe-for-people-on-bicycles/",
+     "read": "2027-01-02",
+     "says": "The City of Albany removed all its ghost bikes in 2014"
+    }
+   ],
+   "notes": "The crash was a block away at Manning and Roosevelt. One coalition page says 2016 in one place for the city removal; three say 2014."
+  },
+  {
+   "id": "ghost-nicholas-richichi",
+   "name": "Nicholas Richichi",
+   "status": "unverified",
+   "lat": 42.687798,
+   "lon": -73.832502,
+   "approximate": true,
+   "placement": "Fuller Road, Colonie; the point is ghostbikes.org's own",
+   "about": "A cyclist killed on Fuller Road, Colonie, on October 19, 2007.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/albany/nicholas-richichi/index.html",
+     "title": "Nicholas Richichi",
+     "publisher": "ghostbikes.org"
+    },
+    {
+     "url": "https://albanybicyclecoalition.com/2018/05/17/ride-of-silence-2018/",
+     "title": "Ride of Silence – 2018",
+     "publisher": "Albany Bicycle Coalition",
+     "date": "2018-05-17"
+    }
+   ],
+   "last_seen": "2020-07",
+   "sources": [
+    {
+     "url": "https://albanybicyclecoalition.com/2018/05/17/ride-of-silence-2018/",
+     "read": "2027-01-02",
+     "says": "His ghost bike on Fuller Rd. has been repainted"
+    },
+    {
+     "url": "https://albanybicyclecoalition.com/2019/05/29/albany-ride-of-silence-5-15-19/",
+     "read": "2027-01-02",
+     "says": "Photo on the May 2019 ride"
+    },
+    {
+     "url": "https://albanybicyclecoalition.com/2020/07/14/roads-remain-unsafe-for-people-on-bicycles/",
+     "read": "2027-01-02",
+     "says": "Named under \"Ghost bike memorial locations\""
+    }
+   ]
+  },
+  {
+   "id": "ghost-alan-fairbanks",
+   "name": "Alan Fairbanks",
+   "status": "unverified",
+   "lat": 42.854183,
+   "lon": -74.02535,
+   "approximate": true,
+   "placement": "Mohawk-Hudson Bike-Hike Trail at Route 5S, Rotterdam Junction; the point is the Historical Marker Database's own",
+   "about": "An experienced cyclist who died in 2006 after being struck where the Mohawk-Hudson Bike-Hike Trail crosses Route 5S.",
+   "links": [
+    {
+     "url": "https://albanybicyclecoalition.com/2014/04/01/whats-the-rush/",
+     "title": "What's the Rush?",
+     "publisher": "Albany Bicycle Coalition",
+     "date": "2014-04-01"
+    }
+   ],
+   "last_seen": "2020-07",
+   "sources": [
+    {
+     "url": "https://albanybicyclecoalition.com/2014/04/01/whats-the-rush/",
+     "read": "2027-01-02",
+     "says": "His daughter and grandson set up the ghost bike"
+    },
+    {
+     "url": "https://www.hmdb.org/m.asp?m=130990",
+     "read": "2027-01-02",
+     "says": "White ghost bike has stood at the crossing since 2007; page has the coordinates"
+    },
+    {
+     "url": "https://albanybicyclecoalition.com/2020/07/14/roads-remain-unsafe-for-people-on-bicycles/",
+     "read": "2027-01-02",
+     "says": "Named under \"Ghost bike memorial locations\""
+    }
+   ],
+   "notes": "The marker page mentions a memorial design from 2016 meant to replace the bike, so it may be gone."
+  },
+  {
+   "id": "ghost-stephen-nolan",
+   "name": "Stephen Nolan",
+   "status": "unverified",
+   "lat": 42.73469,
+   "lon": -73.687925,
+   "placement": "King and Federal Streets, Troy; the US Census geocoder's corner",
+   "about": "A cyclist killed at King and Federal Streets, Troy, in June 2014.",
+   "links": [
+    {
+     "url": "https://albanybicyclecoalition.com/2018/05/17/ride-of-silence-2018/",
+     "title": "Ride of Silence – 2018",
+     "publisher": "Albany Bicycle Coalition",
+     "date": "2018-05-17"
+    }
+   ],
+   "last_seen": "2020-07",
+   "sources": [
+    {
+     "url": "https://albanybicyclecoalition.com/2020/07/14/roads-remain-unsafe-for-people-on-bicycles/",
+     "read": "2027-01-02",
+     "says": "Named under \"Ghost bike memorial locations\""
+    },
+    {
+     "url": "https://albanybicyclecoalition.com/2023/05/10/ride-of-silence-2023/",
+     "read": "2027-01-02",
+     "says": "Named as a ghost bike stop on the 2023 ride"
+    }
+   ],
+   "notes": "Thin: only the coalition's lists; no photo or install report found. Its pages give June 2 and June 6, 2014. The report of the 2023 ride does not mention a stop in Troy."
+  },
+  {
+   "id": "ghost-john-j-cummings",
+   "name": "John J. Cummings",
+   "status": "unplaced",
+   "placement": "Amsterdam Road, Glenville, NY; no cross street",
+   "about": "A cyclist killed on Amsterdam Road, Glenville, on January 27, 2016.",
+   "links": [
+    {
+     "url": "https://albanybicyclecoalition.com/2018/05/17/ride-of-silence-2018/",
+     "title": "Ride of Silence – 2018",
+     "publisher": "Albany Bicycle Coalition",
+     "date": "2018-05-17"
+    }
+   ],
+   "last_seen": "2020-07",
+   "sources": [
+    {
+     "url": "https://albanybicyclecoalition.com/2020/07/14/roads-remain-unsafe-for-people-on-bicycles/",
+     "read": "2027-01-02",
+     "says": "Named under \"Ghost bike memorial locations\""
+    }
+   ],
+   "notes": "Thin: the only evidence of the bike is the coalition's own list of ghost bike locations; no photo or install report found."
+  },
+  {
+   "id": "ghost-robert-agne",
+   "name": "Robert Agne",
+   "status": "unplaced",
+   "placement": "Route 30, Pawlet, VT; no cross street",
+   "about": "A farrier and horse veterinarian, killed while riding on Route 30 in western Vermont in September 2015.",
+   "links": [
+    {
+     "url": "https://americanfarriers.com/articles/7630-car-strikes-and-kills-rood-and-riddle-veterinarian",
+     "title": "Car Strikes And Kills Rood & Riddle Veterinarian",
+     "publisher": "American Farriers Journal",
+     "date": "2015-09-08"
+    }
+   ],
+   "last_seen": "2020-07",
+   "sources": [
+    {
+     "url": "https://albanybicyclecoalition.com/2020/07/14/roads-remain-unsafe-for-people-on-bicycles/",
+     "read": "2027-01-02",
+     "says": "Named under \"Ghost bike memorial locations\""
+    }
+   ],
+   "notes": "Thin: the only evidence of the bike is the coalition's own list of ghost bike locations; no photo or install report found."
+  },
+  {
+   "id": "ghost-brian-bailey",
+   "name": "Brian Bailey",
+   "status": "unplaced",
+   "placement": "Route 9W, Ravena, NY; no cross street",
+   "about": "A cyclist killed on Route 9W, Ravena, on March 11, 2014.",
+   "links": [
+    {
+     "url": "https://albanybicyclecoalition.com/2018/05/17/ride-of-silence-2018/",
+     "title": "Ride of Silence – 2018",
+     "publisher": "Albany Bicycle Coalition",
+     "date": "2018-05-17"
+    }
+   ],
+   "last_seen": "2020-07",
+   "sources": [
+    {
+     "url": "https://albanybicyclecoalition.com/2020/07/14/roads-remain-unsafe-for-people-on-bicycles/",
+     "read": "2027-01-02",
+     "says": "Named under \"Ghost bike memorial locations\""
+    }
+   ],
+   "notes": "Thin: the only evidence of the bike is the coalition's own list of ghost bike locations; no photo or install report found."
+  },
+  {
+   "id": "ghost-jealousis-pereira",
+   "name": "Jealousis \"JD\" Pereira",
+   "status": "unverified",
+   "lat": 42.85645,
+   "lon": -77.01077,
+   "approximate": true,
+   "placement": "County Road 6 and Routes 5 and 20, Geneva, NY; the point is ghostbikes.org's own",
+   "last_seen": "2016-03",
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/geneva/jealousis-%e2%80%9cjd%e2%80%9d-pereira/index.html",
+     "read": "2027-01-02",
+     "says": "Reprints the Finger Lakes Times, March 17, 2016: GoBike Geneva to place a ghost bike at the intersection"
+    },
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/geneva/index.html",
+     "read": "2027-01-02",
+     "says": "A ghost bike was installed by GoBike Geneva; gives the year as 2015"
+    }
+   ],
+   "notes": "A minor, so no age. The newspaper's own page could not be opened (429)."
+  },
+  {
+   "id": "ghost-justin-boyd",
+   "name": "Justin Boyd",
+   "status": "standing",
+   "lat": 41.878962,
+   "lon": -73.976616,
+   "approximate": true,
+   "placement": "Route 9W just south of Waterside Garden Road, Ulster Park; OpenStreetMap's corner",
+   "about": "A cyclist killed on Route 9W in Ulster Park in 2018.",
+   "links": [
+    {
+     "url": "https://hudsonvalleycountry.com/ghost-bikes-hudson-valley/",
+     "title": "Bike Tribute on the Side of 9W Near Kingston, New York",
+     "publisher": "Hudson Valley Country",
+     "date": "2024-05-31"
+    }
+   ],
+   "last_seen": "2024-05",
+   "sources": [
+    {
+     "url": "https://hudsonvalleycountry.com/ghost-bikes-hudson-valley/",
+     "read": "2027-01-02",
+     "says": "The white bike on Route 9W in Ulster Park pays tribute to him"
+    },
+    {
+     "url": "https://hudsonvalleyone.com/2018/05/01/bicyclist-killed-in-ulster-park-crash",
+     "read": "2027-01-02",
+     "says": "Crash on Route 9W just south of Waterside Garden Road"
+    }
+   ],
+   "notes": "Hudson Valley Country says May 2018; Hudson Valley One says April 30. The point is the corner; the bike is a little south."
+  },
+  {
+   "id": "ghost-charles-rogers",
+   "name": "Charles Rogers",
+   "status": "standing",
+   "lat": 42.11537,
+   "lon": -76.81379,
+   "approximate": true,
+   "placement": "Grand Central Avenue at Eldridge Park, Elmira; a point on the avenue in OpenStreetMap",
+   "about": "A 68-year-old cyclist, Charlie to his friends, killed on Grand Central Avenue, Elmira, in 2019.",
+   "links": [
+    {
+     "url": "https://www.yahoo.com/news/ride-silence-killed-injured-cyclists-175948529.html",
+     "title": "“Ride of Silence” for killed or injured cyclists",
+     "publisher": "WETM, via Yahoo",
+     "date": "2024-05-10"
+    }
+   ],
+   "last_seen": "2024-05",
+   "sources": [
+    {
+     "url": "https://www.yahoo.com/news/ride-silence-killed-injured-cyclists-175948529.html",
+     "read": "2027-01-02",
+     "says": "His ghost bike on Grand Central Avenue by Eldridge Park is being restored by Elmira Community Cycle"
+    }
+   ],
+   "notes": "No cross street; the point along the park is approximate."
+  },
+  {
+   "id": "ghost-kathleen-kirsch",
+   "name": "Kathleen \"Kate\" Kirsch",
+   "status": "unverified",
+   "lat": 43.572287,
+   "lon": -70.38639,
+   "placement": "Outside 591 US Route 1, Scarborough; the US Census geocoder's address",
+   "about": "A substitute teacher, poet and novelist who died after a crash on Route 1, Scarborough, on September 13, 2019.",
+   "links": [
+    {
+     "url": "https://www.pressherald.com/2019/11/08/ghost-bike-memorial-honors-cyclist/",
+     "title": "Ghost bike memorial honors cyclist",
+     "publisher": "Portland Press Herald",
+     "date": "2019-11-08"
+    },
+    {
+     "url": "https://www.pressherald.com/2019/09/19/obituarykathleen-kate-angela-kirsch/",
+     "title": "Obituary: Kathleen “Kate” Angela Kirsch",
+     "publisher": "Portland Press Herald",
+     "date": "2019-09-19"
+    }
+   ],
+   "last_seen": "2019-11",
+   "sources": [
+    {
+     "url": "https://www.pressherald.com/2019/11/08/ghost-bike-memorial-honors-cyclist/",
+     "read": "2027-01-02",
+     "says": "Family placed a ghost bike on November 2, 2019, on the esplanade outside On the Vine Marketplace, 591 Route 1"
+    }
+   ],
+   "notes": "A photo caption calls her Karen; the text and obituary say Kathleen."
+  },
+  {
+   "id": "ghost-ethan-barton",
+   "name": "Ethan Barton",
+   "status": "unplaced",
+   "placement": "Empire Road, Poland, ME; no cross street",
+   "last_seen": "2018-05",
+   "sources": [
+    {
+     "url": "https://www.sunjournal.com/2018/05/21/ghost-bike-memorial-in-poland/",
+     "read": "2027-01-02",
+     "says": "White ghost bike and raised flower bed recently added by his parents on Empire Road"
+    }
+   ],
+   "notes": "A minor, so no age."
+  },
+  {
+   "id": "ghost-richard-tom",
+   "name": "Richard Tom",
+   "status": "removed",
+   "placement": "Route 116, Hinesburg, VT; no cross street",
+   "about": "A prominent Vermont cyclist who worked at Earl's Cyclery for more than 10 years, killed while riding in Hinesburg on April 26, 2015.",
+   "links": [
+    {
+     "url": "https://www.vermontpublic.org/vpr-news/2015-05-01/vermont-cyclists-to-remember-one-of-their-own",
+     "title": "Vermont Cyclists To Remember One Of Their Own",
+     "publisher": "Vermont Public",
+     "date": "2015-05-01"
+    },
+    {
+     "url": "https://bicycleretailer.com/north-america/2015/04/27/vermont-bike-community-remembers-prominent-cyclist-who-died-sunday",
+     "title": "Vermont bike community remembers prominent cyclist who died Sunday",
+     "publisher": "Bicycle Retailer and Industry News",
+     "date": "2015-04-27"
+    }
+   ],
+   "last_seen": "2015",
+   "sources": [
+    {
+     "url": "https://newengland.com/yankee/the-conscience-of-a-chief-frank-koss/",
+     "read": "2027-01-02",
+     "says": "A ghost bike stood at the site on Route 116 for weeks and was later gone"
+    }
+   ],
+   "notes": "No point, so it cannot be mapped."
+  },
+  {
+   "id": "ghost-merrill-cassell",
+   "name": "Merrill Cassell",
+   "status": "unplaced",
+   "placement": "Greenburgh area, Westchester County, NY; no cross street on a page that opens",
+   "about": "An avid cyclist and cycling advocate, killed while riding in Westchester County in 2009.",
+   "links": [
+    {
+     "url": "https://patch.com/new-york/larchmont/uphill-battle-for-westchester-cyclists-5",
+     "title": "Stung By Memory Of Cyclist Who Was Killed In Crash, Westchester Bike Enthusiasts Brainstorm On Safety",
+     "publisher": "Larchmont Patch",
+     "date": "2010-05-08"
+    }
+   ],
+   "last_seen": "2013-05",
+   "sources": [
+    {
+     "url": "https://patch.com/new-york/larchmont/uphill-battle-for-westchester-cyclists-5",
+     "read": "2027-01-02",
+     "says": "A ghost bike memorializes the location of his death"
+    },
+    {
+     "url": "https://nyacknewsandviews.com/blog/2013/05/rbc2-13rideofsilence/",
+     "read": "2027-01-02",
+     "says": "Photo of his ghost bike, dedicated on what would have been his 67th birthday"
+    }
+   ],
+   "notes": "The one report seen in search with a location (Daily Voice) returned 403."
+  },
+  {
+   "id": "ghost-kelly-boe",
+   "osm": "n7882295047",
+   "name": "Kelly Boe",
+   "status": "standing",
+   "placement": "Hamilton Road, Weybridge, VT; OpenStreetMap's ghost bike",
+   "about": "Manager of Middlebury College's heating plant, killed while riding on Hamilton Road, Weybridge, on April 14, 2015.",
+   "links": [
+    {
+     "url": "https://middleburycampus.com/article/kelly-boe-mourned/",
+     "title": "Kelly Boe Mourned",
+     "publisher": "The Middlebury Campus",
+     "date": "2015-04-22"
+    },
+    {
+     "url": "https://www.addisonindependent.com/?p=60103",
+     "title": "Scores of cyclists remember Kelly Boe",
+     "publisher": "Addison Independent",
+     "date": "2018-05-13"
+    }
+   ],
+   "last_seen": "2020-09",
+   "sources": [
+    {
+     "url": "https://api.openstreetmap.org/api/0.6/nodes.json?nodes=7882295047",
+     "read": "2027-01-02",
+     "says": "Tagged ghost_bike; its source tag is the Addison Independent's article on Boe; last edited September 2020"
+    },
+    {
+     "url": "https://www.addisonindependent.com/2015/04/29/boe-remembered-as-giving-energetic/",
+     "read": "2027-01-02",
+     "says": "Killed on Hamilton Road, Weybridge, April 14, 2015"
+    }
+   ],
+   "notes": "OSM has the bike without a name. Its source tag cites the article about Boe (old address now 404; same article at the new one). last_seen is the OSM edit, not a photo, and the status rests on OSM alone."
+  },
+  {
+   "id": "ghost-christine-tarasco",
+   "name": "Christine \"Rena\" Tarasco",
+   "status": "standing",
+   "lat": 41.92715,
+   "lon": -74.00075,
+   "approximate": true,
+   "placement": "Pine Grove Avenue at the YMCA driveway, Kingston; OpenStreetMap's junction",
+   "about": "A retired waitress, killed while riding her bike near the YMCA in Kingston in December 2022.",
+   "links": [
+    {
+     "url": "https://hudsonvalleyone.com/2023/11/20/world-day-of-remembrance-ceremony-honors-those-killed-or-injured-by-road-violence-photos/",
+     "title": "World Day of Remembrance ceremony honors those killed or injured by road violence (photos)",
+     "publisher": "Hudson Valley One",
+     "date": "2023-11-20"
+    }
+   ],
+   "last_seen": "2023-11",
+   "sources": [
+    {
+     "url": "https://hudsonvalleyone.com/2023/11/20/world-day-of-remembrance-ceremony-honors-those-killed-or-injured-by-road-violence-photos/",
+     "read": "2027-01-02",
+     "says": "A ghost bike was placed near the spot where she died"
+    },
+    {
+     "url": "https://hudsonvalleyone.com/2022/12/29/another-fatal-bike-accident-in-kingstons-dangerous-reputation-for-cyclists/",
+     "read": "2027-01-02",
+     "says": "Pine Grove Avenue near the YMCA ramp"
+    }
+   ],
+   "notes": "Taken as the YMCA ramp: the driveway that meets Pine Grove Avenue in OpenStreetMap."
+  },
+  {
+   "id": "ghost-darryl-savage",
+   "name": "Darryl Savage",
+   "status": "standing",
+   "lat": 41.925922,
+   "lon": -74.009091,
+   "approximate": true,
+   "placement": "Greenkill and Wilbur Avenues, Kingston; the US Census geocoder's corner",
+   "last_seen": "2023-02",
+   "sources": [
+    {
+     "url": "https://www.chronogram.com/river-newsroom/life-cycle-18194543/",
+     "read": "2027-01-02",
+     "says": "Photo of his ghost bike; he was killed on the new Greenkill Avenue route"
+    },
+    {
+     "url": "https://hudsonvalleyone.com/2024/09/01/bicyclist-seriously-injured-in-hit-and-run-incident-in-hurley/",
+     "read": "2027-01-02",
+     "says": "He was killed at Greenkill and Wilbur Avenues"
+    }
+   ],
+   "notes": "Spelled Darryl in the text and Daryl in the photo caption. The article quotes a view that he was confused by the signals, so it is not linked for him and there is no about."
+  },
+  {
+   "id": "ghost-john-lynch",
+   "name": "John \"Host\" Lynch",
+   "status": "standing",
+   "lat": 41.936505,
+   "lon": -74.025569,
+   "approximate": true,
+   "placement": "Washington Avenue and Schwenk Drive, Kingston; the US Census geocoder's corner",
+   "about": "A lifelong bike commuter and Troy Bike Rescue volunteer, killed while riding on Washington Avenue, Kingston, on July 20, 2021.",
+   "links": [
+    {
+     "url": "https://www.chronogram.com/river-newsroom/life-cycle-18194543/",
+     "title": "Life Cycle: Kingston’s String of Deadly Bicycle Accidents",
+     "publisher": "Chronogram",
+     "date": "2023-02-17"
+    },
+    {
+     "url": "https://albanybicyclecoalition.com/2021/08/08/john-lynch-killed-in-crash-7-20-21/",
+     "title": "John Lynch Killed in Crash – 7/20/21",
+     "publisher": "Albany Bicycle Coalition",
+     "date": "2021-08-08"
+    }
+   ],
+   "last_seen": "2023-02",
+   "sources": [
+    {
+     "url": "https://www.chronogram.com/river-newsroom/life-cycle-18194543/",
+     "read": "2027-01-02",
+     "says": "A white bicycle is chained to a road sign at the edge of Washington Avenue"
+    },
+    {
+     "url": "https://hudsonvalleypost.com/albany-bicyclist-fatally-hit-by-car-in-kingston/",
+     "read": "2027-01-02",
+     "says": "Police: in the area of Schwenk Drive and Washington Avenue"
+    },
+    {
+     "url": "https://albanybicyclecoalition.com/2021/08/08/john-lynch-killed-in-crash-7-20-21/",
+     "read": "2027-01-02",
+     "says": "Photo of his ghost bike"
+    }
+   ],
+   "notes": "Police gave the area of the corner, not the corner itself."
+  },
+  {
+   "id": "ghost-mario-lopez",
+   "osm": "n9351530336",
+   "name": "Mario Lopez",
+   "status": "standing",
+   "placement": "Metropolitan and Graham Avenues, Williamsburg, Brooklyn; OpenStreetMap's own point",
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/mario-lopez/index.html",
+     "read": "2027-01-02",
+     "says": "A photo on the page shows the white ghost bike; the page gives the place as Metropolitan and Graham Avenues, Williamsburg, Brooklyn"
+    }
+   ],
+   "notes": "Matched to OpenStreetMap's bike by position; the corner is about 14 m away. No about: every page opened on this person describes injuries or blames someone, so none can be linked."
+  },
+  {
+   "id": "ghost-neftaly-ramirez",
+   "osm": "n11997216288",
+   "name": "Neftaly Ramirez",
+   "status": "standing",
+   "placement": "Franklin and Noble Streets, Greenpoint, Brooklyn; OpenStreetMap's own point",
+   "about": "A worker at Paulie Gee's pizzeria, killed while biking home from his shift on Franklin Street in Greenpoint on July 22, 2017.",
+   "links": [
+    {
+     "url": "https://www.dnainfo.com/new-york/20170724/greenpoint/cyclist-killed-garbage-truck-franklin-street-hit-and-run/",
+     "title": "Cyclist Fatally Struck by Garbage Truck Driver in Hit-and-Run, Police Say",
+     "publisher": "DNAinfo",
+     "date": "2017-07-24"
+    },
+    {
+     "url": "https://evgrieve.com/2017/07/rip-neftaly-ramirez.html",
+     "title": "[Updated] RIP Neftaly Ramirez",
+     "publisher": "EV Grieve",
+     "date": "2017-07-24"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/neftaly-ramirez/index.html",
+     "read": "2027-01-02",
+     "says": "A photo on the page shows the white ghost bike; the page gives the place as Franklin and Noble Streets, Greenpoint, Brooklyn"
+    }
+   ],
+   "notes": "Matched to OpenStreetMap's bike by position; the corner is about 13 m away."
+  },
+  {
+   "id": "ghost-victor-ang",
+   "osm": "n9204935747",
+   "name": "Victor Ang",
+   "status": "standing",
+   "placement": "West 30th Street and 11th Avenue, Manhattan; OpenStreetMap's own point",
+   "about": "A real estate agent and photographer born in Manila, struck while riding at 11th Avenue and West 30th Street in April 2019. He died that June, aged 74.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/victor-ang/index.html",
+     "title": "Victor Ang",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/victor-ang/index.html",
+     "read": "2027-01-02",
+     "says": "A photo on the page shows the white ghost bike; the page gives the place as West 30th Street and 11th Avenue, Manhattan"
+    }
+   ],
+   "notes": "Matched to OpenStreetMap's bike by position; the corner is about 25 m away."
+  },
+  {
+   "id": "ghost-dan-hanegby",
+   "osm": "n9725576079",
+   "name": "Dan Hanegby",
+   "status": "standing",
+   "placement": "West 26th Street between 7th and 8th Avenues, Chelsea, Manhattan; OpenStreetMap's own point",
+   "about": "A nationally ranked college tennis player and avid bike rider, killed while riding a Citi Bike on West 26th Street on June 12, 2017. He was 36.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/dan-hanegby/index.html",
+     "title": "Dan Hanegby",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/dan-hanegby/index.html",
+     "read": "2027-01-02",
+     "says": "A photo on the page shows the white ghost bike; the page gives the place as West 26th Street between 7th and 8th Avenues, Chelsea, Manhattan"
+    },
+    {
+     "url": "https://nyc.streetsblog.org/2017/06/19/michael-mamoukakis-80-second-cyclist-killed-by-charter-bus-driver-in-chelsea-in-one-week",
+     "read": "2027-01-02",
+     "says": "He was killed on West 26th between Seventh and Eighth Avenues"
+    },
+    {
+     "url": "https://www.bupipedream.com/sports/dan-hanegby-leaves-lasting-legacy-for-bearcat-tennis/83448/",
+     "read": "2027-01-02",
+     "says": "Former Binghamton tennis star, avid cyclist, killed June 12 on a Citi Bike"
+    }
+   ],
+   "notes": "OpenStreetMap's bike is on this block of West 26th Street. The Pipe Dream article was not linked: it describes the crash."
+  },
+  {
+   "id": "ghost-james-scot-zachary-gregg",
+   "osm": "n11711640589",
+   "name": "James-Scot Zachary Gregg",
+   "status": "standing",
+   "placement": "Sterling Place and 6th Avenue, Park Slope, Brooklyn; OpenStreetMap's own point",
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/james-scot-zachary-gregg/index.html",
+     "read": "2027-01-02",
+     "says": "Memorial page: killed at Sterling Place and 6th Avenue on April 20, 2016"
+    },
+    {
+     "url": "https://www.openstreetmap.org/node/11711640589",
+     "read": "2027-01-02",
+     "says": "Ghost bike with the inscription: In Loving Memory of James-Scot Zachary Gregg"
+    }
+   ],
+   "notes": "The name is in OpenStreetMap's own inscription tag; the corner is about 11 m away. The page opened describes the crash, so no text or link."
+  },
+  {
+   "id": "ghost-victorio-hilario-guzman",
+   "osm": "n10117338808",
+   "name": "Victorio Hilario-Guzman",
+   "status": "standing",
+   "placement": "Grand Concourse and East 180th Street, the Bronx; OpenStreetMap's own point",
+   "about": "A 37-year-old killed while riding at East 180th Street and the Grand Concourse in the Bronx on September 23, 2020.",
+   "links": [
+    {
+     "url": "https://nyc.streetsblog.org/2020/10/13/cops-reveal-another-cyclist-death-in-the-bronx-by-hit-and-run-driver",
+     "title": "Cops Reveal Another Cyclist Death in The Bronx by Hit-and-Run Driver",
+     "publisher": "Streetsblog NYC",
+     "date": "2020-10-13"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://www.norwoodnews.org/ghost-bike-memorials-continue-in-the-bronx-in-tribute-to-deceased-bike-riders/",
+     "read": "2027-01-02",
+     "says": "A ghost bike was installed for him at this corner on October 24, 2020"
+    }
+   ],
+   "notes": "Matched to OpenStreetMap's bike by position; the corner is about 46 m away."
+  },
+  {
+   "id": "ghost-abdul-bashar",
+   "name": "Abdul Bashar",
+   "status": "unverified",
+   "lat": 40.669655,
+   "lon": -73.992527,
+   "placement": "3rd Avenue and 12th Street, Gowanus, Brooklyn; the US Census geocoder's corner",
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/abdul-bashar/index.html",
+     "read": "2027-01-02",
+     "says": "A photo on the page shows the white ghost bike; the page gives the place as 3rd Avenue and 12th Street, Gowanus, Brooklyn"
+    }
+   ],
+   "notes": "No about: every page opened on this person describes injuries or blames someone, so none can be linked."
+  },
+  {
+   "id": "ghost-alejandro-moran-marin",
+   "name": "Alejandro Moran-Marin",
+   "status": "unverified",
+   "lat": 40.684395,
+   "lon": -73.978337,
+   "placement": "4th and Atlantic Avenues, Brooklyn; the US Census geocoder's corner",
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/alejandro-moran-marin/index.html",
+     "read": "2027-01-02",
+     "says": "A photo on the page shows the white ghost bike; the page gives the place as 4th and Atlantic Avenues, Brooklyn"
+    }
+   ],
+   "notes": "The page is headed 2016, but the news stories it links are from July 2015. No about: every page opened on this person describes injuries or blames someone, so none can be linked."
+  },
+  {
+   "id": "ghost-alprentice-gray",
+   "name": "Alprentice \"A.J.\" Gray",
+   "status": "unverified",
+   "lat": 40.859874,
+   "lon": -73.893215,
+   "placement": "East 188th Street and Webster Avenue, the Bronx; the US Census geocoder's corner",
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/alprentice-aj-gray/index.html",
+     "read": "2027-01-02",
+     "says": "A photo on the page shows the white ghost bike; the page gives the place as East 188th Street and Webster Avenue, the Bronx"
+    }
+   ],
+   "notes": "No about: every page opened on this person describes injuries or blames someone, so none can be linked."
+  },
+  {
+   "id": "ghost-bogdan-darmetko",
+   "name": "Bogdan Darmetko",
+   "status": "unverified",
+   "lat": 40.6136764,
+   "lon": -73.8205277,
+   "placement": "Cross Bay Boulevard at East 3rd Road, Broad Channel, Queens; the crossing in OpenStreetMap",
+   "about": "A veteran cyclist who rode long distances into his 60s, killed while riding on Cross Bay Boulevard in Queens in October 2019.",
+   "links": [
+    {
+     "url": "https://nyc.streetsblog.org/2019/10/15/if-new-york-cant-protect-bogdan-darmetko-it-cant-protect-anybody/",
+     "title": "If New York Can’t Protect Bogdan Darmetko, It Can’t Protect Anybody",
+     "publisher": "Streetsblog Empire State",
+     "date": "2019-10-15"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/bogdan-darmetko/index.html",
+     "read": "2027-01-02",
+     "says": "A photo on the page shows the white ghost bike; the page gives the place as Cross Bay Boulevard, Broad Channel"
+    },
+    {
+     "url": "https://bri-caszatt.github.io/ghost_bikes_queens/map.html",
+     "read": "2027-01-02",
+     "says": "Lists his bike at Cross Bay Blvd and E 3 St"
+    }
+   ],
+   "notes": "Broad Channel has an East 3rd Road, not an E 3 St."
+  },
+  {
+   "id": "ghost-cesar-monico",
+   "name": "Cesar Monico",
+   "status": "unverified",
+   "lat": 40.6898629,
+   "lon": -73.9882859,
+   "placement": "Schermerhorn and Smith Streets, Brooklyn; the crossing in OpenStreetMap",
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/cesar/index.html",
+     "read": "2027-01-02",
+     "says": "A photo on the page shows the white ghost bike; the page gives the place as Schermerhorn and Smith Streets, Brooklyn"
+    }
+   ],
+   "notes": "No about: every page opened on this person describes injuries or blames someone, so none can be linked."
+  },
+  {
+   "id": "ghost-david-oliveras",
+   "name": "David Oliveras",
+   "status": "unverified",
+   "lat": 40.862103,
+   "lon": -73.857814,
+   "approximate": true,
+   "placement": "Williamsbridge Road between Mace and Waring Avenues, the Bronx; midway between the US Census geocoder's two corners",
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/david-oliveras/index.html",
+     "read": "2027-01-02",
+     "says": "A photo on the page shows the white ghost bike; the page gives the place as Williamsbridge Road between Mace and Waring Avenues, the Bronx"
+    }
+   ],
+   "notes": "No about: every page opened on this person describes injuries or blames someone, so none can be linked."
+  },
+  {
+   "id": "ghost-david-ellis",
+   "name": "David \"Troy\" Ellis",
+   "status": "unverified",
+   "lat": 40.878646,
+   "lon": -73.871596,
+   "placement": "Webster Avenue and East Gun Hill Road, the Bronx; the US Census geocoder's corner",
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/david-troy-ellis/index.html",
+     "read": "2027-01-02",
+     "says": "A photo on the page shows the white ghost bike; the page gives the place as Webster Avenue and East Gun Hill Road, the Bronx"
+    }
+   ],
+   "notes": "No about: every page opened on this person describes injuries or blames someone, so none can be linked."
+  },
+  {
+   "id": "ghost-derrick-belton",
+   "name": "Derrick Belton",
+   "status": "unverified",
+   "lat": 40.663021,
+   "lon": -73.940029,
+   "placement": "Albany and Lefferts Avenues, Brooklyn; the US Census geocoder's corner",
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/derrick-belton/index.html",
+     "read": "2027-01-02",
+     "says": "A photo on the page shows the white ghost bike; the page gives the place as Albany and Lefferts Avenues, Brooklyn"
+    }
+   ],
+   "notes": "No about: every page opened on this person describes injuries or blames someone, so none can be linked."
+  },
+  {
+   "id": "ghost-dominik-perez",
+   "name": "Dominik Perez",
+   "status": "unverified",
+   "lat": 40.6918907,
+   "lon": -74.0001652,
+   "approximate": true,
+   "placement": "Atlantic Avenue at the Brooklyn-Queens Expressway exit, Brooklyn; the exit ramp's crossing in OpenStreetMap",
+   "about": "A 45-year-old killed while riding near the Atlantic Avenue exit of the Brooklyn-Queens Expressway on January 20, 2011.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/dominik-perez/index.html",
+     "title": "Dominik Perez",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/dominik-perez/index.html",
+     "read": "2027-01-02",
+     "says": "A photo on the page shows the white ghost bike; the page gives the place as Atlantic Avenue at the Brooklyn-Queens Expressway exit, Brooklyn"
+    }
+   ]
+  },
+  {
+   "id": "ghost-donald-roberts",
+   "name": "Donald Roberts",
+   "status": "unverified",
+   "lat": 40.699292,
+   "lon": -73.941309,
+   "placement": "Marcus Garvey Boulevard and Ellery Street, Brooklyn; the US Census geocoder's corner",
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/donald-roberts/index.html",
+     "read": "2027-01-02",
+     "says": "A photo on the page shows the white ghost bike; the page gives the place as Marcus Garvey Boulevard and Ellery Street, Brooklyn"
+    }
+   ],
+   "notes": "No about: every page opened on this person describes injuries or blames someone, so none can be linked."
+  },
+  {
+   "id": "ghost-edouard-menuau",
+   "name": "Edouard \"Eddy\" Menuau",
+   "status": "unverified",
+   "lat": 40.716232,
+   "lon": -73.996059,
+   "placement": "Canal Street and Bowery, Manhattan; the US Census geocoder's corner",
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/eddy-menuau/index.html",
+     "read": "2027-01-02",
+     "says": "A photo on the page shows the white ghost bike; the page gives the place as Canal Street and Bowery, Manhattan"
+    }
+   ],
+   "notes": "No about: every page opened on this person describes injuries or blames someone, so none can be linked."
+  },
+  {
+   "id": "ghost-ernesto-perez",
+   "name": "Ernesto Perez",
+   "status": "unverified",
+   "lat": 40.840176,
+   "lon": -73.925268,
+   "placement": "Ogden Avenue and West 169th Street, Highbridge, the Bronx; the US Census geocoder's corner",
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/ernesto-perez/index.html",
+     "read": "2027-01-02",
+     "says": "A photo on the page shows the white ghost bike; the page gives the place as Ogden Avenue and West 169th Street, Highbridge, the Bronx"
+    }
+   ],
+   "notes": "No about: every page opened on this person describes injuries or blames someone, so none can be linked."
+  },
+  {
+   "id": "ghost-eve",
+   "name": "Eve",
+   "status": "unplaced",
+   "placement": "65th Street Transverse, Central Park, Manhattan; no cross street given",
+   "last_seen": "2011-03",
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/eve/index.html",
+     "read": "2027-01-02",
+     "says": "Photos show the ghost bike; the page says it was replaced in March 2011 after a car hit it"
+    }
+   ],
+   "notes": "Her family asked that only her first name be used, and no age. No about: every page opened on this person describes injuries or blames someone, so none can be linked."
+  },
+  {
+   "id": "ghost-fuen-bai",
+   "name": "Fuen Bai",
+   "status": "unverified",
+   "lat": 40.718709,
+   "lon": -73.989054,
+   "placement": "Delancey and Ludlow Streets, Manhattan; the US Census geocoder's corner",
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/fuen-bai/index.html",
+     "read": "2027-01-02",
+     "says": "A photo on the page shows the white ghost bike; the page gives the place as Delancey and Ludlow Streets, Manhattan"
+    }
+   ],
+   "notes": "No about: every page opened on this person describes injuries or blames someone, so none can be linked."
+  },
+  {
+   "id": "ghost-habian-rodriguez",
+   "name": "Habian Rodriguez",
+   "status": "unverified",
+   "lat": 40.742691,
+   "lon": -73.825471,
+   "placement": "Main Street and Horace Harding Expressway, Flushing, Queens; the US Census geocoder's corner",
+   "about": "A 31-year-old killed while riding his bike in Flushing, Queens, in September 2007.",
+   "links": [
+    {
+     "url": "https://time.com/archive/7055596/bikes-of-may/",
+     "title": "Bikes Of May",
+     "publisher": "TIME",
+     "date": "2008-06-02"
+    }
+   ],
+   "last_seen": "2008",
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/habian-rodriguez/index.html",
+     "read": "2027-01-02",
+     "says": "A photo on the page shows the white ghost bike; the page gives the place as Main Street and Horace Harding Expressway, Flushing, Queens"
+    },
+    {
+     "url": "https://time.com/archive/7055596/bikes-of-may/",
+     "read": "2027-01-02",
+     "says": "Captions a photo of the ghost bike that commemorates him"
+    }
+   ]
+  },
+  {
+   "id": "ghost-hua-pan",
+   "name": "Hua Pan",
+   "status": "standing",
+   "lat": 40.847062,
+   "lon": -73.849073,
+   "placement": "Williamsbridge Road and Pierce Avenue, Morris Park, the Bronx; the US Census geocoder's corner",
+   "last_seen": "2023",
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/hua-pam/index.html",
+     "read": "2027-01-02",
+     "says": "A photo on the page shows the white ghost bike; the page gives the place as Williamsbridge Road and Pierce Avenue, Morris Park, the Bronx"
+    },
+    {
+     "url": "https://www.norwoodnews.org/update-morris-park-64-year-old-male-e-cyclist-killed-in-hit-run-incident/",
+     "read": "2027-01-02",
+     "says": "Names him Hua Pan, killed April 5, 2023, at this corner"
+    }
+   ],
+   "notes": "ghostbikes.org spells the name Hua Pam; the news says Hua Pan. No about: every page opened on this person describes injuries or blames someone, so none can be linked."
+  },
+  {
+   "id": "ghost-jake-mcdonough",
+   "name": "Jake McDonough",
+   "status": "unverified",
+   "lat": 40.64507,
+   "lon": -73.958022,
+   "placement": "Beverley Road and Flatbush Avenue, Brooklyn; the US Census geocoder's corner",
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/jake-mcdonough/index.html",
+     "read": "2027-01-02",
+     "says": "A photo on the page shows the white ghost bike; the page gives the place as Beverley Road and Flatbush Avenue, Brooklyn"
+    }
+   ],
+   "notes": "No about: every page opened on this person describes injuries or blames someone, so none can be linked."
+  },
+  {
+   "id": "ghost-jing-yin-jiang",
+   "name": "Jing Yin Jiang",
+   "status": "unverified",
+   "lat": 40.789586,
+   "lon": -73.975484,
+   "approximate": true,
+   "placement": "Broadway between West 88th and 89th Streets, Manhattan; the US Census geocoder's corner of West 88th",
+   "about": "A 59-year-old killed while riding on Broadway near West 88th Street on November 17, 2016.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/jing-yin-jiang/index.html",
+     "title": "Jing Yin Jiang",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/jing-yin-jiang/index.html",
+     "read": "2027-01-02",
+     "says": "A photo on the page shows the white ghost bike; the page gives the place as Broadway between West 88th and 89th Streets, Manhattan"
+    }
+   ]
+  },
+  {
+   "id": "ghost-joseph-granati",
+   "name": "Joseph Granati",
+   "status": "unverified",
+   "lat": 40.598447,
+   "lon": -73.980784,
+   "placement": "Avenue T and West 9th Street, Gravesend, Brooklyn; the US Census geocoder's corner",
+   "about": "A 39-year-old killed while riding at Avenue T and West Ninth Street in Gravesend on April 24, 2011.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/joseph-granati/index.html",
+     "title": "Joseph Granati",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/joseph-granati/index.html",
+     "read": "2027-01-02",
+     "says": "A photo on the page shows the white ghost bike; the page gives the place as Avenue T and West 9th Street, Gravesend, Brooklyn"
+    }
+   ]
+  },
+  {
+   "id": "ghost-joseph-nelson",
+   "name": "Joseph Nelson",
+   "status": "unverified",
+   "lat": 40.862756,
+   "lon": -73.90108,
+   "placement": "Jerome Avenue and Fordham Road, the Bronx; the US Census geocoder's corner",
+   "about": "A handyman and former bike messenger, killed while riding near Jerome Avenue and Fordham Road in the Bronx in April 2012. He was 54.",
+   "links": [
+    {
+     "url": "https://www.dnainfo.com/new-york/20130418/fordham/tour-of-citys-ghost-bikes-honor-bronx-man-killed-unsolved-crash/",
+     "title": "Tour of City's 'Ghost Bikes' to Honor Bronx Man Killed in Unsolved Crash",
+     "publisher": "DNAinfo",
+     "date": "2013-04-18"
+    }
+   ],
+   "last_seen": "2013-04",
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/joseph-nelson/index.html",
+     "read": "2027-01-02",
+     "says": "A photo on the page shows the white ghost bike; the page gives the place as Jerome Avenue and Fordham Road, the Bronx"
+    },
+    {
+     "url": "https://www.dnainfo.com/new-york/20130418/fordham/tour-of-citys-ghost-bikes-honor-bronx-man-killed-unsolved-crash/",
+     "read": "2027-01-02",
+     "says": "A white bicycle leans against a signpost on Jerome Avenue, his ghost bike"
+    }
+   ]
+  },
+  {
+   "id": "ghost-kenichi-nakagawa",
+   "name": "Kenichi Nakagawa",
+   "status": "unverified",
+   "lat": 40.676572,
+   "lon": -73.944303,
+   "placement": "Brooklyn Avenue and Dean Street, Crown Heights, Brooklyn; the US Census geocoder's corner",
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/kenichi-nakagawa/index.html",
+     "read": "2027-01-02",
+     "says": "A photo on the page shows the white ghost bike; the page gives the place as Brooklyn Avenue and Dean Street, Crown Heights, Brooklyn"
+    }
+   ],
+   "notes": "No about: every page opened on this person describes injuries or blames someone, so none can be linked."
+  },
+  {
+   "id": "ghost-laura-rothfuss",
+   "name": "Laura Rothfuss",
+   "status": "unverified",
+   "lat": 40.805057,
+   "lon": -73.939035,
+   "placement": "East 125th Street and Park Avenue, Manhattan; the US Census geocoder's corner",
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/laura-rothfuss/index.html",
+     "read": "2027-01-02",
+     "says": "A photo on the page shows the white ghost bike; the page gives the place as East 125th Street and Park Avenue, Manhattan"
+    }
+   ],
+   "notes": "No about: every page opened on this person describes injuries or blames someone, so none can be linked."
+  },
+  {
+   "id": "ghost-liz-byrne",
+   "name": "Liz Byrne",
+   "status": "unverified",
+   "lat": 40.731144,
+   "lon": -73.951869,
+   "placement": "McGuinness Boulevard and Kent Street, Greenpoint, Brooklyn; the US Census geocoder's corner",
+   "about": "An artist, designer and longtime Greenpoint cyclist who studied at Cooper Union, killed at McGuinness Boulevard and Kent Street on September 23, 2005. She was 44.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/liz-byrne/index.html",
+     "title": "Liz Byrne",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "last_seen": "2010-08",
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/liz-byrne/index.html",
+     "read": "2027-01-02",
+     "says": "Photos show the ghost bike; the text says sponsors repainted it on the third anniversary of her death"
+    },
+    {
+     "url": "https://www.brooklynpaper.com/heres-a-list-of-all-the-ghost-bike-memorials-in-brooklyn/",
+     "read": "2027-01-02",
+     "says": "August 2010 list of the ghost bikes then in Brooklyn: McGuinness Boulevard and Kent Street"
+    }
+   ]
+  },
+  {
+   "id": "ghost-luis-torres",
+   "name": "Luis Torres",
+   "status": "unverified",
+   "lat": 40.63358,
+   "lon": -74.004821,
+   "placement": "Fort Hamilton Parkway and 59th Street, Brooklyn; the US Census geocoder's corner",
+   "about": "A 22-year-old pizza delivery worker, killed on his bike at Fort Hamilton Parkway and 59th Street on May 5, 2011.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/luis-torres/index.html",
+     "title": "Luis Torres",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/luis-torres/index.html",
+     "read": "2027-01-02",
+     "says": "A photo on the page shows the white ghost bike; the page gives the place as Fort Hamilton Parkway and 59th Street, Brooklyn"
+    }
+   ]
+  },
+  {
+   "id": "ghost-marvin-ramirez",
+   "name": "Marvin Ramirez",
+   "status": "unverified",
+   "lat": 40.794234,
+   "lon": -73.946946,
+   "placement": "Park Avenue and East 108th Street, Manhattan; the US Census geocoder's corner",
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/marvin-ramirez/index.html",
+     "read": "2027-01-02",
+     "says": "A photo on the page shows the white ghost bike; the page gives the place as Park Avenue and East 108th Street, Manhattan"
+    }
+   ],
+   "notes": "Shaquille Cochrane's bike was at the same corner. No about: every page opened on this person describes injuries or blames someone, so none can be linked."
+  },
+  {
+   "id": "ghost-shaquille-cochrane",
+   "name": "Shaquille \"Swizzy\" Cochrane",
+   "status": "unverified",
+   "lat": 40.794234,
+   "lon": -73.946946,
+   "placement": "Park Avenue and East 108th Street, Manhattan; the US Census geocoder's corner",
+   "last_seen": "2012-08",
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/shaquille-cochrane-swizzy/index.html",
+     "read": "2027-01-02",
+     "says": "The group brought this bike from Brooklyn and installed it the next week, in August 2012"
+    }
+   ],
+   "notes": "Marvin Ramirez's bike was at the same corner. No about: the page opened on this person describes the wreck, so it cannot be linked."
+  },
+  {
+   "id": "ghost-pedro-santiago",
+   "name": "Pedro Santiago",
+   "status": "unverified",
+   "lat": 40.807773,
+   "lon": -73.945482,
+   "placement": "Lenox Avenue and 125th Street, Manhattan; the US Census geocoder's corner",
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/pedro-santiago/index.html",
+     "read": "2027-01-02",
+     "says": "A photo on the page shows the white ghost bike; the page gives the place as Lenox Avenue and 125th Street, Manhattan"
+    }
+   ],
+   "notes": "No about: every page opened on this person describes injuries or blames someone, so none can be linked."
+  },
+  {
+   "id": "ghost-pedro-tepozteco",
+   "name": "Pedro Tepozteco",
+   "status": "unverified",
+   "lat": 40.630068,
+   "lon": -73.982406,
+   "approximate": true,
+   "placement": "48th Street near 17th Avenue, Borough Park, Brooklyn; the US Census geocoder's corner",
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/pedro-tepozteco/index.html",
+     "read": "2027-01-02",
+     "says": "A photo on the page shows the white ghost bike; the page gives the place as 48th Street near 17th Avenue, Borough Park, Brooklyn"
+    }
+   ],
+   "notes": "The news puts the crash on 47th Street near 17th Avenue. No about: every page opened on this person describes injuries or blames someone, so none can be linked."
+  },
+  {
+   "id": "ghost-robert-bowen",
+   "name": "Robert \"Bob\" Bowen",
+   "status": "unverified",
+   "lat": 40.760599,
+   "lon": -73.964314,
+   "placement": "2nd Avenue and East 59th Street, Manhattan; the US Census geocoder's corner",
+   "about": "A jazz musician and Hofstra University music teacher, struck while riding at Second Avenue and East 59th Street in August 2010. He died days later, aged 45.",
+   "links": [
+    {
+     "url": "https://www.dnainfo.com/20100907/upper-east-side/community-mourns-musician-killed-ues-bicycle-accident-worries-about-safety-of-cyclists/",
+     "title": "Community Mourns Musician Killed in UES Bicycle Accident, Worries About Safety of Cyclists",
+     "publisher": "DNAinfo",
+     "date": "2010-09-07"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/robert-emmett-bowen-iii/index.html",
+     "read": "2027-01-02",
+     "says": "A photo on the page shows the white ghost bike; the page gives the place as 2nd Avenue and East 59th Street, Manhattan"
+    }
+   ]
+  },
+  {
+   "id": "ghost-roger-hernandez",
+   "name": "Roger Hernandez",
+   "status": "unverified",
+   "lat": 40.7386,
+   "lon": -73.927242,
+   "placement": "Greenpoint Avenue and 39th Street, Sunnyside, Queens; the US Census geocoder's corner",
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/roger-hernandez/index.html",
+     "read": "2027-01-02",
+     "says": "A photo on the page shows the white ghost bike; the page gives the place as Greenpoint Avenue and 39th Street, Sunnyside, Queens"
+    }
+   ],
+   "notes": "No about: every page opened on this person describes injuries or blames someone, so none can be linked."
+  },
+  {
+   "id": "ghost-dr-sergei-musatov",
+   "name": "Dr. Sergei Musatov",
+   "status": "unverified",
+   "lat": 40.80794,
+   "lon": -73.937986,
+   "approximate": true,
+   "placement": "East 129th Street between Park and Madison Avenues, Manhattan; midway between the US Census geocoder's two corners",
+   "about": "An assistant professor of neuroscience at Weill Cornell Medical College, killed while riding on East 129th Street on May 27, 2015. He was 42.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/sergei-musatov/index.html",
+     "title": "Sergei Musatov",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/sergei-musatov/index.html",
+     "read": "2027-01-02",
+     "says": "A photo on the page shows the white ghost bike; the page gives the place as East 129th Street between Park and Madison Avenues, Manhattan"
+    }
+   ]
+  },
+  {
+   "id": "ghost-shui-yung-jiang",
+   "name": "Shui Yung Jiang",
+   "status": "unverified",
+   "lat": 40.635519,
+   "lon": -74.016692,
+   "placement": "6th Avenue and 65th Street, Brooklyn; the US Census geocoder's corner",
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/shui-yung-jiang/index.html",
+     "read": "2027-01-02",
+     "says": "A photo on the page shows the white ghost bike; the page gives the place as 6th Avenue and 65th Street, Brooklyn"
+    }
+   ],
+   "notes": "No about: every page opened on this person describes injuries or blames someone, so none can be linked."
+  },
+  {
+   "id": "ghost-stephen-hodnett",
+   "name": "Stephen Hodnett",
+   "status": "unverified",
+   "lat": 40.700009,
+   "lon": -73.830886,
+   "placement": "Jamaica Avenue and Lefferts Boulevard, Richmond Hill, Queens; the US Census geocoder's corner",
+   "about": "A Dublin native who cycled through cities around the world to raise money for charity, killed while riding at Lefferts Boulevard and Jamaica Avenue in 2009. He was 40.",
+   "links": [
+    {
+     "url": "https://forumnewsgroup.blogspot.com/2009/05/cyclist-killed-while-riding-for-charity.html",
+     "title": "Cyclist Killed While Riding for Charity",
+     "publisher": "The Forum Newsgroup",
+     "date": "2009-05-14"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/stephen-hodnett/index.html",
+     "read": "2027-01-02",
+     "says": "A photo on the page shows the white ghost bike; the page gives the place as Jamaica Avenue and Lefferts Boulevard, Richmond Hill, Queens"
+    }
+   ]
+  },
+  {
+   "id": "ghost-steven-morales",
+   "name": "Steven Morales",
+   "status": "unverified",
+   "lat": 40.7686644,
+   "lon": -73.8861397,
+   "placement": "Marine Terminal Road and Runway Drive, LaGuardia Airport, Queens; the crossing in OpenStreetMap",
+   "about": "An air cargo worker from Queens, killed while biking on an access road at LaGuardia Airport on February 19, 2018. He was 36.",
+   "links": [
+    {
+     "url": "https://nyc.streetsblog.org/2018/02/20/hit-and-run-driver-kills-steven-morales-36-cycling-on-laguardia-service-road",
+     "title": "Hit-and-Run Driver Kills Steven Morales, 36, Cycling on LaGuardia Access Road",
+     "publisher": "Streetsblog NYC",
+     "date": "2018-02-20"
+    },
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/steven-morales/index.html",
+     "title": "Steven Morales",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/steven-morales/index.html",
+     "read": "2027-01-02",
+     "says": "A photo on the page shows the white ghost bike; the page gives the place as Marine Terminal Road and Runway Drive, LaGuardia Airport, Queens"
+    }
+   ]
+  },
+  {
+   "id": "ghost-timothy-campbell",
+   "name": "Timothy \"TJ\" Campbell",
+   "status": "unverified",
+   "lat": 40.710533,
+   "lon": -73.928268,
+   "placement": "Varick Avenue and Meserole Street, East Williamsburg, Brooklyn; the US Census geocoder's corner",
+   "about": "A forklift operator who loved drawing and his 1968 Camaro, killed while riding on Varick Avenue near Meserole Street on July 7, 2010.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/timothy-tj-campbell/index.html",
+     "title": "Timothy \"TJ\" Campbell",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/timothy-tj-campbell/index.html",
+     "read": "2027-01-02",
+     "says": "A photo on the page shows the white ghost bike; the page gives the place as Varick Avenue and Meserole Street, East Williamsburg, Brooklyn"
+    }
+   ],
+   "notes": "The Brooklyn Paper gives his age as 24, ghostbikes.org as 23, so no age here."
+  },
+  {
+   "id": "ghost-yevgeny-meskin",
+   "name": "Yevgeny Meskin",
+   "status": "unverified",
+   "lat": 40.609374,
+   "lon": -73.967941,
+   "placement": "Ocean Parkway and Avenue P, Brooklyn; the US Census geocoder's corner",
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/yevgeny-meskin/index.html",
+     "read": "2027-01-02",
+     "says": "A photo on the page shows the white ghost bike; the page gives the place as Ocean Parkway and Avenue P, Brooklyn"
+    }
+   ],
+   "notes": "No about: every page opened on this person describes injuries or blames someone, so none can be linked."
+  },
+  {
+   "id": "ghost-ralston-bryan",
+   "name": "Ralston Bryan",
+   "status": "unverified",
+   "lat": 40.679277,
+   "lon": -73.929058,
+   "placement": "Utica Avenue and Fulton Street, Brooklyn; the crossing in OpenStreetMap",
+   "about": "A 25-year-old killed while riding at Utica Avenue and Fulton Street in Brooklyn on October 18, 2007.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/unnamed/index.html",
+     "title": "Ralston Bryan",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "last_seen": "2010-08",
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/unnamed/index.html",
+     "read": "2027-01-02",
+     "says": "In 2009 the group found his name written on the plaque of this ghost bike, and planned a new plaque"
+    },
+    {
+     "url": "https://www.brooklynpaper.com/heres-a-list-of-all-the-ghost-bike-memorials-in-brooklyn/",
+     "read": "2027-01-02",
+     "says": "August 2010 list of the ghost bikes then in Brooklyn: Fulton Street and Reid Avenue, the same crossing"
+    }
+   ],
+   "notes": "The linked page names the driver and the charge."
+  },
+  {
+   "id": "ghost-alvaro-olsen",
+   "name": "Alvaro Olsen",
+   "status": "unverified",
+   "lat": 40.751419,
+   "lon": -73.987644,
+   "placement": "West 36th Street and Broadway, Manhattan; the US Census geocoder's corner",
+   "about": "A 54-year-old killed while riding his bicycle in New York City on April 16, 2008.",
+   "links": [
+    {
+     "url": "https://laughingsquid.com/alvaro-olsen-ghost-bike-memorial-in-new-york-city/",
+     "title": "Alvaro Olsen Ghost Bike Memorial in New York City",
+     "publisher": "Laughing Squid",
+     "date": "2011-09-12"
+    }
+   ],
+   "last_seen": "2011",
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/alvaro-olsen/index.html",
+     "read": "2027-01-02",
+     "says": "Memorial page: killed at West 36th Street and Broadway"
+    },
+    {
+     "url": "https://laughingsquid.com/alvaro-olsen-ghost-bike-memorial-in-new-york-city/",
+     "read": "2027-01-02",
+     "says": "The writer recently came across his ghost bike; the post is from September 2011"
+    }
+   ]
+  },
+  {
+   "id": "ghost-rasha-shamoon",
+   "name": "Rasha Shamoon",
+   "status": "unverified",
+   "lat": 40.720323,
+   "lon": -73.994035,
+   "placement": "Delancey Street and Bowery, Manhattan; the US Census geocoder's corner",
+   "about": "She loved to bike. Struck while riding at Delancey Street and Bowery on August 5, 2008, she died four days later, aged 31.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/rasha-shamoon/index.html",
+     "title": "Rasha Shamoon",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "last_seen": "2009",
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/rasha-shamoon/index.html",
+     "read": "2027-01-02",
+     "says": "Memorial page: struck at Delancey Street and Bowery"
+    },
+    {
+     "url": "https://www.amny.com/news/cyclists-read-roll-of-fallen-on-a-rolling-memorial-2",
+     "read": "2027-01-02",
+     "says": "The memorial ride stopped at her ghost bike at this corner"
+    }
+   ]
+  },
+  {
+   "id": "ghost-reginald-chan",
+   "name": "Reginald \"Reggie\" Chan",
+   "status": "unverified",
+   "lat": 40.735205,
+   "lon": -73.985787,
+   "placement": "3rd Avenue and East 17th Street, Manhattan; the US Census geocoder's corner",
+   "about": "A restaurant owner out delivering food by bicycle, killed crossing Third Avenue at 17th Street on September 18, 2006. He was 60.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/reginald-chan/index.html",
+     "title": "Reginald Chan",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "last_seen": "2007",
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/reginald-chan/index.html",
+     "read": "2027-01-02",
+     "says": "Memorial page: killed at 3rd Avenue and 17th Street"
+    },
+    {
+     "url": "https://www.amny.com/news/cyclists-honor-those-killed-on-the-road-in-06/",
+     "read": "2027-01-02",
+     "says": "A white ghost bike marked where he was killed"
+    }
+   ]
+  },
+  {
+   "id": "ghost-jeffrey-moore",
+   "name": "Jeffrey Moore",
+   "status": "unverified",
+   "lat": 40.682446,
+   "lon": -73.911664,
+   "placement": "Chauncey Street and Rockaway Avenue, Brooklyn; the US Census geocoder's corner",
+   "last_seen": "2010-08",
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/jeffrey-moore/index.html",
+     "read": "2027-01-02",
+     "says": "Memorial page: killed at Chauncey Street and Rockaway Avenue"
+    },
+    {
+     "url": "https://nyc.streetsblog.org/2008/01/07/ghost-bikes-memorial-ride-marks-another-year-of-loss",
+     "read": "2027-01-02",
+     "says": "The January 2008 memorial ride went between ghost bike sites, his among them"
+    },
+    {
+     "url": "https://www.brooklynpaper.com/heres-a-list-of-all-the-ghost-bike-memorials-in-brooklyn/",
+     "read": "2027-01-02",
+     "says": "August 2010 list of the ghost bikes then in Brooklyn: Rockaway Avenue and Chauncey Street"
+    }
+   ],
+   "notes": "No about: every page opened on this person describes injuries or blames someone, so none can be linked."
+  },
+  {
+   "id": "ghost-jose-alzorriz",
+   "name": "Jose Alzorriz",
+   "status": "unverified",
+   "lat": 40.619984,
+   "lon": -73.964268,
+   "placement": "Coney Island Avenue and Avenue L, Midwood, Brooklyn; the US Census geocoder's corner",
+   "about": "Killed while cycling at Coney Island Avenue and Avenue L in Brooklyn in 2019. Hundreds of cyclists rode there to remember him.",
+   "links": [
+    {
+     "url": "https://nyc.streetsblog.org/2019/08/26/mondays-headlines-remembering-jose-alzorriz-edition",
+     "title": "Monday’s Headlines: Remembering Jose Alzorriz Edition",
+     "publisher": "Streetsblog NYC",
+     "date": "2019-08-26"
+    }
+   ],
+   "last_seen": "2019-08",
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/jose-alzorriz/index.html",
+     "read": "2027-01-02",
+     "says": "Memorial page: killed August 11, 2019, at Coney Island Avenue and Avenue L"
+    },
+    {
+     "url": "https://nyc.streetsblog.org/2019/08/26/mondays-headlines-remembering-jose-alzorriz-edition",
+     "read": "2027-01-02",
+     "says": "A ghost bike was brought to the crash site on August 25, 2019"
+    }
+   ]
+  },
+  {
+   "id": "ghost-ivan-morales",
+   "name": "Ivan Morales",
+   "status": "unverified",
+   "lat": 40.809106,
+   "lon": -73.922886,
+   "placement": "Willis Avenue and East 138th Street, Mott Haven, the Bronx; the US Census geocoder's corner",
+   "last_seen": "2020-06",
+   "sources": [
+    {
+     "url": "https://www.bxtimes.com/bronx-bicycle-safety-advocates-put-up-ghost-bikes-in-memory-of-three-slain-cyclists",
+     "read": "2027-01-02",
+     "says": "His ghost bike was dedicated on June 22, 2020"
+    },
+    {
+     "url": "https://nyc.streetsblog.org/2020/06/12/killed-cyclist-was-a-delivery-worker-who-sent-money-back-home-to-his-mother-in-mexico",
+     "read": "2027-01-02",
+     "says": "Killed at Willis Avenue and East 138th Street; died June 8, 2020"
+    }
+   ],
+   "notes": "No about: every page opened on this person describes injuries or blames someone, so none can be linked."
+  },
+  {
+   "id": "ghost-jose-luis-estudillo-garcia",
+   "name": "Jose Luis Estudillo Garcia",
+   "status": "unverified",
+   "lat": 40.81252,
+   "lon": -73.929192,
+   "approximate": true,
+   "placement": "Park Avenue near East 138th Street, the Bronx; the US Census geocoder's corner",
+   "last_seen": "2020-06",
+   "sources": [
+    {
+     "url": "https://www.bxtimes.com/bronx-bicycle-safety-advocates-put-up-ghost-bikes-in-memory-of-three-slain-cyclists",
+     "read": "2027-01-02",
+     "says": "His ghost bike was dedicated on June 22, 2020, in Mott Haven"
+    },
+    {
+     "url": "https://nyc.streetsblog.org/2020/06/12/double-parked-vehicle-led-to-death-of-bronx-cyclist-yet-driver-is-uncharged",
+     "read": "2027-01-02",
+     "says": "Full name; killed June 11, 2020, on Park Avenue approaching East 138th Street"
+    }
+   ],
+   "notes": "No about: every page opened on this person describes injuries or blames someone, so none can be linked."
+  },
+  {
+   "id": "ghost-thierno-balde",
+   "name": "Thierno Balde",
+   "status": "standing",
+   "lat": 40.824188,
+   "lon": -73.91384,
+   "placement": "East 161st Street and Melrose Avenue, the Bronx; the US Census geocoder's corner",
+   "about": "A 24-year-old killed while riding his bike at East 161st Street and Melrose Avenue in the Bronx in February 2024.",
+   "links": [
+    {
+     "url": "https://abc7ny.com/post/nyc-hit-and-run-bronx-the/14467885/",
+     "title": "Man biking to mosque killed in Bronx hit-and-run",
+     "publisher": "ABC7 New York",
+     "date": "2024-02-26"
+    }
+   ],
+   "last_seen": "2024-04",
+   "sources": [
+    {
+     "url": "https://artdaily.com/news/169969/Where-do-those-painted-white--ghost-bikes--come-from-",
+     "read": "2027-01-02",
+     "says": "Spring 2024: tells of placing his ghost bike in the Bronx"
+    },
+    {
+     "url": "https://abc7ny.com/post/nyc-hit-and-run-bronx-the/14467885/",
+     "read": "2027-01-02",
+     "says": "Killed on East 161st Street at Melrose Avenue"
+    }
+   ]
+  },
+  {
+   "id": "ghost-jayden-mclaurin",
+   "name": "Jayden McLaurin",
+   "status": "standing",
+   "lat": 40.782283,
+   "lon": -73.914595,
+   "placement": "21st Street and 21st Avenue, Astoria, Queens; the US Census geocoder's corner",
+   "last_seen": "2023-11",
+   "sources": [
+    {
+     "url": "https://qns.com/2023/11/families-of-astoria-crash-victims-mark-world-day-of-remembrance-with-march-through-the-neighborhood/",
+     "read": "2027-01-02",
+     "says": "Marchers gathered around the ghost bike dedicated to him on November 19, 2023"
+    }
+   ],
+   "notes": "ABC7 spells the name Jaydan. No about or link: the pages opened give an age, which may not be linked here."
+  },
+  {
+   "id": "ghost-kevin-milfort-sanchez",
+   "name": "Kevin Milfort-Sanchez",
+   "status": "unverified",
+   "lat": 40.75443,
+   "lon": -74.1672748,
+   "placement": "McCarter Highway and Gouverneur Street, Newark, New Jersey; the crossing in OpenStreetMap",
+   "about": "A 20-year-old NJIT student from Paterson, killed while biking at McCarter Highway and Gouverneur Street in Newark in September 2018.",
+   "links": [
+    {
+     "url": "https://patch.com/new-jersey/newarknj/nj-college-student-bike-hit-construction-vehicle-dies-cop",
+     "title": "NJIT Student On Bike Struck By Construction Vehicle, Dies: ECPO",
+     "publisher": "Patch",
+     "date": "2018-09-07"
+    }
+   ],
+   "last_seen": "2019-11",
+   "sources": [
+    {
+     "url": "https://bestreetsmartnj.njtpa.org/blog/world-day-of-remembrance-for-road-traffic-victims/",
+     "read": "2027-01-02",
+     "says": "November 2019: ghost bikes on McCarter Highway and in the Ironbound for him and Renato Gomes"
+    },
+    {
+     "url": "https://patch.com/new-jersey/newarknj/nj-college-student-bike-hit-construction-vehicle-dies-cop",
+     "read": "2027-01-02",
+     "says": "Killed near McCarter Highway and Gouverneur Street"
+    }
+   ],
+   "notes": "The ghost bike source names only McCarter Highway; the cross street is from the news."
+  },
+  {
+   "id": "ghost-renato-roberto-gomes",
+   "name": "Renato Roberto Gomes",
+   "status": "unverified",
+   "lat": 40.718755,
+   "lon": -74.164294,
+   "placement": "Adams and Thomas Streets, Ironbound, Newark, New Jersey; the US Census geocoder's corner",
+   "about": "A 42-year-old Newark man, killed while bicycling at Adams and Thomas Streets in July 2018.",
+   "links": [
+    {
+     "url": "https://patch.com/new-jersey/newarknj/bicyclist-killed-tractor-trailer-newark-prosecutor",
+     "title": "Bicyclist Killed By Tractor-Trailer In Newark: Prosecutor",
+     "publisher": "Patch",
+     "date": "2018-07-12"
+    }
+   ],
+   "last_seen": "2019-11",
+   "sources": [
+    {
+     "url": "https://bestreetsmartnj.njtpa.org/blog/world-day-of-remembrance-for-road-traffic-victims/",
+     "read": "2027-01-02",
+     "says": "November 2019: ghost bikes in the Ironbound and on McCarter Highway for him and Kevin Milfort-Sanchez"
+    },
+    {
+     "url": "https://patch.com/new-jersey/newarknj/bicyclist-killed-tractor-trailer-newark-prosecutor",
+     "read": "2027-01-02",
+     "says": "Killed at Adams and Thomas Streets"
+    }
+   ],
+   "notes": "The ghost bike source names only the Ironbound; the corner is from the news."
+  },
+  {
+   "id": "ghost-ana-rodriguez",
+   "name": "Ana Rodriguez",
+   "status": "removed",
+   "lat": 40.726214,
+   "lon": -73.920515,
+   "placement": "56th Road and 48th Street, Maspeth, Queens; the US Census geocoder's corner",
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/ana-rodriguez/index.html",
+     "read": "2027-01-02",
+     "says": "Memorial page: killed October 14, 2015, at 56th Road and 48th Street"
+    },
+    {
+     "url": "https://bri-caszatt.github.io/ghost_bikes_queens/about.html",
+     "read": "2027-01-02",
+     "says": "The home page photo is the place of her ghost bike, where it was taken down"
+    }
+   ],
+   "notes": "Some pages spell it Anna. No about: every page opened on this person describes injuries or blames someone, so none can be linked."
+  },
+  {
+   "id": "ghost-justin-alberto-sanchez",
+   "name": "Justin Alberto Sanchez",
+   "status": "unplaced",
+   "placement": "Hillside Avenue, North Bergen, New Jersey; no cross street given",
+   "last_seen": "2010-07",
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/bergen-county/index.html",
+     "read": "2027-01-02",
+     "says": "In July 2010 a ghost bike was installed for him"
+    },
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/bergen-county/justin-alberto-sanchez/index.html",
+     "read": "2027-01-02",
+     "says": "Gives the place as Hillside Avenue, North Bergen; the text says Hillside Place"
+    }
+   ],
+   "notes": "Under 18, so no age. No about: every page opened on this person describes injuries or blames someone, so none can be linked."
+  },
+  {
+   "id": "ghost-bayport-place-and-augustina-avenue",
+   "status": "unverified",
+   "lat": 40.606397,
+   "lon": -73.751752,
+   "placement": "Bayport Place and Augustina Avenue, Far Rockaway, Queens; the US Census geocoder's corner",
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/unnamed-24/index.html",
+     "read": "2027-01-02",
+     "says": "Photo of the ghost bike; the group installed it one May after the crash of August 20, 2015"
+    }
+   ],
+   "notes": "No about: every page opened on this person describes injuries or blames someone, so none can be linked."
+  },
+  {
+   "id": "ghost-borden-and-greenpoint-avenues",
+   "status": "unverified",
+   "lat": 40.736826,
+   "lon": -73.931614,
+   "placement": "Borden and Greenpoint Avenues, Long Island City, Queens; the US Census geocoder's corner",
+   "about": "A man in his 30s, killed while riding on Greenpoint Avenue at Borden Avenue on April 4, 2012.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/unnamed-5/index.html",
+     "title": "Unnamed",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/unnamed-5/index.html",
+     "read": "2027-01-02",
+     "says": "A photo on the page shows the white ghost bike; the page gives the place as Borden and Greenpoint Avenues, Long Island City, Queens"
+    }
+   ]
+  },
+  {
+   "id": "ghost-bruckner-boulevard",
+   "status": "unverified",
+   "lat": 40.805975,
+   "lon": -73.908959,
+   "placement": "Bruckner Boulevard, Southern Boulevard and East 141st Street, the Bronx; the US Census geocoder's corner",
+   "about": "A man killed while bicycling at the Bruckner Expressway in Port Morris in July 2011.",
+   "links": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/unnamed-2/index.html",
+     "title": "unnamed",
+     "publisher": "ghostbikes.org"
+    }
+   ],
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/unnamed-2/index.html",
+     "read": "2027-01-02",
+     "says": "A photo on the page shows the white ghost bike; the page gives the place as Bruckner Boulevard, Southern Boulevard and East 141st Street, the Bronx"
+    }
+   ]
+  },
+  {
+   "id": "ghost-grand-central-parkway-access-road-near-1",
+   "status": "unplaced",
+   "placement": "Grand Central Parkway access road near 111th Street, East Elmhurst, Queens",
+   "last_seen": "2017-06",
+   "sources": [
+    {
+     "url": "https://ghostbikes.org/ghostbikes.org/new-york-city/unnamed-22/index.html",
+     "read": "2027-01-02",
+     "says": "The group installed a ghost bike in June near the place of the September 5, 2016 crash"
+    }
+   ],
+   "notes": "No about: every page opened on this person describes injuries or blames someone, so none can be linked."
   }
  ]
 }
