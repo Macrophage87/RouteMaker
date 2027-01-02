@@ -33,7 +33,16 @@ from dataclasses import dataclass, field
 import shapely
 from django.conf import settings
 
-from pipeline.schema import TRAIL_NAME_COLUMN, TRAIL_RUN_COLUMN, validate_schema_name
+from pipeline.schema import (
+    CAR_FREE_COLUMN,
+    FACILITY_COLUMN,
+    SEEK_INDEX_PREDICATE,
+    TRAIL_NAME_COLUMN,
+    TRAIL_RUN_COLUMN,
+    TRAIL_RUN_GAP_M,
+    validate_schema_name,
+)
+from pipeline.trail_routes import NAME_KEY, RUN_PROJECTION_SRID
 from pipeline.variants import Variant
 from routemaker import ridetime
 from routemaker.geo import haversine_lonlat as metres_between
@@ -98,8 +107,15 @@ TOWN_LOOKS = (0.0, -0.1, 0.1, -0.2, 0.2)
 STRETCH_M = 30 * MI
 # The calm search stops at 37 mi of straight line (`refine.REFINE_MAX_SPAN_M`).
 STRETCH_MAX_M = 34 * MI
+# The most of the way one stretch rides, boats left out: round a bay, two places a short straight
+# line apart can be 140 miles of road from one another (our default).
+RIDDEN_MAX_M = 50 * MI
 # How far a night stop may be from the picked way (our default).
 NIGHT_OFF_M = 15 * MI
+# Two nights this near each other are in one town, whichever the way passes first; this near, they
+# are one place, with nothing to ride between them (our defaults).
+SAME_TOWN_M = 5 * MI
+SAME_PLACE_M = 100.0
 # No cut of its own for a way's trail where a night stop or an end is this near.
 THROUGH_ROOM_M = 5 * MI
 # The room a cut keeps from a closure, metres.
@@ -405,20 +421,31 @@ def long_trails(start: Place, end: Place, line: Sequence[Place]) -> list[Place]:
     first: the most progress towards the end and the most trail for the least way round."""
     span_m = metres_between(start, end)
     schema = validate_schema_name(settings.SEGMENT_SCHEMA_LIVE)
-    if not segment_info.has_columns(schema, TRAIL_NAME_COLUMN, TRAIL_RUN_COLUMN):
+    if not segment_info.has_columns(
+        schema, TRAIL_NAME_COLUMN, TRAIL_RUN_COLUMN, FACILITY_COLUMN, CAR_FREE_COLUMN
+    ):
         return []
-    reach = (TRAIL_ELLIPSE - 1) * span_m / DEGREE_M
+    # The ellipse at its widest, 0.454 of the straight line, in degrees of each.
+    reach = math.sqrt(TRAIL_ELLIPSE**2 - 1) / 2 * span_m / DEGREE_M
     lons, lats = sorted((start[0], end[0])), sorted((start[1], end[1]))
+    reach_lon = reach / min(_shrink((0.0, lats[0] - reach)), _shrink((0.0, lats[1] + reach)))
+    key = NAME_KEY.format(name=TRAIL_NAME_COLUMN)
     try:
         with routing.plan_cursor(TRAIL_READ_S) as cursor:
+            # A name is not a trail ("Rail Trail" is many a town's): its ways are one where they
+            # chain, as the rebuild chains them for `trail_run_m`. The seek index's predicate is
+            # there word for word, for the planner to use that index.
             cursor.execute(
-                f"SELECT {TRAIL_NAME_COLUMN}, ST_X(p), ST_Y(p), metres FROM ("
-                f"SELECT {TRAIL_NAME_COLUMN}, ST_LineInterpolatePoint(geometry, 0.5) AS p, "
-                f"ST_Length(geometry::geography) AS metres FROM {schema}.segment "
-                f"WHERE {TRAIL_RUN_COLUMN} >= %s AND {TRAIL_NAME_COLUMN} IS NOT NULL "
+                f"SELECT {key}, ST_ClusterDBSCAN(ST_Transform(geometry, {RUN_PROJECTION_SRID}), "
+                f"eps := {TRAIL_RUN_GAP_M}, minpoints := 1) OVER (PARTITION BY {key}), "
+                "ST_X(ST_LineInterpolatePoint(geometry, 0.5)), "
+                "ST_Y(ST_LineInterpolatePoint(geometry, 0.5)), "
+                f"ST_Length(geometry::geography) FROM {schema}.segment "
+                f"WHERE ({SEEK_INDEX_PREDICATE}) "
+                f"AND {TRAIL_RUN_COLUMN} >= %s AND {TRAIL_NAME_COLUMN} IS NOT NULL "
                 "AND is_trail_class AND stress_tier <= 2 "
-                "AND geometry && ST_Expand(ST_MakeEnvelope(%s, %s, %s, %s, 4326), %s)) AS near",
-                [TRAIL_MIN_M, lons[0], lats[0], lons[1], lats[1], reach],
+                "AND geometry && ST_Expand(ST_MakeEnvelope(%s, %s, %s, %s, 4326), %s, %s)",
+                [TRAIL_MIN_M, lons[0], lats[0], lons[1], lats[1], reach_lon, reach],
             )
             rows = cursor.fetchall()
     except routing.PlanCancelled:
@@ -426,16 +453,16 @@ def long_trails(start: Place, end: Place, line: Sequence[Place]) -> list[Place]:
     except routing.DeadlineExceeded:
         logger.warning("the long trails could not be read in %.0f s", TRAIL_READ_S)
         return []
-    trails: dict[str, list[tuple[float, Place, float]]] = {}
+    trails: dict[tuple[str, int], list[tuple[float, Place, float]]] = {}
     shrink = _shrink(start)
     ux, uy = (end[0] - start[0]) * shrink, end[1] - start[1]
-    for name, lon, lat, metres in rows:
+    for name, run, lon, lat, metres in rows:
         place = (lon, lat)
         if metres_between(start, place) + metres_between(place, end) > TRAIL_ELLIPSE * span_m:
             continue
         # How far along the straight line it is, from 0 at the start to 1 at the end.
         share = ((lon - start[0]) * shrink * ux + (lat - start[1]) * uy) / (ux * ux + uy * uy)
-        trails.setdefault(name, []).append((share, place, metres))
+        trails.setdefault((name, run), []).append((share, place, metres))
     own = _flat(line, shrink)
     ranked = []
     for parts in trails.values():
@@ -544,18 +571,27 @@ def towns_along(way: Way, day_mi: float = DAY_MI) -> list[dict]:
 
 def cut(way: Way, nights: Sequence[Sequence[float]] = ()) -> list[Cut]:
     """The ends of the stretches the picked way is planned in, the trip's start and end included:
-    each about `STRETCH_M` of straight line and none over `STRETCH_MAX_M`, unless a boat alone is.
-    Every night stop, in order, is one. The rest are on the way's own line, off its ferries and
-    the closures in force, and off busy stretches where there is room (`legsplit`).
+    each about `STRETCH_M` of straight line, none over `STRETCH_MAX_M` or over `RIDDEN_MAX_M` of
+    the way, unless a boat alone is. Every night stop, in order, is one, but for a second night at
+    the very same place, which the first one's cut stands for. The rest are on the way's own line,
+    off its ferries and the closures in force, and off busy stretches where there is room
+    (`legsplit`).
 
-    Raises NightRefused for a night over `NIGHT_OFF_M` from the way, or not after the one before."""
+    Raises NightRefused for a night over `NIGHT_OFF_M` from the way, or before the one before
+    it along the way, unless both are in one town."""
     line = routing.decode_polyline6(way.line)
     along = _along(line)
     ends = [Cut(0.0, line[0])]
     for index, point in enumerate(nights):
         at_m, off_m = _nearest_m(line, along, point, after_m=ends[-1].at_m)
-        if off_m > NIGHT_OFF_M or not ends[-1].at_m < at_m < along[-1]:
+        if off_m > NIGHT_OFF_M or not 0.0 < at_m < along[-1]:
             raise NightRefused(index)
+        if at_m == ends[-1].at_m:
+            apart_m = metres_between(ends[-1].point, _place(point))
+            if apart_m > SAME_TOWN_M:
+                raise NightRefused(index)
+            if apart_m < SAME_PLACE_M:
+                continue
         ends.append(Cut(at_m, _place(point), index))
     ends.append(Cut(along[-1], line[-1]))
     if way.through is not None:
@@ -572,16 +608,20 @@ def cut(way: Way, nights: Sequence[Sequence[float]] = ()) -> list[Cut]:
     busy = [(a, b) for a, b in way.busy]
     out = ends[:1]
     for end in ends[1:]:
-        out += [*_between(out[-1], end, open_, ashore, busy), end]
+        out += [*_between(out[-1], end, open_, ashore, busy, way.boats), end]
     return out
 
 
-def _between(a: Cut, b: Cut, open_: list, ashore: list, busy: list) -> list[Cut]:
-    """The cuts between two ends, until no stretch is over `STRETCH_MAX_M`."""
+def _between(a: Cut, b: Cut, open_: list, ashore: list, busy: list, boats: list) -> list[Cut]:
+    """The cuts between two ends, until no stretch is over `STRETCH_MAX_M` or `RIDDEN_MAX_M`."""
     span_m = metres_between(a.point, b.point)
-    if span_m <= STRETCH_MAX_M:
+    afloat_m = sum(max(0.0, min(hi, b.at_m) - max(lo, a.at_m)) for lo, hi in boats)
+    ridden_m = b.at_m - a.at_m - afloat_m
+    if span_m <= STRETCH_MAX_M and ridden_m <= RIDDEN_MAX_M:
         return []
-    count = legsplit.leg_count(span_m, STRETCH_M)
+    count = max(
+        2, legsplit.leg_count(span_m, STRETCH_M), legsplit.leg_count(ridden_m, RIDDEN_MAX_M)
+    )
     cuts = [
         Cut(at, (lon, lat))
         for at, lon, lat in legsplit.split_points(open_, busy, a.at_m, b.at_m, count)
@@ -600,7 +640,7 @@ def _between(a: Cut, b: Cut, open_: list, ashore: list, busy: list) -> list[Cut]
     out: list[Cut] = []
     before = a
     for end in [*cuts, b]:
-        out += _between(before, end, open_, ashore, busy)
+        out += _between(before, end, open_, ashore, busy, boats)
         if end is not b:
             out.append(end)
         before = end

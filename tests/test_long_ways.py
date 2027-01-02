@@ -12,6 +12,7 @@ import time
 import pytest
 from django.core.management import call_command
 from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from test_ferries import by_boat, by_land
 from test_route_api import (
     FakeRouter,
@@ -396,6 +397,33 @@ class TestTheCuts:
         with pytest.raises(NightRefused):
             long_ways.cut(way(self.LINE), [(-74.5, 39.3), (-76.2, 39.55)])
 
+    def test_two_nights_in_one_town_are_taken_without_an_empty_stretch(self) -> None:
+        camp = (-76.2, 39.6)
+        cuts = long_ways.cut(way(self.LINE), [camp, camp, (-74.5, 39.35)])
+        assert [(c.night, c.point) for c in cuts if c.night is not None] == [
+            (0, camp),
+            (2, (-74.5, 39.35)),
+        ]
+        assert min(self.spans(cuts)) > 1
+        # Another bed in that town, a little back along the way, is still ridden to.
+        inn = (-76.23, 39.58)
+        cuts = long_ways.cut(way(self.LINE), [camp, inn])
+        assert [c.point for c in cuts if c.night is not None] == [camp, inn]
+        # Ten miles back is not that town.
+        with pytest.raises(NightRefused) as back:
+            long_ways.cut(way(self.LINE), [camp, (-76.35, 39.5)])
+        assert back.value.index == 1
+
+    def test_a_way_round_a_bay_is_cut_by_its_ridden_miles(self) -> None:
+        # Its ends are 22 straight miles apart, and the road between them about 140.
+        bay = by((-76.4, 38.5), (-76.4, 39.4), (-76.0, 39.4), (-76.0, 38.5))
+        cuts = long_ways.cut(way(bay))
+        ridden = [b.at_m - a.at_m for a, b in zip(cuts, cuts[1:], strict=False)]
+        assert len(ridden) >= 3 and max(ridden) <= 50 * MI
+        # Miles on a boat are not ridden.
+        boat = [10_000.0, metres(bay) - 10_000]
+        assert len(long_ways.cut(way(bay, boats=[boat]))) == 2
+
     def test_the_trail_it_was_sent_through_is_a_cut(self) -> None:
         through = [-75.0, 39.4]
         cuts = long_ways.cut(way(self.LINE, through=through))
@@ -431,6 +459,62 @@ def corridors(segment_schemas):
                 [osm, wkt, tier, facility, trail, name, 77_000 if trail else None],
             )
     return live
+
+
+def lay(schema, osm, name, *places) -> None:
+    """A calm trail through `places`, in the table as the rebuild writes one."""
+    line = by(*places)
+    wkt = "LINESTRING(" + ", ".join(f"{x} {y}" for x, y in line) + ")"
+    with connection.cursor() as cursor:
+        cursor.execute(
+            f"INSERT INTO {schema}.segment (osm_way_id, ordinal, geometry, stress_tier, "
+            "stress_rule, facility, is_trail_class, trail_name, trail_run_m) "
+            "VALUES (%s, 0, ST_GeomFromText(%s, 4326), 1, 'test', 'path', true, %s, %s)",
+            [osm, wkt, name, round(metres(line))],
+        )
+
+
+@db
+class TestTheLongTrails:
+    @pytest.fixture
+    def live(self, segment_schemas):
+        return segment_schemas[0]
+
+    def test_a_name_far_apart_is_two_trails(self, live) -> None:
+        lay(live, 1, "Rail Trail", (-76.8, 39.2), (-76.6, 39.2))
+        lay(live, 2, "Rail Trail", (-74.9, 39.2), (-74.7, 39.2))
+        # One trail in two ways, a road between them.
+        lay(live, 3, "Long Trail", (-76.1, 38.8), (-75.8, 38.8))
+        lay(live, 4, "long trail", (-75.797, 38.8), (-75.4, 38.8))
+        places = long_ways.long_trails(START, END, by(START, END))
+        assert len(places) == 3
+        assert places[0][1] == pytest.approx(38.8), "the longest first, not the far-flung name"
+        assert sorted(x for x, y in places if y > 39) == pytest.approx([-76.7, -74.8], abs=0.01)
+
+    def test_trails_are_looked_for_to_the_ellipses_edge(self, live) -> None:
+        # 0.41 of the straight line to one side: 1.3 times as far by way of it.
+        lay(live, 1, "North Trail", (-75.9, 39.8), (-75.6, 39.8))
+        assert len(long_ways.long_trails(START, END, by(START, END))) == 1
+        south, north = (-77.0, 38.0), (-77.0, 40.0)
+        lay(live, 2, "East Trail", (-75.945, 38.9), (-75.945, 39.1))
+        assert [
+            x for x, _ in long_ways.long_trails(south, north, by(south, north)) if x > -76
+        ] == pytest.approx([-75.945])
+
+    def test_they_are_read_through_the_seek_index(self, live) -> None:
+        with CaptureQueriesContext(connection) as ran:
+            long_ways.long_trails(START, END, by(START, END))
+        (sql,) = [
+            q["sql"] for q in ran if "ST_ClusterDBSCAN" in q["sql"] or "ST_Expand" in q["sql"]
+        ]
+        with connection.cursor() as cursor:
+            cursor.execute("SET enable_seqscan = off")
+            try:
+                cursor.execute("EXPLAIN " + sql)
+                plan = "\n".join(row[0] for row in cursor.fetchall())
+            finally:
+                cursor.execute("RESET enable_seqscan")
+        assert "segment_seek_geom_idx" in plan
 
 
 def atlas() -> FakeRouter:
