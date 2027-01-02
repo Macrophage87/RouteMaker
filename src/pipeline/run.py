@@ -60,6 +60,7 @@ from routemaker import (
     sidewalks,
     singletrack,
     speed_corrections,
+    state_parkways,
     surfaces,
     trail_facts,
     winding,
@@ -5615,6 +5616,11 @@ def build_handlers(
             business=business_sidewalks,
             banned=banned_sidewalks,
         )
+        # New York's state parkways (9 NYCRR 415.5 and 397.3), where nothing else closes them.
+        parkways = state_parkways.closed_ways(context.ways, context.bicycle_override_ways)
+        for way_id in parkways:
+            nobike.reasons.setdefault(way_id, state_parkways.NO_BICYCLE)
+        logger.info("state parkways closed to bicycles: %d ways", len(parkways))
         context.no_bicycle = nobike.reasons
         write_bike_bans(placed, areas[restricted_areas.PARK])
         # MDOT SHA's "bicycle access is prohibited" (its LTS 5): closed and left off the
