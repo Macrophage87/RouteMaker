@@ -21,7 +21,8 @@ import { haversineM, type LonLat } from "./geo.ts";
 import { nearPath, signIcon, type Glyph, type Raster } from "./stationIcons.ts";
 import { WATER_ICON_PADDING } from "./waterRestrooms.ts";
 import { t, tEs } from "./i18n.ts";
-import { hoursText, openAt } from "./openingHours.ts";
+import { hoursText } from "./openingHours.ts";
+import { zoneAt } from "./zones.ts";
 
 export interface RepairPlace {
   /** The OSM element, "n123" or "w456". */
@@ -79,16 +80,6 @@ export async function loadRepair(
   }
 }
 
-// --- Opening hours -----------------------------------------------------------
-
-/**
- * Whether OSM `opening_hours` says the place is open at `at`, on the region's clock: true, false, or null when the
- * hours use more than lib/openingHours.ts reads (months, sunrise, week numbers, comments), so nothing is claimed.
- */
-export function openNow(hours: string, at: Date): boolean | null {
-  return openAt(hours, at);
-}
-
 // --- Words -------------------------------------------------------------------
 
 const KIT_WORDS: Record<string, string> = { p: tEs("pump"), t: tEs("tools"), c: tEs("chain tool") };
@@ -118,7 +109,7 @@ export function repairDetails(p: RepairPlace, at: Date): string[] {
     return out;
   }
   if (!p.hours) return [tEs("Hours not listed.")];
-  return [`${hoursText(p.hours, at)}.`];
+  return [`${hoursText(p.hours, at, zoneAt([p.lon, p.lat]))}.`];
 }
 
 export const REPAIR_STANDS = 2;

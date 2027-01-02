@@ -1012,6 +1012,20 @@ No rule was found on the operator's page for Bald Head Island, Daufuskie, Sapelo
 Caladesi Island, Egmont Key or Fort Matanzas. OpenStreetMap says no bikes to the Dry Tortugas, Cayo
 Costa, Sunset Key and Anclote Key. Check that the Tampa Cross-Bay Ferry still runs.
 
+## Time zones (49 CFR 71 and the Census Bureau)
+
+The line between Eastern and Central time, one table in three places (`src/routemaker/zone_line.json`,
+`frontend/src/lib/zoneLine.json`, `ZONE_LINE` in `mcp/routemaker_mcp.py`), by
+`scripts/build_time_zone_line.py`, read 2027-01-02. All public domain, no credit required.
+
+- The rule: 49 CFR 71.5 (<https://www.ecfr.gov/current/title-49/subtitle-A/part-71>), which names the
+  counties on each side.
+- The counties: Census Bureau TIGER/Line 2023 (`tl_2023_us_county`).
+- Gulf County, Florida, is split along the Jackson River and the Intracoastal Waterway: TIGER/Line 2023
+  linear water for the county.
+
+Simplified to about 55 m (180 ft), then rounded to 11 m (36 ft).
+
 ## Pennsylvania's sidewalk law (75 Pa.C.S. 3508 and 102)
 
 - No credit: law. Read 2026-12-24 on the General Assembly's site. Section 3508(b)

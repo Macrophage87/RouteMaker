@@ -41,6 +41,7 @@ import { formatDistance, formatDuration, formatExtra, milesFigure } from "./form
 import type { LonLat } from "./geo.ts";
 import { language, t } from "./i18n.ts";
 import { hoursText } from "./openingHours.ts";
+import { zoneAt } from "./zones.ts";
 
 // "g", a grocery store, is never in the file: the Eat sheet's Grocery chip finds those with the geocoder (lib/grocery.ts).
 export type FoodKind = "r" | "f" | "c" | "i" | "p" | "b" | "fc" | "fs" | "m" | "g";
@@ -440,7 +441,7 @@ export function foodText(result: FoodResult, at: Date = new Date()): string {
 
 /** The hours in words at `at` ("Open now · closes 10 PM.": lib/openingHours.ts), or for a farm stand or market with none, that they vary by season. */
 export function foodHoursText(place: FoodPlace, at: Date = new Date()): string {
-  if (place.hours) return `${hoursText(place.hours, at)}.`;
+  if (place.hours) return `${hoursText(place.hours, at, zoneAt([place.lon, place.lat]))}.`;
   return isFarmFood(place.kind) ? SEASONAL_HOURS : "";
 }
 

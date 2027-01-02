@@ -14,9 +14,8 @@
  */
 import type { TimeSource, TransitDeparture } from "./api.ts";
 import { clockLocale, t } from "./i18n.ts";
-
-/** The region's own clock: a departure is at the station's time, whatever the phone's zone (lib/arrival.ts arrivalClock too). */
-export const ZONE = "America/New_York";
+import type { LonLat } from "./geo.ts";
+import { clockIn, startZone, wallMs, zoneAt, zoneOfIso, zoneSuffix, type Zone } from "./zones.ts";
 
 /**
  * The word after every transit time, so a rider knows a timetable from a live time (the owner,
@@ -111,24 +110,17 @@ export function mmss(seconds: number): string {
   return h > 0 ? `${h}:${two(m)}:${two(s)}` : `${two(m)}:${two(s)}`;
 }
 
-const CLOCKS = new Map<string, Intl.DateTimeFormat>();
-
 /**
- * An ISO time as the station's clock (Washington's time, whatever the phone's zone), in the phone's own 12 or 24
- * hour clock where it reads the app's language (lib/i18n.ts clockLocale, as lib/arrival.ts arrivalClock):
- * "7:36 AM", "19:36".
+ * An ISO time as the station's clock (the zone of its own offset, whatever the phone's; `zone` where it has none), in the
+ * phone's own 12 or 24 hour clock where it reads the app's language (lib/zones.ts clockIn): "7:36 AM", "19:36".
  */
-export function clockOf(iso: string, locale: string | undefined = clockLocale()): string {
+export function clockOf(iso: string, locale: string | undefined = clockLocale(), zone: Zone = zoneOfIso(iso) ?? startZone()): string {
   const at = Date.parse(iso);
-  if (!Number.isFinite(at)) return iso;
-  const key = locale ?? "";
-  let format = CLOCKS.get(key);
-  if (!format) {
-    format = new Intl.DateTimeFormat(locale, { timeZone: ZONE, hour: "numeric", minute: "2-digit" });
-    CLOCKS.set(key, format);
-  }
-  return format.format(at);
+  return Number.isFinite(at) ? clockIn(at, zone, locale) : iso;
 }
+
+/** The zone of the stop a transit step boards at; the trip's start's where it has none (an older plan). */
+export const boardZone = (leg: { stops?: readonly { point: LonLat }[] | null }): Zone => (leg.stops?.length ? zoneAt(leg.stops[0].point) : startZone());
 
 const WALL_CLOCKS = new Map<string, Intl.DateTimeFormat>();
 
@@ -144,23 +136,23 @@ function wallTime(text: string): { hour: number; minute: number } | null {
 
 /**
  * The time (ms) a clock time in the API's words ("7:42 am", the station's clock) stands for: the one nearest `nowMs`, as
- * the words carry no date. Null for anything else.
+ * the words carry no date, in the station's `zone`. Null for anything else.
  */
-export function wallClockAt(text: string, nowMs: number): number | null {
+export function wallClockAt(text: string, nowMs: number, zone: Zone = startZone()): number | null {
   const wall = wallTime(text);
   if (!wall) return null;
-  const parts = new Intl.DateTimeFormat("en-US", { timeZone: ZONE, hour: "numeric", minute: "numeric", hourCycle: "h23" }).formatToParts(nowMs);
-  const part = (type: string) => Number(parts.find((p) => p.type === type)?.value);
+  const now = new Date(wallMs(nowMs, zone));
   const day = 24 * 60;
-  const ahead = (wall.hour * 60 + wall.minute - part("hour") * 60 - part("minute") + day) % day;
+  const ahead = (wall.hour * 60 + wall.minute - now.getUTCHours() * 60 - now.getUTCMinutes() + day) % day;
   return nowMs - (nowMs % 60_000) + (ahead > day / 2 ? ahead - day : ahead) * 60_000;
 }
 
 /**
  * A time the API wrote in English words ("7:42 am", "12:05 pm": core.transit clock, where a step has no ISO time) on
- * the phone's own clock, as clockOf shows one: "7:42 AM", "19:42". Anything else comes back as it was.
+ * the phone's own clock, as clockOf shows one: "7:42 AM", "19:42", named for the station's `zone` where that must be
+ * said. Anything else comes back as it was.
  */
-export function wallClockOf(text: string, locale: string | undefined = clockLocale()): string {
+export function wallClockOf(text: string, locale: string | undefined = clockLocale(), zone: Zone = startZone()): string {
   const wall = wallTime(text);
   if (!wall) return text;
   const key = locale ?? "";
@@ -170,7 +162,7 @@ export function wallClockOf(text: string, locale: string | undefined = clockLoca
     format = new Intl.DateTimeFormat(locale, { timeZone: "UTC", hour: "numeric", minute: "2-digit" });
     WALL_CLOCKS.set(key, format);
   }
-  return format.format(Date.UTC(2000, 0, 1, wall.hour, wall.minute));
+  return format.format(Date.UTC(2000, 0, 1, wall.hour, wall.minute)) + zoneSuffix(Date.now(), zone);
 }
 
 /**

@@ -100,6 +100,9 @@
 #                        install it there with import-result.sh --beta). The box sends it
 #                        after home's result, so the box is stopped only once
 #                        RUN_URL/beta/MANIFEST.txt is there, or as for --notes
+#   --pack-graphs        with --beta, passed to box-rebuild.sh: the beta's bundle with its graphs
+#                        packed in one shared store, about a third of the size. Only for a beta
+#                        set up for it (docs/OPERATIONS.md, "A map shipped packed")
 #   --contours           passed to box-rebuild.sh: also build the topo lines on the box
 #   --contours-memory SIZE  passed to box-rebuild.sh: the topo lines' memory cap, at least 2G
 #                        [auto: what the box has left beside the rebuild, 16G at most]
@@ -109,6 +112,9 @@
 #   --basemap            passed to box-rebuild.sh: also fetch the base map of the run's areas
 #                        on the box, for the beta's bundle (needed when a map has a new area)
 #   --rebuild-memory SIZE  passed to box-rebuild.sh: the rebuild container's memory cap (44G)
+#   --graph-parallelism N, --conflation-workers N, --extract-writers N
+#                        passed to box-rebuild.sh: how much of the rebuild runs at once, 1 to 99
+#                        (sized from the cap; docs/OPERATIONS.md, "The rebuild's parallel stages")
 #   --deadline-hours N   passed to box-rebuild.sh: give up on the job after N hours; under
 #                        --timeout-hours
 #   --places-limit-min N, --report-wait-min N, --disk-gb N
@@ -133,6 +139,12 @@
 #                        writes the notes after its upload, so the box is stopped only once
 #                        RUN_URL/notes/notes.done is there, or the box has powered itself off,
 #                        or CLOUD_LAUNCH_NOTES_WAIT_S [4 hours] has passed (a warning)
+#   --keep               passed to box-rebuild.sh: keep the finished map past the bucket's 14 days, in
+#                        s3://<bucket>/kept-maps/<run>/ (scripts/cloud/keep_map.py, which also does
+#                        it later). The box is stopped once RUN_URL/kept.done is there, or as for
+#                        --notes
+#   --queued LIST_URL    for queue.sh, which gives it: this run is the first of a queue the box
+#                        works through by itself. Ends once the job is fired, leaving the box on
 #   --swap               after the install and its dry run, swap (import-result.sh --swap)
 #   --use-running        use a box that is already running; the launcher does not stop
 #                        it, but box-rebuild.sh still powers it off at the end
@@ -173,8 +185,8 @@ profile=${CLOUD_PROFILE:-}
 repo_url=https://github.com/Macrophage87/RouteMaker.git
 run="" url="" live_dir="" allow_dirty=0 send=1 refire=0 beta=0 swap=0 use_running=0
 timeout_hours=30 dry_run=0 attach=0 keep_resuming="" resumed=0
-fresh=0 contours=0 photon=0 basemap=0 census=0 notes=0
-limits=() no_import=0 rate=0
+fresh=0 contours=0 photon=0 basemap=0 census=0 notes=0 pack_graphs=0
+limits=() no_import=0 rate=0 keep=0 queued=""
 rebuild_memory="" contours_memory="" deadline_hours="" allow_commit="" allow_mismatch=0 areas=""
 given=("$@")
 while [ $# -gt 0 ]; do
@@ -199,6 +211,9 @@ while [ $# -gt 0 ]; do
 		--places-limit-min | --report-wait-min | --disk-gb)
 			[[ "${2:-}" =~ ^[1-9][0-9]{0,3}$ ]] || die "$1 must be a whole number from 1 to 9999"
 			limits+=("$1" "$2"); shift 2 ;;
+		--graph-parallelism | --conflation-workers | --extract-writers)
+			[[ "${2:-}" =~ ^[1-9][0-9]?$ ]] || die "$1 must be a whole number from 1 to 99"
+			limits+=("$1" "$2"); shift 2 ;;
 		--rate-areas)
 			[[ "${2:-}" =~ ^[a-z]+(-[a-z]+)*(,[a-z]+(-[a-z]+)*)*$ ]] || die "$1 takes area names, comma-separated"
 			limits+=("$1" "$2"); rate=1; shift 2 ;;
@@ -215,11 +230,14 @@ while [ $# -gt 0 ]; do
 		--refire) refire=1; shift ;;
 		--fresh) fresh=1; shift ;;
 		--beta) beta=1; shift ;;
+		--pack-graphs) pack_graphs=1; shift ;;
 		--contours) contours=1; shift ;;
 		--photon) photon=1; shift ;;
 		--basemap) basemap=1; shift ;;
 		--census) census=1; shift ;;
 		--notes) notes=1; shift ;;
+		--keep) keep=1; shift ;;
+		--queued) [ $# -ge 2 ] || die "$1 needs a value"; queued=$2; shift 2 ;;
 		--swap) swap=1; shift ;;
 		--use-running) use_running=1; shift ;;
 		--dry-run) dry_run=1; shift ;;
@@ -274,6 +292,7 @@ fi
 [ "$keep_resuming" = 0 ] || [ "$box_kind" = spot ] ||
 	die "--keep-resuming is for the spot box: the on-demand box is never reclaimed"
 [ "$fresh" = 0 ] || [ "$refire" = 1 ] || die "--fresh goes with --refire"
+[ "$pack_graphs" = 0 ] || [ "$beta" = 1 ] || die "--pack-graphs goes with --beta"
 [ -z "$rebuild_memory" ] || [[ "$rebuild_memory" =~ ^[1-9][0-9]{0,5}[MG]$ ]] ||
 	die "--rebuild-memory must look like 44G"
 [ -z "$contours_memory" ] || [ "$contours_memory" = auto ] || [[ "$contours_memory" =~ ^[1-9][0-9]{0,5}[MG]$ ]] ||
@@ -290,6 +309,8 @@ fi
 	die "--allow-commit takes the whole 40-character commit, not $allow_commit"
 [ -z "$allow_commit" ] || [ "$send" = 0 ] ||
 	die "--allow-commit goes with --no-send: a send always sends this checkout's commit"
+[ -z "$queued" ] || [ "$send$no_import$attach$notes" = 0100 ] ||
+	die "--queued goes with --no-send and --no-import, without --attach or --notes (scripts/cloud/queue.sh gives it)"
 if [ "$attach" = 1 ]; then
 	[ "$refire" = 0 ] && [ "$use_running" = 0 ] && [ "$dry_run" = 0 ] ||
 		die "--attach starts nothing: it takes no --refire, --use-running or --dry-run"
@@ -372,7 +393,8 @@ while [ "$i" -lt "${#given[@]}" ]; do
 		--attach | --keep-resuming) i=$((i + 2)) ;;
 		--box | --instance-id | --on-demand-instance-id | --box-region | --bucket-region | --profile | --live-dir | --repo-url | --timeout-hours | \
 			--rebuild-memory | --contours-memory | --deadline-hours | --allow-commit | --areas | \
-			--places-limit-min | --report-wait-min | --disk-gb | --rate-areas)
+			--places-limit-min | --report-wait-min | --disk-gb | --rate-areas | \
+			--graph-parallelism | --conflation-workers | --extract-writers | --queued)
 			kept+=("$a" "${given[$((i + 1))]}"); i=$((i + 2)) ;;
 		-*) kept+=("$a"); i=$((i + 1)) ;;
 		*) i=$((i + 1)) ;; # RUN_URL
@@ -387,7 +409,10 @@ resume() {
 again() {
 	if [ "$send" = 1 ]; then quoted scripts/cloud/launch.sh "${kept[@]}" "${once[@]}" "$url"; else resume; fi
 }
-attach_cmd() { quoted scripts/cloud/launch.sh "${kept[@]}" --attach "$url"; }
+attach_cmd() {
+	if [ -n "$queued" ]; then echo "scripts/cloud/queue.sh status"; return 0; fi
+	quoted scripts/cloud/launch.sh "${kept[@]}" --attach "$url"
+}
 # An AWS call that got no answer (exit 255: the network, the Wi-Fi dropping) is tried again,
 # up to $TRIES times, the wait doubling; any other exit is AWS's answer and is returned.
 net() {
@@ -453,6 +478,17 @@ carry_on() { # why
 }
 # When the first launch of a --keep-resuming chain began (failure logs older than it are old).
 chain_began=${CLOUD_LAUNCH_CHAIN_BEGAN:-$(date +%s)}
+# A queue (queue.sh) working through its runs on this box: another launch would take the box from
+# it, and an --attach would stop the box at its run's result, under the next run.
+not_queues() {
+	local folder=${url#s3://}
+	folder=${folder%/*}
+	[ -z "$queued" ] || return 0
+	CLOUD_BUCKET=${folder%%/*} CLOUD_PREFIX=${folder#*/} CLOUD_BUCKET_REGION=$bucket_region \
+		CLOUD_BOX_REGION=$box_region CLOUD_PROFILE=$profile \
+		"$(dirname "${BASH_SOURCE[0]}")/queue.sh" busy "$instance" >/dev/null 2>&1 || return 0
+	die "the box $instance is working through a queue: scripts/cloud/queue.sh status shows it, and queue.sh stop ends it after the run under way"
+}
 box_state() { aws_box ec2 describe-instances --instance-ids "$instance" \
 	--query 'Reservations[0].Instances[0].State.Name' --output text; }
 
@@ -463,10 +499,12 @@ box_args=()
 [ "$refire" = 0 ] || box_args+=(--refire)
 [ "$fresh" = 0 ] || box_args+=(--fresh)
 [ "$beta" = 0 ] || box_args+=(--beta-bundle)
+[ "$pack_graphs" = 0 ] || box_args+=(--pack-graphs)
 [ "$contours" = 0 ] || box_args+=(--contours)
 [ "$photon" = 0 ] || box_args+=(--photon)
 [ "$basemap" = 0 ] || box_args+=(--basemap)
 [ "$census" = 0 ] || box_args+=(--census)
+[ "$keep" = 0 ] || box_args+=(--keep)
 [ -z "$rebuild_memory" ] || box_args+=(--rebuild-memory "$rebuild_memory")
 [ -z "$contours_memory" ] || box_args+=(--contours-memory "$contours_memory")
 [ -z "$deadline_hours" ] || box_args+=(--deadline-hours "$deadline_hours")
@@ -493,6 +531,7 @@ fi
 ubuntu_script() {
 	printf 'run_url=%q commit=%q repo_url=%q bucket_region=%q marker=%q claim=%q\n' \
 		"$url" "$1" "$repo_url" "$bucket_region" "$2" "$chain_began"
+	printf 'queue=%q\n' "$queued"
 	printf 'box_args=('
 	[ "${#box_args[@]}" = 0 ] || printf '%q ' "${box_args[@]}"
 	printf ')\n'
@@ -519,6 +558,8 @@ fi
 cd RouteMaker
 git fetch --quiet --tags origin
 git checkout --quiet --detach "$commit"
+# The box goes on with the rest of the queue by itself (box-queue.sh).
+[ -z "$queue" ] || bash scripts/cloud/box-queue.sh begin "$queue" "$run_url"
 echo "launch: running scripts/cloud/box-rebuild.sh ${box_args[*]} $run_url at commit $commit; its log is ~/cloud-rebuild.log"
 rc=0
 # When this run was asked for on this box: a box asked later keeps it (box-rebuild.sh, owner.txt).
@@ -732,6 +773,7 @@ if [ "$attach" = 1 ]; then
 		die "cannot describe $instance in $box_region: signed in (aws login --remote${profile:+ --profile $profile})? the right --instance-id and --box-region?"
 	sf_pass
 	sf_test "the box carries this run on, or the run has its result"
+	not_queues
 	if ! aws_s3 ls "$url/out/SHA256SUMS" >/dev/null 2>&1; then
 		case "$state" in
 			pending | running) ;;
@@ -765,6 +807,7 @@ else
 		die "cannot describe $instance in $box_region: signed in (aws login --remote${profile:+ --profile $profile})? the right --instance-id and --box-region? the permissions in OPERATIONS.md?"
 	sf_pass
 	sf_test "the box is free for this run ($state)"
+	not_queues
 	case "$state" in
 		stopped | stopping) ;;
 		pending | running)
@@ -1002,6 +1045,10 @@ if [ "$dry_run" = 1 ]; then
 		aws_s3 ls "$url/beta/MANIFEST.txt"
 		echo "  (every ${POLL_S}s, for at most $((NOTES_WAIT_S / 60)) minutes, or until the box is done)"
 	fi
+	if [ "$keep" = 1 ]; then
+		aws_s3 ls "$url/kept.done"
+		echo "  (every ${POLL_S}s, for at most $((NOTES_WAIT_S / 60)) minutes, or until the box powers off)"
+	fi
 	if [ "$notes" = 1 ]; then
 		aws_s3 ls "$url/notes/notes.done"
 		echo "  (every ${POLL_S}s, for at most $((NOTES_WAIT_S / 60)) minutes, or until the box powers off)"
@@ -1068,6 +1115,12 @@ note_failing() {
 		note "WARNING: AWS calls are failing (signed out? run \`aws login --remote${profile:+ --profile $profile}\` in another window); still waiting"
 	fi
 }
+# A queue's first run is under way: the box has the queue, and this end is done.
+queue_on_box() {
+	started=0
+	note "the box goes on with the queue by itself. To look: scripts/cloud/queue.sh status"
+	exit 0
+}
 last_confirm=0
 if [ "$attach" = 1 ]; then
 	walk_away
@@ -1100,6 +1153,7 @@ while :; do
 		if box_rebuild_running "job check"; then
 			if [ "$fired" = 1 ]; then
 				walk_away
+				[ -z "$queued" ] || queue_on_box
 			elif [ "$on_box" = 0 ]; then
 				on_box=1
 				note "the box has the run now: closing this window no longer stops it. The last test is still to come"
@@ -1160,6 +1214,7 @@ if [ "$handed_off" = 0 ]; then # the result came before the job was seen fired
 	echo "ALL $sf_total TESTS PASSED."
 fi
 note "the result is at $url/out/"
+[ -z "$queued" ] || queue_on_box
 
 # --- 5b. the beta's bundle (--beta) --------------------------------------------------------
 # box-rebuild.sh sends it after home's result, its MANIFEST.txt last, so the box is left to
@@ -1221,6 +1276,32 @@ if [ "$notes" = 1 ]; then
 		fi
 		sleep "$POLL_S"
 	done
+fi
+
+# --- 5d. the kept copy (--keep) ------------------------------------------------------------
+# Made inside S3 by the box after everything else, so the box is left to finish: until
+# RUN_URL/kept.done, the box powering itself off, or NOTES_WAIT_S. Never a failure of the run.
+if [ "$keep" = 1 ]; then
+	note "waiting for the box to keep the map in S3 ($((NOTES_WAIT_S / 60)) minutes at most)"
+	keep_deadline=$(($(date +%s) + NOTES_WAIT_S)) kept_word="" ended=""
+	while :; do
+		if aws_s3 ls "$url/kept.done" >/dev/null 2>&1; then
+			kept_word=$(aws_s3 cp "$url/kept.done" - 2>/dev/null | head -n1) || kept_word=""
+			ended="the box could not copy it"
+			break
+		fi
+		# Looked once more after the end is seen, as for the bundle.
+		[ -z "$ended" ] || break
+		state=$(box_state 2>/dev/null) || state=""
+		if [ -n "$state" ]; then failing=0; else note_failing; fi
+		case "$state" in stopping | stopped | shutting-down | terminated) ended="the box is $state"; continue ;; esac
+		if [ "$(date +%s)" -ge "$keep_deadline" ]; then ended="$((NOTES_WAIT_S / 60)) minutes have passed"; break; fi
+		sleep "$POLL_S"
+	done
+	case "$kept_word" in
+		"kept "*) note "the map is kept (scripts/cloud/keep_map.py --list)" ;;
+		*) note "WARNING: the map is not kept past the bucket's 14 days ($ended). Before then: python3 scripts/cloud/keep_map.py${profile:+ --profile $profile} $url" ;;
+	esac
 fi
 
 # --- 6. home -----------------------------------------------------------------------------

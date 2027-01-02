@@ -201,10 +201,10 @@ def broken(env, monkeypatch, settings):  # noqa: F811
         )
         return found
 
-    def lowered(way, stress_by_way):
+    def lowered(way, stress_by_way, *off_road):
         if way.osm_id in RURAL:
             stress_by_way[way.osm_id] = result(1)
-        return car_free(way, stress_by_way)
+        return car_free(way, stress_by_way, *off_road)
 
     monkeypatch.setattr(run.overrides, "apply_stress", rows_applied)
     monkeypatch.setattr(run, "car_free_tier_1", lowered)

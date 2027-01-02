@@ -28,6 +28,7 @@ import { hexToRgb, rasterise, type Raster, type Rgb } from "./stationIcons.ts";
 import { t } from "./i18n.ts";
 import { accessibilityOn } from "../stressStyle.js";
 import { hoursText } from "./openingHours.ts";
+import { zoneAt } from "./zones.ts";
 
 /** "p" drinking water; "n" untreated, to filter or treat first. */
 export type WaterSource = "p" | "n";
@@ -194,7 +195,7 @@ export function waterDetails(p: WaterPoint, at: Date = new Date()): string[] {
   if (p.wheelchair === "no") out.push(t("Not wheelchair accessible."));
   if (p.seasonal) out.push(p.seasonal === "yes" ? t("Seasonal.") : t("Seasonal: {when}.", { when: p.seasonal }));
   // The hours in words at `at` ("Open now · closes 10 PM."; lib/openingHours.ts), never the raw tag.
-  if (p.hours) out.push(`${hoursText(p.hours, at)}.`);
+  if (p.hours) out.push(`${hoursText(p.hours, at, zoneAt([p.lon, p.lat]))}.`);
   return out;
 }
 

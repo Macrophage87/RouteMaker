@@ -16,7 +16,8 @@ import { formatDurationSpoken } from "./spokenFigures.ts";
 import { haversineM, type LonLat } from "./geo.ts";
 import { t } from "./i18n.ts";
 import { METRO_LINES, PENN_COLOUR } from "./railStations.ts";
-import { clockOf, stillAhead, wallClockAt, wallClockOf } from "./departure.ts";
+import { boardZone, clockOf, stillAhead, wallClockAt, wallClockOf } from "./departure.ts";
+import { zoneAt, type Zone } from "./zones.ts";
 import { TRANSIT_COLOUR } from "./transit.ts";
 
 /** The roughest fix that places the rider among the stops: a Wi-Fi fix underground. */
@@ -217,7 +218,7 @@ export function onBoardSecondsTo(leg: Pick<OnBoardLeg, "stops">, state: Pick<OnB
  * Where am I? on transit (Stephen, 2026-11-04: it said "You have arrived at the end of the route" on the train): the
  * line and its way, the stop to get off and, on board, the stops and time left. `shown` as short lines, `spoken` whole.
  */
-export function onBoardWhere(leg: OnBoardLeg, state: Pick<OnBoardState, "at" | "boardedAt">, nowMs: number, clock: (nowMs: number, seconds: number) => string): { shown: string[]; spoken: string } {
+export function onBoardWhere(leg: OnBoardLeg, state: Pick<OnBoardState, "at" | "boardedAt">, nowMs: number, clock: (nowMs: number, seconds: number, locale?: string, zone?: Zone) => string): { shown: string[]; spoken: string } {
   const off = leg.stops[leg.stops.length - 1].name;
   const way = leg.toward && leg.toward !== off ? t("{line} toward {place}", { line: leg.line, place: leg.toward }) : leg.line;
   const getOff = t("Get off at {name}", { name: off });
@@ -230,8 +231,9 @@ export function onBoardWhere(leg: OnBoardLeg, state: Pick<OnBoardState, "at" | "
   const left = onBoardSecondsLeft(leg, state, nowMs);
   if (left === null) return { shown: [way, getOff], spoken: heading };
   const stops = stopsLeftText(leg, state);
-  const time = `${formatDuration(left)} · ${clock(nowMs, left)}`;
-  const said = t("{stops}, about {time}, arriving about {clock}.", { stops, time: formatDurationSpoken(left), clock: clock(nowMs, left) });
+  const arrives = clock(nowMs, left, undefined, zoneAt(leg.stops[leg.stops.length - 1].point));
+  const time = `${formatDuration(left)} · ${arrives}`;
+  const said = t("{stops}, about {time}, arriving about {clock}.", { stops, time: formatDurationSpoken(left), clock: arrives });
   return { shown: [`${getOff}`, `${stops} · ${time}`], spoken: `${heading} ${said}` };
 }
 
@@ -302,35 +304,38 @@ export function onBoardFeatures(path: OnBoardPath | null): { type: "FeatureColle
   };
 }
 
+/** What a step's own time is read from; its stops, for the clock where it boards. */
+type Timed = Pick<OnBoardLeg, "everyMin" | "departs"> & Partial<Pick<OnBoardLeg, "stops">>;
+
 /**
  * The boarding card's "Next train" (Stephen, 2026-11-03: "Line, final destination, actual destination, next train"): a
  * timed departure as the minutes to it ("7 min"; Stephen, 2026-11-03: "7 min works fine too instead of being verbose"),
  * its time when an hour or more off, "Now" once due; a frequent service as how
  * often it runs ("every 5 min"); null where the plan says neither.
  */
-export function nextDepartureText(leg: Pick<OnBoardLeg, "everyMin" | "departs">, departure: { departs: string; departs_at: string } | null, nowMs: number): string | null {
+export function nextDepartureText(leg: Timed, departure: { departs: string; departs_at: string } | null, nowMs: number): string | null {
   if (departure) return timeAndMinutes(departure.departs, departure.departs_at, nowMs);
   if (leg.everyMin) return t("every {min} min", { min: String(leg.everyMin) });
   // The plan's countdown is another step's: the step's own time, counted down the same way.
   if (!leg.departs) return null;
-  const at = stepDepartsAt(leg.departs, nowMs);
-  return at === null ? leg.departs : minutesOrTime(at, wallClockOf(leg.departs), nowMs);
+  const at = stepDepartsAt(leg, nowMs);
+  return at === null ? leg.departs : minutesOrTime(at, wallClockOf(leg.departs, undefined, boardZone(leg)), nowMs);
 }
 
 /** Said and shown with the stop to get off a bus whose front rack has the rider's bike. */
 export const takeBikeOffRack = (): string => t("Take your bike off the rack.");
 
 /** A step's own time, which carries no date: hours past, it is the next day's (our default, unmeasured). */
-function stepDepartsAt(departs: string, nowMs: number): number | null {
-  const at = wallClockAt(departs, nowMs);
+function stepDepartsAt(leg: Timed, nowMs: number): number | null {
+  const at = wallClockAt(leg.departs!, nowMs, boardZone(leg));
   return at !== null && nowMs - at > 6 * 3_600_000 ? at + 24 * 3_600_000 : at;
 }
 
 /** The time of the planned departure that may have left by now (it is never shown as the next one); null while it is ahead. */
-export function leftText(leg: Pick<OnBoardLeg, "everyMin" | "departs">, departure: { departs: string; departs_at: string } | null, nowMs: number): string | null {
-  const at = departure ? Date.parse(departure.departs_at) : leg.departs && !leg.everyMin ? stepDepartsAt(leg.departs, nowMs) : null;
+export function leftText(leg: Timed, departure: { departs: string; departs_at: string } | null, nowMs: number): string | null {
+  const at = departure ? Date.parse(departure.departs_at) : leg.departs && !leg.everyMin ? stepDepartsAt(leg, nowMs) : null;
   if (at === null || !Number.isFinite(at) || stillAhead(at, nowMs)) return null;
-  return departure ? clockOf(departure.departs_at) : wallClockOf(leg.departs!);
+  return departure ? clockOf(departure.departs_at) : wallClockOf(leg.departs!, undefined, boardZone(leg));
 }
 
 /** The one after it, in case the rider can't make it (Stephen, 2026-11-03: "put the train after too"); null with none. */

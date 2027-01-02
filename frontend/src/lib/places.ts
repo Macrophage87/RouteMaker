@@ -19,6 +19,7 @@ import { formatDistance, formatExtra, milesFigure } from "./format.ts";
 import { haversineM, type LonLat } from "./geo.ts";
 import { t, tEs } from "./i18n.ts";
 import { hoursText } from "./openingHours.ts";
+import { zoneAt } from "./zones.ts";
 
 export type PlaceCategory = "museum" | "historic" | "lighthouse" | "garden" | "viewpoint" | "market" | "zoo" | "nature" | "bridge" | "drink";
 
@@ -191,7 +192,7 @@ export function sightText(result: SightResult, at: Date = new Date()): string {
       : tEs("{extra} there and back, turning off at {distance} on your route.", { extra: sightHowFar(result), distance: formatDistance(detour.alongM) })
     : `${sightHowFar(result)}.`;
   const parts = [`${place.name}. ${kindText(place)}.`, where];
-  if (place.hours) parts.push(`${hoursText(place.hours, at)}.`);
+  if (place.hours) parts.push(`${hoursText(place.hours, at, zoneAt([place.lon, place.lat]))}.`);
   return parts.join(" ");
 }
 

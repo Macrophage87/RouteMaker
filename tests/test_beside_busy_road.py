@@ -209,7 +209,7 @@ def test_the_rebuild_rates_side_paths_after_the_car_free_and_sidewalk_correction
     body = body[: body.index("\n    def ", 10)]
     step = body.index("rate_side_paths(context.ways, context.stress_by_way)")
     assert body.index("raise_ridden_sidewalks(") < step
-    assert body.index("car_free_tier_1(way, context.stress_by_way)") < step
+    assert body.index("car_free_tier_1(way, context.stress_by_way, off_road)") < step
     overrides = source[source.index("    def apply_overrides() -> None:") :]
     overrides = overrides[: overrides.index("\n    def ", 10)]
     assert "rate_side_paths" not in overrides and "apply_beside_busy_road" not in overrides

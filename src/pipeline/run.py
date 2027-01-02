@@ -22,13 +22,16 @@ import functools
 import itertools
 import json
 import logging
+import pickle
 import re
 import shlex
 import sqlite3
 import subprocess
 import time
+from array import array
 from collections import Counter
 from collections.abc import Callable, Collection, Mapping, Sequence
+from concurrent.futures.process import BrokenProcessPool
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
 from pathlib import Path
@@ -136,6 +139,7 @@ from . import (
     variants,
     writers,
 )
+from .placed import Placed, beside_roads
 from .rebuild import RebuildTimedOut, Stage
 from .schema import (
     METRES_PER_MILE,
@@ -2660,7 +2664,82 @@ def volume_check(osm_id: int, stress, context) -> str | None:
     return count_checks.check_text(found)
 
 
-def car_free_tier_1(way, stress_by_way: dict) -> bool:
+def estimated_volumes(context, reference) -> dict:
+    """`traffic_estimates.make`, or nothing where it fails: information for people, never a reason
+    to fail. But a worker killed (out of memory) or the time budget spent fails the build."""
+    try:
+        return traffic_estimates.make(
+            context.ways,
+            context.stress_by_way,
+            context.state_by_way,
+            reference.urban_way_ids,
+            reference.setting_by_way,
+            context.reference_dir / hpms.FILE_NAME,
+        )
+    except (BrokenProcessPool, RebuildTimedOut):
+        raise
+    except Exception:  # noqa: BLE001
+        logger.exception("traffic estimates: not made; uncounted roads say so alone")
+        return {}
+
+
+# Ways whose tags `facility_kinds` packs at once.
+KINDS_CHUNK = 20_000
+
+
+def facility_kinds(ways: Sequence, class_tags_by_way: Mapping, beside: Collection[int]):
+    """What the facility rules read off each way's own tags, in order: its class, the class the map
+    shows, its bike space, when it is closed to cars, and whether the tags OSM gives it make it an
+    off-road path (`car_free_tier_1`). On the rebuild's forked workers (`conflation.WORKERS`), which
+    read the tags packed: a worker reading the ways' own would copy most of their memory."""
+
+    def asked(start: int) -> list[tuple]:
+        # The tags the classifier read where an agency's street layer
+        # corrected them, so the facility the map draws is the facility the
+        # tier was scored on.
+        return [
+            (way.tags, class_tags_by_way.get(way.osm_id), way.osm_id in beside)
+            for way in ways[start : start + KINDS_CHUNK]
+        ]
+
+    starts = range(0, len(ways), KINDS_CHUNK)
+    fork = forked.will_fork(len(ways), conflation.WORKERS)
+    packed = (
+        [pickle.dumps(asked(start), pickle.HIGHEST_PROTOCOL) for start in starts] if fork else []
+    )
+
+    def read(chunk: int) -> tuple[list[tuple], array]:
+        # A way's answer as its place among the few different ones.
+        different: dict[tuple, int] = {}
+        found = array("l")
+        for own, corrected, by_road in (
+            pickle.loads(packed[chunk]) if fork else asked(starts[chunk])
+        ):
+            tags = own if corrected is None else corrected
+            shown = facility.shown_facility(tags, beside_separate_road=by_road)
+            kind = (
+                facility.facility(tags, beside_separate_road=by_road).value,
+                None if shown is None else shown.value,
+                bike_space.bike_space(tags),
+                facility.car_free_when(own),
+                facility.facility(own) is facility.Facility.PATH,
+            )
+            found.append(different.setdefault(kind, len(different)))
+        return list(different), found
+
+    for part in forked.map_slices(
+        lambda start, stop: [read(chunk) for chunk in range(start, stop)],
+        len(starts),
+        conflation.WORKERS if fork else 1,
+        min_items=1,
+        deadline=conflation.DEADLINE,
+    ):
+        for different, found in part:
+            for number in found:
+                yield different[number]
+
+
+def car_free_tier_1(way, stress_by_way: dict, off_road: bool | None = None) -> bool:
     """Make a road closed to motor traffic for good tier 1, as the weekend graph
     makes a weekend closure; True when it did.
 
@@ -2671,6 +2750,7 @@ def car_free_tier_1(way, stress_by_way: dict) -> bool:
     road as LTS 3 and the transform put the stress penalty on it. Replaced
     after the overrides (an approved `motor_vehicle=no` row counts), and only
     where no curated stress row set the tier: the owner's word on a way wins.
+    `off_road`: whether its tags make it an off-road path, where known (`facility_kinds`).
     """
     from routemaker.classes import TRAIL_CLASS_HIGHWAY
     from routemaker.stress import MOTOR_RESTRICTED_RULE, Stress, StressResult
@@ -2679,7 +2759,9 @@ def car_free_tier_1(way, stress_by_way: dict) -> bool:
         return False
     # A road (not a trail, not a motor-only class) the facility rule reads as
     # an off-road path because it is closed to motor traffic.
-    if facility.facility(way.tags) is not facility.Facility.PATH:
+    if off_road is None:
+        off_road = facility.facility(way.tags) is facility.Facility.PATH
+    if not off_road:
         return False
     current = stress_by_way.get(way.osm_id)
     if current is None or getattr(current, "adjustment", None) is not None:
@@ -2767,8 +2849,10 @@ def last_resort_sidewalks(
             if sidewalk_beats_road(stress_by_way.get(way.osm_id)):
                 stressful.append((way.osm_id, way.coordinates))
     if roadless is None:
-        roadless = sidewalks.roadless(asked, roads)
-    return set(ridden) - set(links) - sidewalks.beside(asked, stressful) - set(roadless)
+        roadless = beside_roads(sidewalks.roadless, asked, roads)
+    return (
+        set(ridden) - set(links) - beside_roads(sidewalks.beside, asked, stressful) - set(roadless)
+    )
 
 
 # A road whose sidewalk is worth riding: rated 3 or more (`sidewalks.TIER`). The owner,
@@ -2853,7 +2937,7 @@ def _beside_calm_roads_only(
             busy.append((way.osm_id, way.coordinates))
         else:
             calm.append((way.osm_id, way.coordinates))
-    return sidewalks.beside(asked, calm) - sidewalks.beside(asked, busy)
+    return beside_roads(sidewalks.beside, asked, calm) - beside_roads(sidewalks.beside, asked, busy)
 
 
 # The bicycle tags that let a bicycle use a sidewalk without signing it for bicycles
@@ -3074,7 +3158,7 @@ def roadless_sidewalks(
                 asked.append((way.osm_id, way.coordinates))
         elif way.tags.get("highway") not in TRAIL_CLASS_HIGHWAY:
             roads.append((way.osm_id, way.coordinates))
-    return sidewalks.roadless(asked, roads)
+    return beside_roads(sidewalks.roadless, asked, roads)
 
 
 # The sidewalks the law bars bicycles from: left to the base map.
@@ -5205,11 +5289,9 @@ def build_handlers(
         """
         if context.facility_by_way or not context.ways:
             return
-        placed_ways = [(way.osm_id, way.tags, way.coordinates) for way in context.ways]
+        placed = Placed((way.osm_id, way.tags, way.coordinates) for way in context.ways)
         beside = beside_separate()
-        context.separate_roads = facility.roads_with_bikeway_beside(
-            placed_ways, implied=own_track()
-        )
+        context.separate_roads = facility.roads_with_bikeway_beside(placed, implied=own_track())
         context.short_paths_hidden = set()
         routes = context.way_routes
         if routes is None:
@@ -5251,7 +5333,6 @@ def build_handlers(
             len(frontages.outlines),
         )
         del frontages
-        placed = [(way.osm_id, way.tags, way.coordinates) for way in context.ways]
         context.cemetery_ways = restricted_areas.cemetery_ways(placed, areas["cemetery"])
         # A school's or a hospital's own service roads: no cut-through either (the owner,
         # 2026-11-26), but drawn as before.
@@ -5627,6 +5708,8 @@ def build_handlers(
         logger.info("state parkways closed to bicycles: %d ways", len(parkways))
         context.no_bicycle = nobike.reasons
         write_bike_bans(placed, areas[restricted_areas.PARK])
+        # Read for the last time: a region's parking lots alone are gigabytes.
+        del placed, areas
         # MDOT SHA's "bicycle access is prohibited" (its LTS 5): closed and left off the
         # stress map, as the owner ruled 2026-10-19, after the rules above so a way they
         # close keeps their reason, and after the DC Review list, which is the District's.
@@ -5810,21 +5893,13 @@ def build_handlers(
             way.osm_id for way in context.ways if mtbmode.closed_when_wet(way.tags)
         }
         car_free_for_good = 0
-        for way in context.ways:
-            # The tags the classifier read where an agency's street layer
-            # corrected them, so the facility the map draws is the facility the
-            # tier was scored on.
-            class_tags = context.class_tags_by_way.get(way.osm_id, way.tags)
-            context.facility_by_way[way.osm_id] = facility.facility(
-                class_tags, beside_separate_road=way.osm_id in beside
-            ).value
-            shown = facility.shown_facility(class_tags, beside_separate_road=way.osm_id in beside)
+        kinds = facility_kinds(context.ways, context.class_tags_by_way, beside)
+        for way, (own, shown, space, closed, off_road) in zip(context.ways, kinds, strict=True):
+            context.facility_by_way[way.osm_id] = own
             if shown is not None:
-                context.facility_shown_by_way[way.osm_id] = shown.value
-            space = bike_space.bike_space(class_tags)
+                context.facility_shown_by_way[way.osm_id] = shown
             if space is not None:
                 context.bike_space_by_way[way.osm_id] = space
-            closed = facility.car_free_when(way.tags)
             if closed:
                 context.car_free_by_way[way.osm_id] = closed
             if (
@@ -5838,7 +5913,7 @@ def build_handlers(
                 # A station's walkway, walked: no path rail (`station_links.platform_walks`).
                 context.facility_by_way[way.osm_id] = facility.Facility.NONE.value
                 context.facility_shown_by_way.pop(way.osm_id, None)
-            if car_free_tier_1(way, context.stress_by_way):
+            if car_free_tier_1(way, context.stress_by_way, off_road):
                 car_free_for_good += 1
         # The roads' levels are final but for this: `car_free_tier_1` above is what left fire
         # roads below the rural floor on 2026-10-31.
@@ -6742,18 +6817,7 @@ def build_handlers(
         (`pipeline.traffic_estimates`). Here, after every level is set, so none can read it;
         and never a reason to fail."""
         reference = context.require_reference()
-        try:
-            context.volume_estimates = traffic_estimates.make(
-                context.ways,
-                context.stress_by_way,
-                context.state_by_way,
-                reference.urban_way_ids,
-                reference.setting_by_way,
-                context.reference_dir / hpms.FILE_NAME,
-            )
-        except Exception:  # noqa: BLE001 - information for people, never a reason to fail
-            logger.exception("traffic estimates: not made; uncounted roads say so alone")
-            context.volume_estimates = {}
+        context.volume_estimates = estimated_volumes(context, reference)
         street_estimates.with_traffic(
             context.ways,
             context.stress_by_way,

@@ -49,6 +49,7 @@ from pathlib import Path
 
 from routemaker import coverage, lang
 from routemaker import workzones as rules
+from routemaker import zones as time_zones
 from routemaker.lang import t
 
 from . import feed_sense
@@ -2050,6 +2051,11 @@ def warn_blocked(body: dict, passages) -> dict:
 
 
 def _until_words(zone: rules.Zone, future: bool = False) -> str:
+    with time_zones.for_place(zone.line):
+        return _until_said(zone, future)
+
+
+def _until_said(zone: rules.Zone, future: bool) -> str:
     if zone.source == rules.TRAIL_HOURS and zone.daily is not None:
         # Its season's last day is not when it opens: it does each morning.
         shuts, opens = rules.daily_clocks(zone)

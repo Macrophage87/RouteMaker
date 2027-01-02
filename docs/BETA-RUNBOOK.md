@@ -1798,6 +1798,8 @@ the swap is reported, and the alerts post it.
 
 With `BETA_SHARED_GRAPHS=1` in `.env` (off unless the owner sets it), the routers read one shared store in place of
 a file each, when the served build has been packed: docs/OPERATIONS.md, "One shared store for the routing graphs".
+A bundle made with `--pack-graphs` carries only the store, no `tiles.tar`. What to do before the first one, and when the
+switch must stay on: the same section, "A map shipped packed".
 
 Install (once, as the beta's login user; no sudo):
 
@@ -2249,4 +2251,4 @@ secret like the webhooks: never in chat, the repo or a command line.
   (standard 611 MB, no-trail 450 MB, ebike 611 MB, weekend 611 MB), the Photon index 742 MB, elevation 310 MB, the base map
   298 MB, the database dump 207 MB (that figure still held the stress-tile cache, which is no longer shipped, so it is
   smaller now), the front end 3 MB: about 3.74 GiB in 1259 files, checksummed one by one. The transit schedule, once
-  built, is one JSON file.
+  built, is one JSON file. With `--pack-graphs`, `tiles/shared/<build>/` takes the place of every `tiles.tar`.

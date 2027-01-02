@@ -30,7 +30,8 @@ from datetime import UTC, date, datetime, time, timedelta
 
 from django.conf import settings
 
-from routemaker.workzones import clock_text
+from routemaker import zones as time_zones
+from routemaker.workzones import clock_span, clock_text
 
 logger = logging.getLogger(__name__)
 
@@ -107,8 +108,12 @@ def _what(reason: str) -> str:
 
 
 def _hour(moment, zone) -> str:
-    """ "6:30 am", or "" at midnight: a closure by whole days."""
-    return "" if moment.astimezone(zone).time() == time(0) else clock_text(moment)
+    """ "6:30 am" on `zone`'s clock, "6:30 am CT" where it is Central's, or "" at midnight: a
+    closure by whole days."""
+    if moment.astimezone(zone).time() == time(0):
+        return ""
+    with time_zones.at(zone):
+        return clock_text(moment)
 
 
 def _lead(start, zone, now: datetime) -> str:
@@ -152,8 +157,10 @@ def entry(
         through = "through at least" if closure.open_ended else "through"
         if first == last and not closure.open_ended:
             # One day, perhaps weeks off: "through" it read as closed from now on.
-            hours = [_hour(m, zone) for m in (closure.start, closure.end)]
-            lines.append(f"{last}, {hours[0]} to {hours[1]}" if all(hours) else last)
+            whole = not (_hour(closure.start, zone) and _hour(closure.end, zone))
+            with time_zones.at(zone):
+                opens, closes = clock_span(closure.start, closure.end)
+            lines.append(last if whole else f"{last}, {opens} to {closes}")
         else:
             lines.append(
                 f"{first} {through} {last}" if first and first != last else f"{through} {last}"
@@ -232,13 +239,14 @@ def _send(entries) -> bool:
     return True
 
 
-def post(changes: list[tuple], zone) -> bool:
-    """Posts one page's run of changes, each (closure, opened, undated); False where it is off,
+def post(changes: list[tuple], zone_of) -> bool:
+    """Posts one page's run of changes, each (closure, opened, undated), its days and hours in the
+    time of its place (`zone_of(closure)`); False where it is off,
     there is nothing to post, or Discord did not take one."""
     if not changes or not enabled():
         return False
     return _send(
-        lambda: [entry(c, opened, zone, _site(), undated) for c, opened, undated in changes]
+        lambda: [entry(c, opened, zone_of(c), _site(), undated) for c, opened, undated in changes]
     )
 
 

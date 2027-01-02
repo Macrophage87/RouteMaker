@@ -16,6 +16,7 @@ import { t } from "./i18n.ts";
 import { hexToRgb, inPolygon, nearPath, rasterise, type Pt, type Raster, type Rgb } from "./stationIcons.ts";
 import type { NearestPlace } from "./nearest.ts";
 import { openNowText, type StopCardWords } from "./stopCard.ts";
+import { zoneAt } from "./zones.ts";
 import { APPROXIMATE_SHORT } from "./waterRestrooms.ts";
 
 /** The file's kinds: hiker-biker, free, paid and first come, reservation required, details unknown. */
@@ -86,7 +87,7 @@ export function campsiteKindText(c: Campsite): string {
   return words.join(" ");
 }
 
-/** The day at `at` on the map's own calendar, as month and day: 1115 is November 15. */
+/** The day at `at` on the canal's calendar (all Eastern), as month and day: 1115 is November 15. */
 function monthDay(at: Date): number {
   const parts = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", month: "numeric", day: "numeric" }).formatToParts(at);
   const get = (type: string) => Number(parts.find((p) => p.type === type)?.value);
@@ -129,7 +130,7 @@ const closedNow = () => `${t("Closed now")}.`;
 
 /** The months it is open, "Closed now." first when today is not in them. */
 function campsiteSeason(c: Campsite, at: Date): string {
-  const months = openNowText(c.h, at) ?? "";
+  const months = openNowText(c.h, at, zoneAt([c.x, c.y])) ?? "";
   return outOfSeason(c.h, at) ? `${closedNow()} ${months}` : months;
 }
 

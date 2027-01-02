@@ -8,12 +8,13 @@ import type { BikesharePlan, RouteResponse, TransitPlan, TransitStep } from "./l
 import { DepartureTimer } from "./DepartureTimer.tsx";
 import { Icon } from "./Icon.tsx";
 import { bikeLabel, dockCountWords, laterHeading } from "./lib/bikeshare.ts";
-import { clockOf, countdown, sourceWord, wallClockAt, wallClockOf } from "./lib/departure.ts";
+import { boardZone, clockOf, countdown, sourceWord, wallClockAt, wallClockOf } from "./lib/departure.ts";
 import { formatDistance, formatDuration } from "./lib/format.ts";
 import type { IconName } from "./lib/iconPaths.ts";
 import { t } from "./lib/i18n.ts";
 import { LITTLE_M, atChange, drawOf, legWords, parkWords, stepIcon, stopName } from "./lib/transit.ts";
 import { linesMark } from "./lib/transitMarks.ts";
+import { clockIn } from "./lib/zones.ts";
 import { TransitAlerts, TransitWarnings } from "./TransitAlerts.tsx";
 
 interface LegRow {
@@ -35,8 +36,9 @@ const rideTo = (place: string | null) => (place ? t("Ride to {place}", { place }
 function nextLive(plan: TransitPlan, step: TransitStep): { time: string; line?: string | null } | null {
   const read = Date.parse(plan.live?.as_of ?? "");
   if (!step.live || !step.departs || !Number.isFinite(read)) return null;
-  const clocks = step.live.minutes.map((minutes) => clockOf(new Date(read + minutes * 60_000).toISOString()));
-  const at = clocks.indexOf(wallClockOf(step.departs));
+  const zone = boardZone(step);
+  const clocks = step.live.minutes.map((minutes) => clockIn(read + minutes * 60_000, zone));
+  const at = clocks.indexOf(wallClockOf(step.departs, undefined, zone));
   const line = step.live.lines?.[at + 1];
   return at >= 0 && clocks[at + 1] ? { time: clocks[at + 1], line: line === step.line ? null : line } : null;
 }
@@ -47,10 +49,10 @@ function nextLive(plan: TransitPlan, step: TransitStep): { time: string; line?: 
  */
 function leaveByText(plan: TransitPlan, index: number): string | null {
   const step = plan.steps[index];
-  const departs = step.departs ? wallClockAt(step.departs, Date.now()) : null;
+  const departs = step.departs ? wallClockAt(step.departs, Date.now(), boardZone(step)) : null;
   if (departs === null || (plan.departure?.step === index && countdown(plan.departure, Date.now()).close)) return null;
   const way = plan.steps.slice(0, index).reduce((sum, before) => sum + before.seconds + before.wait_s, 0);
-  return t("Leave by {time}", { time: clockOf(new Date(departs - way * 1000).toISOString()) }).replaceAll(" ", "\u00a0");
+  return t("Leave by {time}", { time: clockIn(departs - way * 1000) }).replaceAll(" ", "\u00a0");
 }
 
 function transitRows(plan: TransitPlan, lineM: number | undefined, leaveBy: boolean): LegRow[] {
@@ -84,7 +86,7 @@ function transitRows(plan: TransitPlan, lineM: number | undefined, leaveBy: bool
       rows.push({
         icon,
         title: to ? t("{line} to {place}", { line, place: to }) : line,
-        time: departure && clock ? clock : clock ? wallClockOf(clock) : step.every_min ? t("every {min} min", { min: step.every_min }) : formatDuration(step.seconds),
+        time: departure && clock ? clock : clock ? wallClockOf(clock, undefined, boardZone(step)) : step.every_min ? t("every {min} min", { min: step.every_min }) : formatDuration(step.seconds),
         source: departure || step.source ? sourceWord(departure ?? step) : undefined,
         hint: [step.toward && t("Toward {place}", { place: stopName(step.toward) }), next, leaveBy && index === first && leaveByText(plan, index)],
       });

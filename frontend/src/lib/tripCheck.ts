@@ -19,6 +19,7 @@
  * A Bikeshare + 🚶🚆🚌 trip is checked only on the walk to its first dock: once a share bike is taken, a new plan from
  * where the rider is would walk them to another. Walk has no transit to check.
  */
+import { endZone, zoneSuffix } from "./zones.ts";
 import type { TransitOption, TransitPlan } from "./api.ts";
 import { locale, t } from "./i18n.ts";
 import type { PresetId } from "./presets.ts";
@@ -119,7 +120,8 @@ export function lateSaid(arrivesAt: number, clock: (at: number) => string = cloc
   return t("Delays on the way: now arriving about {time}.", { time: clock(arrivesAt) });
 }
 
-/** A time of day in the rider's language: "8:42 am". */
+/** A time of day where the trip ends, in the rider's language: "8:42 am", "8:42 am CT". */
 export function clockTime(at: number): string {
-  return new Date(at).toLocaleTimeString(locale(), { hour: "numeric", minute: "2-digit" }).toLowerCase();
+  const zone = endZone();
+  return new Date(at).toLocaleTimeString(locale(), { timeZone: zone, hour: "numeric", minute: "2-digit" }).toLowerCase() + zoneSuffix(at, zone);
 }

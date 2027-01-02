@@ -30,12 +30,16 @@ import {
   type ClosureField,
 } from "./lib/closureReview.ts";
 import { t } from "./lib/i18n.ts";
+import type { LonLat } from "./lib/geo.ts";
+import { zoneAt } from "./lib/zones.ts";
 
 interface Props {
   origin: string;
   /** The road piece (the panel's way), or the report's. */
   wayId: number;
   title: string;
+  /** Where it is: its first day is today there. */
+  at?: LonLat;
   /** Confirming a rider's report: its id and its fixed reason words (never the rider's own text). */
   report?: { id: number; reason: string };
   onClose: () => void;
@@ -43,14 +47,14 @@ interface Props {
   onDone?: (message: string) => void;
 }
 
-export function ClosureEntry({ origin, wayId, title, report, onClose, onDone }: Props) {
+export function ClosureEntry({ origin, wayId, title, at, report, onClose, onDone }: Props) {
   const base = useId();
   const id = (part: string) => `${base}-${part}`;
   const headingRef = useRef<HTMLHeadingElement>(null);
   const [extent, setExtent] = useState<Extent>("piece");
   const [stretch, setStretch] = useState<StretchLoad>({ kind: "none" });
   const [reason, setReason] = useState(report?.reason ?? "");
-  const [start, setStart] = useState(regionToday());
+  const [start, setStart] = useState(() => regionToday(new Date(), at && zoneAt(at)));
   const [end, setEnd] = useState("");
   const [url, setUrl] = useState("");
   const [sending, setSending] = useState(false);

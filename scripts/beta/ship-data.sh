@@ -14,6 +14,10 @@
 #                       reading the `current` symlink; standard, no-trail, ebike, weekend
 #                       (and offroad, mtb, paved and paved-weekend once they exist). The unpacked tiles/ directory is left
 #                       out: Valhalla serves from tiles.tar (tile_extract), verified.
+#   tiles/shared/<build>/{store.bin,<variant>.map,<variant>.rest}
+#                       only with --pack-graphs, in place of every tiles.tar: the graphs packed in
+#                       one store, about a third of the size (scripts/pack_graphs.py). Only a beta
+#                       with BETA_SHARED_GRAPHS=1 installs it
 #   tiles/offline-packs/manifest.json and the packs-<build>/ folder it names
 #                       the maps for no signal (pipeline/offline_packs.py): a build's squares, or
 #                       the whole packs of a map built before them, written by the rebuild after
@@ -73,6 +77,11 @@
 #                        sends the topo lines apart)
 #   --with-tile-dirs     also send each build's unpacked tiles/ directory (about 0.5 GB each);
 #                        only for a build made here: the cloud box does not send it home
+#   --pack-graphs        pack the graphs in one shared store and send that in place of the
+#                        tiles.tar files (above; docs/OPERATIONS.md, "A map shipped packed").
+#                        Written whole into --stage, which needs room for it: a third of the
+#                        graphs, we expect; half is asked for
+#   --pack-keep-free GB  with --pack-graphs: GB to leave on that disk [10]
 #   --no-transfer        build and verify the stage, send nothing
 #   --dry-run            do everything but have rsync only report what it would send
 #   --bwlimit KBPS       rsync bandwidth limit
@@ -231,7 +240,7 @@ repo=$(cd "$here/../.." && pwd)
 live_dir=$repo
 stage=${BETA_STAGE:-$HOME/beta-bundle}
 dist=""; build_frontend=0; node_modules=""; with_tile_dirs=0; report_url=""
-no_transfer=0; dry_run=0; bwlimit=""
+no_transfer=0; dry_run=0; bwlimit=""; pack_graphs=0; pack_keep_free=10
 declare -A without=()
 positional=()
 
@@ -252,6 +261,10 @@ while [ $# -gt 0 ]; do
 			shift 2
 			;;
 		--with-tile-dirs) with_tile_dirs=1; shift ;;
+		--pack-graphs) pack_graphs=1; shift ;;
+		--pack-keep-free)
+			[[ "${2:-}" =~ ^[0-9]{1,5}$ ]] || die "$1 takes a whole number of GB"
+			pack_keep_free=$2; shift 2 ;;
 		--no-transfer) no_transfer=1; shift ;;
 		--dry-run) dry_run=1; shift ;;
 		--bwlimit) [ $# -ge 2 ] || die "$1 needs a value"; bwlimit=$2; shift 2 ;;
@@ -262,6 +275,12 @@ while [ $# -gt 0 ]; do
 done
 
 want() { [ -z "${without[$1]:-}" ]; }
+
+if [ "$pack_graphs" = 1 ]; then
+	want tiles || die "--pack-graphs packs the tiles part; it does not go with --without tiles"
+	[ "$with_tile_dirs" = 0 ] || die "--pack-graphs does not go with --with-tile-dirs"
+	python3 -I -c 'import sys; sys.exit(sys.version_info < (3, 10))' 2>/dev/null || die "--pack-graphs needs python3, 3.10 or newer"
+fi
 
 # The front end's source, decided before anything is read or staged.
 if want frontend; then
@@ -332,7 +351,7 @@ rm -f "$stage/SHA256SUMS" "$stage/MANIFEST.txt"
 
 link() { mkdir -p "$(dirname "$2")"; ln -s "$1" "$2"; }
 
-tile_summary=""
+tile_summary="" packed_summary=""
 # --- tiles -------------------------------------------------------------------------------------------
 if want tiles; then
 	found=0
@@ -341,9 +360,13 @@ if want tiles; then
 		[ -L "$variant_dir/current" ] || continue
 		build=$(basename "$(readlink "$variant_dir/current")")
 		src="$variant_dir/$build"
+		if [ ! -f "$src/tiles.tar" ] && [ -f "$data_root/tiles/shared/$build/$variant.map" ]; then
+			die "$variant: $build is packed in the shared store and has no tiles.tar; make the files again first: scripts/pack_graphs.py unpack --tiles $data_root/tiles --build $build"
+		fi
 		[ -f "$src/tiles.tar" ] || die "$variant: current -> $build has no tiles.tar"
 		for f in tiles.tar admin.sqlite tz_world.sqlite build-config.json; do
 			[ -f "$src/$f" ] || die "$variant/$build is missing $f"
+			[ "$f:$pack_graphs" != tiles.tar:1 ] || continue
 			link "$src/$f" "$stage/tiles/$variant/$build/$f"
 		done
 		if [ "$with_tile_dirs" = 1 ]; then
@@ -358,6 +381,22 @@ if want tiles; then
 		[ -d "$stage/tiles/$need" ] || die "no promoted build (a current symlink) for the $need graph under $data_root/tiles"
 	done
 	note "tiles: $found graphs:$tile_summary"
+	if [ "$pack_graphs" = 1 ]; then
+		# Before the database, so a pack that fails does so early. It reads the live files only and
+		# compares every byte of the store with them before the store gets its name.
+		build=$(tr ' ' '\n' <<<"${tile_summary# }" | sed 's/^[^=]*=//' | sort -u)
+		[ "$(wc -l <<<"$build")" = 1 ] || die "--pack-graphs: the graphs are not all one build ($tile_summary )"
+		note "packing the graphs of $build in one store"
+		python3 -I "$repo/scripts/pack_graphs.py" pack --tiles "$data_root/tiles" --build "$build" \
+			--to "$stage/tiles/shared" --keep-free "$pack_keep_free" >&2 || die "the graphs could not be packed (above)"
+		for variant_dir in "$stage"/tiles/*/"$build"/; do
+			variant=$(basename "$(dirname "$variant_dir")")
+			[ "$variant" = shared ] || [ -s "$stage/tiles/shared/$build/$variant.map" ] || die "the store has no $variant graph"
+		done
+		# On a line of its own, with tiles= left empty: a server whose receive-data.sh does not know
+		# packed graphs then refuses the bundle ("names no builds") and installs nothing.
+		packed_summary=$tile_summary tile_summary=""
+	fi
 fi
 
 # --- elevation, basemap, photon ----------------------------------------------------------------------
@@ -586,6 +625,7 @@ git_dirty=$(git -C "$repo" status --porcelain 2>/dev/null | wc -l)
 	echo "git_sha=$git_sha"
 	echo "git_dirty_files=$git_dirty"
 	echo "tiles=${tile_summary# }"
+	[ -z "$packed_summary" ] || echo "packed_tiles=${packed_summary# }"
 	echo "live_schema=$live_schema"
 	echo "live_bytes=$live_bytes"
 	echo "database=$pgdatabase"

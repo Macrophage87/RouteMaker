@@ -6,11 +6,13 @@ them once, in DATA_ROOT/tiles/shared/<build>/:
 
     store.bin       a header page, then the pages themselves
     <variant>.map   which runs of those pages, end to end, make up that graph
+    <variant>.rest  what else its tiles.tar held; only the packer reads it, to make the file again
 
 and this runs in the router's container as its entrypoint (compose.beta.shared-graphs.yaml, only
 with BETA_SHARED_GRAPHS=1 in .env), before `valhalla_service`:
 
-* no store for the build the router is to serve: it starts on tiles.tar, as it always did;
+* no store for the build the router is to serve: it starts on tiles.tar, as it always did, or
+  exits where there is none;
 * a store: it is checked first, through the library itself and in this container (the library
   loads, the kernel allows the mappings, the map file's checksum is right, map and store are from
   one packing, and SAMPLES pages of the graph are what was packed);
@@ -22,7 +24,8 @@ The full check, every byte, is the packer's, before the store gets its name.
     serve.py valhalla_service /conf/valhalla-standard.json 3
 
 Python's own library only: it runs in the router image, which has Python 3.12, and the packer
-imports the file format from here. docs/OPERATIONS.md, "One shared store for the routing graphs".
+imports the file format from here. A map may be shipped with the store and no tiles.tar.
+docs/OPERATIONS.md, "One shared store for the routing graphs".
 """
 
 from __future__ import annotations
@@ -233,6 +236,9 @@ def main(argv: list[str]) -> int:
     environment: dict[str, str] = {}
     try:
         ready = prepare(Path(config), tiles)
+        if ready is None and not tiles.is_file():
+            say(f"{tiles} is not there, and there is no shared store for its build; not starting")
+            return 1
         if ready is None:
             say(f"{tiles}: no shared store for this build; serving the file itself")
         else:
