@@ -123,6 +123,10 @@ AREA_STATES: dict[str, tuple[str, ...]] = {
     "new-york-city": ("NY", "NJ"),
     "new-england": ("CT", "RI", "MA", "VT", "NH", "ME", "NY"),
     "upstate-new-york": ("NY",),
+    # North Carolina to Florida (2027-01-02); Florida's is southwest-florida's extract.
+    "carolinas": ("NC", "SC"),
+    "georgia": ("GA",),
+    "florida": ("FL",),
 }
 GEOFABRIK_REGION = {
     "DC": "district-of-columbia",
@@ -140,6 +144,9 @@ GEOFABRIK_REGION = {
     "VT": "vermont",
     "NH": "new-hampshire",
     "ME": "maine",
+    "NC": "north-carolina",
+    "SC": "south-carolina",
+    "GA": "georgia",
 }
 AREA_GEOFABRIK_REGIONS = {
     area: tuple(GEOFABRIK_REGION[s] for s in states) for area, states in AREA_STATES.items()
