@@ -45,6 +45,7 @@ from routemaker import (
     setting,
     sidewalks,
     singletrack,
+    state_parkways,
     trail_facts,
 )
 from routemaker.facility import SHARED_PREFIXES
@@ -126,6 +127,10 @@ WILDERNESS_ACCESS_SOURCE = (
 STATE_WILDERNESS_ACCESS_SOURCE = (
     "6 NYCRR 196.7 and the Adirondack Park and Catskill Park State Land Master Plans; boundaries"
     " from the U.S. Geological Survey's PAD-US, applied to OpenStreetMap by the RouteMaker"
+    " classifier"
+)
+STATE_PARKWAY_ACCESS_SOURCE = (
+    "9 NYCRR 415.5 (Long Island) and 397.3 (Niagara), applied to OpenStreetMap by the RouteMaker"
     " classifier"
 )
 # A state's bar on riding a sidewalk in a business district (`pipeline.business_districts`).
@@ -327,6 +332,10 @@ ACCESS_WORDS = {
     "state_wilderness": (
         False,
         "Closed: New York State bars bikes on trails here",
+    ),
+    state_parkways.NO_BICYCLE: (
+        False,
+        "Closed: New York State Parks bars bikes on this parkway",
     ),
     "gated": (
         False,
@@ -1661,6 +1670,8 @@ def access_rows(row: dict, bicycle: bool | None) -> tuple[bool | None, list[dict
             if reason == "wilderness"
             else STATE_WILDERNESS_ACCESS_SOURCE
             if reason == "state_wilderness"
+            else STATE_PARKWAY_ACCESS_SOURCE
+            if reason == state_parkways.NO_BICYCLE
             else BUSINESS_SIDEWALK_SOURCE
             if reason == "business_sidewalk"
             else BANNED_SIDEWALK_SOURCE
@@ -1743,6 +1754,7 @@ ACCESS_SHORT = {
     "nps_unpaved": "national park trail or unpaved way (36 CFR 4.30)",
     "wilderness": "federal wilderness trail (Wilderness Act)",
     "state_wilderness": "New York State wilderness trail",
+    state_parkways.NO_BICYCLE: "New York state parkway",
     "gated": "gated community",
     "bicycle_no": "no-bike rule",
     agency_lts.PROHIBITED_NO_BICYCLE: "prohibited by MDOT SHA",

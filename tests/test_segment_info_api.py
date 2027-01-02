@@ -951,9 +951,18 @@ class TestWords:
         from pipeline.business_districts import NO_BICYCLE as BUSINESS_NO_BICYCLE
         from pipeline.business_districts import NO_RIDING
         from pipeline.restricted_areas import MILITARY_NO_BICYCLE, SECURED_NO_BICYCLE
-        from routemaker import agency_lts, cbd, singletrack, station_links, trailaccess, zoo
+        from routemaker import (
+            agency_lts,
+            cbd,
+            singletrack,
+            state_parkways,
+            station_links,
+            trailaccess,
+            zoo,
+        )
 
         written = {
+            state_parkways.NO_BICYCLE,
             *trailaccess.TAG_REASONS,
             MILITARY_NO_BICYCLE,
             SECURED_NO_BICYCLE,

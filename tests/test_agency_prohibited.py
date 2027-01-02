@@ -297,18 +297,18 @@ def test_the_stress_stage_records_the_ban_beside_the_level(tmp_path, monkeypatch
 ROAD = 400
 
 
-def _write_road_extract(path):
+def _write_road_extract(path, name="Probe Pike", at=(-77.20, 39.10)):
     import osmium
 
     writer = osmium.SimpleWriter(str(path))
     try:
-        for node_id, (lon, lat) in {1: (-77.20, 39.10), 2: (-77.19, 39.10)}.items():
+        for node_id, (lon, lat) in {1: at, 2: (at[0] + 0.01, at[1])}.items():
             writer.add_node(
                 osmium.osm.mutable.Node(id=node_id, location=(lon, lat), tags={}, version=1)
             )
         writer.add_way(
             osmium.osm.mutable.Way(
-                id=ROAD, nodes=[1, 2], version=1, tags={"highway": "trunk", "name": "Probe Pike"}
+                id=ROAD, nodes=[1, 2], version=1, tags={"highway": "trunk", "name": name}
             )
         )
     finally:
