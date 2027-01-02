@@ -34,6 +34,7 @@ import {
   FACILITIES,
   facilityLayers,
   farLayers,
+  fadeOverlayLayer,
   spineLayers,
   CASING_EXTRA_PX,
   relativeLuminance,
@@ -908,5 +909,7 @@ test("past zoom 7 the national bike routes draw in the overlay, and stop where t
   assert.equal(spines["source-layer"], "spines");
   assert.equal(spines.maxzoom, 7);
   assert.ok(stressOverlayLayers("s").some((l) => l.id === spines.id));
+  const everyRowFaded = { levels: [], surfaces: ["paved"], facilities: ["none", "path"], mtb: [] };
+  assert.equal(fadeOverlayLayer(spines, everyRowFaded), spines, "no row of the key fades them");
   assert.ok(spines.paint["line-width"].at(-1) < spineLayers("s", [{ strong: true }])[0].paint["line-width"].at(-1), "wider with the accessibility switch");
 });

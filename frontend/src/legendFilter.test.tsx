@@ -129,6 +129,7 @@ test("Go's key names the national bike routes only where the map draws them alon
     const screen = await render(<GoMapKey stations={false} stationColours={[]} zoom={zoom} />);
     assert.equal(screen.container.textContent?.includes("National bike route"), shown, `zoom ${zoom}`);
     assert.equal(screen.container.textContent?.includes("Off-road path"), !shown, `zoom ${zoom}: in place of the paths and lanes`);
+    assert.equal(screen.container.textContent?.includes("Best avoided"), !shown, `zoom ${zoom}: and of the levels`);
     await screen.unmount();
   }
 });

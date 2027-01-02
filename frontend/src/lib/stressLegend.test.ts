@@ -69,7 +69,7 @@ test("from zoom 12, where every street shows (the owner, 2026-10-17: \"Both from
   assert.equal(stressZoomNotice(STRESS_ZOOMS.quiet, true), null);
   assert.equal(stressZoomNotice(13.5, true), null);
   assert.equal(stressZoomNotice(16, true), null);
-  assert.equal(stressZoomNotice(STRESS_ZOOMS.min - 0.5, true), "Only national bike routes show this far out. Zoom in for trails and traffic stress.");
+  assert.equal(stressZoomNotice(STRESS_ZOOMS.min - 0.5, true), "Zoom in for trails and traffic stress.");
 });
 
 test("with the overlay off, or before the map has a zoom, there is no notice", () => {
@@ -99,7 +99,7 @@ test("the standing hint names the zooms from STRESS_ZOOMS and the zoom the map i
   assert.ok(hint.includes("Not marked: expressways and other roads closed to bikes, and streets with no stress rating."));
   assert.ok(hint.includes("A busy road beside its bike lane or path: from zoom 15, faint. Alleys: from zoom 16, faint."));
   assert.ok(hint.includes("Not drawn: most roads inside cemeteries, parking lots, military bases, airports, secure sites and gated communities."));
-  assert.ok(hint.includes(`Below zoom ${STRESS_ZOOMS.min}: nothing.`));
+  assert.ok(hint.includes(`Below zoom ${STRESS_ZOOMS.min}: only national bike routes.`));
   assert.match(hint, / The map is at zoom 12\.$/);
   assert.doesNotMatch(stressZoomHint(null), /The map is at/);
 });

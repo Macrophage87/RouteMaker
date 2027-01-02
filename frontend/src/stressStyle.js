@@ -3130,8 +3130,11 @@ export function fadedOpacity(value, faded) {
   return [...head, ...stops];
 }
 
-/** Every layer that draws a road or trail of the stress map: a tier's, a half step's, the surface-unknown lines and the rails. */
-const ROAD_LAYER = /^(?:stress-(?:(?:casing|gap|ring|unpaved|half-ring|half-outline|half)-)?\d|stress-unknown(?:-casing)?|stress-(?:casing-)?far|facility-[a-z]+(?:-busy|-far)?)$/;
+/**
+ * Every layer that draws a road or trail of the stress map: a tier's, a half step's, the surface-unknown lines and the rails.
+ * Not the national routes' (SPINE_LAYER_ID): their tiles carry no level, surface or facility to fade by.
+ */
+const ROAD_LAYER = /^(?!facility-spines$)(?:stress-(?:(?:casing|gap|ring|unpaved|half-ring|half-outline|half)-)?\d|stress-unknown(?:-casing)?|stress-(?:casing-)?far|facility-[a-z]+(?:-busy|-far)?)$/;
 const MTB_LEVEL_LAYER = /^mtb-level-(?:casing-)?(\d)$/;
 
 /** Whether a feature's value is one of `keys` (a filter expression); null for none. */

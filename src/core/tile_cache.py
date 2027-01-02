@@ -13,7 +13,7 @@ a drawn tile is good until then.
   already reaches the database from every worker, a lookup is one indexed
   read, and a new file tree would need its own writer, volume and Caddy route.
   It is excluded from the nightly dump and refills itself.
-- What is kept for good: every z7-14 tile over the coverage box, drawn ahead
+- What is kept for good: every z2-14 tile over the coverage box, drawn ahead
   by `predraw` after every promotion (the weekly rebuild calls it; so does
   `manage.py predraw_stress_tiles`). The map asks for nothing past z14 (it
   draws z15-16 from the z14 tile), so once the pre-draw has run no tile the
@@ -24,7 +24,7 @@ a drawn tile is good until then.
 - What is kept while there is room: a z15-16 tile the api draws on request,
   up to `MAX_BYTES` of them; past that the oldest go first.
 - After a road edit (`rekey_after_edit`) the tiles over the road are drawn again: from z12 on
-  request, z7-11 in the background (`core.far_tiles`), the old one served until then.
+  request, z2-11 in the background (`core.far_tiles`), the old one served until then.
 - Stale rows (another table, another format) are deleted by `predraw` and by
   every eviction.
 """
@@ -195,7 +195,7 @@ def rekey_after_edit(
     old tag to its new tag (the stress tiles' and the Mass Ride tiles'). Returns how many
     tiles were deleted.
 
-    The zoomed-out tiles (z7-11) of the old tag `keep_far` are marked BEFORE_EDIT instead: over a
+    The zoomed-out tiles (z2-11) of the old tag `keep_far` are marked BEFORE_EDIT instead: over a
     city a request's 2 s cannot draw them, so deleted they stayed missing (the beta, 2026-12-24:
     every one over DC, 148 edits after the pre-draw)."""
     from .stress_tiles import QUIET_STREETS_MIN_ZOOM
@@ -234,7 +234,7 @@ def tile_index(lon: float, lat: float, z: int) -> tuple[int, int]:
 
 
 def tiles_in_coverage(max_zoom: int) -> list[tuple[int, int, int]]:
-    """Every tile from z7 (`stress_tiles.MIN_ZOOM`) to `max_zoom` that the coverage box reaches, in
+    """Every tile from z2 (`stress_tiles.MIN_ZOOM`) to `max_zoom` that the coverage box reaches, in
     zoom order.
 
     Every one, not only those holding a segment's end: a long segment crosses
