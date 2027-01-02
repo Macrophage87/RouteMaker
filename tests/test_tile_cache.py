@@ -721,6 +721,21 @@ class TestResume:
         assert rows(tile_cache.WANTED) == 0
         assert client.get(url(*TILE)).content
 
+    def test_what_was_asked_for_keeps_its_place_when_the_time_is_up(
+        self, live, monkeypatch
+    ) -> None:
+        for tile in NEAR[:3]:
+            tile_cache.ask_for(*tile)
+        real = tile_cache._Draw._go_on
+
+        def one_tile_only(draw) -> bool:
+            draw.stopped = draw.stopped or draw.drawn >= 1
+            return real(draw)
+
+        monkeypatch.setattr(tile_cache._Draw, "_go_on", one_tile_only)
+        tile_cache.resume(60)
+        assert rows(tile_cache.WANTED) == 2
+
     def test_the_eviction_keeps_what_was_asked_for(self) -> None:
         tile_cache.ask_for(*TILE)
         tile_cache.evict("new")

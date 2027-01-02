@@ -1807,8 +1807,8 @@ until all are there; then a tick is one query. A tile a rider was just refused g
 while a route is being planned or a heavy job runs (`DRAW_MISSING_GIVES_WAY_TO`), and never runs
 beside another pre-draw, which waits for the slice to end. Its run row says how many are left. A tile past the pre-draw's 30 s is
 left until the map changes or the worker restarts. Before it, the beta's hour over the map to Maine
-left 197,061 of 315,958 tiles and nothing drew them (2027-01-02). It does not hold up a deploy: a
-slice ends inside the worker's stop grace. A tile no way reaches is kept empty without a draw.
+left 197,061 of 315,958 tiles and nothing drew them (2027-01-02). Deploys do not
+wait for it: a slice nearly always ends inside the worker's stop grace. A tile no way reaches is kept empty without a draw.
 
 **The zoomed-out tiles** (z7-11, `core/far_tiles.py`) are drawn in the background, never in time on
 request over a city: each one drawn from the live table reads the whole table twice (2.7 GB for a
@@ -1888,7 +1888,7 @@ postgis, and a plain `up` would recreate them too.
 
 0. Check first, read-only: no job is queued or running
    (`SELECT id, task_name, status FROM procrastinate_jobs WHERE status IN
-   ('todo', 'doing')` prints nothing); the last `weekly_rebuild` in
+   ('todo', 'doing') AND task_name <> 'draw_missing_tiles'` prints nothing); the last `weekly_rebuild` in
    `scheduled_run` has finished; it is not the 07:00 UTC backup. And whether
    the live table has the facility column (`SELECT count(*) FROM
    information_schema.columns WHERE table_schema = 'live' AND table_name =

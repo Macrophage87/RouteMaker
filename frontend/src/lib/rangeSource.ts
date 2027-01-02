@@ -9,9 +9,11 @@ import { EtagMismatch, FetchSource, type RangeResponse } from "pmtiles";
 
 /**
  * With nothing received for this long a request is cut, and fails, so that the map asks again (lib/baseMapRetry.ts).
- * A slow one that still receives is left alone. Our default, unmeasured.
+ * A slow one that still receives is left alone. As long as a stress tile's (stressProtocol.ts, REQUEST_TIMEOUT_MS):
+ * at 10 s a weak signal's requests, sharing it with the app's other downloads, were cut and sent again (measured
+ * 2027-01-02, 12 and 25 KB/s). Our default.
  */
-export const SILENCE_MS = 10_000;
+export const SILENCE_MS = 20_000;
 
 export class RangeSource extends FetchSource {
   override async getBytes(offset: number, length: number, signal?: AbortSignal, etag?: string): Promise<RangeResponse> {

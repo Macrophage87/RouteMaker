@@ -73,8 +73,6 @@ BEFORE_EDIT = datetime(1970, 1, 1, tzinfo=UTC)
 # The `version` of a row that is no tile but a request: this one was asked for and could not be
 # drawn in time, so the pre-draw takes it first (`ask_for`).
 WANTED = "wanted"
-# How many of those are taken at a time, the newest first.
-WANTED_AT_ONCE = 50
 
 # Tiles looked up at a time: which are missing, and which of those hold no way at all.
 CHUNK = 256
@@ -122,15 +120,16 @@ def ask_for(z: int, x: int, y: int) -> None:
         )
 
 
-def take_wanted() -> list[tuple[int, int, int]]:
-    """The newest tiles asked for (`ask_for`), which are then no longer on the list."""
+def take_wanted() -> tuple[int, int, int] | None:
+    """The newest tile asked for (`ask_for`), which is then no longer on the list. One at a time:
+    the rest keep their place when the time is up."""
     with connection.cursor() as cursor:
         cursor.execute(
             "DELETE FROM stress_tile_cache WHERE id IN (SELECT id FROM stress_tile_cache "
-            "WHERE version = %s ORDER BY created_at DESC LIMIT %s) RETURNING z, x, y",
-            [WANTED, WANTED_AT_ONCE],
+            "WHERE version = %s ORDER BY created_at DESC LIMIT 1) RETURNING z, x, y",
+            [WANTED],
         )
-        return cursor.fetchall()
+        return cursor.fetchone()
 
 
 def fresh(version: str, max_zoom: int) -> set[tuple[int, int, int]]:
@@ -447,11 +446,8 @@ class _Draw:
             for chunk in batched(zoom.each(), CHUNK):
                 if not self._go_on():
                     return
-                if self.wanted:
-                    asked = take_wanted()
-                    for z in {tile[0] for tile in asked}:
-                        these = [tile for tile in asked if tile[0] == z]
-                        yield from self._to_draw(_Zoom(stress_tiles, z), these)
+                while self.wanted and self._go_on() and (asked := take_wanted()):
+                    yield from self._to_draw(_Zoom(stress_tiles, asked[0]), [asked])
                 yield from self._to_draw(zoom, chunk)
 
     def _to_draw(self, zoom: _Zoom, tiles: Iterable[tuple[int, int, int]]) -> Iterator[tuple]:
