@@ -24,6 +24,8 @@ def _way(name, highway="primary", at=JONES_BEACH, **tags):
         _way("Bay Parkway", "secondary"),
         _way("Bethpage State Parkway", "trunk", (-73.47, 40.73)),
         _way("Niagara Scenic Parkway", "secondary", NIAGARA),
+        _way("Niagara Scenic Parkway Spur", "tertiary", (-79.05, 43.26)),
+        _way("South Parkway", "tertiary", (-78.96, 42.97)),
     ],
 )
 def test_a_state_parkway_is_closed(way):

@@ -2,11 +2,14 @@
 
 OpenStreetMap leaves parts of them open: a stretch that isn't a motorway often carries no
 `bicycle` tag. The rules are 9 NYCRR 415.5 (Long Island: "Pedestrians, horses, bicycles ...
-are prohibited from using any parkway") and 397.3 (Niagara), at `SOURCE_URL`; the parkways are
-those listed in 9 NYCRR 384.8 and 397.3 (the Robert Moses State Parkway in Niagara is now the
-Niagara Scenic Parkway). Left open on purpose: Montauk Point State Parkway, which New York's
-transportation department signs as State Bike Route 27 (`MONTAUK_URL`), and the Lake Ontario
-State Parkway, whose region has no such rule.
+are prohibited from using any parkway") and 397.3 (Niagara):
+https://parks.ny.gov/documents/inside-our-agency/Rulemaking/OPRHPRegulations9NYCRRSubtitleI.pdf
+The parkways are those listed in 9 NYCRR 384.8 and 397.3, by their OpenStreetMap names: the
+Robert Moses State Parkway in Niagara is now the Niagara Scenic Parkway, and the South State
+Parkway is mapped as South Parkway. Left open on purpose: Montauk Point State Parkway, which New
+York's transportation department signs as State Bicycle Route 27
+(https://dot.ny.gov/bicycle/maps), and the Lake Ontario State Parkway, whose region has no such
+rule. Ramps stay open: few carry a parkway's name.
 """
 
 from __future__ import annotations
@@ -16,13 +19,6 @@ from collections.abc import Collection, Iterable
 from .facility import BICYCLE_ALLOWED
 
 NO_BICYCLE = "state_parkway"
-SOURCE_URL = (
-    "https://parks.ny.gov/documents/inside-our-agency/Rulemaking/"
-    "OPRHPRegulations9NYCRRSubtitleI.pdf"
-)
-MONTAUK_URL = (
-    "https://www.dot.ny.gov/display/programs/bicycle/maps/app_repository/Bike%20Route%2027.pdf"
-)
 
 # Each region's parkways by name, and a box (west, south, east, north) around it: Brooklyn has
 # an Ocean Parkway and a Bay Parkway of its own, open to bicycles.
@@ -35,7 +31,6 @@ PARKWAYS: tuple[tuple[tuple[float, float, float, float], frozenset[str]], ...] =
                 "Bethpage State Parkway",
                 "Heckscher State Parkway",
                 "Loop Parkway",
-                "Loop State Parkway",
                 "Meadowbrook State Parkway",
                 "Northern State Parkway",
                 "Ocean Parkway",
@@ -53,8 +48,9 @@ PARKWAYS: tuple[tuple[tuple[float, float, float, float], frozenset[str]], ...] =
         frozenset(
             {
                 "Niagara Scenic Parkway",
+                "Niagara Scenic Parkway Spur",
                 "Robert Moses State Parkway",
-                "South State Parkway",
+                "South Parkway",
                 "West River Parkway",
             }
         ),
@@ -62,8 +58,7 @@ PARKWAYS: tuple[tuple[tuple[float, float, float, float], frozenset[str]], ...] =
 )
 # A motorway is closed already; a residential street of the same name is a town's, and a path
 # beside a parkway (the Ocean Parkway Coastal Greenway) is for riding.
-_ROADS = ("trunk", "primary", "secondary", "tertiary")
-ROADS = frozenset({*_ROADS, *(f"{road}_link" for road in _ROADS), "unclassified"})
+ROADS = frozenset({"trunk", "primary", "secondary", "tertiary", "unclassified"})
 
 
 def closed_ways(ways: Iterable, reopened: Collection[int] = frozenset()) -> set[int]:
