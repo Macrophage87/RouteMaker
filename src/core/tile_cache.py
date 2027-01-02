@@ -42,7 +42,7 @@ from collections.abc import Iterable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager, suppress
 from datetime import UTC, datetime
-from itertools import batched
+from itertools import islice
 from types import ModuleType
 from typing import NamedTuple
 
@@ -443,7 +443,8 @@ class _Draw:
         for zoom, count in zip(self.zooms, self.counts, strict=True):
             if self._have(zoom) == count:
                 continue
-            for chunk in batched(zoom.each(), CHUNK):
+            tiles = iter(zoom.each())
+            while chunk := tuple(islice(tiles, CHUNK)):
                 if not self._go_on():
                     return
                 while self.wanted and self._go_on() and (asked := take_wanted()):
