@@ -1,0 +1,122 @@
+/* Plan's card for a trip over 124 mi (LongTripCard.tsx), loaded with it. */
+.long-trip {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px;
+  background: var(--bg-soft);
+}
+
+.long-trip h3 {
+  margin: 0 0 8px;
+  font-size: 1.125rem;
+}
+
+.long-trip h3:focus {
+  outline: none;
+}
+
+.long-trip p {
+  margin: 4px 0;
+}
+
+.long-trip-steps {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0 0 10px;
+  padding: 0;
+  color: var(--text-muted);
+}
+
+.long-trip-steps li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.long-trip-steps [aria-current] {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.long-trip-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 1.5em;
+  height: 1.5em;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font-size: 0.875rem;
+}
+
+.long-trip-steps [aria-current] .long-trip-mark {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-text);
+}
+
+.long-trip .long-trip-lead {
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.long-trip .long-trip-lead:empty {
+  display: none;
+}
+
+.long-trip progress {
+  margin: 6px 0;
+}
+
+.long-trip-ways {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.long-trip-ways li {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: var(--bg);
+}
+
+.long-trip-ways h4 {
+  margin: 0 0 4px;
+  font-size: 1rem;
+}
+
+.long-trip-ways dl {
+  margin: 0 0 8px;
+}
+
+.long-trip-ways dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.long-trip-ways dt {
+  color: var(--text-muted);
+}
+
+.long-trip-ways dd {
+  margin: 0;
+  text-align: end;
+}
+
+.long-trip-ways button {
+  width: 100%;
+}
+
+.long-trip button,
+.long-trip .button {
+  min-height: 44px;
+}
+
+.long-trip .actions:empty {
+  display: none;
+}

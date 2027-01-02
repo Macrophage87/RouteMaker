@@ -391,6 +391,9 @@ export function formatRoughDistance(metres: number): string {
   return both(`${Math.round(metres / METRES_PER_MILE)} mi`, `${Math.round(metres / 1000)} km`);
 }
 
+/** The same in the rider's own unit alone: "124 mi". */
+export const formatRoughOneUnit = (metres: number): string => formatRoughDistance(metres).replace(/ \(.*\)$/, "");
+
 export function formatDuration(seconds: number): string {
   if (!usable(seconds)) return DASH;
   const minutes = Math.max(1, Math.round(seconds / 60));

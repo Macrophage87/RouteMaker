@@ -56,6 +56,7 @@ import {
   moreOfTrip,
   onStreet,
   searchHint,
+  tripRows,
   withTag,
   type Found,
   type LoadRow,
@@ -69,6 +70,7 @@ import { matchSaid } from "./lib/routeSearch.ts";
 import type { PresetId } from "./lib/presets.ts";
 import { SAVED_SAID, SAVE_FAILED, SAVE_SHORT, changeRoute, listRoutes, readRoute, tagsInUse, type SavedRoute, type SavedSummary } from "./lib/savedRoutes.ts";
 import { DRAFT_DELETE, DRAFT_UNREACHABLE, deleteDraft, draftDeleteLabel, draftDeletedSaid, draftSaveLabel, listDrafts, saveDraft, type DraftSummary } from "./lib/drafts.ts";
+import { listTrips, readTripRoute, type LongTrip } from "./lib/longTrips.ts";
 import { readShared, type SharedRoute } from "./lib/sharedRoutes.ts";
 import { t, tEs } from "./lib/i18n.ts";
 import { RouteSketch } from "./RouteSketch.tsx";
@@ -115,6 +117,10 @@ export interface LoadRouteDialogProps {
   /** A draft deleted here (by its link's id). */
   onDraftDeleted?: (id: string) => void;
   onOpenKept: (route: KeptRoute) => void;
+  /** A finished trip over 124 mi, opened as a fixed route. */
+  onOpenTrip?: (route: SavedRoute, names: readonly string[]) => void;
+  /** One still under way: its card in Plan. */
+  onTrip?: (id: string, names: readonly string[]) => void;
 }
 
 /** Before a row's facts, and before the count of the routes folded under it where one of those has a closure. */
@@ -125,7 +131,7 @@ const closureFirst = (
   </>
 );
 
-export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, inGo = false, onGpx, onAdded = () => {}, onOpenSaved, onOpenDraft, onDraftSaved = () => {}, onDraftDeleted = () => {}, onOpenKept }: LoadRouteDialogProps) {
+export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, inGo = false, onGpx, onAdded = () => {}, onOpenSaved, onOpenDraft, onDraftSaved = () => {}, onDraftDeleted = () => {}, onOpenKept, onOpenTrip = () => {}, onTrip = () => {} }: LoadRouteDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const opener = useRef<Element | null>(null);
   const headingId = useId();
@@ -133,6 +139,8 @@ export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, inGo 
   // Read again since the popup opened (saveAsked): the opening's own read, answering late, is older.
   const readAgain = useRef(false);
   const [drafts, setDrafts] = useState<DraftSummary[]>([]);
+  // Trips over 124 mi, on top; none where the server plans none.
+  const [longTrips, setLongTrips] = useState<LongTrip[]>([]);
   // The draft whose Save is under way: pressed once.
   const [saving, setSaving] = useState<string | null>(null);
   // A draft just deleted: hidden at once, deleted on the server once Undo's time is up or the popup closes.
@@ -338,6 +346,7 @@ export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, inGo 
     setSaved(signedIn ? null : []);
     readAgain.current = false;
     setDrafts([]);
+    setLongTrips([]);
     setSaving(null);
     if (signedIn) {
       void listRoutes(window.location.origin).then((found) => {
@@ -348,6 +357,7 @@ export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, inGo 
       });
       // A list that could not be read leaves only the saved routes: the drafts are also in the assistant's chat.
       void listDrafts(window.location.origin).then((found) => live && setDrafts(found ?? []));
+      void listTrips().then((found) => live && found.ok && setLongTrips(found.got));
     }
     void listKept().then((all) => live && setKept(sortKept(all)));
     return () => {
@@ -362,7 +372,7 @@ export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, inGo 
   const tags = tagsInUse(live);
   // A tag no route carries any more (its last one archived) lets go, back to All.
   const picked = tag !== null && tags.some((x) => x.toLocaleLowerCase() === tag.toLocaleLowerCase()) ? tag : null;
-  const liveRows = useMemo(() => loadRows(listed, kept, false, gone ? [...drafts, gone] : drafts), [listed, kept, drafts, gone]);
+  const liveRows = useMemo(() => [...tripRows(longTrips), ...loadRows(listed, kept, false, gone ? [...drafts, gone] : drafts)], [longTrips, listed, kept, drafts, gone]);
   const archivedRows = useMemo(() => loadRows(saved ?? [], [], true), [saved]);
   const rows = archivedView ? archivedRows : liveRows;
   const shown = findRows(withTag(rows, archivedView ? null : picked), filter);
@@ -370,9 +380,9 @@ export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, inGo 
   // because the list grew short.
   const placed = useMemo(() => {
     const here = new Set(liveRows.map((row) => row.key));
-    const all = loadRows(listed.map((r) => (archivedHere.has(r.id) ? { ...r, archived_at: null } : r)), kept, false, [...drafts, ...draftsHere.filter((d) => !drafts.some((x) => x.id === d.id))]);
+    const all = [...tripRows(longTrips), ...loadRows(listed.map((r) => (archivedHere.has(r.id) ? { ...r, archived_at: null } : r)), kept, false, [...drafts, ...draftsHere.filter((d) => !drafts.some((x) => x.id === d.id))])];
     return { trips: foldTrips(all, new Set(all.map((row) => row.key).filter((key) => !here.has(key)))), long: all.length > SEARCH_FROM };
-  }, [liveRows, listed, archivedHere, kept, drafts, draftsHere]);
+  }, [liveRows, longTrips, listed, archivedHere, kept, drafts, draftsHere]);
   const long = archivedView ? rows.length > SEARCH_FROM : placed.long;
   // A search or a tag lists every match on its own, so no name is out of its reach.
   const trips = !archivedView && picked === null && !filter.trim() && long ? placed.trips : null;
@@ -502,6 +512,19 @@ export function LoadRouteDialog({ open, onClose, signedIn, signIn, preset, inGo 
       return;
     }
     setSaid(tEs("Opening {name}…", { name: row.name }));
+    if (row.kind === "trip") {
+      if (!row.done) return onTrip(row.id, row.names);
+      void readTripRoute(row.id).then((read) => {
+        if (mine !== latestPick.current) return;
+        if (read.ok) onOpenTrip(read.got, row.names);
+        else if (read.code === "gone") {
+          leaveRow(row.key)?.();
+          setLongTrips((all) => all.filter((trip) => trip.id !== row.id));
+          setSaid(tEs("That trip is gone."));
+        } else setSaid(DRAFT_UNREACHABLE());
+      });
+      return;
+    }
     void readRoute(window.location.origin, row.id).then((route) => {
       if (mine !== latestPick.current) return;
       if (route) onOpenSaved(route);

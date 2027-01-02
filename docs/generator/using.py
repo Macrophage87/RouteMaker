@@ -1246,6 +1246,15 @@ file saved with Add GPX). A row of
 tag chips (All, then each tag in use) filters the list in one tap. Each saved route has <strong>Archive</strong>, which
 leaves <strong>Undo</strong> in its place for 8 seconds; <strong>Archived (n)</strong> under the list opens the archived
 ones, each with <strong>Restore</strong>.</li>
+<li><strong>Trips over 124 mi [200 km]</strong>, in straight lines, are planned on our server where this is switched on
+and you are signed in. In Plan, set a start and an end and press <strong>Route</strong>. The start must be a place you
+pick, your Home or a favorite, not your live location. Then there are three steps:
+<ol>
+<li><strong>Find ways:</strong> we look for whole ways there.</li>
+<li><strong>Pick one:</strong> each shows its miles, climb and busy miles.</li>
+<li><strong>Plan it:</strong> it is planned stretch by stretch. You can close the page; Load route lists the trip.</li>
+</ol>
+A finished trip is kept a week (our default). Save it to keep it longer.</li>
 <li><strong>Add GPX</strong>, in Load route, picks one or more files and asks the ride type and, in Plan,
 <strong>Snap to roads</strong> (the default) or <strong>Exactly as drawn</strong>. <strong>Save</strong> lists each by
 its track's name, or the file's; it is planned when opened. A RouteMaker file starts with its own ride type and settings, unless it is a loop or uses bikeshare or transit. Likely duplicates among several files are skipped, and if

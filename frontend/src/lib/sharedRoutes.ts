@@ -47,6 +47,8 @@ export const SHARED_STORE_TIMEOUT_MS = 8000;
 export const SHARED_READ_TIMEOUT_MS = 8000;
 
 export const SHARED_INPUTS_ONLY = t("Exact line not kept: the link plans the route again.");
+/** A trip over 124 mi whose line is over SHARED_MAX_BYTES: its link could not be planned again either, so none is sent. */
+export const SHARED_TOO_LONG = t("Too long to share. Download the GPX instead.");
 export const SHARED_GONE = t("Exact line gone: planned again from its points.");
 export const SHARED_OPENED = (name: string) => t("Opened \"{name}\", as it was shared.", { name });
 /** A link its owner turned off (core.shared_routes.REVOKED): said plainly, with no detail. */
