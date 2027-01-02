@@ -183,6 +183,34 @@ class Valley:
             return 60.0 - 35.0 * (1 - abs(x - mid) / half)
         return 60.0 + 0.012 * max(0.0, min(x, 2220.0) - 1020.0)
 
+    def test_a_steep_trail_no_bike_rides_is_no_climb(self):
+        """The owner, 2027-01-02: hiking trails come off the climbs list."""
+
+        def found(grade, first):
+            segments = [seg(1, (0, 0), (first, 0)), seg(2, (first, 0), (1200, 0))]
+            segments = cl.with_unridden(segments, {1})
+            return cl.climbs_on_stroke(self.stroke(segments), segments, Ramp(grade))
+
+        assert found(0.12, 900) == []
+        assert len(found(0.08, 900)) == 1  # not steep
+        assert len(found(0.12, 300)) == 1  # mostly on the other way
+
+
+def test_unridden_ways_reads_tags_and_routes_from_the_extract(tmp_path):
+    osmium = pytest.importorskip("osmium")
+    from osmium.osm.mutable import Node, Relation, Way
+
+    path = tmp_path / "x.osm.pbf"
+    writer = osmium.SimpleWriter(str(path))
+    writer.add_node(Node(id=1, location=east(0)))
+    writer.add_node(Node(id=2, location=east(10)))
+    for way_id, highway in ((1, "path"), (2, "path"), (3, "path"), (4, "track")):
+        writer.add_way(Way(id=way_id, nodes=[1, 2], tags={"highway": highway}))
+    route = {"type": "route", "route": "mtb"}
+    writer.add_relation(Relation(id=1, members=[("w", 2, "")], tags=route))
+    writer.close()
+    assert cl.unridden_ways(path, {1, 2, 4}) == {1}
+
 
 class TestBridges:
     """Hunt finding E3 (2026-11-08): the tiles are bare earth, so a high bridge's valley read
@@ -264,6 +292,14 @@ class TestFile:
         assert cl._simplify(line, 5.0) == [line[0], line[-1]]
         bent = [east(0), east(500, 50), east(1000)]
         assert cl._simplify(bent, 5.0) == bent
+
+
+def test_the_bundled_file_has_no_moat_mountain_hike_and_keeps_ridden_trails():
+    ids = {c["id"] for c in json.loads(BUNDLED.read_text())["climbs"]}
+    # Moat Mountain (two), Red Ridge, Welch-Dickey and Equinox's Summit Trail.
+    assert not ids & {"73d58b260a", "a3b5dd4716", "c3aab874ae", "24027bef9e", "655511ff92"}
+    # Maple Springs Trail (bicycle=designated) and Timber Ridge Trail (a bicycle route).
+    assert {"79fa205203", "1f30dc711f"} <= ids
 
 
 def test_bundled_file_is_well_formed():

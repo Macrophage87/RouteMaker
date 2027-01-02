@@ -10700,6 +10700,11 @@ own extract, `/data/extracts/source.osm.pbf`, which the `rebuild` container moun
 and deploy the front end as usual. `tests/test_climb_layer.py::test_bundled_file_is_well_formed`
 and `climbs.test.ts` check the committed file.
 
+**Hiking trails** (since 2027-01-02). A climb averaging 10% or more, mostly on trails with no sign
+that bikes ride them, is left out (`routemaker.hiking_climbs`). The signs are read from the extract
+(`climb_layer.unridden_ways`): one more pass over its relations and one over its trails. The
+command prints how many trails had none. No trail is closed by it.
+
 **Bridges and tunnels** (since 2026-11-08, hunt finding E3). The tiles are bare earth, so the
 ground under a high bridge is the valley floor, and the file of 2026-10-12 may have climbs whose
 foot is on a bridge deck (two Cat 5s start 130-220 m from the Duke Ellington and Taft bridges).
