@@ -52,7 +52,7 @@ function waysMap() {
     press: async (n: number | null) => {
       under = n;
       const taken = [...stopPresses].some((one) => one({ x: 0, y: 0 }));
-      await act(async () => [...clicks].forEach((f) => f({ point: new Point(0, 0) })));
+      await act(async () => [...clicks].forEach((f) => f({ point: new Point(0, 0), originalEvent: { target: container } })));
       return taken;
     },
   };
