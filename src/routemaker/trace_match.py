@@ -7,8 +7,8 @@ from __future__ import annotations
 # The map snap `trace_leg` falls back to looks this far from each point for an edge (audit
 # round 3, S29): the leg's shape is the router's own, so it lies on the graph, and Valhalla's
 # default 50 m only made each match slower. A snap refused at this radius is asked again at the
-# default, so no leg's stress is lost to it. GPX matching (core.map_match, core.follow) keeps
-# its own 50 m: a rider's track is not on the graph.
+# default, except on a leg past `core.routing.CLOSE_SNAP_ONLY_M`. GPX matching
+# (core.map_match, core.follow) keeps its own 50 m: a rider's track is not on the graph.
 SNAP_RADIUS_M = 10
 # The map snap matches every point of the leg's shape (Valhalla's meili
 # `interpolation_distance`, 10 m by default, valhalla/*.json). Meili skips a point within that
