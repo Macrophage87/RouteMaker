@@ -3,7 +3,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { act } from "react";
 import { openApp, openPoints, plannedRoute, type Answer, type Page } from "./testSupport/openApp.ts";
-import { choose, click, nameOf } from "./testSupport/render.ts";
+import { setWidth } from "./testSupport/rideCardPage.ts";
+import { choose, click, nameOf, type as typeIn } from "./testSupport/render.ts";
 
 const FOUR = "#p=-77.05000,38.90000;-77.04000,38.91000;-77.03000,38.90500;-77.02000,38.92000&preset=default&v=2";
 
@@ -188,6 +189,34 @@ test("a speed kept for one ride type plans that ride type only", async () => {
   };
   assert.equal(await sent("cargo"), 12.9);
   assert.equal(await sent("road-bike"), undefined);
+});
+
+test("a speed moved on the slider plans this trip and is kept only by Make default", async (t) => {
+  // A computer's: a phone folds the ride type's settings once a route is drawn.
+  const was = window.innerWidth;
+  setWidth(1280);
+  t.after(() => setWidth(was));
+  const page = await openApp({ mode: "plan", stored: { "routemaker.speeds": '{"cargo":8}' }, hash: FOUR.replace("default", "cargo"), answer: site() });
+  const last = () => bodies(page, "/api/route").at(-1)?.cycling_speed_kmh;
+  const dial = () => page.container.querySelector<HTMLElement>('.ride-type-settings [data-dial="speed"]');
+  const move = async (mph: string) => {
+    const slider = (await page.until(dial)).querySelector("input")!;
+    await typeIn(slider, mph);
+    await act(async () => void slider.dispatchEvent(new window.Event("pointerup", { bubbles: true }) as unknown as Event));
+  };
+  const stored = () => JSON.parse(localStorage.getItem("routemaker.speeds") ?? "null");
+  await page.until(() => last() === 12.9);
+  await move("12");
+  await press(page, "Update route");
+  await page.until(() => last() === 19.3);
+  assert.deepEqual(stored(), { cargo: 8 });
+  await openLink(page, FOUR.replace("default", "cargo").replace("38.92000", "38.93000"));
+  await page.until(() => last() === 12.9);
+  await move("12");
+  await click(await page.until(() => dial()?.querySelector(".dial-ends button")));
+  assert.deepEqual(stored(), { cargo: 12 });
+  await press(page, "Update route");
+  await page.until(() => last() === 19.3);
 });
 
 test("a RouteMaker file opened again has its stop's name and details; another app's description of a point is left out", async () => {

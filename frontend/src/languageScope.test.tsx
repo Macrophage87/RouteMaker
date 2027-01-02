@@ -121,7 +121,7 @@ async function shown(node: React.ReactNode, plan: boolean): Promise<string[]> {
 
 test("Plan's riding speed, Leave at, the map bar's Save route, My routes and Share are English in Arabic; Go's are Arabic (A1)", async () => {
   const dials = (
-    <DialsPanel preset="default" dials={startDials("default")} onCommit={() => {}} ridingSpeed={{ mph: 12, onChange: () => {} }} startTime stopsAndTurns />
+    <DialsPanel preset="default" dials={startDials("default")} onCommit={() => {}} ridingSpeed={{ mph: 12, saved: null, onChange: () => {}, onSave: () => {} }} startTime stopsAndTurns />
   );
   const plan = [
     ...(await shown(dials, true)),

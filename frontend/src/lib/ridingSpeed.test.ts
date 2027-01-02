@@ -72,6 +72,7 @@ test("the slider says the speed in force and names the ride type's own", () => {
   assert.equal(speedSliderView(null, own).words, "16 mph (26 km/h)");
   assert.equal(speedSliderView(20, own).words, "20 mph (32 km/h)");
   assert.deepEqual(speedSliderView(20, own).ends, ["6 mph", "Ride type's: 16 mph", "30 mph"]);
+  assert.deepEqual(speedSliderView(20, own, 18).ends[1], "Default: 18 mph");
 });
 
 test("electric assist moves the ride type's own speed", () => {

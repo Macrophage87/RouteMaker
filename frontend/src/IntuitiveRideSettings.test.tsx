@@ -28,7 +28,7 @@ function shownLabels(root: Element): string[] {
 }
 
 test("Ride settings opens on Traffic, Hills, Surface and When; speed, waits, turns and sharing are under Advanced", async () => {
-  const screen = await render(<RideSection preset="default" dials={startDials("default")} choosePreset={() => {}} commitDials={() => {}} route={null} typeCard popout ridingSpeed={{ mph: null, onChange: () => {} }} />);
+  const screen = await render(<RideSection preset="default" dials={startDials("default")} choosePreset={() => {}} commitDials={() => {}} route={null} typeCard popout ridingSpeed={{ mph: null, saved: null, onChange: () => {} }} />);
   await click(screen.button(/Adjust$/));
   const dialog = document.querySelector("dialog.plan-ride-settings")!;
   assert.deepEqual(shownLabels(dialog), ["Traffic", "Hills", "Surface", "When", "Advanced"]);

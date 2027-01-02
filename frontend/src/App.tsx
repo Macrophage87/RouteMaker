@@ -156,7 +156,7 @@ import { bikeshareOf } from "./lib/bikeshare.ts";
 import { carries, easyMtbOn, fitTrailLevel, hillsWords, offersParty, partyOf, plainPreset, rideStart, seeksClimbs, stressMax, stressWords, trailsAreOff, type Bike, type Dials, type Ending } from "./lib/dials.ts";
 import { PartySize } from "./PartySize.tsx";
 import { WeightStore, defaultSplit, withWeight, type StoredWeight } from "./lib/weight.ts";
-import { keepSpeed, readSpeeds, speedFor, withSpeed } from "./lib/ridingSpeed.ts";
+import { keepSpeed, ownSpeedMph, readSpeeds, savedWords, speedFor, speedInUse, withSpeed, type TripSpeed } from "./lib/ridingSpeed.ts";
 import { stationEdit, stationMoves, stationPlaceLabel, stationPlaceName, type RailVisibility, type Station, type StationRole } from "./lib/railStations.ts";
 import { legFrom, lonLatKey, quickerWayIn, wayInChecks, wayInKey, wayInPlaces, wayInSaid, type WayInMove } from "./lib/stationWayIn.ts";
 import { RAIL_STATIONS, WMATA_SLUGS, stationEntranceForPlace } from "./lib/railData.ts";
@@ -710,7 +710,9 @@ export function App() {
   const [weight, setWeight] = useState<StoredWeight | null>(() => weightStore.current?.load() ?? null);
   // The rider's riding speed for this ride type (lib/ridingSpeed.ts): like the weight, added only to the request.
   const [ridingSpeeds, setRidingSpeeds] = useState(() => readSpeeds());
-  const ridingSpeed = speedFor(ridingSpeeds, rideInUse);
+  // Moved on the slider: this trip's, until the plan is cleared, another is opened or it is made the default.
+  const [tripSpeed, setTripSpeed] = useState<TripSpeed | null>(null);
+  const ridingSpeed = speedInUse(ridingSpeeds, tripSpeed, rideInUse);
   // The stations the rider chose from the nearest-stations lists (OWNER-DECISIONS 466a), each
   // forgotten when its point moves; added to the request only, never to the link.
   const [stationPins, setStationPins] = useState<Pins>({});
@@ -4287,6 +4289,7 @@ export function App() {
   const clearAll = (kept: LonLat[] = []) => {
     setConfirmedKm(null);
     setCardOpen(null);
+    setTripSpeed(null);
     // Clearing an opened file's plan puts the file away too; undo brings both back.
     const ride = rideRef.current;
     // Cleared, the next save is a new saved route.
@@ -5180,6 +5183,7 @@ export function App() {
   /** Another plan opened in its place: the next save is a new saved route. */
   const forgetOpenRoute = () => {
     opens.current += 1;
+    setTripSpeed(null);
     openSavedRoute.current = null;
     draftOpen.current = null;
     fixedLine.current = null;
@@ -5913,6 +5917,7 @@ export function App() {
     // Another file is not the saved route on screen (a saved file reopened sets it again, openSaved).
     openSavedRoute.current = null;
     opens.current += 1;
+    setTripSpeed(null);
     openImported(plan);
     if (plan.verbatim && check) void checkThen("open", plan.verbatim.track, true, () => {});
   };
@@ -5926,6 +5931,7 @@ export function App() {
   // My routes: open as saved (the line unchanged), or export.
   const openSaved = (saved: Pick<SavedRoute, "name" | "source" | "distance_m" | "line" | "inputs" | "answer" | "gpx" | "tags" | "fixed"> & { id?: number | string; draft_until?: string | null }, said = saved.fixed ? OPENED_FIXED_SAID(saved.name) : OPENED_SAID(saved.name), check = true) => {
     const opening = (opens.current += 1);
+    setTripSpeed(null);
     // A choice from Load route's popup is for a file picked there, not a saved route.
     gpxChoice.current = null;
     // Nor are the last saved route's quiet requests, not yet sent, this one's.
@@ -8710,7 +8716,15 @@ export function App() {
           // The rider's own speed, under Hills (the owner, 2026-10-27: "next to hill speed or max grade").
           ridingSpeed: {
             mph: ridingSpeed,
-            onChange: (mph: number | null) => setRidingSpeeds((now) => keepSpeed(now, rideInUse, mph)),
+            saved: speedFor(ridingSpeeds, rideInUse),
+            onChange: (mph: number | null) => setTripSpeed({ ride: rideInUse, mph }),
+            onSave: me.signed_in
+              ? (mph: number | null) => {
+                  setRidingSpeeds((now) => keepSpeed(now, rideInUse, mph));
+                  setTripSpeed(null);
+                  announce(savedWords(mph, ownSpeedMph(preset, dials.assist)));
+                }
+              : undefined,
           },
         }}
       />

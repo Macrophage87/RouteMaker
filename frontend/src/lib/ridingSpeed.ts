@@ -8,8 +8,9 @@
  * the route may have fewer of them, and the time, the arrival clock and the ride's to-go times follow. Mass Ride keeps its speed band and a
  * share bike its own pace; the API ignores the speed there.
  *
- * Kept for each ride type in this browser, and signed in with the account's settings ("speeds", lib/accountSettings.ts),
- * so it follows the rider. Never in a plan link, which the reader's page plans again at their own speed; a saved
+ * Moved, it holds for this trip only. Each ride type's default is kept in this browser and the account's settings
+ * ("speeds", lib/accountSettings.ts), and changes only by the signed-in rider's Make default (the owner, 2027-01-02:
+ * "Keeping a new speed saved should be a deliberate choice, not something done automatically"). Never in a plan link, which the reader's page plans again at their own speed; a saved
  * route or route post keeps the times it was planned with.
  */
 import type { Dials } from "./dials.ts";
@@ -96,6 +97,15 @@ export function keepSpeed(speeds: RidingSpeeds, ride: RideId, mph: number | null
   return { ...speeds, by };
 }
 
+/** The speed moved to for this trip, on one ride type: null is the ride type's own. Never stored. */
+export interface TripSpeed {
+  ride: RideId;
+  mph: number | null;
+}
+
+/** The speed a ride type is planned at: this trip's where it was moved, else the ride type's default. */
+export const speedInUse = (speeds: RidingSpeeds, trip: TripSpeed | null, ride: RideId): number | null => (trip?.ride === ride ? trip.mph : speedFor(speeds, ride));
+
 /** Mph as the API's km/h, to a tenth. */
 export const speedKmh = (mph: number): number => Math.round(mph * KMH_PER_MPH * 10) / 10;
 
@@ -108,7 +118,12 @@ export function withSpeed(dials: Dials, mph: number | null): Dials {
 /** The control's state and its change, as App hands it to the ride settings. */
 export interface RidingSpeedControl {
   mph: number | null;
+  /** The default it starts from: null is the ride type's own. */
+  saved: number | null;
+  /** For this trip only. */
   onChange: (mph: number | null) => void;
+  /** Makes a speed the ride type's default; not given signed out. */
+  onSave?: (mph: number | null) => void;
 }
 
 /** Whether a ride type takes the rider's speed: not Mass Ride (its speed band) nor a share bike (core presets.rider_speed). */
@@ -130,10 +145,10 @@ export function ownSpeedMph(preset: PresetId, assist: boolean): number {
 
 /**
  * The Riding speed slider (the owner, 2026-11-21: "Maybe put speed on a slider too"; "Start around 6, there are some
- * very slow cargo bikes"), by whole mph. Not set, it stands at the ride type's own speed, which is named under it;
- * moved back there, it is the ride type's own again.
+ * very slow cargo bikes"), by whole mph. Not set, it stands at the ride type's own speed;
+ * moved back there, it is the ride type's own again. Named under it: the rider's default, else the ride type's own.
  */
-export function speedSliderView(mph: number | null, own: number): {
+export function speedSliderView(mph: number | null, own: number, saved: number | null = null): {
   min: number;
   max: number;
   step: number;
@@ -149,12 +164,15 @@ export function speedSliderView(mph: number | null, own: number): {
     step: 1,
     words: formatSpeed(speedKmh(mph ?? own)),
     // The name under the slider is not read out, so the value says it.
-    spoken: mph === null ? `${t("Ride type's")}: ${formatSpeed(speedKmh(own))}` : undefined,
-    ends: [formatSpeedOneUnit(SPEED_MIN_MPH), `${t("Ride type's")}: ${formatSpeedOneUnit(own)}`, formatSpeedOneUnit(SPEED_MAX_MPH)],
+    spoken: mph === null ? `${t("Ride type's")}: ${formatSpeed(speedKmh(own))}` : mph === saved ? savedWords(saved, own) : undefined,
+    ends: [formatSpeedOneUnit(SPEED_MIN_MPH), `${t(saved === null ? "Ride type's" : "Default")}: ${formatSpeedOneUnit(saved ?? own)}`, formatSpeedOneUnit(SPEED_MAX_MPH)],
     disabled: false,
     how: SPEED_HINT(),
   };
 }
 
+/** A ride type's default in words, as it is said once made. */
+export const savedWords = (saved: number | null, own: number): string => `${t("Default")}: ${formatSpeed(speedKmh(saved ?? own))}`;
+
 export const SPEED_LABEL = (): string => t("Riding speed");
-export const SPEED_HINT = (): string => t("Your usual pace on the flat. The faster it is, the more time each stop costs, so your route may have fewer. Saved to your account when signed in.");
+export const SPEED_HINT = (): string => t("Your usual pace on the flat. The faster it is, the more time each stop costs, so your route may have fewer.");
