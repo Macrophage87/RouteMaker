@@ -604,6 +604,7 @@ bikes are allowed is closed. The panel shows both, where mapped {c("osm_trail_ke
 <li>trails signed no bicycles, private trails, hiking-only trails and park paths closed to bikes;</li>
 <li>dirt paths with no rating and no sign that bikes may use them. When it is unclear whether bikes
 are allowed, RouteMaker treats the way as closed.</li>
+<li>{next_map("0.57.0", "from the next map update, snowmobile", "snowmobile")} trails not marked for bikes or walkers;</li>
 <li>unpaved trails and ways in a National Park Service park that the park does not designate for bikes (see
 <a href="/about/routing.html#nps-bikes">Routing</a>);</li>
 <li>{next_map("0.50.0", "from the next map update, trails", "trails")} and tracks mostly inside a federal wilderness (see

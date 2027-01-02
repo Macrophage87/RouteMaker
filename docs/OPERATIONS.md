@@ -9993,8 +9993,8 @@ next rebuild; nothing is written to the live database or an override table.
 `rm:no_bicycle=<reason>` and the transform closes it to bicycles (the mark is
 stripped, and the singletrack strip in `lua/graph.lua` covers a rated way). The
 reasons are in `routemaker.trailaccess` (private, sac_scale, informal,
-foot_designated, trail_visibility, hiking_route, natural_surface, park_path, mtb,
-dismount), `routemaker.zoo` and the existing `singletrack` and `cbd_sidewalk`.
+foot_designated, trail_visibility, hiking_route, natural_surface, snowmobile, park_path,
+mtb, dismount), `routemaker.zoo` and the existing `singletrack` and `cbd_sidewalk`.
 The rebuild log line "facility classes: ..." carries the count per reason.
 
 **Eight graphs.** The mountain-bike class (`mtb`) is closed on the standard,
