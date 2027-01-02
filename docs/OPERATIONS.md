@@ -10686,7 +10686,10 @@ Travilah quarry pit off Shady Grove Rd over nine ways tagged only `highway=track
   Prince William Forest Park is a unit though OSM gives it no operator
   (`NPS_UNITS_BY_NAME`; an OSM fix is drafted for the owner), and Harriet Tubman Underground
   Railroad National Historical Park is left out until its OSM outline is checked
-  (`NPS_EXCLUDED_BY_NAME`). The Appalachian National Scenic Trail is a trail corridor unit
+  (`NPS_EXCLUDED_BY_NAME`). Also left out, from the next map: the Pinelands National Reserve
+  and the Upper Delaware Scenic and Recreational River, whose outlines are nearly all state or
+  private land (`NOT_NPS_LAND_BY_NAME`, with sources). For the same reason the outline alone
+  does not keep a farm track open there. The Appalachian National Scenic Trail is a trail corridor unit
   (`NPS_TRAIL_CORRIDOR_UNITS`): only the trail itself (a way whose name, or a hiking route
   relation's, holds "Appalachian Trail") is judged there; the state park, national forest and
   other land the corridor crosses is left alone (the owner: such land must not be affected;
