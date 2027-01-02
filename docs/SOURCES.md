@@ -627,6 +627,45 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   release, which links them; a Why note may cite one. DVRPC's license asks for credit
   (<https://catalog.dvrpc.org/dvrpc_data_license.html>, read 2027-01-01): Acknowledgements gives it.
 
+## State road layers, North Carolina to Florida
+
+### North Carolina and South Carolina
+
+- Off until `RM_COVERAGE_AREAS` names the state. Whole-state files fetched 2027-01-02 to the project files
+  `data/nc-2027-01-02/` and `data/sc-2027-01-02/`, each layer with its README (source, terms, count
+  against the service's, checksum, share filled, checks).
+- Read through `routemaker.state_layers.CAROLINAS` and `pipeline.agency_signals.STATE_SIGNALS`
+  (`--state-layer`), held to the state road classes. Before the first map that uses them: credit `NCDOT`,
+  `SCDOT` and FHWA HPMS in `frontend/src/lib/credits.json` and on the Acknowledgements page.
+
+| | Speed | Lanes | Counts | Signals | Shoulders |
+| --- | --- | --- | --- | --- | --- |
+| North Carolina | `ncdot-roads`, ordinances only; federal | the same; federal | the same | `ncdot-signals`, `ncdot-intersections` | the same, raters only |
+| South Carolina | `scdot-speed`; federal | `scdot-lanes`; federal | `scdot-aadt`, 2025 | `scdot-signals`, 2021, only reported | 2023, raters only |
+
+- **NCDOT's speeds**: a number in `SpeedLimitID` is a traffic ordinance, and is read (30,126 miles). "Statutory"
+  is the legal default filled in, 35 in towns and 55 outside (57,924 miles), and is not. Against OSM's limits
+  in Raleigh, Wilson and Asheville the ordinances agree on 981 of 1,084 and the filled 35s on 417 of 861.
+  The federal file's 35s and 55s are mostly the same defaults (74% and 84%), so they are left out.
+- **NCDOT's lanes** are one direction's on a divided road and both on any other, by comparison with the
+  federal file. Its **counts** are both directions together, held on one side of a divided road. All are dated
+  2025, but a station not counted that year is grown from an earlier count; most are counted every two years.
+- **NCDOT's signals**: flashers and rapid-flash beacons are left out. The intersection inventory adds 1,478
+  signals, nearly all local ones. Its page says it was made for traffic safety analysis; it holds no crash records.
+- **SCDOT's speeds** (`Regulatory`) agree with OSM's on 2,149 of 2,613. They cover few secondary roads (3,054 records).
+  Figures under 25, on 144 very short sections, are left out. Its **lanes** and **counts** are both directions together.
+- **Federal** is HPMS 2024. The 2025 edition has no more local counts: 91 sections in North Carolina, and in
+  South Carolina 184,622 of 186,543 are marked as estimates.
+- **Terms**: all but the federal files need `--accept-terms`, and the signal lists also their source True in
+  `agency_signals.LICENCE_CONFIRMED`. NCDOT states only that it is not liable for errors. SCDOT's layers state none; its
+  website (<https://www.scdot.org/disclaimer.html>, read 2027-01-02) says "You may not modify, publish,
+  transmit, display, ... create derivative works or in any way exploit, any of the content, in whole
+  or in part, without the express written permission of SCDOT".
+- **For the raters only**: paved shoulders, and street files of Raleigh, Durham, Greensboro, Columbia,
+  Greenville and Greenville County (`data/nc-sc-local-2027-01-02/`).
+- Not read: Charleston's and Charleston County's speeds (46% and 26% agree with SCDOT's), SCDOT's newer signal
+  list and Mecklenburg County's (Charlotte's) streets (their servers' robots.txt).
+
 ## NOAA tide predictions (the beach path)
 
 - Credit: `NOAA` (added to the map's credits if the beach path is turned back on; it is off since 2026-12-02, so the map

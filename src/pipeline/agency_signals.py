@@ -101,13 +101,17 @@ LICENCE_CONFIRMED = {
     "mainedot": False,
     # The New York State Terms of Use: a contract in which the user indemnifies the State.
     "nysdot": False,
+    # The Carolinas (docs/SOURCES.md, "State road layers, North Carolina to Florida"): NCDOT
+    # states only that it is not liable, SCDOT nothing on the layer.
+    "ncdot": False,
+    "scdot": False,
 }
 # Sources matched and reported but never marked: VDOT's list stops at October 2023,
 # and OSM is likely the better record there (the owner, 2026-10-19: "Since it's
 # stale, just report it for comparison. It's likely OSM is better."). Their rows
 # read "would add" in the report and the log counts them apart.
-# The same goes for the 2021 export of Pennsylvania's signals.
-REPORT_ONLY = frozenset({"vdot", "penndot-2021"})
+# The same goes for the 2021 export of Pennsylvania's signals, and South Carolina's 2021 list.
+REPORT_ONLY = frozenset({"vdot", "penndot-2021", "scdot"})
 SOURCES = frozenset(LICENCE_CONFIRMED)
 
 # Metres. JUNCTION_M covers a divided road's junction nodes around DDOT's point (on
@@ -443,9 +447,36 @@ def nysdot_rows(doc: Mapping) -> tuple[list[dict], dict[str, int]]:
     return _rows(doc, "nysdot", keep=keep, id_fields=("OBJECTID",))
 
 
+def ncdot_intersection_rows(doc: Mapping) -> tuple[list[dict], dict[str, int]]:
+    """The signals NCDOT's intersection inventory adds to its own list: the cities', and those
+    seen from the air."""
+
+    def keep(props: Mapping) -> tuple[bool, str]:
+        if props.get("TRAFFICCONTROLTYPE") != 5:
+            return False, "not a signal"
+        return props.get("TRAFFICCONTROLSOURCE") not in ("NCDOT", "Default"), "in ncdot-signals"
+
+    return _rows(doc, "ncdot", keep=keep, id_fields=("KEYINTERSECTIONID",))
+
+
+def scdot_rows(doc: Mapping) -> tuple[list[dict], dict[str, int]]:
+    """SCDOT's signals, not its flashers; each record is a one-point MultiPoint."""
+    held = (
+        {**f, "geometry": {"type": "Point", "coordinates": f["geometry"]["coordinates"][0]}}
+        for f in doc["features"]
+        if f.get("geometry")
+    )
+    return _rows(
+        {"features": held},
+        "scdot",
+        keep=lambda props: (props.get("HAS_SIGNAL") == "X", "no signal marked"),
+        id_fields=("FID",),
+    )
+
+
 @dataclass(frozen=True)
 class StateSignals:
-    """One signal list of a state from Pennsylvania to Maine: how its records are read, and
+    """One state's signal list: how its records are read, and
     terms the owner has not accepted (`--accept-terms`)."""
 
     rows: Callable[[Mapping], tuple[list[dict], dict[str, int]]]
@@ -493,6 +524,18 @@ STATE_SIGNALS = {
     "nysdot-signals": StateSignals(
         nysdot_rows,
         terms="the New York State Terms of Use are a contract, and the user indemnifies the State",
+    ),
+    # North Carolina and South Carolina.
+    "ncdot-signals": StateSignals(
+        partial(_rows, source="ncdot", keep=_equal("FLASHER", "Signal"), id_fields=("SIGNAL",)),
+        terms="NCDOT states no license, only that it is not liable for errors",
+    ),
+    "ncdot-intersections": StateSignals(
+        ncdot_intersection_rows,
+        terms="NCDOT says it was made for safety analysis and states no license",
+    ),
+    "scdot-signals": StateSignals(
+        scdot_rows, terms="SCDOT states no license, and its website's terms forbid reuse"
     ),
 }
 

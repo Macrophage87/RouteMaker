@@ -203,6 +203,8 @@ VOLUME_SOURCES = {
     "vtrans": "VTrans traffic counts",
     "nhdot": "NHDOT traffic counts",
     "mainedot": "MaineDOT traffic counts",
+    "ncdot": "NCDOT traffic counts",
+    "scdot": "SCDOT traffic counts",
 }
 
 # Where a classifier input came from (`segment.attr_sources`).
@@ -223,6 +225,8 @@ ATTR_SOURCES = {
     "mainedot": "MaineDOT public roads",
     "nysdot": "NYSDOT roadway inventory",
     "vtrans": "VTrans speed limits",
+    "ncdot": "NCDOT road characteristics",
+    "scdot": "SCDOT road inventory",
     "hpms": "State road records reported to FHWA (HPMS)",
     # Whether a park road is open to the public's cars, for 36 CFR 4.30 (`pipeline.nps_roads`).
     "nps-ncr-roads": "NCR Road Centerlines (National Park Service, National Capital Region)",
@@ -1741,6 +1745,8 @@ VOLUME_SHORT = {
     "vtrans": "VTrans",
     "nhdot": "NHDOT",
     "mainedot": "MaineDOT",
+    "ncdot": "NCDOT",
+    "scdot": "SCDOT",
 }
 
 # Why a way is closed to bicycles, in a few words: "Not allowed, military area".
@@ -2060,6 +2066,8 @@ ATTR_SHORT = {
     "mainedot": "MaineDOT road record",
     "nysdot": "NYSDOT road record",
     "vtrans": "VTrans road record",
+    "ncdot": "NCDOT road record",
+    "scdot": "SCDOT road record",
     "hpms": "State record in the federal HPMS file",
     "nps-ncr-roads": "National Park Service road record",
 }

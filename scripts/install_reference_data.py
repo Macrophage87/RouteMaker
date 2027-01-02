@@ -217,6 +217,8 @@ SOURCE_TIERS = {
     "vtrans": "state",
     "nhdot": "state",
     "mainedot": "state",
+    "ncdot": "state",
+    "scdot": "state",
     # Derived from OSM's own tagging rather than surveyed by anyone.
     "osm": "osm",
 }
@@ -890,6 +892,9 @@ def state_road_rows(path: Path):
     if name.startswith("hpms-"):
         yield from state_layers.hpms_blocks(name, state_layers.hpms_sections(path))
         return
+    if state_layers.ROADS[name].place:
+        yield from state_layers.joined_blocks(name, agency_roads.iter_features(path))
+        return
     for number, feature in enumerate(agency_roads.iter_features(path)):
         properties = feature.get("properties") or {}
         facts = state_layers.road_facts(name, properties)
@@ -954,9 +959,12 @@ def state_volume_rows(path: Path) -> list[dict]:
 
     name = state_layers.slug(path)
     layer = state_layers.ROADS[name]
+    records = agency_roads.iter_features(path)
+    if layer.place:
+        records = state_layers.joined_counts(name, records)
     features = [
         (shape(flat_geometry(feature["geometry"])), feature["properties"])
-        for feature in agency_roads.iter_features(path)
+        for feature in records
         if feature.get("geometry") and state_layers.count_of(name, feature["properties"])
     ]
 
@@ -1348,7 +1356,7 @@ def main(argv: list[str] | None = None) -> int:
             state_signals.append(path)
         elif layer.count:
             state_counts.append(path)
-        if layer and (layer.speed or layer.parse or name.startswith("hpms-")):
+        if layer and (layer.speed or layer.lanes or layer.parse or name.startswith("hpms-")):
             state_roads.append(path)
     # Said before anything is written: a run with these names dozens of files.
     missing = [p for p in (*inputs, *args.volume, *args.hpms) if p and not p.exists()]

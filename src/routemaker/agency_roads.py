@@ -144,6 +144,9 @@ MAINEDOT_AGENCY = "mainedot"
 NYSDOT_AGENCY = "nysdot"
 VTRANS_AGENCY = "vtrans"
 HPMS_AGENCY = "hpms"
+# The Carolinas, through the same table.
+NCDOT_AGENCY = "ncdot"
+SCDOT_AGENCY = "scdot"
 # Two Florida counties' street files, read for the speed limit only (`parse_fl_county`):
 # Lee County's "Road Centerlines with Address Ranges" and Sarasota County's "Street".
 LEE_AGENCY = "fl-lee"
@@ -207,6 +210,8 @@ ADAPTERS: dict[str, Adapter] = {
         Adapter(NYSDOT_AGENCY, state_roads_only=True),
         Adapter(VTRANS_AGENCY, state_roads_only=True),
         Adapter(HPMS_AGENCY, state_roads_only=True),
+        Adapter(NCDOT_AGENCY, state_roads_only=True),
+        Adapter(SCDOT_AGENCY, state_roads_only=True),
         # Named streets, never a freeway: `classed` keeps a motorway or trunk way from
         # taking a differently named local road's record, and an unnamed way takes none.
         Adapter(PENNDOT_LOCAL_AGENCY, classed=True, name_required=True),
@@ -1306,13 +1311,18 @@ def penndot_carriageway(properties: Mapping) -> str | None:
     return None if _int(properties.get("ST_RT_NO")) in PENNDOT_RAMP_ROUTES else direction
 
 
+NCDOT_RAMP_CLASSES = frozenset({"80", "82"})
+
+
 def ramp_count(agency: str, properties: Mapping) -> bool:
-    """Whether a count record is a ramp's own: PennDOT's routes 8000 to 8999, and VDOT's named
-    for one ("I-395S Ramp 6B")."""
+    """Whether a count record is a ramp's own: PennDOT's routes 8000 to 8999, VDOT's named for one
+    ("I-395S Ramp 6B"), and NCDOT's route classes 80 and 82."""
     if agency == PENNDOT_AGENCY:
         return _int(properties.get("ST_RT_NO")) in PENNDOT_RAMP_ROUTES
     if agency == VDOT_AGENCY:
         return " Ramp " in (properties.get("ROUTE_COMMON_NAME") or "")
+    if agency == NCDOT_AGENCY:
+        return properties.get("RouteClass") in NCDOT_RAMP_CLASSES
     return False
 
 

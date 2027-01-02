@@ -23,6 +23,13 @@ MA,City of Boston,Boston Bicycle Network 2024,bike lanes,disclaimer only; see th
 MA,"MassDOT, in a map by another account",Bike Inventory 2025,bike lanes,none stated,https://services1.arcgis.com/4oMMDQGZOv7y40Xb/arcgis/rest/services/Segment_Map_WFL1/FeatureServer/5
 ME,MaineDOT,MaineDOT public roads,"lanes, counts",none stated,https://gis.maine.gov/mapservices/rest/services/dot/MaineDOT_OpenData/MapServer/52
 ME,MaineDOT,MaineDOT speed limits,speeds,none stated,https://gis.maine.gov/mapservices/rest/services/dot/MaineDOT_OpenData/MapServer/34
+NC,City of Durham,Street_Maintenance_Responsibility,"speeds, lanes, widths",none stated,https://services2.arcgis.com/G5vR3cOjh6g2Ed8E/arcgis/rest/services/Street_Maintenance_Responsibility/FeatureServer/0
+NC,City of Greensboro,Centerline,speeds,none stated,https://services1.arcgis.com/A7KFW0gHh8qBaXk3/arcgis/rest/services/Centerline/FeatureServer/0
+NC,City of Raleigh,COR_Maintained_Streets_Public,lanes,none stated,https://services.arcgis.com/v400IkDOw1ad7Yad/arcgis/rest/services/COR_Maintained_Streets_Public/FeatureServer/0
+NC,City of Raleigh,Speed_Limits_(Public),speeds,none stated,https://services.arcgis.com/v400IkDOw1ad7Yad/arcgis/rest/services/Speed_Limits_(Public)/FeatureServer/0
+NC,North Carolina DOT (NCDOT),NCDOT Road Characteristics,"speeds, lanes, widths, counts",disclaimer only; see the layer's page,https://www.arcgis.com/home/item.html?id=84f18af76af84a3ba88a39e6b720f986
+NC,North Carolina DOT (NCDOT),NCDOT Traffic Signals Public View,signals,disclaimer only; see the layer's page,https://www.arcgis.com/home/item.html?id=7e9cb03910af4d4a9626dda5dd9af862
+NC,North Carolina DOT (NCDOT),NC Traffic Safety Intersection Inventory,signals,disclaimer only; see the layer's page,https://www.arcgis.com/home/item.html?id=34f176fbaa784614972bf19718b445d6
 NH,"City of Concord, New Hampshire",Street Centerlines,speeds,none stated,https://services5.arcgis.com/bVZGKTWko0hqVR5Q/arcgis/rest/services/Street_Centerlines/FeatureServer/2
 NH,"City of Manchester, New Hampshire",HighwayInfrastructure,speeds,none stated,https://ags.manchesternh.gov/agsgis7/rest/services/DPW/HighwayInfrastructure/MapServer/12
 NH,Nashua Regional Planning Commission,TrafficCountsPublishing,counts,none stated,https://services6.arcgis.com/2ZriDy2NFXltCIFR/arcgis/rest/services/TrafficCountsPublishing/FeatureServer/0
@@ -67,6 +74,14 @@ PA,Southwestern Pennsylvania Commission,Speed Limit Signs,speeds,none stated,htt
 PA,State College Borough,"Street list (speeds, widths)","speeds, widths",none stated,https://services8.arcgis.com/5EsWsFkU1FzqtfTb/arcgis/rest/services/BoroughStreets/FeatureServer/6
 PA,York County Planning Commission,Traffic Counts,counts,none stated,https://arcweb1.ycpc.org/server/rest/services/OPEN_DATA/Traffic_Counts/MapServer/0
 RI,City of Providence,DPW Roads (View Layer),street widths,none stated,https://services6.arcgis.com/wv9mHoqblhTsnqdG/arcgis/rest/services/DPW_Roads_(View_Layer)_2025_27_8/FeatureServer/0
+SC,City of Columbia,CoCInfoRecreation (streets),speeds,none stated,https://services1.arcgis.com/Mnt8FoJcogKtoVBs/arcgis/rest/services/CoCInfoRecreation/FeatureServer/5
+SC,City of Greenville,Transportation (city streets),street widths,none stated,https://citygis.greenvillesc.gov/arcgis/rest/services/AddressSearch/Transportation/MapServer/4
+SC,Greenville County,Transportation (county streets),speeds,none stated,https://citygis.greenvillesc.gov/arcgis/rest/services/AddressSearch/Transportation/MapServer/6
+SC,South Carolina DOT (SCDOT),SCDOT Speed Limits,speeds,none on the layer; the website's terms forbid reuse,https://gis.scdot.org/hosting/rest/services/Speed_Limits/MapServer/16
+SC,South Carolina DOT (SCDOT),2025 Statewide Traffic Lines,counts,none on the layer; the website's terms forbid reuse,https://info2.scdot.gov/GISMapping/Pages/GIS.aspx
+SC,South Carolina DOT (SCDOT),Statewide_Lanes,lanes,none stated,https://www.arcgis.com/home/item.html?id=2853eefa52be4b37bcf0b48bca0c45bc
+SC,South Carolina DOT (SCDOT),Statewide_Shoulder,widths,none stated,https://www.arcgis.com/home/item.html?id=800bfd7bac5b4d759908773adc210a26
+SC,South Carolina DOT (SCDOT),Traffic_Signal_lat_long (2021),signals,none stated,https://www.arcgis.com/home/item.html?id=9e544c0479634dd2a50b71565bcbbbf2
 VA,City of Charlottesville,OpenData 1,speeds,none stated,https://gisweb.charlottesville.org/arcgis/rest/services/OpenData_1/MapServer/29
 VA,City of Harrisonburg,Basemap,speeds,disclaimer only; see the layer's page,https://gis.harrisonburgva.gov/arcgis/rest/services/CityServices/Basemap/FeatureServer/161
 VA,City of Newport News,Road Speed Limit,speeds,none stated,https://maps.nnva.gov/gis/rest/services/Operational/Road_Speed_Limit/FeatureServer/0
