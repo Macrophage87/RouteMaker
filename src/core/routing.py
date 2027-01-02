@@ -113,6 +113,7 @@ from routemaker import (
     describe,
     flow,
     grade_stress,
+    hazards,
     hill_cost,
     ice_spots,
     intersections,
@@ -155,6 +156,7 @@ from . import (
     barriers,
     beside_roads,
     easy_mtb,
+    ferries,
     held_busy,
     junction_raters,
     mass_hazards,
@@ -618,6 +620,8 @@ FACILITY_KEYS = (*FACILITIES, "unknown")
 # No path between the points (442, 443): the one case where a no-trail
 # variant's missing crossings are the likely explanation.
 NO_PATH_CODES = frozenset({442, 443})
+# The code a way refused for its ferry is refused by (`_no_new_ferry`): no path.
+NO_PATH_BUT_FERRY = 442
 # No routable edge near a location (170, 171): no route, but not for want of a
 # crossing.
 NO_EDGE_CODES = frozenset({170, 171})
@@ -929,10 +933,21 @@ def _excludes_unwalked(endpoint: str, payload: dict) -> dict:
     return {**payload, "exclude_locations": unwalked}
 
 
+def _no_new_ferry(answer: dict) -> dict:
+    """A /route's answer without the trips on a ferry the plan did not keep (`ferries.kept`);
+    refused as no path where that is every one."""
+    kept = ferries.kept(answer)
+    if kept is None:
+        raise RouterRefused(400, NO_PATH_BUT_FERRY, "only by a ferry this plan left out")
+    return kept
+
+
 def _call(variant: str, endpoint: str, payload: dict, deadline: Deadline) -> dict:
     """One router call inside the request's budget."""
     url = f"{settings.VALHALLA_UPSTREAMS[variant]}/{endpoint}"
-    payload = _excludes_unwalked(endpoint, _atv_closed(variant, endpoint, payload))
+    payload = _excludes_unwalked(
+        endpoint, ferries.sent(endpoint, _atv_closed(variant, endpoint, payload))
+    )
     began = timing.now()
     failed = True
     try:
@@ -953,7 +968,7 @@ def _call(variant: str, endpoint: str, payload: dict, deadline: Deadline) -> dic
             answer = _transport(url, payload, min(deadline.per_call_s, remaining))
             router_memo.put(kept_as, answer, timing.now() - asked_at)
         failed = False
-        return answer
+        return _no_new_ferry(answer) if endpoint == "route" else answer
     except RouterRefused:
         # An answer, if not a route: nothing was cut short.
         failed = False
@@ -2626,6 +2641,9 @@ class Dials:
     # a turn around at a signal"): the signal ahead, (lon, lat), where the route may turn round
     # (`_turn_at_signal`). Set by `plan_onward` alone. Appended.
     turn_at: tuple[float, float] | None = None
+    # The rider's "Avoid ferries" (the owner, 2027-01-02; `core.ferries`): no ferry where there
+    # is any way by land. Appended.
+    avoid_ferries: bool = False
 
     @property
     def turn_choice(self) -> bool | float:
@@ -4522,7 +4540,7 @@ def no_busier_than_middle(
     prefetch_traces(variant, costing, [trip], step, traces, at_least=1)
     try:
         answer = (
-            await_future(ahead[2])
+            _no_new_ferry(await_future(ahead[2]))
             if ahead is not None and ahead[:2] == (variant, middle_request)
             else _call(variant, "route", middle_request, Deadline(step.at, limit))
         )
@@ -5728,6 +5746,20 @@ def _heights(variant: str, line: list, deadline: Deadline) -> list | None:
     return [h if isinstance(h, (int, float)) and h > -1000 else None for h in heights]
 
 
+def _by_land_if_avoided(variant: str, request: dict, deadline: Deadline) -> dict:
+    """One run's `/route` beside drawn legs. Where "Avoid ferries" was lifted because some run
+    has no way without one, each is still asked by land first: the others take no boat."""
+    rule = ferries.current()
+    if rule is not None and rule.avoid and not rule.none:
+        try:
+            with ferries.no_boat(rule):
+                return _call(variant, "route", request, deadline)
+        except RouterRefused as refusal:
+            if refusal.code not in NO_PATH_CODES:
+                raise
+    return _call(variant, "route", request, deadline)
+
+
 def _drawn(variant: str, request: dict, deadline: Deadline) -> dict:
     """A plan with legs the rider drew (`DRAWN_KEY`, Plan's manual mode), as one trip: each
     drawn leg the straight line between its points (`straight_leg`), each run of the other
@@ -5764,7 +5796,7 @@ def _drawn(variant: str, request: dict, deadline: Deadline) -> dict:
         # A run's own ends are where it stops: the run before or after a drawn leg starts there.
         run = [dict(location) for location in locations[i : j + 1]]
         run[0]["type"] = run[-1]["type"] = "break"
-        answer = _call(variant, "route", {**asked, "locations": run}, deadline)
+        answer = _by_land_if_avoided(variant, {**asked, "locations": run}, deadline)
         legs.extend((answer.get("trip") or {}).get("legs") or [])
         i = j
     summary = {
@@ -10016,6 +10048,8 @@ def ride_costing(
         costing["bicycle"]["use_roads"] = presets.use_roads_for(presets.stress_start("default"))
     if dials.cycling_speed_kmh is not None:
         costing["bicycle"]["cycling_speed"] = float(dials.cycling_speed_kmh)
+    if dials.avoid_ferries:
+        costing["bicycle"]["exclude_ferries"] = True
     return costing
 
 
@@ -10065,6 +10099,71 @@ def _weekend_wins(weekend: _Ranking | None, own: _Ranking | None) -> bool:
     if weekend.analysis is None or own.analysis is None or own.ctx is None:
         return False
     return refine.better(weekend.analysis, own.analysis, own.ctx)
+
+
+# The seconds of the plan's budget that must be left for a ferry to be weighed by asking the way
+# without it, and for the stress of the two to be read beside their times. Our defaults.
+FERRY_ASK_MIN_S = 8.0
+FERRY_READ_MIN_S = 15.0
+
+
+def _ferries_out(ridden: list[dict], said: ferries.Settled) -> dict | None:
+    """What a route says of ferries: how many it rides and their metres (`road_hazards`' own),
+    whether every way takes one, and whether one was left out."""
+    found = [entry for entry in ridden if hazards.FERRY in entry["kinds"]]
+    if not found and not said.left_out:
+        return None
+    return {
+        "count": len(found),
+        "distance_m": sum(entry["to_m"] - entry["from_m"] for entry in found),
+        "needed": bool(found) and said.needed,
+        "left_out": said.left_out,
+    }
+
+
+def _settle_ferries(
+    answer, request, points, rule, variant, costing, when, deadline, traces
+) -> ferries.Settled:
+    """`ferries.settle` with the plan's own router and clock. Where the router or the time fails
+    part way, the first route and its ferries stand, and the answer is not cached."""
+
+    def ask(asked: dict) -> dict | None:
+        if deadline.at - clock() < FERRY_ASK_MIN_S:
+            raise DeadlineExceeded("no time left to weigh a ferry")
+        try:
+            return _route(variant, asked, deadline)[0]
+        except RouterRefused:
+            return None
+
+    def read(trip: dict) -> list[ferries.Stretch] | None:
+        if deadline.at - clock() < FERRY_READ_MIN_S:
+            _skipped_for_time()
+            return None
+        pieces: list[Piece] = []
+        for leg in trip.get("legs") or []:
+            trace = _trace(variant, costing, leg.get("shape", ""), deadline, traces)
+            if trace is None:
+                return None
+            pieces.extend(trace_reading(trace)[0])
+        return [
+            ferries.Stretch(
+                piece.metres,
+                cls[0] in ("4", "5"),
+                " / ".join(piece.names) if piece.use in hazards.FERRY_USES else None,
+            )
+            for piece, cls in zip(pieces, classify(pieces, when), strict=True)
+        ]
+
+    try:
+        return ferries.settle(answer, request, points, rule, ask, read)
+    except PlanCancelled:
+        raise
+    except (DeadlineExceeded, RouterUnavailable) as error:
+        logger.warning("a ferry was not weighed: %s", error)
+        _skipped_for_time()
+        rule.left_out = ()
+        rule.allowed = tuple(one.line for one in ferries.crossings(answer.get("trip") or {}))
+        return ferries.Settled(answer)
 
 
 @dataclass
@@ -10963,6 +11062,47 @@ def _round_the_closures(variant, request, refusal, zones_plan, points, deadline,
     raise NoRoute(str(refusal), no_path=refusal.code in NO_PATH_CODES) from refusal
 
 
+def _after_no_way(
+    rule, asked, variant, request, refusal, zones_plan, points, deadline, again_of
+) -> tuple[dict, bool]:
+    """The router's answer after it refused the plan's first request (`asked`): round the
+    closures (`_round_the_closures`), and under "Avoid ferries" (`rule.none`) with a boat only
+    where there is no way without one:
+
+    1. no path by land: a boat, every closure still left out;
+    2. none either: by land, with the closures in the way let in;
+    3. only then a boat with closures let in, from the closures as they first were."""
+
+    def round_them(why):
+        return _round_the_closures(variant, request, why, zones_plan, points, deadline, again_of)
+
+    if not rule.none:
+        return round_them(refusal)
+    by_boat = refusal
+    if refusal.code in NO_PATH_CODES:
+        rule.none = False
+        try:
+            return _route(variant, asked, deadline)
+        except RouterRefused as again:
+            by_boat = again
+        rule.none = True
+    rings = request.get("exclude_polygons")
+    zones = (
+        {k: copy.copy(v) for k, v in vars(zones_plan).items()} if zones_plan is not None else None
+    )
+    try:
+        return round_them(refusal)
+    except NoRoute as none_by_land:
+        if not none_by_land.no_path:
+            raise
+    if rings is not None:
+        request["exclude_polygons"] = rings
+    if zones is not None:
+        vars(zones_plan).update(zones)
+    rule.none = False
+    return round_them(by_boat)
+
+
 def _stop_rings(variant, request, zones_plan, deadline) -> tuple[list[str], list]:
     """The closures and other rings in `request` that meet the router's candidate edges at the
     destination and each via (`work_zones.at_stops`), the edges read with a verbose `/locate`
@@ -11284,6 +11424,10 @@ def _plan(
     lanes_as_roadway = preset.variant == Variant.NO_TRAIL.value
     avoid_gravel = bool(dials.avoid_gravel)
     costing = ride_costing(preset_name, stress_dial, hills_dial, assist, dials)
+    # Said of each request as it is sent (`ferries.sent`), not on the plan's own costing: lifted
+    # where there is no way without one, and a trace follows whatever was ridden.
+    costing["bicycle"].pop("exclude_ferries", None)
+    ferry_rule = ferries.begin(dials.avoid_ferries and not following, dials.ride_replan)
     if following and dials.follow_exact:
         # The manual mode: the file is followed the way it goes, a one-way ridden against its
         # traffic, a turn the map restricts and a way closed to bicycles (a road the police
@@ -11569,7 +11713,9 @@ def _plan(
             )
         # The rider's drawn legs stay drawn (`_drawn`).
         straight = dials.straight
-        answer, timed_out = _round_the_closures(
+        answer, timed_out = _after_no_way(
+            ferry_rule,
+            asked,
             variant,
             request,
             refusal,
@@ -11579,6 +11725,22 @@ def _plan(
             (lambda asked: {**asked, DRAWN_KEY: straight}) if drawing else (lambda asked: asked),
         )
 
+    # Which of its ferries stay (`core.ferries`), before anything is asked beside this route.
+    ferry_said = ferries.Settled(answer)
+    traces = {} if traces is None else traces
+    if not fixed:
+        if early and ferries.crossings(answer.get("trip") or {}):
+            # Asked before it was decided: asked again under the rule.
+            for future in early:
+                future.cancel()
+            alternates_ahead = middle_ahead = None
+        ferry_said = _settle_ferries(
+            answer, request, points, ferry_rule, variant, costing, when, deadline, traces
+        )
+        answer = ferries.kept(ferry_said.answer) or ferry_said.answer
+    elif ferry_rule.avoid and not ferry_rule.none:
+        # Beside legs the rider drew: a boat only where a run of the others had no other way.
+        ferry_said.needed = bool(ferries.crossings(answer.get("trip") or {}))
     timing.mark("route")
     first_route_s = timing.now() - first_asked_at + (router_memo.replayed_s() - replayed_before)
     # The graph that answered, the weekend twin's fallback included: what the route's
@@ -11595,7 +11757,6 @@ def _plan(
         )
     # This plan's traces, so a route the guards traced is not traced again; `plan`'s, where
     # it re-plans without stray dirt trails, so a later round does not trace them again.
-    traces = {} if traces is None else traces
     if (touched_trails or any_dirt) and variant in STRAY_GRAPHS:
         # The router's own route is checked for stray dirt trails at once, before the search
         # and anything started beside it, so a round that strays starts again without them
@@ -13682,6 +13843,7 @@ def _plan(
                 "turn_cost_s": dials.turn_cost_s,
                 "bend_weight": dials.bend_weight,
                 "paved": dials.paved,
+                "avoid_ferries": dials.avoid_ferries,
                 # "ATV trails" (`atv_trails`): on only where asked, on Mountain Bike.
                 "atv_trails": _atv_trails.get(),
                 "wait_weight": presets.wait_weight_for(preset_name, dials.wait_weight),
@@ -13743,6 +13905,9 @@ def _plan(
             "avoid_notice": avoid_rules.notice(avoid_found),
             # The known hazards the route rides (v0.10.0): cobbles, rails; [] where none.
             "road_hazards": hazards_ridden,
+            # Its ferries (`core.ferries`), for the page's "Avoid ferries"; null where this trip
+            # has nothing to do with one.
+            "ferries": _ferries_out(hazards_ridden, ferry_said),
             # The scenic designations it rides (v0.12.3): rustic roads, byways; [] where none.
             "scenic_roads": scenic_ridden,
             # The rated mountain-bike trails it rides (2026-11-07), for the ride's stress

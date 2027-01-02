@@ -19,6 +19,7 @@ from django.db import connection
 from test_route_api import (
     VERTICES,
     FakeRouter,
+    as_sent,
     clock,  # noqa: F401, F811 - a fixture, used by name
     goat_road_costing,
     good_body,
@@ -29,7 +30,7 @@ from test_route_api import (
     trace_answer,
 )
 
-from core import presets, refine, ride_figures, routing, segment_info
+from core import ferries, presets, refine, ride_figures, routing, segment_info
 from routemaker import climbs, hill_cost, ridetime
 
 # A route test plans a weekday ride unless it says otherwise: the weekend router
@@ -149,7 +150,7 @@ class TestTheSlidersReachTheRouter:
         fake = router(standard_router())
         post(client, {**good_body("group-ride"), "stress": 10, "hills": -10})
         expected = presets.costing("group-ride", 10, -10)["bicycle"]
-        assert sent_options(fake) == expected
+        assert sent_options(fake) == {**expected, "ferry_cost": ferries.WAIT_S}
         # The preset's own table is not retuned by a request.
         assert presets.PRESETS["group-ride"].costing_options["use_roads"] == presets.use_roads_for(
             40
@@ -1102,7 +1103,7 @@ class TestHillSeek:
         from core import hillseek
 
         monkeypatch.setattr(hillseek, "CLIMBS_FILE", tmp_path / "missing.json")
-        road_costing = goat_road_costing()
+        road_costing = as_sent(goat_road_costing(), later=True)
 
         class RoadRouter(FakeRouter):
             def __call__(self, url: str, payload: dict, timeout: float) -> dict:

@@ -2748,6 +2748,9 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Bumpy, and slippery when wet.": "Yo sekwe, epi yo glise lè yo mouye.",
   "A trail permit may be required.": "Yo ka mande yon pèmi pou chemen an.",
   // Mountain Bike's ATV trails switch, Plan only (lib/dialsPanel.ts; the owner, 2026-12-24).
+  "Avoid ferries": "Evite fèri",
+  "No way without a ferry.": "Pa gen wout san fèri.",
+  "no ferries": "san fèri",
   "ATV trails": "Chemen ATV",
   "Shared with ATVs and dirt bikes; a permit may be required.": "Pataje ak ATV ak moto tè; yo ka mande yon pèmi.",
   "Starts with the next map update.": "Ap kòmanse ak pwochen mizajou kat la.",

@@ -2748,6 +2748,9 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Bumpy, and slippery when wet.": "Xóc, và trơn khi ướt.",
   "A trail permit may be required.": "Có thể cần giấy phép đường mòn.",
   // Mountain Bike's ATV trails switch, Plan only (lib/dialsPanel.ts; the owner, 2026-12-24).
+  "Avoid ferries": "Tránh phà",
+  "No way without a ferry.": "Không có đường nào không qua phà.",
+  "no ferries": "không đi phà",
   "ATV trails": "Đường mòn ATV",
   "Shared with ATVs and dirt bikes; a permit may be required.": "Dùng chung với xe ATV và xe máy địa hình; có thể cần giấy phép.",
   "Starts with the next map update.": "Bắt đầu từ lần cập nhật bản đồ tới.",

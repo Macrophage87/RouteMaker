@@ -75,7 +75,7 @@ export function watchErrors(win: ErrorTarget): void {
 }
 
 /** The link's settings that say nothing about where: kept with their values; every other key is named only. */
-const SAFE_KEYS = new Set(["preset", "v", "stress", "hills", "loop", "bike", "assist", "avoidgravel", "carrying", "novice", "targetmi", "trailsoff", "when", "line"]);
+const SAFE_KEYS = new Set(["preset", "v", "stress", "hills", "loop", "bike", "assist", "avoidgravel", "carrying", "novice", "targetmi", "trailsoff", "noferry", "when", "line"]);
 
 /** The link's fragment without its places: "#preset=default&stress=70&p=(left out)". */
 export function safeFragment(hash: string): string {

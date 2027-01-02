@@ -2747,6 +2747,9 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Bumpy, and slippery when wet.": "ઊબડખાબડ, અને ભીનું હોય ત્યારે લપસણું.",
   "A trail permit may be required.": "ટ્રેલની પરમિટ જોઈતી હોઈ શકે છે.",
   // Mountain Bike's ATV trails switch, Plan only (lib/dialsPanel.ts; the owner, 2026-12-24).
+  "Avoid ferries": "ફેરી ટાળો",
+  "No way without a ferry.": "ફેરી વગર કોઈ રસ્તો નથી.",
+  "no ferries": "ફેરી વગર",
   "ATV trails": "ATV ટ્રેલ",
   "Shared with ATVs and dirt bikes; a permit may be required.": "ATV અને ડર્ટ બાઇક પણ ચાલે છે; પરમિટ જોઈતી હોઈ શકે છે.",
   "Starts with the next map update.": "નકશાના હવે પછીના અપડેટથી શરૂ થશે.",

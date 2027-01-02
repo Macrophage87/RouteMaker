@@ -57,6 +57,12 @@ export interface Dials {
    */
   paved?: boolean;
   /**
+   * "Avoid ferries" (the owner, 2027-01-02: "There should be an 'avoid ferries' check if it's a possibility"): no ferry
+   * where there is any way by land. Shown in Plan only on a trip that has to do with one (FerryCheck.tsx). On a bike of
+   * the rider's own (`offersAvoidFerries`). In the link (noferry=1) and a saved route; absent is off.
+   */
+  avoidFerries?: boolean;
+  /**
    * "Waiting at lights and stops" (the owner, 2026-11-20: "being able to spend that time riding and not waiting at a
    * light is what matters"): how many seconds of riding a second stopped counts when routes are compared, above the
    * ride type's own (`ownWaitWeight`), up to WAIT_WEIGHT_MAX. Plan only; absent is the ride type's. In the link.
@@ -443,6 +449,11 @@ export function offersPaved(preset: PresetId): boolean {
   return offersStopsAndTurns(preset) && preset !== "road-bike";
 }
 
+/** Whether the ride type takes "Avoid ferries": a bike of the rider's own. */
+export function offersAvoidFerries(preset: PresetId): boolean {
+  return offersStopsAndTurns(preset);
+}
+
 /**
  * The hardest trail level a ride keeps, as the API takes `mtb_level`, or undefined for the default (left out of the
  * link): on Mountain Bike 0 (no mountain-bike trails: the Surface setting's Gravel or Paved only), 1, 3 or 4 (2 is its
@@ -691,6 +702,7 @@ export function fitDials(preset: PresetId, dials: Partial<Dials>): Dials {
     ...(dials.trailsOff === true ? { trailsOff: true } : {}),
     // The Surface setting (lib/surface.ts): Paved only or Easy MTB trails, never both (Paved only wins).
     ...(offersPaved(preset) && dials.paved === true ? { paved: true } : {}),
+    ...(offersAvoidFerries(preset) && dials.avoidFerries === true ? { avoidFerries: true } : {}),
     ...(offersEasyMtb(preset) && dials.easyMtb === true && !(offersPaved(preset) && dials.paved === true) ? { easyMtb: true } : {}),
     ...(offersAtvTrails(preset) && dials.atvTrails === true ? { atvTrails: true } : {}),
     // Fewer turns and the rider's wait weight (2026-11-20), on a ride type that takes them.
@@ -732,6 +744,7 @@ export function dialFields(dials: Dials): Record<string, string | number | boole
   if (typeof dials.turnSeconds === "number") fields.turn_cost_s = dials.turnSeconds;
   if (dials.bendWeight) fields.bend_weight = dials.bendWeight;
   if (dials.paved) fields.paved = true;
+  if (dials.avoidFerries) fields.avoid_ferries = true;
   // The rider's wait weight, only above the ride type's own (the API takes 1 to 10 and counts at most 5).
   if (typeof dials.waitWeight === "number" && Number.isFinite(dials.waitWeight) && dials.waitWeight > 1) {
     fields.wait_weight = Math.min(WAIT_WEIGHT_MAX, dials.waitWeight);

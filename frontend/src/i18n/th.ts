@@ -2748,6 +2748,9 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Bumpy, and slippery when wet.": "ขรุขระ และลื่นเมื่อเปียก",
   "A trail permit may be required.": "อาจต้องมีใบอนุญาตใช้เส้นทาง",
   // Mountain Bike's ATV trails switch, Plan only (lib/dialsPanel.ts; the owner, 2026-12-24).
+  "Avoid ferries": "เลี่ยงเรือเฟอร์รี",
+  "No way without a ferry.": "ไม่มีเส้นทางที่ไม่ใช้เรือเฟอร์รี",
+  "no ferries": "ไม่ใช้เรือเฟอร์รี",
   "ATV trails": "เส้นทาง ATV",
   "Shared with ATVs and dirt bikes; a permit may be required.": "ใช้ร่วมกับรถ ATV และรถวิบาก อาจต้องมีใบอนุญาต",
   "Starts with the next map update.": "เริ่มใช้เมื่ออัปเดตแผนที่ครั้งหน้า",

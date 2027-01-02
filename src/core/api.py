@@ -403,6 +403,15 @@ class RouteIn(Schema):
             " types only; ignored on Run and the transit and Bikeshare ride types."
         ),
     )
+    avoid_ferries: StrictBool = Field(
+        default=False,
+        description=(
+            '"Avoid ferries" (the owner, 2027-01-02): no ferry where there is any way by land.'
+            " With none, the route takes one and its `ferries` says `needed`. Off, a ferry is"
+            " ridden only where it saves real time (`core.ferries`). Bike ride types only;"
+            " ignored on Run and the transit and Bikeshare ride types."
+        ),
+    )
     wait_weight: float | None = Field(
         default=None,
         ge=1.0,
@@ -1365,6 +1374,7 @@ class DialsOut(Schema):
     avoid_gravel: bool = False
     fewer_turns: bool = Field(default=False, description='Whether "Fewer turns" was on.')
     paved: bool = Field(default=False, description='Whether "All paved" was on.')
+    avoid_ferries: bool = Field(default=False, description='Whether "Avoid ferries" was on.')
     atv_trails: bool = Field(
         default=False, description='Whether Mountain Bike\'s "ATV trails" was on.'
     )
@@ -3053,6 +3063,18 @@ class RoadHazardSpanOut(Schema):
     text: str = Field(description="One plain sentence, US units first with the metric once.")
 
 
+class FerriesOut(Schema):
+    """What the route has to do with ferries (`core.ferries`)."""
+
+    count: int = Field(description="How many ferries it rides (`road_hazards` has each).")
+    distance_m: float
+    needed: bool = Field(description="There is no way without a ferry.")
+    left_out: bool = Field(
+        description="A ferry the router offered was left out: too long a crossing, or too little"
+        " time saved."
+    )
+
+
 class TrailLevelSpanOut(Schema):
     """A rated mountain-bike trail the route rides (2026-11-07; `routing.trail_level_spans`), in
     whole metres along the traced route as `stress_spans` are measured."""
@@ -3854,6 +3876,8 @@ class RouteBody(Schema):
     # The known hazards it rides (v0.10.0; cobbles, rails, ATV trails, ferries), in riding order.
     # Additive: empty where it rides none or the table predates them.
     road_hazards: list[RoadHazardSpanOut] | None = None
+    # Its ferries. Additive: null where it rides none and none was left out.
+    ferries: FerriesOut | None = None
     # The scenic designations it rides (v0.12.3; rustic roads, byways, the East Coast
     # Greenway, US Bicycle Routes), in riding order. Additive: empty where it rides none.
     scenic_roads: list[ScenicSpanOut] | None = None
@@ -6272,6 +6296,7 @@ class LoopShapesIn(Schema):
         default=None, ge=0, le=presets.MAX_TURN_COST_S, description='"Turns", as a plan\'s.'
     )
     paved: StrictBool = Field(default=False, description='"All paved", as a plan\'s.')
+    avoid_ferries: StrictBool = Field(default=False, description='"Avoid ferries", as a plan\'s.')
     cycling_speed_kmh: float | None = Field(
         default=None,
         ge=presets.RIDER_SPEED_MIN_KMH,
@@ -6392,6 +6417,7 @@ def route_loop_shapes(request, body: LoopShapesIn):
         mtb_done=_no_mtb_trails(body),
         fewer_turns=body.fewer_turns,
         paved=body.paved,
+        avoid_ferries=body.avoid_ferries,
         turn_cost_s=body.turn_cost_s,
         avoid_gravel=body.preset == presets.ROAD_BIKE,
         closure_bypass=tuple(body.closure_bypass),
@@ -8738,6 +8764,7 @@ def _bike_dials(body: RouteIn) -> routing.Dials:
         avoid_gravel=body.avoid_gravel,
         fewer_turns=body.fewer_turns,
         paved=body.paved,
+        avoid_ferries=body.avoid_ferries,
         wait_weight=body.wait_weight,
         sharp_turn_weight=body.sharp_turn_weight,
         turn_cost_s=body.turn_cost_s,
@@ -9108,9 +9135,10 @@ def stop_order(request, body: RouteIn, response: HttpResponse):
         carrying=body.carrying,
         assist=body.assist,
         avoid_gravel=body.avoid_gravel,
-        # "Fewer turns" and "All paved", as the plan prices them (`routing.ride_costing`).
+        # "Fewer turns", "All paved", "Avoid ferries": as the plan asks (`routing.ride_costing`).
         fewer_turns=body.fewer_turns,
         paved=body.paved,
+        avoid_ferries=body.avoid_ferries,
         turn_cost_s=body.turn_cost_s,
         trails_off=body.trails_off,
         easy_mtb=body.easy_mtb,
@@ -9302,9 +9330,10 @@ def nearest_places(request, body: NearestIn, response: HttpResponse):
         carrying=body.carrying,
         assist=body.assist,
         avoid_gravel=body.avoid_gravel,
-        # "Fewer turns" and "All paved", as the plan prices them (`routing.ride_costing`).
+        # "Fewer turns", "All paved", "Avoid ferries": as the plan asks (`routing.ride_costing`).
         fewer_turns=body.fewer_turns,
         paved=body.paved,
+        avoid_ferries=body.avoid_ferries,
         turn_cost_s=body.turn_cost_s,
         trails_off=body.trails_off,
         easy_mtb=body.easy_mtb,
@@ -9420,6 +9449,7 @@ class ReachIn(Schema):
         default=None, ge=0, le=presets.MAX_TURN_COST_S, description='"Turns", as a plan\'s.'
     )
     paved: StrictBool = Field(default=False, description='"All paved", as a plan\'s.')
+    avoid_ferries: StrictBool = Field(default=False, description='"Avoid ferries", as a plan\'s.')
     cycling_speed_kmh: float | None = Field(
         default=None,
         ge=presets.RIDER_SPEED_MIN_KMH,
@@ -9629,6 +9659,7 @@ def _reach_answer(request, body: ReachIn):
         avoid_gravel=body.avoid_gravel,
         fewer_turns=body.fewer_turns,
         paved=body.paved,
+        avoid_ferries=body.avoid_ferries,
         turn_cost_s=body.turn_cost_s,
         trails_off=body.trails_off,
     )

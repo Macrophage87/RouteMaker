@@ -16,7 +16,7 @@ import math
 import random
 
 import pytest
-from test_route_api import FakeRouter
+from test_route_api import FakeRouter, as_sent
 
 from core import api, presets, routing, stoporder
 from routemaker import stoporder as solver
@@ -304,7 +304,9 @@ class TestEndpoint:
         for url, payload in fake.calls:
             assert url == f"{routing.settings.VALHALLA_UPSTREAMS['ebike']}/route"
             assert payload["costing"] == "bicycle"
-            assert payload["costing_options"] == presets.costing("cargo", 85, -40, assist=True)
+            assert payload["costing_options"] == as_sent(
+                presets.costing("cargo", 85, -40, assist=True)
+            )
             assert {loc["type"] for loc in payload["locations"]} == {"break"}
             # Each stop matched as the plan's own /route matches it.
             assert {loc["radius"] for loc in payload["locations"]} == {routing.STOP_RADIUS_M}
@@ -555,7 +557,7 @@ class TestEndpoint:
         url, payload = fake.calls[-1]
         assert url.startswith(routing.settings.VALHALLA_UPSTREAMS["ebike"])
         assert payload["costing"] == "bicycle"
-        assert payload["costing_options"] == presets.costing("cargo", 85, -40, assist=True)
+        assert payload["costing_options"] == as_sent(presets.costing("cargo", 85, -40, assist=True))
         assert payload["sources"] == payload["targets"]
         # Each stop matched as the plan's own /route matches it.
         assert payload["sources"] == [
@@ -611,7 +613,7 @@ class TestEndpoint:
             variant, costing = asked[-1]
             url, payload = fake.calls[-1]
             assert url == f"{routing.settings.VALHALLA_UPSTREAMS[variant]}/sources_to_targets"
-            assert payload["costing_options"] == costing
+            assert payload["costing_options"] == as_sent(costing)
 
     def test_a_weekend_router_that_does_not_answer_leaves_it_to_the_standard_graph(
         self, client, router, monkeypatch

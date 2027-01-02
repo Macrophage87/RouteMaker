@@ -20,6 +20,8 @@ export interface RideCardProps {
   /** How the ride ends: its words now, and its choice (Planner.tsx LoopWays). Null with no choice (Mass Ride). */
   ways: { label: string; choice: ReactNode } | null;
   ride: ReactNode;
+  /** Under them, folded or not: what this one trip adds (FerryCheck.tsx). */
+  below?: ReactNode;
   /** Something typed in it: App keeps the points open for a rider typing as the first route arrives. */
   onInput: (event: FormEvent<HTMLElement>) => void;
 }
@@ -27,7 +29,7 @@ export interface RideCardProps {
 /** The card's top row, where the focus goes from a point that is folded away (App.tsx). */
 export const CARD_POINTS_ID = "ride-card-points";
 
-export const RideCard = planScoped(function RideCard({ folds, title, open, onOpen, points, ways, ride, onInput }: RideCardProps) {
+export const RideCard = planScoped(function RideCard({ folds, title, open, onOpen, points, ways, ride, below, onInput }: RideCardProps) {
   const boxRef = useRef<HTMLDivElement>(null);
   const waysRef = useRef<HTMLButtonElement>(null);
   const folded = useRef(false);
@@ -83,6 +85,7 @@ export const RideCard = planScoped(function RideCard({ folds, title, open, onOpe
         )}
         {ride}
       </div>
+      {below}
     </div>
   );
 });

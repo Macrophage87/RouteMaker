@@ -156,6 +156,7 @@ export function loopShapesBody(start: LonLat, preset: PresetId, dials: Dials, ta
   if (dials.fewerTurns) body.fewer_turns = true;
   if (typeof dials.turnSeconds === "number") body.turn_cost_s = dials.turnSeconds;
   if (dials.paved) body.paved = true;
+  if (dials.avoidFerries) body.avoid_ferries = true;
   if (typeof dials.ridingSpeedKmh === "number" && Number.isFinite(dials.ridingSpeedKmh)) body.cycling_speed_kmh = dials.ridingSpeedKmh;
   return JSON.stringify(body);
 }

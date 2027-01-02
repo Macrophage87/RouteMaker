@@ -3,7 +3,7 @@ import { climbKnown } from "./climbKnown.ts";
 import type { RouteProfile, RouteResponse } from "./api.ts";
 import { haversineM, type LonLat } from "./geo.ts";
 import { t, tEs } from "./i18n.ts";
-import { WHENS, carryingWords, fitSharpTurnWeight, fitTrailLevel, fitTurnSeconds, fitBendWeight, fitWaitWeight, hillsWords, offersAtvTrails, offersEasyMtb, offersPaved, offersStopsAndTurns, seeksClimbs, stressWords, whenInSentence } from "./dials.ts";
+import { WHENS, carryingWords, fitSharpTurnWeight, fitTrailLevel, fitTurnSeconds, fitBendWeight, fitWaitWeight, hillsWords, offersAtvTrails, offersAvoidFerries, offersEasyMtb, offersPaved, offersStopsAndTurns, seeksClimbs, stressWords, whenInSentence } from "./dials.ts";
 import type { ExportDials, GpxExport } from "./gpx.ts";
 import { JOIN_GAP_M, type ImportNote, type ImportedPlan } from "./gpxPlan.ts";
 import { isMtb } from "./mtbMode.ts";
@@ -135,6 +135,7 @@ export function exportOf(route: ExportedRoute, points: readonly LonLat[], loop =
         ...(route.dials.easy_mtb === true && offersEasyMtb(route.preset as PresetId) ? { easyMtb: true } : {}),
         // Paved only (the Surface setting, or the All paved option), as the link carries it (paved=1).
         ...(route.dials.paved === true && offersPaved(route.preset as PresetId) ? { paved: true } : {}),
+        ...(route.dials.avoid_ferries === true && offersAvoidFerries(route.preset as PresetId) ? { avoidFerries: true } : {}),
         ...(level !== undefined ? { mtbLevel: level } : {}),
         ...(isMtb(route.preset as PresetId) && route.dials.mtb_preferred ? { mtbPreferred: route.dials.mtb_preferred } : {}),
         // Mountain Bike's ATV trails, as the link carries it (atv=1).

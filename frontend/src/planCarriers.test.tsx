@@ -31,7 +31,7 @@ import { savedOpening } from "./lib/standIn.ts";
 import { requestStopOrder } from "./lib/stopOrder.ts";
 
 const SETTINGS = Object.keys({
-  stress: 1, hills: 1, when: 1, carrying: 1, assist: 1, trailsOff: 1, fewerTurns: 1, turnSeconds: 1, bendWeight: 1, paved: 1, waitWeight: 1,
+  stress: 1, hills: 1, when: 1, carrying: 1, assist: 1, trailsOff: 1, fewerTurns: 1, turnSeconds: 1, bendWeight: 1, paved: 1, avoidFerries: 1, waitWeight: 1,
   sharpTurnWeight: 1, easyMtb: 1, targetDistanceM: 1, startAt: 1, systemWeightKg: 1, ridingSpeedKmh: 1, loop: 1,
   outAndBack: 1, mtbLevel: 1, mtbPreferred: 1, atvTrails: 1, bike: 1, ending: 1, pickupStation: 1, dropoffStation: 1,
   transitOption: 1, closureBypass: 1, barrierAvoid: 1, closuresNow: 1, ice: 1, noviceLegs: 1, noviceHop: 1, rideSize: 1,

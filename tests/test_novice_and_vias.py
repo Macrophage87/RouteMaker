@@ -14,6 +14,7 @@ from test_route_api import (  # noqa: F401 (fixtures)
     STANDARD_EDGES,
     VERTICES,
     FakeRouter,
+    as_sent,
     good_body,
     post,
     route_answer,
@@ -44,7 +45,7 @@ class TestNoviceAndNervous:
         response = post(client, good_body("kids"))
         assert response.status_code == 200, response.content
         assert response.json()["preset"] == "novice"
-        assert fake.calls[0][1]["costing_options"] == presets.costing("novice")
+        assert fake.calls[0][1]["costing_options"] == as_sent(presets.costing("novice"))
 
     def test_the_answer_says_how_much_busy_road_is_left_and_offers_transit(
         self, client, segments, router

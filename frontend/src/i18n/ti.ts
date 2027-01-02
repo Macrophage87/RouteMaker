@@ -2748,6 +2748,9 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Bumpy, and slippery when wet.": "የንቀጥቅጥ፣ ምስ ጠልቀየ ድማ የንሸራትት።",
   "A trail permit may be required.": "ፍቓድ መገዲ ከድሊ ይኽእል እዩ።",
   // Mountain Bike's ATV trails switch, Plan only (lib/dialsPanel.ts; the owner, 2026-12-24).
+  "Avoid ferries": "ፈሪ ኣወግድ",
+  "No way without a ferry.": "ብዘይ ፈሪ መንገዲ የለን።",
+  "no ferries": "ብዘይ ፈሪ",
   "ATV trails": "መገድታት ATV",
   "Shared with ATVs and dirt bikes; a permit may be required.": "ምስ ATVን ናይ ዓጨቓ ሞተር ሳይክላትን ዝካፈል፤ ፍቓድ ከድሊ ይኽእል እዩ።",
   "Starts with the next map update.": "ካብ ዝቕጽል ምሕዳስ ካርታ ይጅምር።",

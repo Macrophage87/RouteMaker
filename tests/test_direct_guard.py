@@ -1808,6 +1808,12 @@ class TestThePlan:
         fake = router(by_use_roads(9.0, 3.0, max(0.1, own_use_roads)))
 
         def asked() -> Counter:
+            for _url, payload in fake.calls:
+                # On every ask once the first route is known to ride no ferry (`core.ferries`),
+                # so not on one started beside it; its answer is checked instead.
+                payload["costing_options"]["bicycle"].pop("exclude_ferries", None)
+                for point in payload.get("locations") or []:
+                    point.pop("search_filter", None)
             said = Counter(
                 (url.rsplit("/", 1)[1], str(sorted(payload.items()))) for url, payload in fake.calls
             )

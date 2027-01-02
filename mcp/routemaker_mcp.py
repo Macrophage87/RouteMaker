@@ -1945,6 +1945,9 @@ def plan_fragment(
     # "Paved only" (Ride settings' Surface, 2026-11-21; planHash.ts), where the ride type takes it.
     if (dials.get("paved") or sent.get("paved")) and preset in PAVED_PRESETS:
         parts.append("paved=1")
+    # "Avoid ferries" (the owner, 2027-01-02; planHash.ts `noferry`).
+    if (dials.get("avoid_ferries") or sent.get("avoid_ferries")) and preset in FERRY_PRESETS:
+        parts.append("noferry=1")
     # Fewer turns and the rider's wait weight (Plan's Ride settings, 2026-11-20; planHash.ts).
     if dials.get("fewer_turns") or sent.get("fewer_turns"):
         parts.append("fewerturns=1")
@@ -2015,6 +2018,8 @@ def page_dials(dials: dict, sent: dict) -> dict:
     # The page's fitDials keeps it on `PAVED_PRESETS` alone.
     if dials.get("paved") or sent.get("paved"):
         kept["paved"] = True
+    if dials.get("avoid_ferries") or sent.get("avoid_ferries"):
+        kept["avoidFerries"] = True
     if dials.get("fewer_turns") or sent.get("fewer_turns"):
         kept["fewerTurns"] = True
     if dials.get("atv_trails") or sent.get("atv_trails"):
@@ -2197,6 +2202,8 @@ def parse_fragment(fragment: str) -> tuple[list, list[int], str, dict]:
         "easy_mtb": one("easymtb") == "1" and preset in EASY_MTB_PRESETS,
         # Ride settings' Surface (2026-11-21), as the page reads it (dials.ts offersPaved).
         "paved": one("paved") == "1" and preset in PAVED_PRESETS,
+        # As the page reads it (dials.ts offersAvoidFerries).
+        "avoid_ferries": one("noferry") == "1" and preset in FERRY_PRESETS,
         "novice_legs": one("novice") == "1",
         "fewer_turns": one("fewerturns") == "1",
         "wait_weight": weight("waits", 1),
@@ -2400,6 +2407,8 @@ PAVED_PRESETS = frozenset(
         "mountain-bike",
     }
 )
+# The ride types whose links keep "Avoid ferries" (dials.ts offersAvoidFerries): and Road Bike.
+FERRY_PRESETS = PAVED_PRESETS | {"road-bike"}
 
 
 def easy_mtb_said(info: object) -> str | None:
@@ -4978,6 +4987,14 @@ def grades_and_hazards(answer: dict) -> dict:
     ]
     if hazards:
         out["road_hazards"] = hazards
+    if answer.get("ferries"):
+        boats = answer["ferries"]
+        out["ferries"] = {
+            "count": boats.get("count"),
+            "mi": round((boats.get("distance_m") or 0.0) / METRES_PER_MILE, 1),
+            "needed": bool(boats.get("needed")),
+            "left_out": bool(boats.get("left_out")),
+        }
     return out
 
 
@@ -5579,6 +5596,7 @@ LOOP_SHAPE_FIELDS = (
     "fewer_turns",
     "turn_cost_s",
     "paved",
+    "avoid_ferries",
     "cycling_speed_kmh",
     "blocked_lines",
 )
@@ -6126,6 +6144,16 @@ RIDE_OPTIONS = {
             " wherever pavement runs near (never closed). Compare summary.unpaved."
         ),
     },
+    "avoid_ferries": {
+        "type": "boolean",
+        "default": False,
+        "description": (
+            "Bike ride types: no ferry where there is any way by land; with none, the route takes"
+            " one and its ferries say needed. Off, a ferry is ridden only where it saves at least"
+            " 10 minutes and a tenth of the trip's time by land there, 30 minutes counted for each"
+            " boarding."
+        ),
+    },
     "wait_weight": {
         # Half steps, as Plan's slider and the link's waits=N take them (the owner, 2026-11-20:
         # "maybe put some fractional levels too, like half").
@@ -6355,6 +6383,7 @@ PASSED_OPTIONS = (
     "trails_off",
     "fewer_turns",
     "paved",
+    "avoid_ferries",
     "wait_weight",
     "sharp_turn_weight",
     "turn_cost_s",
@@ -9471,6 +9500,7 @@ class Server:
                     "trails_off",
                     "fewer_turns",
                     "paved",
+                    "avoid_ferries",
                     "easy_mtb",
                     "target_distance_m",
                     "loop",
@@ -9584,8 +9614,11 @@ class Server:
                 # took them (2026-11-20), and "All paved" as Surface's Paved only (2026-11-21),
                 # except on the ride types whose link does not keep it (`PAVED_PRESETS`).
                 ("paved", "All paved"),
+                ("avoid_ferries", "Avoid ferries"),
             )
-            if plan.sent.get(key) and not (key == "paved" and plan.preset in PAVED_PRESETS)
+            if plan.sent.get(key)
+            and not (key == "paved" and plan.preset in PAVED_PRESETS)
+            and not (key == "avoid_ferries" and plan.preset in FERRY_PRESETS)
         ]
         # The link carries half steps (Plan's sliders): a weight between them opens rounded.
         weight = plan.sent.get("wait_weight")
@@ -10433,6 +10466,7 @@ class Server:
                 # The rider's choices, as Keep to roads.
                 "fewer_turns",
                 "paved",
+                "avoid_ferries",
                 "wait_weight",
                 "sharp_turn_weight",
                 "turn_cost_s",

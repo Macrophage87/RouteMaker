@@ -468,6 +468,7 @@ import { language, planLanguageAttributes } from "./lib/i18n.ts";
 import { PlanEnglish } from "./lib/planScope.ts";
 import { feedbackDetails } from "./lib/feedback.ts";
 import { mapDataDay } from "./lib/dataAge.ts";
+import { FerryCheck } from "./FerryCheck.tsx";
 import { setAtvTrailsReady } from "./lib/atvTrails.ts";
 import { FeedbackBox } from "./FeedbackBox.tsx";
 import { findShell } from "./lib/nativeShell.ts";
@@ -8751,6 +8752,7 @@ export function App() {
         }
       }
       ride={sections.presets}
+      below={<FerryCheck preset={preset} dials={dials} route={route} onCommit={commitDials} />}
       onInput={(event) => {
         pointTyped.current = event.target;
       }}

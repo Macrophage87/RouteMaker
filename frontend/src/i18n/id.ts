@@ -2748,6 +2748,9 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Bumpy, and slippery when wet.": "Bergelombang, dan licin saat basah.",
   "A trail permit may be required.": "Mungkin perlu izin jalur.",
   // Mountain Bike's ATV trails switch, Plan only (lib/dialsPanel.ts; the owner, 2026-12-24).
+  "Avoid ferries": "Hindari feri",
+  "No way without a ferry.": "Tidak ada jalan tanpa feri.",
+  "no ferries": "tanpa feri",
   "ATV trails": "Jalur ATV",
   "Shared with ATVs and dirt bikes; a permit may be required.": "Dipakai bersama ATV dan motor trail; mungkin perlu izin.",
   "Starts with the next map update.": "Mulai dengan pembaruan peta berikutnya.",

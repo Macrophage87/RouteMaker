@@ -2,7 +2,7 @@
 
 import pytest
 
-from core import beside_roads, routing
+from core import beside_roads, ferries, routing
 
 
 @pytest.fixture
@@ -34,7 +34,9 @@ def test_a_routes_exclusions_are_not_walked_and_its_points_are(sent):
 def test_a_route_with_no_exclusions_is_sent_as_it_is(sent):
     payload = {"locations": [{"lon": -77.0, "lat": 38.9}], "costing": "bicycle"}
     routing._call("standard", "route", payload, routing.Deadline(routing.clock() + 5, 5))
-    assert sent == [payload]
+    # A boarding's wait is on every search by bike (tests/test_ferries.py).
+    wait = {"costing_options": {"bicycle": {"ferry_cost": ferries.WAIT_S}}}
+    assert sent == [{**payload, **wait}]
 
 
 def test_the_roads_beside_are_not_walked(sent):

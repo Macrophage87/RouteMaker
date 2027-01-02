@@ -28,7 +28,7 @@ from django.test import override_settings
 from django.utils import timezone
 from test_ratelimit import in_one_window
 
-from core import api, presets, refine, route_hazards, routing, segment_info
+from core import api, ferries, presets, refine, route_hazards, routing, segment_info
 from core import junctions as core_junctions
 from routemaker import calm, flow, ridetime
 
@@ -98,6 +98,7 @@ CONTRACT_KEYS = {
     "mass_hazards",
     "mass_capacity",
     "road_hazards",
+    "ferries",
     # Additive, v0.12.3: the rustic roads, byways and named bike routes it rides.
     "scenic_roads",
     # The rated and unrated mountain-bike trails it rides (2026-11-07), for the ribbon and line.
@@ -313,6 +314,13 @@ def router(monkeypatch, settings):
 def post(client, body, content_type: str = "application/json", **extra):
     data = body if isinstance(body, (str, bytes)) else json.dumps(body)
     return client.post(ROUTE_PATH, data=data, content_type=content_type, **extra)
+
+
+def as_sent(options: dict, *, later: bool = False) -> dict:
+    """A bicycle costing as a search for a way is sent it: a boarding's wait on it, and, `later`
+    than a plan's first route that rode no ferry, none at all (tests/test_ferries.py)."""
+    none = {"exclude_ferries": True} if later else {}
+    return {"bicycle": {"ferry_cost": ferries.WAIT_S, **none, **options["bicycle"]}}
 
 
 def goat_road_costing(speed_kmh: float | None = None) -> dict:
@@ -1324,7 +1332,7 @@ class TestWhatIsSentToTheRouter:
             # Novice and Nervous (v0.7.0): the avoid half's trip at the hills
             # middle, and then the top of the slider's asks, as Trailmaxxing's below.
             assert fake.endpoints()[:2] == ["route", "route"]
-            assert fake.calls[1][1]["costing_options"] == middle
+            assert fake.calls[1][1]["costing_options"] == as_sent(middle, later=True)
             assert set(fake.endpoints()[2:]) == {"trace_attributes", "route"}
         elif preset.hills < 0:
             # The avoid half asks for the same trip at the hills middle and
@@ -1332,7 +1340,7 @@ class TestWhatIsSentToTheRouter:
             # owner, 2026-09-28: "Traffic wins").
             assert fake.endpoints()[:2] == ["route", "route"]
             assert set(fake.endpoints()[2:]) == {"trace_attributes"}
-            assert fake.calls[1][1]["costing_options"] == middle
+            assert fake.calls[1][1]["costing_options"] == as_sent(middle, later=True)
         elif name == "trailmaxxing":
             # The calm search asks for the router's own alternatives (OWNER-DECISIONS 435),
             # and the top of the slider offers other routes (265): once the route is traced
@@ -1356,7 +1364,7 @@ class TestWhatIsSentToTheRouter:
             # slider (#1381, `routing._fast_direct`), each traced.
             assert fake.endpoints() == ["route", "trace_attributes", "route", "trace_attributes"]
             at_zero = presets.costing(name, presets.STRESS_MIN, 0)
-            assert fake.calls[2][1]["costing_options"] == at_zero
+            assert fake.calls[2][1]["costing_options"] == as_sent(at_zero)
         elif name == "mountain-goat":
             # The hill seek's plain road route (`routing.hill_seek`, round 3 review
             # 2026-12-10, C 4): the plan's own request once more at Road Bike's costing, on
@@ -1364,7 +1372,7 @@ class TestWhatIsSentToTheRouter:
             assert fake.endpoints() == ["route", "route", "trace_attributes"]
             # At the plan's own pace (Mountain Goat's 20 km/h, none set by the rider), not
             # Road Bike's 25 (review of #1628).
-            assert fake.calls[1][1]["costing_options"] == goat_road_costing()
+            assert fake.calls[1][1]["costing_options"] == as_sent(goat_road_costing(), later=True)
             assert fake.calls[1][1]["costing_options"]["bicycle"]["cycling_speed"] == 20.0
         elif name == "mountain-bike":
             # The road round (`mtb.settle`, r7 panel 2026-12-11): this route rides 900 m of
@@ -1385,6 +1393,16 @@ class TestWhatIsSentToTheRouter:
             for url, p in fake.calls:
                 bicycle = p["costing_options"]["bicycle"]
                 assert bicycle.pop("exclude_tolls", False) is url.endswith("/route"), url
+        for i, (url, p) in enumerate(fake.calls):
+            # Every search for a way by bike counts a boarding's wait, and after the first, which
+            # rode no ferry, none may come in; a trace has nothing to choose. Fast's direct plan
+            # (the third call) is a plan of its own.
+            if p["costing"] == "bicycle":
+                bicycle, search = p["costing_options"]["bicycle"], url.endswith("/route")
+                assert bicycle.pop("ferry_cost", None) == (ferries.WAIT_S if search else None)
+                assert bicycle.pop("exclude_ferries", False) is (
+                    search and i > 0 and (name, i) != ("fast", 2)
+                )
         ridden = [p for _, p in fake.calls if p["costing"] != "pedestrian"]
         direct = presets.costing(name, presets.STRESS_MIN, 0) if name == "fast" else middle
         if name == "mountain-goat":

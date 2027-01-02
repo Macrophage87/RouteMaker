@@ -2748,6 +2748,9 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Bumpy, and slippery when wet.": "Sarsıntılı ve ıslakken kaygan.",
   "A trail permit may be required.": "Patika izni gerekebilir.",
   // Mountain Bike's ATV trails switch, Plan only (lib/dialsPanel.ts; the owner, 2026-12-24).
+  "Avoid ferries": "Feribotlardan kaçın",
+  "No way without a ferry.": "Feribotsuz yol yok.",
+  "no ferries": "feribotsuz",
   "ATV trails": "ATV patikaları",
   "Shared with ATVs and dirt bikes; a permit may be required.": "ATV ve arazi motosikletleriyle ortak; izin gerekebilir.",
   "Starts with the next map update.": "Bir sonraki harita güncellemesiyle başlar.",

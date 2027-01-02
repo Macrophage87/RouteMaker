@@ -1125,7 +1125,9 @@ bars bikes there, except on the few routes a national park opens, such as Old In
 <li><strong>Ferries</strong> are dashed lines, marked "No bikes" where OpenStreetMap says so. Routes use only some.
 {next_map("0.54.0", "From the next map update, routes", "Routes")} may walk your bike along a dock's footpath. Tap one for its
 landings, its website and, where bikes may board, <strong>Add to route</strong> (<strong>Ride here</strong> with no route
-yet). Check the schedule.</li>
+yet). Check the schedule. A route takes a ferry only where it saves at least 10 minutes and a tenth of the time by land, with
+30 minutes counted for each boarding, and no crossing over 30 mi [48 km] unless you put a point on it or there is no other way
+(our defaults). On a trip where one is possible, Plan shows <strong>Avoid ferries</strong>.</li>
 <li><strong>Gray land</strong> has no routes.</li>
 <li><strong>Ghost bikes</strong>: white bikes, close in, where cyclists were killed. An outline means the bike may be
 gone. Tap for the name, a few words and any news; during a ride, only the name.</li>

@@ -2748,6 +2748,9 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Bumpy, and slippery when wet.": "ناهموار، و در هوای خیس لغزنده.",
   "A trail permit may be required.": "ممکن است مجوز مسیر لازم باشد.",
   // Mountain Bike's ATV trails switch, Plan only (lib/dialsPanel.ts; the owner, 2026-12-24).
+  "Avoid ferries": "پرهیز از فری",
+  "No way without a ferry.": "بدون فری راهی نیست.",
+  "no ferries": "بدون فری",
   "ATV trails": "مسیرهای ATV",
   "Shared with ATVs and dirt bikes; a permit may be required.": "مشترک با موتورهای چهارچرخ و موتورهای کوهستان؛ ممکن است مجوز لازم باشد.",
   "Starts with the next map update.": "از به‌روزرسانی بعدی نقشه شروع می‌شود.",

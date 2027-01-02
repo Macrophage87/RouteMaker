@@ -524,6 +524,20 @@ def test_paved_only_travels_in_the_link_as_the_page_keeps_it() -> None:
     assert "paved" not in mcp.page_dials({"stress": 70, "hills": 0}, {})
 
 
+def test_avoid_ferries_travels_in_the_link_and_the_routes_ferries_are_said() -> None:
+    """The owner, 2027-01-02: "There should be an 'avoid ferries' check if it's a possibility"."""
+    points = [(-77.03651, 38.89768), (-77.00911, 38.88990)]
+    dials = {"stress": 70, "hills": 0, "avoid_ferries": True}
+    for preset in ("default", "road-bike"):
+        fragment = mcp.plan_fragment(points, [], preset, dials, {})
+        assert "noferry=1" in fragment
+        assert mcp.parse_fragment(fragment)[3]["avoid_ferries"] is True
+    assert mcp.page_dials(dials, {})["avoidFerries"] is True
+    assert "noferry" not in mcp.plan_fragment(points, [], "default", {"stress": 70, "hills": 0}, {})
+    on_bikeshare = fragment.replace("road-bike", "bikeshare")
+    assert mcp.parse_fragment(on_bikeshare)[3]["avoid_ferries"] is False
+
+
 def test_a_links_trail_level_is_read_as_the_page_keeps_it() -> None:
     """The Surface setting's trail level (lib/dials.ts fitTrailLevel): Mountain Bike's 0 to 4,
     elsewhere 2 to 4 beside Easy MTB trails, so a link never asks what the API refuses."""
