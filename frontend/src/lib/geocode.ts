@@ -310,12 +310,12 @@ export function placeRowLine(place: Pick<Place, "name" | "label" | "lon" | "lat"
 }
 
 /**
- * Cities a rider may type that the map does not reach (P2): the search finds only streets named for them ("New York
+ * Cities a rider may type that the map does not reach (P2): the search finds only streets named for them ("Atlanta
  * Avenue"), or nothing, so the box says what RouteMaker covers. The whole query must be the city, with or without
- * its state, so "New York Ave" is a street search like any other.
+ * its state, so "Atlanta Ave" is a street search like any other.
  */
 const CITIES_OUTSIDE = new Set([
-  "new york", "new york city", "nyc", "manhattan", "brooklyn", "boston", "raleigh", "charlotte", "atlanta", "chicago", "los angeles", "san francisco", "miami", "tampa",
+  "raleigh", "charlotte", "atlanta", "chicago", "los angeles", "san francisco", "miami", "tampa",
   "orlando", "st petersburg", "st. petersburg",
 ]);
 const STATE_WORDS = new Set(["ny", "pa", "va", "de", "nj", "ma", "nc", "ga", "il", "ca", "md", "usa", "us", "virginia", "pennsylvania", "delaware", "massachusetts", "fl", "florida"]);
@@ -327,7 +327,7 @@ export function namesCityOutside(query: string): boolean {
 }
 
 /** What the coverage is, said where a query names a city outside it. */
-export const COVERS_LINE = t("RouteMaker covers DC, Maryland, Delaware, Virginia, West Virginia, most of Pennsylvania, South Jersey and Southwest Florida.");
+export const COVERS_LINE = t("RouteMaker covers Virginia and West Virginia to Maine, and Southwest Florida.");
 
 /** The box's words for a search that found nothing (P2), with the coverage when the query names a city outside it. */
 export function nothingFoundText(query: string): string {

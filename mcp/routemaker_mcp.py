@@ -7065,8 +7065,8 @@ TOOLS = [
         "name": "find_place",
         "title": "Find a place",
         "description": (
-            "Search RouteMaker's place search (DC, Maryland, Delaware, Virginia, West Virginia,"
-            " most of Pennsylvania, South Jersey and Southwest Florida, where the site serves them)"
+            "Search RouteMaker's place search (every state from Virginia and West Virginia to"
+            " Maine, DC, and Southwest Florida, where the site serves them)"
             " for a place,"
             " address or street, or a kind of place ('pharmacy', 'coffee in Bethesda'; nearest"
             " first, with near or a place named);"
@@ -11949,8 +11949,8 @@ def prompt_text(name: str, arguments: dict) -> dict:
 # The playbook in the server's instructions: which ride type for which ask, and the order of
 # calls, kept short (the tool descriptions hold the detail).
 PLAYBOOK = (
-    "RouteMaker plans bike routes in DC, Maryland, Delaware, Virginia, West Virginia, most of"
-    " Pennsylvania, South Jersey and Southwest Florida (Sarasota to Naples and Shark"
+    "RouteMaker plans bike routes in every state from Virginia and West Virginia to Maine, DC,"
+    " and Southwest Florida (Sarasota to Naples and Shark"
     " Valley), where the site serves them."
     " Florida is not joined to the rest: no route goes between. Routes are rated by"
     " traffic stress (LTS 1 calmest to 4, plus Avoid)."

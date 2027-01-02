@@ -11,8 +11,8 @@ Needs geopandas and shapely 2.1 or later. Run it again when an area is added or 
 (src/config/areas, SOUTHWEST_FLORIDA_BBOX) or the pieces change (docs/chunked-build/pieces.json);
 the levels themselves are in docs/generator/coverage.py, not here.
 
-Three maps are written, each `scale` units to the drawing's pixel: `region` (Pittsburgh to the
-Delmarva), `florida`, and `us` (the lower 48 with the planned pieces). Each has `land` and one
+Three maps are written, each `scale` units to the drawing's pixel: `region` (Virginia to
+Maine), `florida`, and `us` (the lower 48 with the planned pieces). Each has `land` and one
 path per area (fills), `states` and `pieces` (lines), and points: `labels` and `cities`. `us`
 has the pieces' `names` too. The shapes are simplified together, so a shared border stays one line.
 """
@@ -54,10 +54,14 @@ CITIES = {
         "Baltimore": (-76.612, 39.290),
         "Washington": (-77.037, 38.907),
         "Richmond": (-77.436, 37.541),
-        "Norfolk": (-76.286, 36.851),
-        "Roanoke": (-79.942, 37.271),
         "Charleston": (-81.633, 38.350),
-        "Salisbury": (-75.600, 38.361),
+        "Philadelphia": (-75.165, 39.953),
+        "New York": (-74.006, 40.713),
+        "Boston": (-71.059, 42.360),
+        "Buffalo": (-78.878, 42.886),
+        "Albany": (-73.756, 42.653),
+        "Burlington": (-73.212, 44.476),
+        "Portland": (-70.256, 43.659),
     },
     "florida": {
         "Sarasota": (-82.531, 27.336),
@@ -241,7 +245,7 @@ def main() -> int:
         cut, columns=["state", "piece", "area", "geometry"], crs=counties.crs
     )
 
-    region = box(-83.75, 36.4, -74.85, 41.35)
+    region = box(-83.75, 36.4, -66.8, 47.5)
     florida = box(-83.0, 25.0, -80.0, 27.75)
 
     def window(b):
@@ -251,7 +255,7 @@ def main() -> int:
         return found[~found.geometry.is_empty]
 
     maps = {
-        "region": draw(window(region), crs(-79.3, 38.9, 37, 40.5), region, 540, 0.9, 2.5, "region"),
+        "region": draw(window(region), crs(-75.5, 41.9, 38, 46), region, 540, 0.9, 2.5, "region"),
         "florida": draw(
             window(florida), crs(-81.5, 26.4, 25.5, 27.3), florida, 190, 0.9, 2.5, "florida"
         ),

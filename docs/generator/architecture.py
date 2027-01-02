@@ -247,7 +247,7 @@ back.</p>
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 900 310" role="img" aria-labelledby="fig-rebuild-t fig-rebuild-d" focusable="false" style="min-width:600px">
 <title id="fig-rebuild-t">The map rebuild</title>
-<desc id="fig-rebuild-d">Nine stages in order. 1 Fetch OpenStreetMap for DC, Maryland, Delaware, Virginia, West Virginia, Pennsylvania, New Jersey and Florida. 2 Load reference data: traffic counts and agency ratings. 3 Elevation from USGS 3DEP. 4 Estimate every road from traffic counts and the LTS tables. 5 Apply the raters&#x27; levels, which win. 6 Tag the stress levels into the map data. 7 Write and check road segments. 8 Build tiles for eight Valhalla graphs. 9 Swap the new map live, keeping the old one. A change report by county is checked before the swap.</desc>
+<desc id="fig-rebuild-d">Nine stages in order. 1 Fetch OpenStreetMap for DC, Maryland, Delaware, Virginia, West Virginia, Pennsylvania, New Jersey, New York, the New England states and Florida. 2 Load reference data: traffic counts and agency ratings. 3 Elevation from USGS 3DEP. 4 Estimate every road from traffic counts and the LTS tables. 5 Apply the raters&#x27; levels, which win. 6 Tag the stress levels into the map data. 7 Write and check road segments. 8 Build tiles for eight Valhalla graphs. 9 Swap the new map live, keeping the old one. A change report by county is checked before the swap.</desc>
 <defs><marker id="ah-rebuild" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <rect class="bx" x="10" y="10" width="240" height="58" rx="6"/>
 <text class="tb" x="130.0" y="35.5" text-anchor="middle">1. Fetch</text>
@@ -290,7 +290,7 @@ back.</p>
 <div class="fig-narrow">
 <svg viewBox="0 0 320 664" role="img" aria-labelledby="fig-rebuild-n-t fig-rebuild-n-d" focusable="false">
 <title id="fig-rebuild-n-t">The map rebuild</title>
-<desc id="fig-rebuild-n-d">Nine stages in order. 1 Fetch OpenStreetMap for DC, Maryland, Delaware, Virginia, West Virginia, Pennsylvania, New Jersey and Florida. 2 Load reference data: traffic counts and agency ratings. 3 Elevation from USGS 3DEP. 4 Estimate every road from traffic counts and the LTS tables. 5 Apply the raters&#x27; levels, which win. 6 Tag the stress levels into the map data. 7 Write and check road segments. 8 Build tiles for eight Valhalla graphs. 9 Swap the new map live, keeping the old one. A change report by county is checked before the swap.</desc>
+<desc id="fig-rebuild-n-d">Nine stages in order. 1 Fetch OpenStreetMap for DC, Maryland, Delaware, Virginia, West Virginia, Pennsylvania, New Jersey, New York, the New England states and Florida. 2 Load reference data: traffic counts and agency ratings. 3 Elevation from USGS 3DEP. 4 Estimate every road from traffic counts and the LTS tables. 5 Apply the raters&#x27; levels, which win. 6 Tag the stress levels into the map data. 7 Write and check road segments. 8 Build tiles for eight Valhalla graphs. 9 Swap the new map live, keeping the old one. A change report by county is checked before the swap.</desc>
 <defs><marker id="ah-rebuild-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs>
 <rect class="bx" x="10" y="8" width="300" height="50" rx="6"/>
 <text class="tb" x="160.0" y="28.5" text-anchor="middle">1. Fetch</text>
@@ -342,7 +342,7 @@ builds each router graph.{next_map("0.56.0", " From the next map update, most st
 <li><strong>When.</strong> Scheduled, it runs each Tuesday at 08:00 UTC (our default). The schedule can be paused
 and the rebuild run by hand instead, for example on a rented cloud machine, with the finished map copied in. While
 RouteMaker is under active development the schedule is paused and the map is rebuilt by hand; the map in service
-was built on December 27, 2026.</li>
+was built on January 1, 2027.</li>
 <li><strong>On a rented cloud machine.</strong> The server sends the machine a copy of the map's database (no
 accounts, and no names on the ratings) and its inputs, in parts, each file checked by its SHA-256. If the connection drops or the
 computer sending them restarts, sending again carries on from the last part, and the machine starts only once
@@ -525,6 +525,7 @@ LIVE = f"""<h2 id="live">Live data</h2>
 <tr><th scope="row">Capital Bikeshare (GBFS) {c("cabi_gbfs", "gbfs")}</th><td>About every minute</td><td>Docks, bikes and e-bikes available</td></tr>
 <tr><th scope="row">POGOH, Pittsburgh (GBFS) {c("pogoh_gbfs")}</th><td>About every minute, when used</td><td>Docks, bikes and e-bikes</td></tr>
 <tr><th scope="row">Indego, Philadelphia (GBFS) {c("indego_gbfs")}</th><td>About every minute, when used</td><td>Docks, bikes and e-bikes</td></tr>
+<tr><th scope="row">Citi Bike, New York; Bluebikes, Boston; Reddy, Buffalo; Wolf Ride, Stony Brook (GBFS)</th><td>About every minute, when used</td><td>Docks, bikes and e-bikes</td></tr>
 <tr><th scope="row">WMATA {c("wmata", "gtfs")}</th><td>Every 20 to 45 seconds, when asked</td><td>Live departures in transit plans and in checks of a trip being ridden; next trains and buses, incidents, elevator outages</td></tr>
 <tr><th scope="row">Transit agencies' live arrivals (GTFS-realtime, or the agency's own) {c("gtfs")}</th><td>At most every 30 seconds, only while a stop's card is open or a ride is on a train trip</td><td>Next arrivals on a stop's or station's card; which train a rider is waiting for or on</td></tr>
 <tr><th scope="row">Maryland, Virginia and Delaware work zones (WZDx) {c("md_wzdx")}</th><td>Every 5 minutes</td><td>Closures and lane closures</td></tr>

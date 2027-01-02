@@ -461,6 +461,7 @@ CASES: list[tuple[str, dict[str, str], bool | tuple[bool, bool]]] = [
             "foot_designated",
             "trail_visibility",
             "hiking_route",
+            "snowmobile",
             "park_path",
             "dismount",
             "zoo",

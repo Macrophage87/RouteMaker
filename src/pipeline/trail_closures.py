@@ -263,8 +263,14 @@ def drawn_singletrack(tags: dict[str, str], routes: trailaccess.WayRoutes, in_pa
 
 
 # The tag rules' answers that a difficulty rating does not overrule into a closure: none,
-# the mountain-bike class, and a natural surface with no bicycle tag (2026-10-19).
-RATING_OPENS = (None, trailaccess.MTB, trailaccess.NATURAL_SURFACE)
+# the mountain-bike class, a natural surface with no bicycle tag (2026-10-19) and a
+# snowmobile trail.
+RATING_OPENS = (
+    None,
+    trailaccess.MTB,
+    trailaccess.NATURAL_SURFACE,
+    trailaccess.SNOWMOBILE,
+)
 
 
 def park_paths(ways: Iterable[Way], park_areas: list[Area]) -> set[int]:

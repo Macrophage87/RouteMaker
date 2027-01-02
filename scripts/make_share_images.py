@@ -35,10 +35,9 @@ BACKGROUND = (255, 255, 255)
 TEXT = (31, 41, 51)
 QUIET = (75, 85, 99)
 TAGLINE = (
-    "Bike route planning tool for DC,",
-    "Maryland, Delaware, Virginia, West",
-    "Virginia, most of Pennsylvania,",
-    "South Jersey and Southwest Florida",
+    "Bike route planning tool, from",
+    "Virginia and West Virginia to Maine,",
+    "and in Southwest Florida",
 )
 
 

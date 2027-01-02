@@ -1533,7 +1533,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "No route joins these points. Try moving a point or another ride type.": "没有连接这些点的路线。试着移动一个点，或换一种骑行类型。",
   "Planner busy": "规划器繁忙",
   "Try again in a moment.": "请稍后再试。",
-  "RouteMaker covers DC, Maryland, Delaware, Virginia, West Virginia, most of Pennsylvania, South Jersey and Southwest Florida.": "RouteMaker 覆盖华盛顿特区、马里兰州、特拉华州、弗吉尼亚州、西弗吉尼亚州、宾夕法尼亚州大部分地区、新泽西州南部和佛罗里达州西南部。",
+  "RouteMaker covers Virginia and West Virginia to Maine, and Southwest Florida.": "RouteMaker 覆盖从弗吉尼亚州和西弗吉尼亚州到缅因州的地区，以及佛罗里达州西南部。",
   "Nothing found. Check the spelling, or try a street address.": "没有找到。请检查拼写或试试街道地址。",
   "Zoom in": "放大",
   "Zoom out": "缩小",

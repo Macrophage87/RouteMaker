@@ -1533,7 +1533,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "No route joins these points. Try moving a point or another ride type.": "Tidak ada rute yang menghubungkan titik-titik ini. Coba geser titik atau jenis perjalanan lain.",
   "Planner busy": "Perencana sibuk",
   "Try again in a moment.": "Coba lagi sebentar lagi.",
-  "RouteMaker covers DC, Maryland, Delaware, Virginia, West Virginia, most of Pennsylvania, South Jersey and Southwest Florida.": "RouteMaker mencakup DC, Maryland, Delaware, Virginia, Virginia Barat, sebagian besar Pennsylvania, New Jersey bagian selatan, dan Florida Barat Daya.",
+  "RouteMaker covers Virginia and West Virginia to Maine, and Southwest Florida.": "RouteMaker mencakup Virginia dan Virginia Barat hingga Maine, serta Florida Barat Daya.",
   "Nothing found. Check the spelling, or try a street address.": "Tidak ditemukan. Periksa ejaannya, atau coba alamat jalan.",
   "Zoom in": "Perbesar",
   "Zoom out": "Perkecil",

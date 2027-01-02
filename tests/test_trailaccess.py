@@ -56,6 +56,41 @@ def test_the_exemptions_keep_a_way(tags):
     assert v(tags) is None
 
 
+SNOW = {"snowmobile": "yes"}
+
+
+@pytest.mark.parametrize("value", ["yes", "designated", "permissive"])
+def test_a_snowmobile_trail_is_closed(value):
+    """Maine's winter trails: a path, a name, `snowmobile=yes` and no more."""
+    assert v({"name": "Snowmobile Pittsfield Trail", "snowmobile": value}) == "snowmobile"
+    assert v({"snowmobile": value}, in_park=True) == "snowmobile"
+
+
+@pytest.mark.parametrize(
+    "tags",
+    [
+        {"snowmobile": "no"},
+        {**SNOW, "bicycle": "yes"},
+        {**SNOW, "bicycle": "designated"},
+        {**SNOW, "foot": "yes"},
+        {**SNOW, "surface": "gravel"},
+        {**SNOW, "width": "3"},
+        {**SNOW, "tracktype": "grade2"},
+    ],
+)
+def test_a_snowmobile_trail_with_another_use_stays_open(tags):
+    assert v(tags) is None
+
+
+def test_a_snowmobile_trail_on_a_bicycle_route_stays_open():
+    assert v(SNOW, WayRoutes(bicycle_networks=frozenset({"rcn"}))) is None
+    assert v(SNOW, WayRoutes(mtb=True)) is None
+
+
+def test_a_snowmobile_track_is_left_to_the_track_rules():
+    assert ta.verdict({"highway": "track", **SNOW}) is None
+
+
 def test_a_plain_path_closes_only_inside_a_park():
     assert v({}, in_park=True) == "park_path"
     assert v({}) is None
@@ -284,3 +319,9 @@ def test_a_bike_allowed_path_with_no_surface_in_a_reserve_is_the_mountain_bike_c
     assert v({"bicycle": "designated"}, in_park=True) is None
     lcn = WayRoutes(bicycle_networks=frozenset({"lcn"}))
     assert v(yes, lcn, in_park=True) is None
+
+
+def test_a_rated_snowmobile_trail_stays_on_the_mountain_bike_layer():
+    from pipeline.trail_closures import drawn_singletrack
+
+    assert drawn_singletrack({"highway": "path", **SNOW, "mtb:scale": "1"}, ta.NO_ROUTES, False)

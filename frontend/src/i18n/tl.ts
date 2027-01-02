@@ -1532,7 +1532,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "No route joins these points. Try moving a point or another ride type.": "Walang rutang nagdurugtong sa mga puntong ito. Subukang ilipat ang punto o ang ibang uri ng ride.",
   "Planner busy": "Abala ang planner",
   "Try again in a moment.": "Subukan ulit maya-maya.",
-  "RouteMaker covers DC, Maryland, Delaware, Virginia, West Virginia, most of Pennsylvania, South Jersey and Southwest Florida.": "Sakop ng RouteMaker ang DC, Maryland, Delaware, Virginia, West Virginia, karamihan ng Pennsylvania, South Jersey at Southwest Florida.",
+  "RouteMaker covers Virginia and West Virginia to Maine, and Southwest Florida.": "Sakop ng RouteMaker ang mula Virginia at West Virginia hanggang Maine, at ang Southwest Florida.",
   "Nothing found. Check the spelling, or try a street address.": "Walang nahanap. Tingnan ang spelling, o subukan ang street address.",
   "Zoom in": "Mag-zoom in",
   "Zoom out": "Mag-zoom out",

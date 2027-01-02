@@ -1533,7 +1533,7 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "No route joins these points. Try moving a point or another ride type.": "इन बिंदुओं को जोड़ने वाला कोई रास्ता नहीं। कोई बिंदु खिसकाएँ, या दूसरा सवारी प्रकार आज़माएँ।",
   "Planner busy": "योजनाकार व्यस्त है",
   "Try again in a moment.": "एक मिनट बाद कोशिश करें।",
-  "RouteMaker covers DC, Maryland, Delaware, Virginia, West Virginia, most of Pennsylvania, South Jersey and Southwest Florida.": "RouteMaker DC, मैरीलैंड, डेलावेयर, वर्जीनिया, वेस्ट वर्जीनिया, पेंसिल्वेनिया के ज़्यादातर हिस्से, दक्षिणी न्यू जर्सी और दक्षिण-पश्चिम फ़्लोरिडा में है।",
+  "RouteMaker covers Virginia and West Virginia to Maine, and Southwest Florida.": "RouteMaker वर्जीनिया और वेस्ट वर्जीनिया से मेन तक, और दक्षिण-पश्चिम फ़्लोरिडा में है।",
   "Nothing found. Check the spelling, or try a street address.": "कुछ नहीं मिला। वर्तनी जाँचें या सड़क का पता आज़माएँ।",
   "Zoom in": "ज़ूम इन",
   "Zoom out": "ज़ूम आउट",
