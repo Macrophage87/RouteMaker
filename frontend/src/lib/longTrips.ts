@@ -31,8 +31,9 @@ export interface LongWay {
   busy_m: number;
   ferries: number;
   ferry_m: number;
-  /** Its line as a polyline6, and the towns a day apart: left out of the list. */
+  /** Its line as a polyline6, and the middle of each ferry crossing: left out of the list. */
   line?: string;
+  boats?: LonLat[];
 }
 
 /** A trip as core.long_trips `get` and `listed` say it. */
@@ -99,6 +100,11 @@ export const retryTrip = (id: string) => ask<LongTrip>("POST", `/${id}/retry`);
 export const cancelTrip = (id: string) => ask<null>("DELETE", `/${id}`);
 /** A finished trip as a saved route, fixed. */
 export const readTripRoute = (id: string) => ask<SavedRoute>("GET", `/${id}/route`);
+
+/** Each way's color, on the map and in its box, in the list's order: ColorBrewer's Dark2, which color-blind riders can
+ * tell apart (Stephen, 2027-01-02). The planner shows three ways at most. */
+export const WAY_COLORS = ["#1b9e77", "#d95f02", "#7570b3"];
+export const wayColor = (n: number): string => WAY_COLORS[n % WAY_COLORS.length];
 
 /** A way's line, from its polyline6. */
 export function wayLine(encoded: string): LonLat[] {

@@ -437,9 +437,18 @@ def _said(trip: LongTrip, lines: bool = True) -> dict:
             "ferry_m": way["ferry_m"],
         }
         if lines:
-            shown |= {"line": way["line"], "towns": way["towns"]}
+            shown |= {"line": way["line"], "towns": way["towns"], "boats": _boats(way)}
         out["ways"].append(shown)
     return out
+
+
+def _boats(way: dict) -> list[list[float]]:
+    """The middle of each ferry crossing on a way, for its mark on the map."""
+    if not way["boats"]:
+        return []
+    line = routing.decode_polyline6(way["line"])
+    along = long_ways._along(line)
+    return [list(long_ways._on(line, along, (a + b) / 2)) for a, b in way["boats"]]
 
 
 def _link(trip: LongTrip, inputs: dict, answer: dict) -> str:

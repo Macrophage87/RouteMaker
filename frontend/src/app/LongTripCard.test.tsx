@@ -2,8 +2,11 @@
 // answers as core/long_trips.py does.
 import { afterEach, beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
+import { Point, type Map as MapLibreMap } from "maplibre-gl";
 import { act, useState } from "react";
 import { click, render, type Screen } from "../testSupport/render.ts";
+import { stopPresses } from "./mapOverlay.ts";
+import { ferryMarks } from "./LongWaysOverlay.ts";
 import { LongTripCard, type LongTripCardProps } from "./LongTripCard.tsx";
 import { LONG_POLL_MS, keepTrip, tripOf, wayLine, type LongPlan, type LongTrip, type LongWay } from "../lib/longTrips.ts";
 import type { LonLat } from "../lib/geo.ts";
@@ -13,6 +16,47 @@ process.env.TZ = "America/New_York";
 const HOME: LonLat = [-77.04, 38.9];
 const BOSTON: LonLat = [-71.06, 42.36];
 const LINE: LonLat[] = [HOME, [-75.1, 39.9], BOSTON];
+const BOAT: LonLat = [-75.03, 38.87];
+/** What of a map the ways are drawn on. `press` finds the line of way `n` under the finger. */
+function waysMap() {
+  const container = document.createElement("div");
+  const layers: { id: string }[] = [];
+  let data: any = null;
+  let under: number | null = null;
+  const clicks = new Set<(event: unknown) => void>();
+  const map = {
+    getSource: () => data && { setData: (d: unknown) => (data = d) },
+    addSource: (_: string, source: { data: unknown }) => (data = source.data),
+    removeSource: () => (data = null),
+    getStyle: () => ({ layers }),
+    getLayer: (id: string) => layers.find((l) => l.id === id),
+    addLayer: (layer: { id: string }) => void layers.push(layer),
+    removeLayer: (id: string) => void layers.splice(layers.findIndex((l) => l.id === id), 1),
+    on: (type: string, f: unknown) => void (type === "click" && clicks.add(f as never)),
+    off: (_: string, f: unknown) => void clicks.delete(f as never),
+    once: () => undefined,
+    queryRenderedFeatures: () => (under === null ? [] : [{ properties: { n: under } }]),
+    getCanvasContainer: () => container,
+    getContainer: () => container,
+    project: () => new Point(0, 0),
+    _canvasContainer: container,
+    _getUIString: () => "",
+    _camera: { transform: { getCoveringTilesDetailsProvider: () => ({ allowWorldCopies: () => false }), width: 400, height: 600 } },
+  } as unknown as MapLibreMap;
+  return {
+    map,
+    drawn: () => (data?.features ?? []).map((f: any) => [f.properties.n, f.properties.color, f.properties.chosen]),
+    layers: () => layers.map((l) => l.id),
+    ferries: () => container.querySelectorAll(".long-trip-ferry").length,
+    /** Whether the press was a line's, and not also the map's. */
+    press: async (n: number | null) => {
+      under = n;
+      const taken = [...stopPresses].some((one) => one({ x: 0, y: 0 }));
+      await act(async () => [...clicks].forEach((f) => f({ point: new Point(0, 0) })));
+      return taken;
+    },
+  };
+}
 const way = (n: number, extra: Partial<LongWay> = {}): LongWay => ({ n, named_for: "own", name: "", distance_m: 989_747, climb_m: 7010, busy_m: 19_312, ferries: 0, ferry_m: 0, ...extra });
 const trip = (extra: Partial<LongTrip> = {}): LongTrip => ({ id: "9f", state: "finding", names: ["Home", "Boston"], preset: "default", done: 0, of: 6, paused: false, waiting: false, minutes_left: null, expires_at: null, error: null, picked: null, totals: {}, ways: [], ...extra });
 const PLANNING: Partial<LongTrip> = { state: "planning", done: 2, of: 14, minutes_left: 9, picked: 0, ways: [way(0)] };
@@ -62,9 +106,9 @@ async function card(now: LongTrip | null, props: Partial<LongTripCardProps> = {}
     if (one.path.endsWith("/route")) return json({ name: "Home to Boston", fixed: true, inputs: { points: [HOME, BOSTON] } });
     if (one.method === "POST") return json({ id: (server.now = trip()).id, state: "finding" }, 201);
     if (one.path.endsWith("/long-trips")) return json(server.now ? [server.now] : []);
-    return json({ ...server.now, ways: server.now!.ways.map((w) => ({ ...w, line: encodePolyline6(LINE) })) });
+    return json({ ...server.now, ways: server.now!.ways.map((w) => ({ ...w, line: encodePolyline6(LINE), boats: w.ferries ? [BOAT] : [] })) });
   }) as typeof fetch;
-  const seen = { ways: [] as (number | undefined)[], lines: [] as (LonLat[] | null)[], opened: [] as string[] };
+  const seen = { lines: [] as (LonLat[][] | null)[], opened: [] as string[], map: waysMap() };
   function Page() {
     const [id, setId] = useState(now?.id ?? null);
     const [asked, setAsked] = useState(props.plan ?? null);
@@ -72,10 +116,9 @@ async function card(now: LongTrip | null, props: Partial<LongTripCardProps> = {}
       <LongTripCard
         signedIn
         signIn={() => {}}
-        onWay={(line, n) => {
-          seen.lines.push(line);
-          if (line) seen.ways.push(n);
-        }}
+        getMap={() => seen.map.map}
+        mapOn
+        onWays={(drawn) => seen.lines.push(drawn)}
         onOpen={(route) => seen.opened.push(route.name)}
         {...props}
         id={id}
@@ -137,7 +180,7 @@ test("waiting, paused, and stretch by stretch, asked for every five seconds only
 });
 
 test("the rider picks a way: each by its name and figures, then it is planned and drawn", async () => {
-  const ways = [way(0, { named_for: "trail", name: "Northern Central Trail", ferries: 1, ferry_m: 25_750 }), way(1, { named_for: "town", name: "Harrisburg" }), way(2), way(3, { named_for: "number" })];
+  const ways = [way(0, { named_for: "trail", name: "Northern Central Trail", ferries: 1, ferry_m: 25_750 }), way(1, { named_for: "town", name: "Harrisburg" }), way(2, { named_for: "number" })];
   const { screen, posts, seen } = await card(trip({ state: "pick", ways }), {}, () => null);
   assert.equal(stepNow(screen), "2Pick a way");
   assert.deepEqual(lines(screen), [], "the step says it on the screen");
@@ -146,23 +189,40 @@ test("the rider picks a way: each by its name and figures, then it is planned an
   assert.deepEqual(names, [
     "By the Northern Central Trail, Distance 615 mi, Climb 23,000 ft, Busy roads 12 mi, Ferries 1, 16 mi",
     "Through Harrisburg, Distance 615 mi, Climb 23,000 ft, Busy roads 12 mi, Ferries 0",
-    "Your settings, Distance 615 mi, Climb 23,000 ft, Busy roads 12 mi, Ferries 0",
-    "Way 4, Distance 615 mi, Climb 23,000 ft, Busy roads 12 mi, Ferries 0",
+    "Way 3, Distance 615 mi, Climb 23,000 ft, Busy roads 12 mi, Ferries 0",
   ]);
   const checked = () => (screen.all("radio") as HTMLInputElement[]).findIndex((r) => r.checked);
   assert.equal(checked(), 0);
-  assert.deepEqual(seen.ways, [0], "the first is drawn");
+  const [teal, orange, purple] = ["#1b9e77", "#d95f02", "#7570b3"];
+  assert.deepEqual(seen.map.drawn(), [[0, teal, true], [1, orange, false], [2, purple, false]], "every way in its color, the chosen one marked");
+  assert.deepEqual(screen.all("radio").map((r) => r.closest("label")!.style.getPropertyValue("--way")), [teal, orange, purple], "and its box in the same");
+  assert.equal(seen.map.ferries(), 1);
   await click(screen.all("radio")[1]);
   await settle();
   assert.equal(checked(), 1);
-  assert.deepEqual(seen.ways, [0, 1], "and the one chosen");
+  assert.deepEqual(seen.map.drawn().map((d: unknown[]) => d[2]), [false, true, false]);
+  assert.equal(await seen.map.press(2), true, "a press on a line is the line's, not the map's");
+  assert.equal(checked(), 2);
+  assert.equal(await seen.map.press(null), false);
+  assert.equal(checked(), 2, "beside the lines it is the map's");
+  await seen.map.press(1);
+  assert.deepEqual(seen.lines, [[LINE, LINE, LINE]], "framed once, all of them");
   assert.deepEqual(posts(), [], "choosing plans nothing");
   await click(screen.button("Use this way"));
   await settle();
   assert.deepEqual(posts(), [{ method: "POST", path: "/api/me/long-trips/9f/pick", body: { way: 1 } }]);
   assert.equal(lines(screen)[0], "Stretch 1 of 14");
   assert.equal(document.activeElement?.textContent, "Home to Boston", "the focus is not lost with the button");
-  assert.deepEqual(seen.lines.at(-1), LINE);
+  assert.deepEqual(seen.map.drawn(), [[1, orange, true]], "the picked way alone, in its own color");
+  assert.equal(seen.map.ferries(), 0, "it rides none");
+  assert.equal(await seen.map.press(1), false);
+  await screen.unmount();
+  assert.deepEqual([seen.map.drawn(), seen.map.layers()], [[], []], "gone with the card");
+});
+
+test("two ways on one ferry share its mark", () => {
+  const near: LonLat = [-75.031, 38.871];
+  assert.deepEqual(ferryMarks([{ n: 0, line: LINE, boats: [BOAT] }, { n: 1, line: LINE, boats: [near, [-73, 41]] }]), [BOAT, [-73, 41]]);
 });
 
 test("no Ferries where no way rides one", async () => {

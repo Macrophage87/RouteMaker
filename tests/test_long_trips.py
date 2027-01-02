@@ -294,6 +294,14 @@ def test_nights_running_at_one_place_are_one_stop(user, monkeypatch):
     assert refused.value.index == 2
 
 
+def test_a_ways_ferries_are_marked_at_their_middle():
+    crossing = [[10_000.0, 12_000.0]]
+    ((lon, lat),) = long_trips._boats(dataclasses.asdict(way(NORTH, boats=crossing)))
+    along_m = metres_between(NORTH[0], (lon, lat))
+    assert 9_000 < along_m < 12_000
+    assert long_trips._boats(dataclasses.asdict(way(NORTH))) == []
+
+
 # --- The whole flow ----------------------------------------------------------------------------
 
 

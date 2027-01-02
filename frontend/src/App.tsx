@@ -1650,8 +1650,8 @@ export function App() {
   // A trip over 124 mi (app/LongTripCard.tsx): the plan the planner called so (`body`, its request; `pressed`: by Route,
   // not a link opened), or one opened from Load route, for the points it was shown with; `id`: the trip started for it.
   const [long, setLong] = useState<{ points: LonLat[]; preset: PresetId; planKey: string; body: string | null; pressed: boolean; id: string | null; names?: readonly string[] } | null>(null);
-  // The picked way's line, on the map until its route is there.
-  const [longWay, setLongWay] = useState<LonLat[] | null>(null);
+  // Whether its ways are on the map (app/LongWaysOverlay.ts), in place of the straight line between its ends.
+  const [longWays, setLongWays] = useState(false);
   const longFitted = useRef<string | null>(null);
   // Whether the server plans such trips (GET /api/me): without it nothing of them is here.
   const longTripsOn = useRef(false);
@@ -8715,12 +8715,14 @@ export function App() {
         routePressed.current = null;
         setLong((now) => now && { ...now, pressed: false });
       }}
-      onWay={(line, way) => {
-        setLongWay(line);
-        const which = `${longShown.id} ${way}`;
-        if (!line || longFitted.current === which) return;
-        longFitted.current = which;
-        mapRef.current?.fitBounds(frameAround(line), { padding: framePadding(), duration: 0 });
+      getMap={getMap}
+      mapOn={!riding && !reviewing}
+      onWays={(lines) => {
+        setLongWays(lines !== null);
+        // Once a trip: all its ways in view.
+        if (!lines || longFitted.current === longShown.id) return;
+        longFitted.current = longShown.id;
+        mapRef.current?.fitBounds(frameAround(lines.flat()), { padding: framePadding(), duration: 0 });
       }}
       onOpen={openLongTrip}
     />
@@ -8965,8 +8967,7 @@ export function App() {
         ghost={riding ? (rideView?.other ?? null) : reviewing ? null : ((planFirst && keptDashed && compareKept ? compareKept.route.geometry.coordinates : null) ?? ghost ?? shown?.closure_through?.geometry.coordinates ?? null)}
         wayBackTo={riding ? (rideView?.wayBackTo ?? null) : null}
         planLegs={riding || reviewing || mode !== "plan" ? null : loopVias ? NO_LEGS : planDrawn}
-        // A very long trip's picked way, dashed, in place of the straight line between its ends.
-        {...(longShown && longWay && !riding && !reviewing ? { ghost: longWay, planLegs: null } : {})}
+        {...(longShown && longWays && !riding && !reviewing ? { ghost: null, planLegs: null } : {})}
         lightMarks={riding || mode !== "plan" ? null : light}
         stressVisible={stressVisible && stress === "available"}
         when={mapWhen(dials.when ?? null)}

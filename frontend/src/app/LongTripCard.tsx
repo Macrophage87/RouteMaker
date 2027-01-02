@@ -6,7 +6,8 @@
  * While the card shows a trip at work it asks every five seconds, only with the page in view, by the list, which has no
  * lines in it.
  */
-import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type MouseEvent } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from "react";
+import type { Map as MapLibreMap } from "maplibre-gl";
 import "./longTrip.css";
 import { DiscordLogo } from "../DiscordLogo.tsx";
 import type { LonLat } from "../lib/geo.ts";
@@ -31,6 +32,7 @@ import {
   tripOf,
   tripSteps,
   tripTitle,
+  wayColor,
   wayFacts,
   wayLabels,
   wayLine,
@@ -43,6 +45,7 @@ import { planScoped } from "../lib/planScope.ts";
 import type { SavedRoute } from "../lib/savedRoutes.ts";
 import { signInHref, signInLabel } from "../lib/signIn.ts";
 import { signInHasChoice } from "../lib/stressEditor.ts";
+import { LongWaysOverlay, type DrawnWay } from "./LongWaysOverlay.ts";
 
 export interface LongTripCardProps {
   /** The trip shown, or null: one to start from `plan`. */
@@ -57,14 +60,17 @@ export interface LongTripCardProps {
   onTrip: (id: string | null) => void;
   /** The press on Route is used: the card shown again does not start a second trip. */
   onStarted: () => void;
-  /** The chosen or picked way's line for the map, and which way it is; or null. */
-  onWay: (line: LonLat[] | null, way?: number) => void;
+  getMap: () => MapLibreMap | null;
+  /** Not in a ride or a review: the ways are drawn. */
+  mapOn: boolean;
+  /** The lines on the map, for its frame; null: none. */
+  onWays: (lines: LonLat[][] | null) => void;
   onOpen: (route: SavedRoute, names: readonly string[]) => void;
   /** Opened from Load route: the focus goes to the card. */
   focus?: boolean;
 }
 
-export const LongTripCard = planScoped(function LongTripCard({ id, plan, names, signedIn, signIn, onTrip, onStarted, onWay, onOpen, focus = false }: LongTripCardProps) {
+export const LongTripCard = planScoped(function LongTripCard({ id, plan, names, signedIn, signIn, onTrip, onStarted, getMap, mapOn, onWays, onOpen, focus = false }: LongTripCardProps) {
   const headingId = useId();
   const headingRef = useRef<HTMLHeadingElement>(null);
   const [trip, setTrip] = useState<LongTrip | null>(null);
@@ -145,28 +151,27 @@ export const LongTripCard = planScoped(function LongTripCard({ id, plan, names, 
     };
   }, [working, ask]);
 
-  // The way chosen, then the one picked, on the map: the lines are read once, all of them.
-  const way = gone || signedOut || !shown ? null : shown.state === "pick" ? chosen : shown.picked;
-  const lines = useRef<{ id: string; of: (string | undefined)[] } | null>(null);
+  // Every way on the map while one is picked, then the picked one; their lines are read once, all of them.
+  const picking = shown?.state === "pick";
+  const way = gone || signedOut || !shown ? null : picking ? chosen : shown.picked;
+  const [read, setRead] = useState<{ id: string; ways: DrawnWay[] } | null>(null);
+  const needed = id !== null && way !== null && read?.id !== id;
   useEffect(() => {
-    if (!id || way === null) return;
+    if (!needed) return;
     let on = true;
-    const draw = () => {
-      const line = lines.current?.id === id ? lines.current.of[way] : undefined;
-      if (on && line) onWay(wayLine(line), way);
-      return line !== undefined;
-    };
-    if (!draw())
-      void readTrip(id).then((answered) => {
-        if (answered.ok) lines.current = { id, of: answered.got.ways.map((one) => one.line) };
-        draw();
-      });
-    return () => {
-      on = false;
-      onWay(null);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per trip and way
-  }, [id, way]);
+    void readTrip(id!).then((answered) => {
+      if (on && answered.ok) setRead({ id: id!, ways: answered.got.ways.flatMap(({ n, line, boats }) => (line ? [{ n, line: wayLine(line), boats: boats ?? [] }] : [])) });
+    });
+    return () => void (on = false);
+  }, [id, needed]);
+  const onlyWay = picking ? null : way;
+  const drawn = useMemo(() => (way === null || read?.id !== id ? [] : read!.ways.filter((one) => onlyWay === null || one.n === onlyWay)), [way === null, read, id, onlyWay]); // eslint-disable-line react-hooks/exhaustive-deps -- not for each way chosen
+  useEffect(() => {
+    if (!drawn.length) return;
+    onWays(drawn.map((one) => one.line));
+    return () => onWays(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per set of lines
+  }, [drawn]);
 
   const refusal = id || !plan ? null : startRefusal(plan, signedIn);
   const start = () => {
@@ -218,6 +223,7 @@ export const LongTripCard = planScoped(function LongTripCard({ id, plan, names, 
   const moving = here && (here.state === "finding" || here.state === "planning") ? here : null;
   return (
     <section className="long-trip" ref={cardRef} aria-labelledby={headingId}>
+      {mapOn && way !== null && drawn.length > 0 && <LongWaysOverlay getMap={getMap} ways={drawn} chosen={way} onChoose={picking ? setChosen : null} />}
       <h3 id={headingId} ref={headingRef} tabIndex={-1}>
         {title}
       </h3>
@@ -256,7 +262,7 @@ export const LongTripCard = planScoped(function LongTripCard({ id, plan, names, 
             ))}
           </div>
           {here.ways.map((one) => (
-            <label key={one.n} className="long-trip-way">
+            <label key={one.n} className="long-trip-way" style={{ "--way": wayColor(one.n) } as CSSProperties}>
               <input type="radio" name={headingId} checked={one.n === chosen} onChange={() => setChosen(one.n)} />
               <strong>{wayName(one)}</strong>
               {wayFacts(one, here.ways).map(({ label, value }) => (
