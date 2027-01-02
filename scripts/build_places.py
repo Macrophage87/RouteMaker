@@ -211,7 +211,8 @@ ARTICLE_SQUARE = 0.5
 # A title's last part that makes it a town's article ("Fort Hunt, Virginia"), not the place's.
 STATES = frozenset({
     "virginia", "maryland", "west virginia", "pennsylvania", "delaware", "florida", "ohio",
-    "new jersey", "kentucky", "tennessee", "north carolina", "dc",
+    "new jersey", "kentucky", "tennessee", "north carolina", "south carolina", "georgia", "alabama",
+    "dc",
 })  # fmt: skip
 TOWNS = frozenset({"city", "town", "village"})
 CLOSED_GARDENS = frozenset({"residential", "private", "community"})

@@ -265,10 +265,10 @@ def test_the_pre_flight_size_grows_with_the_states_named() -> None:
         assert source.estimated_bytes(source.geofabrik_extracts(areas)) == 2 * 1024**3
     first = (*south, "pennsylvania-south-jersey")
     every = tuple(source.AREA_STATES)
-    assert len(source.geofabrik_extracts(every)) == 15
-    # New Jersey; then New York and the six New England states as well.
+    assert len(source.geofabrik_extracts(every)) == 18
+    # New Jersey; then New York, the six New England states, the Carolinas and Georgia as well.
     assert source.estimated_bytes(source.geofabrik_extracts(first)) == int(2.5 * 1024**3)
-    assert source.estimated_bytes(source.geofabrik_extracts(every)) == 6 * 1024**3
+    assert source.estimated_bytes(source.geofabrik_extracts(every)) == int(7.5 * 1024**3)
 
 
 def test_a_download_is_written_to_a_part_name_and_moved_into_place(tmp_path) -> None:

@@ -10,6 +10,9 @@ and Maryland's own data (transit, closures, mass rides) is for.
 A route never spans two areas: its points must all be in one
 (`one_area`), and no road joins them anyway.
 
+Southwest Florida is such an island until the rest of Florida is served beside it; then roads
+join it to the home area and the settings make it a joined area (`settings.JOINED_WITH`).
+
 An area may be more than one box. A joined area (`settings.COVERAGE_JOINED`;
 Virginia, Stephen 2026-12-08) is more of the home map beyond the home box, its
 roads joined to the home area's: its boxes are the home area's too, so a point in

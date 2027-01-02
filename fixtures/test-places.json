@@ -20,8 +20,8 @@
     {"name": "Montreal", "lon": -73.5673, "lat": 45.5017},
     {"name": "Toronto", "lon": -79.3832, "lat": 43.6532},
     {"name": "Cleveland", "lon": -81.6944, "lat": 41.4993},
-    {"name": "Raleigh", "lon": -78.6382, "lat": 35.7796},
-    {"name": "Miami", "lon": -80.1900, "lat": 25.7700}
+    {"name": "Nashville", "lon": -86.7816, "lat": 36.1627},
+    {"name": "Birmingham, Alabama", "lon": -86.8025, "lat": 33.5186}
   ],
   "about_areas": "One sample trip for every map area in src/config/settings.py (tests/test_every_area.py and frontend/src/lib/everyArea.test.ts fail on an area without one). from and to are landmarks in the area and beyond every other; names and report311 are as above. highway is a numbered state road there, with its street name. feeds are the work-zone feeds (core.workzones.FEEDS) that cover the trip, [] where the area has only the closure agent's pages. sunset is the region's clock at from on 2026-12-21.",
   "areas": {
@@ -84,6 +84,21 @@
       "from": {"name": "Niagara Square", "lon": -78.8784, "lat": 42.8864, "names": {"state": "New York", "county": "Erie County", "city": "Buffalo"}, "report311": "buffalo"},
       "to": {"name": "Delaware Park", "lon": -78.864, "lat": 42.93, "names": {"state": "New York", "county": "Erie County", "city": "Buffalo"}, "report311": "buffalo"},
       "highway": ["NY 5", "Main Street"], "feeds": [], "sunset": "16:46"
+    },
+    "carolinas": {
+      "from": {"name": "North Carolina State Capitol", "lon": -78.6391, "lat": 35.7804, "names": {"state": "North Carolina", "county": "Wake County", "city": "Raleigh"}, "report311": "raleigh"},
+      "to": {"name": "Pullen Park", "lon": -78.6636, "lat": 35.7796, "names": {"state": "North Carolina", "county": "Wake County", "city": "Raleigh"}, "report311": "raleigh"},
+      "highway": ["NC 54", "Hillsborough Street"], "feeds": [], "sunset": "17:05"
+    },
+    "georgia": {
+      "from": {"name": "Piedmont Park", "lon": -84.3733, "lat": 33.7851, "names": {"state": "Georgia", "county": "Fulton County", "city": "Atlanta"}, "report311": "atlanta"},
+      "to": {"name": "Grant Park", "lon": -84.3717, "lat": 33.739, "names": {"state": "Georgia", "county": "Fulton County", "city": "Atlanta"}, "report311": "atlanta"},
+      "highway": ["GA 8", "Ponce de Leon Avenue"], "feeds": [], "sunset": "17:33"
+    },
+    "florida": {
+      "from": {"name": "Bayfront Park", "lon": -80.186, "lat": 25.7753, "names": {"state": "Florida", "county": "Miami-Dade County", "city": "Miami"}, "report311": "miami-dade"},
+      "to": {"name": "Peacock Park", "lon": -80.2385, "lat": 25.7276, "names": {"state": "Florida", "county": "Miami-Dade County", "city": "Miami"}, "report311": "miami-dade"},
+      "highway": ["FL 972", "Coral Way"], "feeds": [], "sunset": "17:35"
     }
   }
 }

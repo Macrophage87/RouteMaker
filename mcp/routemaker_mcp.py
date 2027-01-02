@@ -1282,6 +1282,9 @@ STATES = {
     "pa": "pennsylvania",
     "nj": "new jersey",
     "fl": "florida",
+    "nc": "north carolina",
+    "sc": "south carolina",
+    "ga": "georgia",
 }
 # The longest first: "west virginia" ends with "virginia" too.
 STATE_WORDS = tuple(sorted({*STATES, *STATES.values()}, key=len, reverse=True))
