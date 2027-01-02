@@ -746,8 +746,8 @@ CLIMBS = f"""<h2 id="climbs">The Climbs layer</h2>
 <p>The Climbs layer marks every categorized climb a bike may ride, with a symbol at its top. The number
 is its category, from 5 (smallest) to 1, then HC (the biggest). The shape shows how steep it is, and the color what
 it is ridden on. Mountain Goat turns the layer on and uses the same climbs. Steep hiking trails are left off.</p>
-<p>The Mount Washington Auto Road is closed to bikes except at its yearly events. Its marker is hollow, over a striped
-barrier. Tap it for the dates. No route uses it.</p>
+<p>The Mount Washington Auto Road is open to bikes only at yearly events. Its marker is hollow, over a striped barrier.
+Tap it for the dates.</p>
 <figure id="fig-climbs" class="has-narrow">
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 800 276" role="img" aria-labelledby="fig-climbs-t fig-climbs-d" focusable="false" style="min-width:576px">
@@ -835,11 +835,10 @@ the nearest town within 3 mi [5 km], else just its category, such as "Category 4
 steep enough for Category 5. Most are small: two in three are Category 5. Thirteen reach
 Category 1, in the mountains of Virginia, West Virginia and New England, and two are HC. Climbs on ways the National Park Service's bike rule closes (see
 <a href="/about/routing.html#nps-bikes">Routing</a>), such as fire roads in Shenandoah, are not in the list.
-The Mount Washington Auto Road, a third HC climb, is kept by hand and is not in these counts: 7.5 mi [12.0 km] at
-11.9%, 4,692 ft [1,430 m].</p>
-<p id="hiking-climbs">A climb is left out as a hiking trail when it averages 10% or more (our default, not measured) and most
-of it is on trails with no sign that bikes ride them. The signs are a bike path or route, a mountain-bike rating of
-3 or less, a paved or gravel surface, or motorcycles or ATVs allowed.</p>
+Not counted: the Mount Washington Auto Road, HC, 7.5 mi [12.0 km] at 11.9%, 4,692 ft [1,430 m].</p>
+<p id="hiking-climbs">Left off as hiking trails: climbs averaging 10% or more (our default, not measured), mostly on trails with
+no sign of bikes. Signs are a bike path or route, a mountain-bike rating up to 3, a paved or gravel surface, or
+motorcycles or ATVs allowed.</p>
 <div class="table-wrap" tabindex="0" role="region" aria-label="Climbs by category, with an example of each">
 <table>
 <caption>Climbs by category, with an example of each</caption>

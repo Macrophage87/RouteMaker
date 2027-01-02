@@ -57,3 +57,10 @@ def test_the_hill_seek_and_the_climbs_search_never_offer_one() -> None:
     lon, lat = event_climbs.load()[AUTO_ROAD][0].foot
     names = [c["name"] for c in climbs_near.near(lon, lat, 3.0)]
     assert not any("Auto Road" in (name or "") for name in names)
+
+
+def test_an_unreadable_file_leaves_the_other_climbs_their_profiles(monkeypatch, tmp_path):
+    monkeypatch.setattr(event_climbs, "EVENT_CLIMBS_FILE", tmp_path / "none.json")
+    event_climbs.load.cache_clear()
+    assert event_climbs.load() == {}
+    event_climbs.load.cache_clear()

@@ -55,7 +55,9 @@ export const CLIMB_LEGEND: ReadonlyArray<{ shape: ClimbShape; label: string }> =
 
 /** The legend's swatch: the map's own shape, as an SVG of its inked pixels, with a sample number. */
 export function ClimbSwatch({ shape, number = "4", surface = "road" }: { shape: ClimbShape; number?: string; surface?: ClimbLook }): ReactElement {
-  const raster = climbIcon(shape, 1, undefined, surface);
+  // The closed marker's thin outline and stripes need the finer pixels.
+  const scale = surface === "closed" ? 3 : 1;
+  const raster = climbIcon(shape, scale, undefined, surface);
   const colours = new Map<string, string>();
   for (let y = 0; y < raster.height; y++) {
     for (let x = 0; x < raster.width; x++) {
@@ -67,11 +69,11 @@ export function ClimbSwatch({ shape, number = "4", surface = "road" }: { shape: 
   }
   return h(
     "svg",
-    { width: raster.width, height: raster.height, "aria-hidden": "true", className: "climb-swatch", viewBox: `0 0 ${raster.width} ${raster.height}` },
+    { width: raster.width / scale, height: raster.height / scale, "aria-hidden": "true", className: "climb-swatch", viewBox: `0 0 ${raster.width} ${raster.height}` },
     ...[...colours].map(([fill, path], k) => h("path", { key: k, d: path, fill })),
     h(
       "text",
-      { key: "n", x: raster.width / 2, y: raster.height / 2, fill: surface === "closed" ? CLIMB_CLOSED_COLOUR : "#ffffff", fontSize: 11, fontWeight: 600, textAnchor: "middle", dominantBaseline: "central" },
+      { key: "n", x: raster.width / 2, y: raster.height / 2, fill: surface === "closed" ? CLIMB_CLOSED_COLOUR : "#ffffff", fontSize: 11 * scale, fontWeight: 600, textAnchor: "middle", dominantBaseline: "central" },
       number,
     ),
   );

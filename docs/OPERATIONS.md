@@ -10716,6 +10716,7 @@ https://mt-washington.com/faq/).
   Past days drop off the card by themselves; after the last it says the next dates are not out yet.
 - **To add a climb or measure one again:** `scripts/build_event_climb.py` prints its entry and its
   heights from its OpenStreetMap ways and the elevation tiles. Add `open`, `url` and the heights.
+  The card always says "No riding down." (`CLIMB_NO_DESCENT`); change that first for a road that allows it.
   The Auto Road's ways, foot to summit: 290550838 90113715 290550835 290550832 1211919720 1211919721
   1211919723 1211919719 828959300 962675648 962675647 1322664023 828959301 828959299 18848737 1063340734.
 
