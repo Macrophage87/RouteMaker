@@ -62,6 +62,8 @@ MAX_EXCLUDES = 200
 SEARCHES = frozenset({"route", "sources_to_targets", "isochrone", "optimized_route"})
 # Valhalla's maneuver onto a ferry (`DirectionsLeg.Maneuver.Type.kFerryEnter`).
 FERRY_ENTER = 28
+# Its maneuver off one (`kFerryExit`).
+FERRY_EXIT = 29
 
 
 @dataclass
@@ -88,8 +90,13 @@ def begin(avoid: bool, riding: bool = False) -> Rule:
     return rule
 
 
+def current() -> Rule | None:
+    """The rule of the plan running in this context."""
+    return _rule.get()
+
+
 @contextmanager
-def _no_boat(rule: Rule) -> Iterator[None]:
+def no_boat(rule: Rule) -> Iterator[None]:
     """The router asked with no boat at all."""
     was, rule.none = rule.none, True
     try:
@@ -187,30 +194,62 @@ def _allowed(trip: dict | None) -> bool:
 
 
 def crossings(trip: dict) -> list[Crossing]:
-    """The boats a trip boards, in riding order."""
+    """The boats a trip boards, in riding order. A point of the rider's out on the water ends a
+    leg there, and the next one starts aboard: one boat all the same, from dock to dock."""
     legs = trip.get("legs") or []
-    if not any(m.get("type") == FERRY_ENTER for g in legs for m in g.get("maneuvers") or []):
+    kinds = {m.get("type") for g in legs for m in g.get("maneuvers") or []}
+    if not kinds & {FERRY_ENTER, FERRY_EXIT}:
         return []
-    found = []
+    found: list[Crossing] = []
     offset = 0
-    for leg in legs:
+    for number, leg in enumerate(legs):
         shape = decode(leg.get("shape") or "")
-        for one in leg.get("maneuvers") or []:
+        maneuvers = leg.get("maneuvers") or []
+        for i, one in enumerate(maneuvers):
             a, b = one.get("begin_shape_index", 0), one.get("end_shape_index", 0)
             line = tuple(shape[a : b + 1])
-            if one.get("type") == FERRY_ENTER and len(line) > 1:
-                found.append(
-                    Crossing(
-                        line=line,
-                        metres=float(one.get("length") or 0.0) * 1000.0,
-                        seconds=float(one.get("time") or 0.0),
-                        begin=offset + a,
-                        end=offset + b,
-                        name=(one.get("street_names") or [None])[0],
-                    )
+            if len(line) < 2:
+                continue
+            name = (one.get("street_names") or [None])[0]
+            # The boat the leg before ended on, where this one goes on with it.
+            aboard = None
+            if number and i == 0 and found and found[-1].end == offset - 1:
+                aboard = found[-1] if found[-1].name == name else None
+            if one.get("type") != FERRY_ENTER and not (
+                number and i == 0 and _starts_aboard(maneuvers, aboard)
+            ):
+                continue
+            boat = Crossing(
+                line=line,
+                metres=float(one.get("length") or 0.0) * 1000.0,
+                seconds=float(one.get("time") or 0.0),
+                begin=offset + a,
+                end=offset + b,
+                name=name,
+            )
+            if aboard is not None:
+                boat = Crossing(
+                    line=aboard.line + line,
+                    metres=aboard.metres + boat.metres,
+                    seconds=aboard.seconds + boat.seconds,
+                    begin=aboard.begin,
+                    end=boat.end,
+                    name=name,
                 )
+                found.pop()
+            found.append(boat)
         offset += len(shape)
     return found
+
+
+def _starts_aboard(maneuvers: list[dict], aboard: Crossing | None) -> bool:
+    """Whether a later leg's first maneuver, which the router calls a start and not a ferry, is
+    on a boat: the next one is off it, or the whole leg goes on along the boat (`aboard`, of the
+    same name) the leg before ended on, to another point on the water."""
+    after = maneuvers[1].get("type") if len(maneuvers) > 1 else None
+    if after == FERRY_EXIT:
+        return True
+    return aboard is not None and aboard.name is not None and len(maneuvers) <= 2
 
 
 def settle(
@@ -261,7 +300,7 @@ def settle(
 
     land = None
     if not rule.avoid:  # "Avoid ferries" asked that already: there is no way without one
-        with _no_boat(rule):
+        with no_boat(rule):
             land = ask(request)
     if land is None or crossings(land.get("trip") or {}):
         out.needed = True

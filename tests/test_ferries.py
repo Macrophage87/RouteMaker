@@ -83,6 +83,19 @@ def by_land(minutes: float) -> dict:
     )
 
 
+def by_boat_through_a_point(minutes: float) -> dict:
+    """`by_boat` with a point of the rider's out in the bay, as the router says it: the leg
+    before ends there, and the next starts aboard, a "start" and not a ferry."""
+    half = ([WEST, MID_BAY], 2.15, minutes / 2, "Bay Ferry")
+    first = trip(([START, WEST], 0.5, 3, None), half)["legs"][0]
+    second = trip(([MID_BAY, EAST], 2.15, minutes / 2, "Bay Ferry"), ([EAST, END], 0.5, 3, None))[
+        "legs"
+    ][0]
+    for one, kind in zip(second["maneuvers"], (1, 29), strict=True):  # start, ferry exit
+        one["type"] = kind
+    return {**by_boat(minutes), "legs": [first, second]}
+
+
 class Bay:
     """The router: the boat, or the road where it may not sail; None where there is no road."""
 
@@ -219,6 +232,22 @@ class TestTheRule:
         said, _ = settle(Bay(by_boat(90), by_land(60)), points=(START, MID_BAY, END))
         assert boats(said.answer) == 1
 
+    def test_a_boat_a_point_splits_over_two_legs_is_one_boat_and_stays(self):
+        found = by_boat_through_a_point(90)
+        (one,) = ferries.crossings(found)
+        assert (one.line[0], one.line[-1]) == (WEST, EAST)
+        assert one.metres == pytest.approx(4.3 * METERS_PER_MILE)
+        assert one.seconds == pytest.approx(90 * MIN)
+        said, rule = settle(Bay(found, by_land(60)), points=(START, MID_BAY, END))
+        assert boats(said.answer) == 1 and not said.left_out and not rule.none
+
+    def test_a_point_at_the_dock_joins_no_road_to_the_boat(self):
+        found = trip(([START, WEST], 0.5, 3, None), ([WEST, EAST], 4.3, 50, "Bay Ferry"))
+        ashore = trip(([EAST, END], 0.5, 3, None))["legs"][0]
+        ashore["maneuvers"][0]["type"] = 1
+        (one,) = ferries.crossings({"legs": [*found["legs"], ashore]})
+        assert one.line == (WEST, EAST)
+
 
 class TestAvoidFerries:
     def test_no_ferry_where_there_is_a_way_by_land_and_one_ask(self):
@@ -277,7 +306,7 @@ class TestWhatIsSent:
         assert ferries.kept({"trip": boat}) == {"trip": boat}
 
 
-def plan(client, router, settings, bay: Bay, **body):  # noqa: F811 - the fixture's own name
+def plan(client, router, settings, bay: Bay, shut=None, locate=None, **body):  # noqa: F811 - the fixture's own name
     """One plan through the API on a router that answers as `bay`."""
     settings.ROUTER_PARALLEL_CALLS = 1
 
@@ -285,6 +314,8 @@ def plan(client, router, settings, bay: Bay, **body):  # noqa: F811 - the fixtur
         sent = payload["costing_options"]["bicycle"]
         assert sent["ferry_cost"] == ferries.WAIT_S
         found = bay.land if sent.get("exclude_ferries") else bay.boat
+        if shut is not None and shut(payload):
+            found = None
         bay.asked.append(payload)
         if isinstance(found, Exception):
             return found
@@ -313,7 +344,14 @@ def plan(client, router, settings, bay: Bay, **body):  # noqa: F811 - the fixtur
                 }
         raise AssertionError("a trace of no route of this bay")
 
-    router(FakeRouter({"route": route, "trace_attributes": trace}))
+    answers = {
+        "route": route,
+        "trace_attributes": trace,
+        "height": lambda payload: {"height": [10.0] * len(payload["shape"])},
+    }
+    if locate is not None:
+        answers["locate"] = lambda payload: locate
+    router(FakeRouter(answers))
     return post(client, {**good_body(), "points": [list(START), list(END)], **body})
 
 
@@ -379,3 +417,68 @@ class TestThePlan:
         assert answer.status_code == 200
         body = answer.json()
         assert body["ferries"]["count"] == 1 and not body["ferries"]["needed"]
+
+    @pytest.mark.parametrize("road", [True, False])
+    def test_a_closure_at_the_destination_lets_no_ferry_in_where_there_is_a_road(
+        self,
+        client,
+        router,  # noqa: F811
+        settings,
+        road,
+    ):
+        """Nothing arrives while the closed road is left out, by land or by boat."""
+        bay = Bay(by_boat(50), by_land(200) if road else None)
+        settings.ROUTER_PARALLEL_CALLS = 1
+        closed = [[-77.000, 38.901], [-77.000, 38.904]]
+
+        def shut(payload):
+            return bool(payload.get("exclude_polygons"))
+
+        at_the_end = encode_polyline6([(-77.000, 38.899), (-77.000, 38.905)])
+        answer = plan(
+            client,
+            router,
+            settings,
+            bay,
+            shut=shut,
+            locate=[{"edges": [{"edge_info": {"shape": at_the_end}}]}],
+            avoid_ferries=True,
+            blocked_lines=[closed],
+        )
+        assert answer.status_code == 200, answer.content
+        said = answer.json()["ferries"]
+        if road:
+            assert said is None
+        else:
+            assert said["count"] == 1 and said["needed"] is True
+
+    def test_beside_a_drawn_leg_a_needed_ferry_is_said_and_the_rest_take_none(
+        self,
+        client,
+        router,  # noqa: F811
+        settings,
+    ):
+        """The first run has a road, the one past the drawn leg only a boat."""
+        bay = Bay(by_boat(50), by_land(200))
+        again = (START[0] + 0.00005, START[1])  # the second run's start, 14 ft on
+        runs = []
+
+        def no_road(payload):
+            no_boat = bool(payload["costing_options"]["bicycle"].get("exclude_ferries"))
+            first = payload["locations"][0]["lon"]
+            runs.append((first, no_boat))
+            return no_boat and first == again[0]
+
+        answer = plan(
+            client,
+            router,
+            settings,
+            bay,
+            shut=no_road,
+            avoid_ferries=True,
+            points=[list(START), list(END), list(again), list(END)],
+            straight_legs=[1],
+        )
+        assert answer.status_code == 200, answer.content
+        assert answer.json()["ferries"]["needed"] is True
+        assert runs[-3:] == [(START[0], True), (again[0], True), (again[0], False)]
