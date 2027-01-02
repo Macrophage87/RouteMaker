@@ -15,8 +15,8 @@ Not kept: the inputs, the progress and the logs.
 
 Storage class GLACIER_IR: it reads at once like any object, for $0.004 a GB-month against
 STANDARD_IA's $0.0125. It bills 90 days at least (STANDARD_IA: 30) and $0.03 a GB read (against
-$0.01). A kept map is read once or never, so it costs less from the second month on. (us-west-2,
-AWS's price list, read 2027-01-02.)
+$0.01). So it costs less from the first month for a map never read, and from the third for one read
+once. (us-west-2, AWS's price list, read 2027-01-02.)
 
 S3 makes the copy and nothing but the small lists comes here. `aws s3 sync` copies, in parts over
 8 MB, so an object over 5 GB is no special case. Each copy's size and CRC64NVME, which S3 works
@@ -147,6 +147,7 @@ class Keeper:
         self.to = f"s3://{bucket}/{KEPT}/{self.run}"
         self.files: dict[str, int] = {}  # what is kept, by its path in the run, and its size
         self.last: list[str] = []  # of those, what is copied last: the lists and manifests
+        self.sources: dict[str, dict] = {}  # S3's word on each source
         self.crc: dict[str, str] = {}
         self.manifest = ""
 
@@ -182,7 +183,21 @@ class Keeper:
         order += [f"beta/{SUMS}", "beta/MANIFEST.txt", f"out/{SUMS}"]
         self.last = [name for name in order if name in self.files]
         self.manifest = self._text("out/MANIFEST.txt")
+        self.read_checksums()
         return True
+
+    def read_checksums(self) -> None:
+        """S3's size and checksum of every source, or why its copy could not be checked."""
+        with ThreadPoolExecutor(int(os.environ.get("CLOUD_KEEP_JOBS") or 8)) as pool:
+            heads = pool.map(lambda name: self.s3.head(f"{self.url}/{name}"), self.files)
+            self.sources = dict(zip(self.files, heads, strict=True))
+        for name, head in self.sources.items():
+            if head is None:
+                raise Problem(f"{name}: the source cannot be read")
+            if head["ContentLength"] > SMALL and not head.get("ChecksumCRC64NVME"):
+                raise Problem(
+                    f"{name}: S3 holds no CRC64NVME for the source, so a copy could not be checked"
+                )
 
     def _text(self, name: str) -> str:
         return self.s3.read(f"{self.url}/{name}").decode()
@@ -219,9 +234,7 @@ class Keeper:
     # --- the copy ---
     def check(self, name: str) -> tuple[str, str]:
         """(name, what is wrong with its copy: '' when it is the source's)."""
-        ours, copy = self.s3.head(f"{self.url}/{name}"), self.s3.head(f"{self.to}/{name}")
-        if ours is None:
-            return name, "the source cannot be read"
+        ours, copy = self.sources[name], self.s3.head(f"{self.to}/{name}")
         if copy is None:
             return name, "it is not there"
         if copy["ContentLength"] != ours["ContentLength"]:
@@ -232,8 +245,6 @@ class Keeper:
         if want:
             if got != want:
                 return name, f"its checksum is {got}, not {want}"
-        elif ours["ContentLength"] > SMALL:
-            return name, "S3 holds no CRC64NVME for the source, so the copy cannot be checked"
         elif self.s3.read(f"{self.url}/{name}") != self.s3.read(f"{self.to}/{name}"):
             return name, "its bytes differ"
         self.crc[name] = got
@@ -248,8 +259,6 @@ class Keeper:
         for final in (False, False, True):
             wrong = self.check_all(names)
             for name, why in wrong.items():
-                if "cannot" in why:
-                    raise Problem(f"{name}: {why}")
                 if final:
                     raise Problem(
                         f"the copy of {name} is not the original ({why}), twice. Run this again"
@@ -348,7 +357,7 @@ def keep(s3: S3, url: str, only_check: bool) -> str:
     keeper = Keeper(s3, url)
     tests = Tests(2 if only_check else 3)
     try:
-        tests.begin(f"the finished map in {url}/ is whole")
+        tests.begin(f"the finished map in {url}/ is whole, each file with a checksum")
         try:
             whole, why = keeper.read_source(), "it has no finished result"
         except Problem as e:

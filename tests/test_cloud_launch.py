@@ -147,6 +147,8 @@ case "$1 $2" in
         n=$(cat "$FAKE_DIR/beta_after" 2>/dev/null || echo 0)
         echo $((n - 1)) >"$FAKE_DIR/beta_after"
         [ "$n" -le 0 ]; exit ;;
+      # No queue (queue.sh) has the box.
+      */queue-) exit 1 ;;
       # The kept copy's word (--keep), sent however the copy went: the same with kept_after.
       */kept.done)
         n=$(cat "$FAKE_DIR/kept_after" 2>/dev/null || echo 0)
@@ -2340,7 +2342,7 @@ def test_nothing_is_kept_unless_asked(fake) -> None:
 
 @pytest.mark.parametrize("args", [(), ("--no-send",), ("--no-send", "--no-import", "--attach")])
 def test_queued_is_only_for_a_run_sent_before_and_not_installed(fake, args) -> None:
-    done = fake.run("--queued", *args, URL)
+    done = fake.run("--queued", f"{URL}.txt", *args, URL)
     assert done.returncode == 2 and "--queued goes with" in done.stderr
     assert not fake.calls()
 

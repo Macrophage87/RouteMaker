@@ -12856,9 +12856,9 @@ it serves without `--allow-older-map`.
 
 **Cost.** The storage class is Glacier Instant Retrieval, which reads at once: $0.004 a GB-month
 ($0.40 a month for 100 GB), $0.03 a GB read, and 90 days billed at least, even if deleted sooner.
-Standard-IA is $0.0125, $0.01 and 30 days, so it costs more from the second month for a map read
-once or never (us-west-2, AWS's price list, 2027-01-02). Nothing deletes a kept map: to drop one,
-delete its folder in the S3 console.
+Standard-IA is $0.0125, $0.01 and 30 days: dearer from the first month for a map never read, and
+from the third for one read once (us-west-2, AWS's price list, 2027-01-02). Nothing deletes a kept
+map: to drop one, delete its folder in the S3 console.
 
 **Once, for the owner: the permissions.** No lifecycle change is needed; leave the 14-day rule on
 `rebuild-checkpoints/`. The box's role and the launcher's user each need `s3:ListBucket` on
@@ -12878,8 +12878,9 @@ aws iam put-user-policy --user-name routemaker-launcher --policy-name kept-maps 
 aws iam put-role-policy --role-name "$BETA_ROLE" --policy-name kept-maps --policy-document "$(policy '"s3:GetObject"')"
 ```
 
-None of them may delete a kept map. Optional: a lifecycle rule on `kept-maps/` that deletes
-incomplete multipart uploads after 7 days, and nothing else.
+These policies block deleting a kept map, not writing over its files. Also add a lifecycle rule on
+`kept-maps/` that deletes incomplete multipart uploads after 7 days, and does nothing else: a copy
+cut short leaves parts that are billed and not listed.
 
 ### Several builds in a row
 
@@ -12900,22 +12901,21 @@ scripts/cloud/queue.sh status                   # done, running, queued, failed
 scripts/cloud/queue.sh stop                     # nothing after the run under way
 ```
 
-- **Order.** A run begins only once the one before has uploaded its result. The box makes its own
-  checks before each (disk, memory, inputs, the test site) before changing anything.
-- **A failure stops the queue.** A run that fails, or does not fit, ends it: the box powers off with
-  that run's files, and no later run starts. Look at `RUN_URL/failed/`, add `--refire` to that run's
-  line and start the same file again: runs that have their result are left out. A failed `--keep`,
-  beta bundle or extra is a warning, as ever, and the queue goes on.
-- **A spot reclaim does not.** The box goes on when AWS starts it again, in the middle of a run or
-  between two. It does not move to the on-demand box by itself.
-- **Nothing is installed.** Each result waits in its run's folder for `import-result.sh`.
-- **14 days.** Waiting inputs and results expire like any others, so keep the list short or `--keep`.
-- **Ratings.** Every run uses the dump it was sent with, and `--restamp` refuses one from before a
-  migration. Ratings made while the queue works are in none of its maps.
-- **Meanwhile** `launch.sh` refuses the box, and the test site does not start on it.
+- **Order.** A run begins once the one before has uploaded its result, after the box's own checks
+  (disk, memory, inputs, the test site). A run that has its result by then is skipped.
+- **A failure, or no room, ends the queue,** and the box powers off with that run's files. `status`
+  says why. Then start the same file again: finished runs are left out. Add `--refire` to the line
+  only if its rebuild failed (`step=wait`).
+- **A failed upload** (`step=upload`) is a finished map that is only on the box. Never `--refire`
+  it. Start the box: it uploads the map and goes on with the queue. Do that before any `stop`.
+- **A spot reclaim** ends nothing: the box goes on when AWS starts it again. To change boxes,
+  `stop`, then `start --box on-demand`; the old box then powers itself off if it comes back.
+- **`stop`** lets the run under way finish, unless a reclaim cuts it short.
+- Nothing is installed: results wait for `import-result.sh`. They and the waiting inputs expire
+  after 14 days. Every run keeps the ratings dump it was sent with.
 
-The record is `queue.txt` in the transfer folder; the box needs no new permission for it. Each run's
-commit must be pushed and have `scripts/cloud/box-queue.sh`. Not in a queue: `--notes`.
+Each run's commit must be pushed and have `scripts/cloud/queue-state.sh`. Not in a queue:
+`--notes`. Until the queue is over or stopped, `launch.sh` refuses its box.
 
 ### Topo lines and place search on the box
 

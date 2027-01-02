@@ -206,10 +206,13 @@ class Exit(Exception):
 
 
 def query(data, expr: str | None):
-    """The --query subset the scripts use: a.b[0].c paths and [x, y] multiselects."""
+    """The --query subset the scripts use: a.b[0].c paths, [x, y] multiselects, a.b[0].[x, y]."""
     if not expr:
         return data
     expr = expr.strip()
+    if expr.endswith("]") and ".[" in expr:
+        path, _, many = expr.partition(".[")
+        return query(query(data, path), "[" + many)
     if expr.startswith("[") and expr.endswith("]") and "," in expr:
         return [query(data, part) for part in expr[1:-1].split(",")]
     for seg in expr.split("."):
@@ -400,7 +403,10 @@ class Call:
         shown = []
         for iid in self.opts.get("--instance-ids", "").split():
             box = self.instance("DescribeInstances", iid)
-            shown.append({"Instances": [{"InstanceId": iid, "State": {"Name": box["state"]}}]})
+            one = {"InstanceId": iid, "State": {"Name": box["state"]}}
+            if box.get("why_stopped") and box["state"] == "stopped":
+                one["StateReason"] = {"Code": box["why_stopped"]}
+            shown.append({"Instances": [one]})
             # the next look sees it a step on
             box["state"] = {"pending": "running", "stopping": "stopped"}.get(
                 box["state"], box["state"]
@@ -638,6 +644,8 @@ class Call:
         meta = self.meta(bucket, key)  # none for an object a test wrote itself
         m = json.loads(meta.read_text()) if meta.exists() else {"ETag": '"x"', "Metadata": {}}
         shown = {"ContentLength": path.stat().st_size, "ETag": m["ETag"], "Metadata": m["Metadata"]}
+        when = time.gmtime(path.stat().st_mtime)
+        shown["LastModified"] = time.strftime("%Y-%m-%dT%H:%M:%S+00:00", when)
         if m.get("StorageClass"):
             shown["StorageClass"] = m["StorageClass"]
         if self.opts.get("--checksum-mode") == "ENABLED" and not m.get("no_checksum"):

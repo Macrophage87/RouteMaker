@@ -433,6 +433,12 @@ elif exec 9>"$lock_file" && ! flock -n 9; then
 		die "another box-rebuild.sh is already running on this box; follow it with tail -f ~/cloud-rebuild.log (or launch.sh --attach RUN_URL at home)"
 	fi
 fi
+# A queue's run, back after a reclaim: not if the queue was stopped meanwhile (box-queue.sh, which
+# then drops the @reboot line and powers off).
+queue_dir="${work%/*}/.queue"
+if [ "$from_boot" = 1 ] && [ -f "$queue_dir/box-queue.sh" ]; then
+	bash "$queue_dir/box-queue.sh" carry-on "$url" 9>&- || exit 0
+fi
 # A test session (box-test.sh) gives way before anything here is read or changed: its containers
 # go and the database is as the export left it. It refuses while a simulation runs.
 if [ "$preflight_only" = 0 ] && [ -d "${work%/*}/.box-test" ]; then
@@ -548,15 +554,15 @@ fi
 unattended=0
 # A run its queue started (box-queue.sh, whose copy outlives the checkouts): told how the run
 # ended, it says whether the box goes on with the next one. Nobody is watching a queue either.
-queue_dir="${work%/*}/.queue" queued=0
+queued=0
 if [ "$preflight_only" = 0 ] && [ -f "$queue_dir/box-queue.sh" ] &&
 	[ "$(cat "$queue_dir/running" 2>/dev/null)" = "$url" ]; then
 	queued=1
 fi
-queue_ended() { # RC REASON: 0 when the next run is being started, so the box stays up
+queue_ended() { # RC: 0 when the queue goes on, so the box stays up
 	[ "$queued" = 1 ] || return 1
 	queued=0
-	bash "$queue_dir/box-queue.sh" ended "$url" "$1" "${2:-}" 9>&-
+	bash "$queue_dir/box-queue.sh" ended "$url" "$1" 9>&-
 }
 # Back after a reclaim nobody is watching, even before the fire: a failure powers off.
 [ "$from_boot$queued" = 00 ] || unattended=1
@@ -625,7 +631,7 @@ on_exit() {
 	if declare -F progress_stop >/dev/null; then progress_stop; fi
 	# The run is another box's: no reason or log of this one's in its folder.
 	if [ "$stood_down" = 1 ]; then
-		queue_ended 3 "the run moved to another box, $owner_box" || true
+		queue_ended 3 || true
 		power_off
 		return 0
 	fi
@@ -636,7 +642,8 @@ on_exit() {
 		echo "box-rebuild: AWS is taking the box back (a spot reclaim): not a failed run; it carries on from this step when the box is back" >&2
 		return 0
 	fi
-	[ "$rc" = 0 ] || queue_ended "$rc" "$fail_reason" || true
+	# A failed upload (keep_boot_line) is not the queue's end: the next start carries both on.
+	[ "$rc" = 0 ] || [ "$keep_boot_line" = 1 ] || queue_ended "$rc" || true
 	[ "$keep_boot_line" = 1 ] || drop_boot_line
 	# Unattended, send_failed_logs (below) sends it with the logs.
 	if [ "$rc" != 0 ] && [ "$unattended" = 0 ]; then send_reason; fi
@@ -743,7 +750,7 @@ fi
 finish() {
 	[ "$1" = 0 ] || [ "$failed_sent" = 1 ] || send_reason
 	# The queue's own @reboot line has replaced this run's by then.
-	if queue_ended "$1" "$fail_reason"; then keep_boot_line=1 stop=0; else drop_boot_line; fi
+	if queue_ended "$1"; then keep_boot_line=1 stop=0; else drop_boot_line; fi
 	# The last line before the power-off, which could cut it off.
 	sf_finish "$1"
 	finished=1
@@ -895,7 +902,7 @@ prunable() {
 		note "keeping run $1's dump: it is not older than this run (read_at ${at:-unknown})"
 		return 1
 	fi
-	other_finished "$1" || {
+	{ ! built_not_sent "$1" && other_finished "$1"; } || {
 		note "keeping run $1's dump: that run has no uploaded result (not built yet, or failed)"
 		return 1
 	}
@@ -908,9 +915,11 @@ bulk_prunable() {
 	[[ "$at" =~ ^[0-9]{8}T[0-9]{6}Z$ ]] && ! [[ "$at" > "$read_at" ]] &&
 		! built_not_sent "$1" && other_finished "$1"
 }
-# Built, its result not uploaded: this disk holds the only copy, so its files stay.
+# Built, its result or its beta bundle not uploaded: this disk holds the only copy, so its files
+# stay, and the graphs the bundle links to.
 built_not_sent() {
 	local st="${work%/*}/$1/state"
+	if [ -e "$st/map-sent.done" ] && [ -e "$st/beta.done" ] && [ ! -e "$st/upload.done" ]; then return 0; fi
 	{ [ -e "$st/wait.done" ] || [ -e "$st/export.done" ]; } && [ ! -e "$st/map-sent.done" ] &&
 		! other_finished "$1"
 }
@@ -1054,7 +1063,7 @@ if [ "$data_replaced" = 1 ] || ! done_already restore; then
 		[ "$other" != "$run" ] && built_not_sent "$other" || continue
 		# Not exported, and its database replaced since: nothing is left to save.
 		[ -e "${work%/*}/$other/state/export.done" ] || [ "${data_owner##*/}" = "$other" ] || [ -z "$data_owner" ] || continue
-		die "run $other is built and its result is not seen in S3. To keep it, first run on the box: box-rebuild.sh $parent/$other. To give it up, delete its @reboot line (crontab -e), then ${work%/*}/$other"
+		die "run $other is built and its result is not seen in S3 (or its beta bundle is not). To keep it, first run on the box: box-rebuild.sh $parent/$other. To give it up, delete its @reboot line (crontab -e), then ${work%/*}/$other"
 	done
 fi
 sf_pass

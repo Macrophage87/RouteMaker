@@ -3,90 +3,64 @@
 # Run ON THE BOX, as ubuntu, by launch.sh --queued and box-rebuild.sh; never by hand.
 # The owner's side is scripts/cloud/queue.sh; docs/OPERATIONS.md, "Several builds in a row".
 #
-#   box-queue.sh begin QUEUE RUN_URL        launch.sh, before the first run: the queue is this box's
-#   box-queue.sh ended RUN_URL RC [REASON]  box-rebuild.sh, at a run's end: records it. Exit 0: the
-#                                           next run is being started, so the box stays up; 1: not
-#   box-queue.sh next [--from-boot]         starts the next run (`ended` runs it in the background)
+#   box-queue.sh begin LIST_URL RUN_URL  launch.sh, before the first run: this box takes the queue
+#   box-queue.sh carry-on RUN_URL        box-rebuild.sh at a boot: 0 go on; else the queue was
+#                                        stopped (or S3 does not say), and the box powers off
+#   box-queue.sh ended RUN_URL RC        box-rebuild.sh at a run's end: 0 the next step is started,
+#                                        so the box stays up; else it powers off
+#   box-queue.sh next [--from-boot]      the next run
 #
-# The record is one object, QUEUE (<transfer folder>/queue.txt), which queue.sh wrote:
-#   queue=, box=, state=starting|running|finished|stopped, updated=, why=, and a line for each run,
-#   run=<queued|running|done|failed|canceled>|<since, Unix>|<name>|<commit>|<launch.sh's options>
-# Each step reads it again from S3, so `queue.sh stop` is seen at the next run's turn.
+# LIST_URL (<transfer folder>/queue-<id>.txt) is written once, at home. `queue.sh stop` writes
+# queue-<id>.stop beside it, and only home does. The box changes neither: it keeps its place in
+# ~/cloud-runs/.queue/ and takes the first run with no result in S3. Each run is box-rebuild.sh as
+# ever, after its checks alone (--preflight-only). A failure ends the queue; a reclaim does not,
+# since the crontab's one `# rm-box-rebuild` line is the run's own, or `next --from-boot` between
+# two. However `next` ends, the box powers off, unless another run or launch has it.
 #
-# One run is box-rebuild.sh as ever: its lock, its checks, its own resume after a reclaim, its
-# upload before it ends. Between two runs the crontab's one `# rm-box-rebuild` line is this script's
-# (next --from-boot), which box-rebuild.sh replaces with its own, so a reclaim at any moment
-# carries the queue on. Before a run changes anything its checks are made alone
-# (--preflight-only): one that does not fit ends the queue there. A failed run ends the queue too,
-# and the box powers off with that run's files as they were.
-#
-# It runs from a copy in ~/cloud-runs/.queue/, since ~/RouteMaker moves to each run's commit.
-# Environment (for tests): CLOUD_AWS, CLOUD_SUDO, CLOUD_GIT, CLOUD_DOCKER, CLOUD_CRONTAB,
-# CLOUD_IMDS, CLOUD_POWEROFF, CLOUD_RUNS, CLOUD_LAUNCH_MARKER, CLOUD_RETRY_S [30] and
-# CLOUD_BOOT_WAIT_S [600] as box-rebuild.sh's; CLOUD_QUEUE_REPO [~/RouteMaker]; CLOUD_QUEUE_BOX [its box-rebuild.sh].
+# It runs from a copy in that folder, since ~/RouteMaker moves to each run's commit.
+# Environment (for tests): box-rebuild.sh's CLOUD_AWS, CLOUD_SUDO, CLOUD_GIT, CLOUD_DOCKER,
+# CLOUD_CRONTAB, CLOUD_IMDS, CLOUD_POWEROFF, CLOUD_RUNS, CLOUD_LAUNCH_MARKER, CLOUD_RETRY_S,
+# CLOUD_BOOT_WAIT_S and CLOUD_BOOT_GRACE_S; CLOUD_QUEUE_REPO [~/RouteMaker]; CLOUD_QUEUE_BOX
+# [its box-rebuild.sh].
 set -Eeuo pipefail
 
 AWS=${CLOUD_AWS:-aws}
 SUDO=${CLOUD_SUDO-sudo}
 GIT=${CLOUD_GIT:-git}
-DOCKER=${CLOUD_DOCKER:-docker}
 CRONTAB=${CLOUD_CRONTAB:-crontab}
-POWEROFF=${CLOUD_POWEROFF:-sudo poweroff}
 runs=${CLOUD_RUNS:-$HOME/cloud-runs}
 dir="$runs/.queue"
 repo=${CLOUD_QUEUE_REPO:-$HOME/RouteMaker}
 box_rebuild=${CLOUD_QUEUE_BOX:-$repo/scripts/cloud/box-rebuild.sh}
+marker=${CLOUD_LAUNCH_MARKER:-/var/lib/routemaker-launch/current}
 log="$HOME/cloud-rebuild.log"
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+q_aws() { "$AWS" "$@"; }
+# shellcheck source=scripts/cloud/queue-state.sh
+. "$here/queue-state.sh"
 note() { echo "box-queue: $(date -u +%H:%M:%SZ) $*"; }
 die() { echo "box-queue: $*" >&2; exit 2; }
+kept() { cat "$dir/$1" 2>/dev/null || true; }
 
-retry() {
-	local try
+# A question to S3, asked again while it does not say (2).
+ask() {
+	local try rc
 	for try in 1 2 3 4 5; do
-		"$@" && return 0
-		[ "$try" = 5 ] || sleep "${CLOUD_RETRY_S:-30}"
+		rc=0
+		"$@" || rc=$?
+		[ "$rc" = 2 ] && [ "$try" -lt 5 ] || return "$rc"
+		sleep "${CLOUD_RETRY_S:-30}"
 	done
-	return 1
 }
-# --- the record -----------------------------------------------------------------------------
-q=""
-queue_url() { cat "$dir/url"; }
-get_() { q=$("$AWS" s3 cp "$(queue_url)" - --only-show-errors 2>/dev/null) && grep -q '^state=' <<<"$q"; }
-read_queue() { retry get_; }
-field() { sed -n "s/^$1=//p" <<<"$q" | tail -n1; }
-set_field() { q=$(K=$1 V=$2 awk 'index($0, ENVIRON["K"] "=") == 1 { print ENVIRON["K"] "=" ENVIRON["V"]; next } { print }' <<<"$q"); }
-# The first run in one of these states: its line's fields, in run_*.
-run_state="" run_name="" run_commit="" run_opts=""
-pick() {
-	local line
-	line=$(sed -n 's/^run=//p' <<<"$q" | grep -m1 -E "^($1)\\|") || return 1
-	IFS='|' read -r run_state _ run_name run_commit run_opts <<<"$line"
-}
-set_run() { # NAME STATE
-	q=$(N=$1 S=$2 T=$(date +%s) awk -F'|' -v OFS='|' '/^run=/ && $3 == ENVIRON["N"] { $1 = "run=" ENVIRON["S"]; $2 = ENVIRON["T"] } { print }' <<<"$q")
-}
-state_of() { N=$1 awk -F'|' '/^run=/ && $3 == ENVIRON["N"] { sub(/^run=/, "", $1); print $1 }' <<<"$q"; }
-put_() { "$AWS" s3 cp "$dir/queue.txt" "$(queue_url)" --only-show-errors >/dev/null 2>&1; }
-write_queue() {
-	set_field updated "$(date +%s)"
-	printf '%s\n' "$q" >"$dir/queue.txt"
-	retry put_ || note "WARNING: could not write $(queue_url); queue.sh status shows an older state"
-}
-# One line, without what would break the record.
-plain() { tr '\n|' '  ' <<<"$1" | cut -c1-500 | sed 's/ *$//'; }
-stop_queue() { # NAME WHY
-	set_run "$1" failed
-	set_field state stopped
-	set_field why "$1: $(plain "$2")"
-	write_queue
-	rm -f "$dir/running"
-	note "the queue stops at $1 ($2); the runs after it are not started"
-}
+stopped() { local url; url=$(kept url); there "${url%.txt}.stop"; }
+fetch_() { q_aws s3 cp "$1" "$2" --only-show-errors >/dev/null 2>&1 || return 2; }
+checkout_() { { "$GIT" -C "$repo" fetch --quiet --tags origin && "$GIT" -C "$repo" checkout --quiet --detach "$1"; } || return 2; }
 
 # --- the @reboot line: box-rebuild.sh's mark, so each replaces the other's ------------------
 set_line() { # the line, or nothing
 	local tab
-	tab=$("$CRONTAB" -l 2>/dev/null | grep -v '# rm-box-rebuild') || true
+	tab=$("$CRONTAB" -l 2>/dev/null) || tab=""
+	tab=$(grep -v '# rm-box-rebuild' <<<"$tab") || tab=""
 	{ [ -z "$tab" ] || echo "$tab"; [ -z "$1" ] || echo "$1"; } | "$CRONTAB" -
 }
 next_line() {
@@ -95,8 +69,15 @@ next_line() {
 	[ -z "${AWS_DEFAULT_REGION:-}" ] || printf ' AWS_DEFAULT_REGION=%q' "$AWS_DEFAULT_REGION"
 	printf ' nohup bash %q next --from-boot >>%q 2>&1 # rm-box-rebuild\n' "$dir/box-queue.sh" "$log"
 }
-# AWS is taking the box back (its spot notice, as in box-rebuild.sh): Docker stops first, so a
-# check fails that would not have. Not the run's failure: the @reboot line carries on.
+# The queue is over on this box: nothing of it starts here again.
+close() {
+	cp "$dir/url" "$dir/closed"
+	rm -f "$dir/running"
+	set_line "" || note "WARNING: could not drop the @reboot line"
+}
+# Whether the box is still on the launch the queue belongs to, not on a newer one.
+same_launch() { [ "$(cat "$marker" 2>/dev/null)" = "$(kept launch)" ]; }
+# AWS is taking the box back (its spot notice, as in box-rebuild.sh): not the run's failure.
 going_down() {
 	local imds=${CLOUD_IMDS:-http://169.254.169.254} token
 	token=$(curl -sf --connect-timeout 1 -m 2 -X PUT "$imds/latest/api/token" \
@@ -104,80 +85,114 @@ going_down() {
 	curl -sf --connect-timeout 1 -m 2 -H "X-aws-ec2-metadata-token: $token" \
 		"$imds/latest/meta-data/spot/instance-action" >/dev/null 2>&1
 }
-give_up() { # WHY, when there is no run to lay it to
-	note "$1; powering off"
-	set_line ""
-	$POWEROFF || true
+stay=0
+# shellcheck disable=SC2329 # the EXIT trap
+leave() {
+	[ "$stay" = 0 ] || return 0
+	note "powering off"
+	${CLOUD_POWEROFF:-sudo poweroff} || true
+}
+# The queue's stop, asked before anything is started: returns only when there is none.
+unless_stopped() {
+	local rc=0
+	ask stopped || rc=$?
+	[ "$rc" != 1 ] || return 0
+	if [ "$rc" = 0 ]; then
+		note "the queue was stopped from home; nothing more is started here"
+		close
+	else
+		note "S3 does not say whether the queue was stopped; the next start of the box asks again"
+	fi
 	exit 1
 }
 
 case "${1:-}" in
 	begin)
-		[ $# = 3 ] || die "begin takes QUEUE and RUN_URL"
+		[ $# = 3 ] || die "begin takes LIST_URL and RUN_URL"
 		mkdir -p "$dir"
-		cp "${BASH_SOURCE[0]}" "$dir/box-queue.sh.new"
-		mv "$dir/box-queue.sh.new" "$dir/box-queue.sh"
+		[ "$(kept closed)" != "$2" ] || die "the queue $2 is over on this box"
+		[ "$(kept url)" = "$2" ] || rm -f "$dir/done"
+		for f in box-queue.sh queue-state.sh; do cp "$here/$f" "$dir/$f.new" && mv "$dir/$f.new" "$dir/$f"; done
+		ask fetch_ "$2" "$dir/list.txt" || die "cannot read the queue $2"
 		echo "$2" >"$dir/url"
-		read_queue || die "cannot read the queue $2"
-		name=${3##*/}
-		case "$(state_of "$name")" in queued | running) ;; *) die "the queue $2 is not waiting for $name" ;; esac
-		case "$(field state)" in starting | running) ;; *) die "the queue $2 is $(field state)" ;; esac
-		set_run "$name" running
-		set_field state running
-		write_queue
+		rc=0
+		ask stopped || rc=$?
+		[ "$rc" = 1 ] || die "the queue $2 was stopped, or S3 does not say"
+		grep -q "^run ${3##*/} " "$dir/list.txt" || die "the queue $2 does not have ${3##*/}"
+		cat "$marker" >"$dir/launch" 2>/dev/null || true
 		echo "$3" >"$dir/running"
-		note "this box works through the queue $2, from $name" ;;
+		# An earlier try's reason; this one writes its own.
+		q_aws s3 rm "$3/failed/REASON.txt" >/dev/null 2>&1 || true
+		note "this box works through the queue $2, from ${3##*/}" ;;
+
+	carry-on)
+		[ "$(kept running)" = "${2:-}" ] && same_launch || exit 0
+		trap leave EXIT
+		unless_stopped
+		stay=1 ;;
 
 	ended)
-		[ $# -ge 3 ] || die "ended takes RUN_URL and its exit status"
-		[ "$(cat "$dir/running" 2>/dev/null)" = "$2" ] || exit 1
-		name=${2##*/}
-		if ! read_queue; then
-			note "WARNING: cannot read the queue, so nothing after $name is started"
-			rm -f "$dir/running"
-			exit 1
-		fi
+		[ $# = 3 ] || die "ended takes RUN_URL and its exit status"
+		[ "$(kept running)" = "$2" ] || exit 1
 		if [ "$3" != 0 ]; then
-			stop_queue "$name" "${4:-box-rebuild.sh exited $3}"
+			note "${2##*/} failed: the queue ends here"
+			close
 			exit 1
 		fi
-		set_run "$name" "done"
-		if [ "$(field state)" != running ] || ! pick queued; then
-			[ "$(field state)" != running ] || set_field state finished
-			write_queue
-			rm -f "$dir/running"
-			note "$name is done, and the queue is $(field state)"
-			exit 1
-		fi
-		write_queue
-		set_line "$(next_line)" || note "WARNING: could not set the @reboot line; a reclaim in the next minutes would stop the queue"
+		# What cannot be written down ends here, and box-rebuild.sh powers off.
+		echo "${2##*/}" >>"$dir/done"
+		set_line "$(next_line)"
 		# Out of the SSM command and box-rebuild.sh, which are about to end.
-		setsid nohup bash "$dir/box-queue.sh" next </dev/null >>"$log" 2>&1 8>&- 9>&- &
-		note "$name is done; next in the queue: $run_name" ;;
+		setsid nohup bash "$dir/box-queue.sh" next </dev/null >>"$log" 2>&1 8>&- 9>&- & ;;
 
 	next)
-		# The run before lets go of the box first (its lock goes when box-rebuild.sh has ended).
-		exec 9>>"$runs/.box-rebuild.lock"
-		flock -w 600 9 || die "box-rebuild.sh still holds the box"
-		exec 9>&-
+		trap leave EXIT
+		trap 'stay=1; exit 143' TERM # a shutdown: the @reboot line carries on
 		if [ "${2:-}" = --from-boot ]; then
+			# As box-rebuild.sh: a launch that started the box has time to name its run.
+			sleep "${CLOUD_BOOT_GRACE_S:-300}"
+			same_launch || { stay=1; note "the box came back for another launch; leaving it to that"; exit 0; }
 			left=${CLOUD_BOOT_WAIT_S:-600}
-			until "$DOCKER" info >/dev/null 2>&1; do
-				# The line stays: the next start tries again.
-				if [ "$left" -le 0 ]; then note "Docker did not start; powering off"; $POWEROFF || true; exit 1; fi
+			until "${CLOUD_DOCKER:-docker}" info >/dev/null 2>&1; do
+				[ "$left" -gt 0 ] || die "Docker did not start; the next start of the box tries again"
 				sleep 5
 				left=$((left - 5))
 			done
 		fi
-		read_queue || { note "cannot read the queue; powering off (the next start tries again)"; $POWEROFF || true; exit 1; }
-		[ "$(field state)" = running ] || give_up "the queue is $(field state)"
-		# `running` here: the box was taken back before that run's box-rebuild.sh had begun.
-		pick 'running|queued' || give_up "nothing is left in the queue"
-		url="$(queue_url)"
-		url="${url%/*}/$run_name"
-		[ "$run_state" = running ] || { set_run "$run_name" running; write_queue; }
+		# The run before lets go of the box first (its lock goes when box-rebuild.sh has ended).
+		exec 9>>"$runs/.box-rebuild.lock"
+		flock -w 600 9 || die "box-rebuild.sh still holds the box"
+		exec 9>&-
+		unless_stopped
+		folder=$(kept url) folder=${folder%/*} name=""
+		while read -r word name commit options; do
+			[ "$word" = run ] || { name=""; continue; }
+			rc=0
+			ask run_state "$folder/$name" "$options" </dev/null || rc=$?
+			here_done=0
+			! grep -qxF "$name" <<<"$(kept done)" || here_done=1
+			case "$rc$here_done" in
+				0?) name="" ;;                 # finished, here or on the other box
+				31) name="" ;;                 # past its upload here; only its word of it did not go
+				10) break ;;
+				11) close; die "$name ended well here and S3 has no result of it; it is not built again" ;;
+				30) close; die "$name has its map in S3 and not its beta bundle; nothing is started over it" ;;
+				*) die "S3 does not say whether $name has its result; the next start of the box asks again" ;;
+			esac
+		done <"$dir/list.txt"
+		if [ -z "$name" ]; then note "every run of the queue has its result"; close; exit 0; fi
+		url="$folder/$name"
 		echo "$url" >"$dir/running"
-		read -r -a opts <<<"$run_opts"
+		refuse() { # WHY: nothing of this run was begun
+			if going_down; then stay=1; note "AWS is taking the box back; $name starts when it returns"; exit 1; fi
+			note "$name is not started, and the queue ends here: $1"
+			printf 'step=preflight\nreason=%s\nhint=fix the cause, then start the same list again\n' "$1" >"$dir/REASON.txt"
+			q_aws s3 cp "$dir/REASON.txt" "$url/failed/REASON.txt" --only-show-errors >/dev/null 2>&1 ||
+				note "WARNING: could not send failed/REASON.txt"
+			close
+			exit 1
+		}
+		read -r -a opts <<<"$options"
 		box_opts=() hours=24
 		for ((i = 0; i < ${#opts[@]}; i++)); do
 			case "${opts[i]}" in
@@ -186,38 +201,30 @@ case "${1:-}" in
 				*) box_opts+=("${opts[i]}") ;;
 			esac
 		done
-		refuse() { # WHY: nothing of this run was begun
-			if going_down; then note "AWS is taking the box back; $run_name starts when it returns"; exit 1; fi
-			stop_queue "$run_name" "$1"
-			set_line "" || true
-			$POWEROFF || true
-			exit 1
-		}
-		note "starting $run_name at commit $run_commit ($run_opts)"
+		note "starting $name at commit $commit ($options)"
+		q_aws s3 rm "$url/failed/REASON.txt" >/dev/null 2>&1 || true
 		# The box is this run's now: an older SSM command run again leaves it alone. And its own
 		# dead-man power-off, as launch.sh sets one: its deadline plus six hours.
-		marker=${CLOUD_LAUNCH_MARKER:-/var/lib/routemaker-launch/current}
-		echo "$(date +%s) $url" | $SUDO tee "$marker" >/dev/null || refuse "could not write $marker"
-		$SUDO shutdown -P "+$(((hours + 6) * 60))" "RouteMaker queue: $run_name's time is up" >/dev/null 2>&1 ||
+		echo "$(date +%s) $url" >"$dir/launch"
+		$SUDO tee "$marker" <"$dir/launch" >/dev/null || refuse "could not write $marker"
+		$SUDO shutdown -P "+$(((hours + 6) * 60))" "RouteMaker queue: $name's time is up" >/dev/null 2>&1 ||
 			note "WARNING: could not schedule the dead-man power-off"
-		fetch_() { "$GIT" -C "$repo" fetch --quiet --tags origin; }
-		retry fetch_ && "$GIT" -C "$repo" checkout --quiet --detach "$run_commit" ||
-			refuse "could not check out $run_commit in $repo"
+		ask checkout_ "$commit" || refuse "could not check out $commit in $repo"
 		rc=0
 		said=$(bash "$box_rebuild" --preflight-only ${box_opts[@]+"${box_opts[@]}"} "$url" </dev/null 2>&1) || rc=$?
 		printf '%s\n' "$said"
 		if [ "$rc" != 0 ]; then
-			why=$(grep '^box-rebuild: ' <<<"$said" | tail -n1) || why=""
-			refuse "the box's checks failed, and nothing was changed: ${why:-exit $rc}"
+			why=$(sed -n 's/^box-rebuild: //p' <<<"$said" | tail -n1)
+			refuse "nothing was changed: ${why:-exit $rc from its checks}"
 		fi
-		CLOUD_LAUNCHED=$(date +%s) bash "$box_rebuild" ${box_opts[@]+"${box_opts[@]}"} "$url" </dev/null || rc=$?
-		# box-rebuild.sh records its own end and powers off. Left to do here: one that ended before it
-		# could (the @reboot line is still this script's).
-		if [ "$rc" != 0 ] && [ "$(cat "$dir/running" 2>/dev/null)" = "$url" ] &&
-			"$CRONTAB" -l 2>/dev/null | grep -q 'box-queue\.sh next'; then
-			refuse "box-rebuild.sh ended at once (exit $rc; ~/cloud-rebuild.log)"
-		fi
+		# Asked for when the queue was: a run launched on another box since stays that box's
+		# (box-rebuild.sh, owner.txt).
+		CLOUD_LAUNCHED=$(sed -n 's/^at=//p' "$dir/list.txt") \
+			bash "$box_rebuild" ${box_opts[@]+"${box_opts[@]}"} "$url" </dev/null || rc=$?
+		# It told `ended` it went well, which started the next step; or a shutdown cut it short.
+		# Otherwise the box goes off here, whatever box-rebuild.sh did itself.
+		if [ "$rc" = 143 ] || grep -qxF "$name" <<<"$(kept done)" || going_down; then stay=1; exit "$rc"; fi
 		exit "$rc" ;;
 	-h | --help) sed -n '2,/^set -E/p' "$0" | sed '$d; s/^# \{0,1\}//' ;;
-	*) die "usage: box-queue.sh begin|ended|next (docs/OPERATIONS.md, \"Several builds in a row\")" ;;
+	*) die "usage: box-queue.sh begin|carry-on|ended|next (docs/OPERATIONS.md, \"Several builds in a row\")" ;;
 esac

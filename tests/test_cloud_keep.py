@@ -11,6 +11,7 @@ import hashlib
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -201,7 +202,9 @@ def test_a_large_source_without_a_checksum_is_not_called_kept(bucket) -> None:
     meta.parent.mkdir(parents=True)
     meta.write_text(json.dumps({"ETag": '"x"', "Metadata": {}, "no_checksum": True}))
     done = bucket.keep()
-    assert done.returncode == 1 and "cannot be checked" in done.stderr
+    assert done.returncode == 1 and "could not be checked" in done.stderr
+    assert re.search(r"^Test 1 of 3: .* FAIL$", done.stdout, re.M)
+    assert not bucket.files(KEPT), "found before anything was copied"
 
 
 def test_an_expired_run_is_checked_against_its_own_list(bucket) -> None:

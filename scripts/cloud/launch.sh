@@ -143,7 +143,7 @@
 #                        s3://<bucket>/kept-maps/<run>/ (scripts/cloud/keep_map.py, which also does
 #                        it later). The box is stopped once RUN_URL/kept.done is there, or as for
 #                        --notes
-#   --queued             for queue.sh, which gives it: this run is the first of a queue the box
+#   --queued LIST_URL    for queue.sh, which gives it: this run is the first of a queue the box
 #                        works through by itself. Ends once the job is fired, leaving the box on
 #   --swap               after the install and its dry run, swap (import-result.sh --swap)
 #   --use-running        use a box that is already running; the launcher does not stop
@@ -186,7 +186,7 @@ repo_url=https://github.com/Macrophage87/RouteMaker.git
 run="" url="" live_dir="" allow_dirty=0 send=1 refire=0 beta=0 swap=0 use_running=0
 timeout_hours=30 dry_run=0 attach=0 keep_resuming="" resumed=0
 fresh=0 contours=0 photon=0 basemap=0 census=0 notes=0 pack_graphs=0
-limits=() no_import=0 rate=0 keep=0 queued=0
+limits=() no_import=0 rate=0 keep=0 queued=""
 rebuild_memory="" contours_memory="" deadline_hours="" allow_commit="" allow_mismatch=0 areas=""
 given=("$@")
 while [ $# -gt 0 ]; do
@@ -237,7 +237,7 @@ while [ $# -gt 0 ]; do
 		--census) census=1; shift ;;
 		--notes) notes=1; shift ;;
 		--keep) keep=1; shift ;;
-		--queued) queued=1; shift ;;
+		--queued) [ $# -ge 2 ] || die "$1 needs a value"; queued=$2; shift 2 ;;
 		--swap) swap=1; shift ;;
 		--use-running) use_running=1; shift ;;
 		--dry-run) dry_run=1; shift ;;
@@ -309,7 +309,7 @@ fi
 	die "--allow-commit takes the whole 40-character commit, not $allow_commit"
 [ -z "$allow_commit" ] || [ "$send" = 0 ] ||
 	die "--allow-commit goes with --no-send: a send always sends this checkout's commit"
-[ "$queued" = 0 ] || [ "$send$no_import$attach$notes" = 0100 ] ||
+[ -z "$queued" ] || [ "$send$no_import$attach$notes" = 0100 ] ||
 	die "--queued goes with --no-send and --no-import, without --attach or --notes (scripts/cloud/queue.sh gives it)"
 if [ "$attach" = 1 ]; then
 	[ "$refire" = 0 ] && [ "$use_running" = 0 ] && [ "$dry_run" = 0 ] ||
@@ -394,7 +394,7 @@ while [ "$i" -lt "${#given[@]}" ]; do
 		--box | --instance-id | --on-demand-instance-id | --box-region | --bucket-region | --profile | --live-dir | --repo-url | --timeout-hours | \
 			--rebuild-memory | --contours-memory | --deadline-hours | --allow-commit | --areas | \
 			--places-limit-min | --report-wait-min | --disk-gb | --rate-areas | \
-			--graph-parallelism | --conflation-workers | --extract-writers)
+			--graph-parallelism | --conflation-workers | --extract-writers | --queued)
 			kept+=("$a" "${given[$((i + 1))]}"); i=$((i + 2)) ;;
 		-*) kept+=("$a"); i=$((i + 1)) ;;
 		*) i=$((i + 1)) ;; # RUN_URL
@@ -410,7 +410,7 @@ again() {
 	if [ "$send" = 1 ]; then quoted scripts/cloud/launch.sh "${kept[@]}" "${once[@]}" "$url"; else resume; fi
 }
 attach_cmd() {
-	if [ "$queued" = 1 ]; then echo "scripts/cloud/queue.sh status"; return 0; fi
+	if [ -n "$queued" ]; then echo "scripts/cloud/queue.sh status"; return 0; fi
 	quoted scripts/cloud/launch.sh "${kept[@]}" --attach "$url"
 }
 # An AWS call that got no answer (exit 255: the network, the Wi-Fi dropping) is tried again,
@@ -481,10 +481,12 @@ chain_began=${CLOUD_LAUNCH_CHAIN_BEGAN:-$(date +%s)}
 # A queue (queue.sh) working through its runs on this box: another launch would take the box from
 # it, and an --attach would stop the box at its run's result, under the next run.
 not_queues() {
-	local q
-	[ "$queued" = 0 ] || return 0
-	q=$(aws_s3 cp "${url%/*}/queue.txt" - 2>/dev/null) || return 0
-	grep -qE '^state=(starting|running)$' <<<"$q" && grep -qx "box=$instance" <<<"$q" || return 0
+	local folder=${url#s3://}
+	folder=${folder%/*}
+	[ -z "$queued" ] || return 0
+	CLOUD_BUCKET=${folder%%/*} CLOUD_PREFIX=${folder#*/} CLOUD_BUCKET_REGION=$bucket_region \
+		CLOUD_BOX_REGION=$box_region CLOUD_PROFILE=$profile \
+		"$(dirname "${BASH_SOURCE[0]}")/queue.sh" busy "$instance" >/dev/null 2>&1 || return 0
 	die "the box $instance is working through a queue: scripts/cloud/queue.sh status shows it, and queue.sh stop ends it after the run under way"
 }
 box_state() { aws_box ec2 describe-instances --instance-ids "$instance" \
@@ -529,7 +531,7 @@ fi
 ubuntu_script() {
 	printf 'run_url=%q commit=%q repo_url=%q bucket_region=%q marker=%q claim=%q\n' \
 		"$url" "$1" "$repo_url" "$bucket_region" "$2" "$chain_began"
-	printf 'queue=%q\n' "$([ "$queued" = 0 ] || echo "${url%/*}/queue.txt")"
+	printf 'queue=%q\n' "$queued"
 	printf 'box_args=('
 	[ "${#box_args[@]}" = 0 ] || printf '%q ' "${box_args[@]}"
 	printf ')\n'
@@ -1151,7 +1153,7 @@ while :; do
 		if box_rebuild_running "job check"; then
 			if [ "$fired" = 1 ]; then
 				walk_away
-				[ "$queued" = 0 ] || queue_on_box
+				[ -z "$queued" ] || queue_on_box
 			elif [ "$on_box" = 0 ]; then
 				on_box=1
 				note "the box has the run now: closing this window no longer stops it. The last test is still to come"
@@ -1212,7 +1214,7 @@ if [ "$handed_off" = 0 ]; then # the result came before the job was seen fired
 	echo "ALL $sf_total TESTS PASSED."
 fi
 note "the result is at $url/out/"
-[ "$queued" = 0 ] || queue_on_box
+[ -z "$queued" ] || queue_on_box
 
 # --- 5b. the beta's bundle (--beta) --------------------------------------------------------
 # box-rebuild.sh sends it after home's result, its MANIFEST.txt last, so the box is left to
