@@ -97,11 +97,24 @@ def planning(user, nights=(), **fields) -> LongTrip:
 class Planner:
     """Stands in for `routing.plan_onward`: a straight answer between two cuts, `says` first."""
 
-    def __init__(self, monkeypatch, says=None) -> None:
+    def __init__(self, monkeypatch, says=None, rates=None) -> None:
+        """`rates`, where stretches are to be compared: the (total, LTS 4, LTS 3 and over) of each
+        searched line, of the router's own and of the picked way's, or what says them of a line."""
+        self.made: dict[tuple, bool] = {}
         self.calls: list[tuple] = []
         self.dials: list[routing.Dials] = []
         self.says = says
         monkeypatch.setattr(routing, "plan_onward", self)
+
+        def rate_line(line, _preset, _dials):
+            routing.check_cancel()
+            if rates is None:
+                return None
+            quick = self.made.get(tuple(map(tuple, line)))
+            said = rates(line) if callable(rates) else rates[2 if quick is None else quick]
+            return long_ways.Rating(*map(float, said))
+
+        monkeypatch.setattr(long_ways, "rate_line", rate_line)
 
     def __call__(self, points, preset, dials=None, quick=False, candidates=True, **_):
         routing.check_cancel()
@@ -111,6 +124,7 @@ class Planner:
         said = self.says(len(self.calls), points, quick) if self.says else None
         if isinstance(said, Exception):
             raise said
+        self.made[tuple(said or line)] = quick
         return planned(said or line, quick)
 
 
@@ -599,6 +613,164 @@ def test_a_cut_nothing_leads_from_is_dropped(user, monkeypatch):
     planner.says = lambda _c, points, _q: routing.NoRoute("x") if [-75.75, 39.0] in points else None
     work()
     assert long_trips.get(user, trip.key)["error"] == "stretch"
+
+
+# --- The picked way's own version ---------------------------------------------------------------
+
+
+PICKED = (100_000, 100, 10_000)
+
+
+def north_or_south(_call, points, quick):
+    return round_by(points, -0.01 if quick else 0.01)
+
+
+@pytest.mark.parametrize(
+    ("searched", "own", "stays", "asks"),
+    [
+        # Better by the total, and by no more busy road than the limits: 50 m of LTS 4, and a
+        # tenth and half a mile of LTS 3 and over.
+        ((99_000, 150, 11_800), (100_000, 100, 10_000), True, False),
+        # The same road read twice.
+        ((100_020, 100, 10_000), (100_000, 100, 10_000), True, False),
+        ((101_000, 100, 10_000), (100_000, 100, 10_000), False, True),
+        ((90_000, 151, 10_000), (100_000, 100, 10_000), False, True),
+        ((90_000, 100, 11_900), (100_000, 100, 10_000), False, True),
+        # The router's own way, asked for, is worse than the picked way's line was.
+        ((101_000, 100, 10_000), (105_000, 100, 10_000), True, True),
+        # It strays onto busier road than the rider picked, and the searched one does not.
+        ((101_000, 100, 10_000), (95_000, 400, 10_000), True, True),
+        ((90_000, 300, 10_000), (95_000, 400, 10_000), True, True),
+        # Both do.
+        ((96_000, 300, 10_000), (95_000, 400, 10_000), False, True),
+    ],
+)
+def test_a_stretch_the_search_made_worse_is_kept_as_picked(
+    user, monkeypatch, searched, own, stays, asks
+):
+    planner = Planner(monkeypatch, north_or_south, (searched, own, PICKED))
+    trip = planning(user)
+    kept = []
+    finish = long_trips._finish
+    monkeypatch.setattr(
+        long_trips,
+        "_finish",
+        lambda trip: kept.extend(trip.stretches.values_list("kept", "plain")) or finish(trip),
+    )
+    work()
+    count = len(trip.cuts) - 1
+    assert kept == [(not stays, False)] * count
+    # One plan more where the searched one fails, and none where it does not.
+    assert len(planner.calls) == count * (1 + asks)
+    said = long_trips.get(user, trip.key)
+    assert said["state"] == "done"
+    assert said["totals"]["plain"] == 0, "it was searched"
+
+
+def test_a_night_off_the_way_is_held_to_the_routers_way_to_it(user, monkeypatch):
+    """The picked way's line leaves out the ride to the night stop, so beside one the two that go
+    there are held to each other alone."""
+    searched, own = (119_000, 100, 10_000), (115_000, 400, 10_000)
+    Planner(monkeypatch, north_or_south, (searched, own, PICKED))
+    trip = planning(user, [{"point": [-75.75, 39.1], "name": "Camp"}])
+    runner = Runner()
+    for _ in trip.cuts[1:]:
+        runner.turn()
+    runner._lock.close()
+    night = next(n for n, cut in enumerate(trip.cuts) if cut[3] is not None)
+    assert list(trip.stretches.filter(kept=True).values_list("n", flat=True).order_by("n")) == [
+        night - 1,
+        night,
+    ]
+
+
+def test_the_picked_way_is_asked_for_at_the_slider_that_found_it(user, monkeypatch):
+    worse = ((101_000, 100, 10_000), PICKED, PICKED)
+    planner = Planner(monkeypatch, north_or_south, worse)
+    trip = planning(user, key="dial 40")
+    work()
+    asked = [
+        (quick, one.stress) for (_x, quick), one in zip(planner.calls, planner.dials, strict=True)
+    ]
+    assert set(asked) == {(False, None), (True, 40)}
+    answered = long_trips.route(user, trip.key)["answer"]
+    assert answered["dials"]["stress"] == long_ways._sliders("default", DIALS)[0]
+
+
+def test_a_trip_stopped_while_a_stretch_is_compared_plans_that_one_again(user, monkeypatch):
+    runner = Runner()
+
+    def says(_call, points, quick):
+        if quick and len(planner.calls) == 4:
+            runner.stop.set()
+            routing.check_cancel()
+        return north_or_south(_call, points, quick)
+
+    planner = Planner(monkeypatch, says, ((101_000, 100, 10_000), PICKED, PICKED))
+    trip = planning(user)
+    runner.turn()
+    runner.turn()
+    runner._lock.close()
+    trip.refresh_from_db()
+    assert trip.state == "planning" and trip.asked.count("stretch 1") == 0
+    assert stretches(trip) == [(0, False)]
+    work()
+    assert LongTrip.objects.get().state == "done"
+
+
+def test_a_trip_cancelled_while_a_stretch_is_compared_is_gone(user, monkeypatch):
+    def rates(line):
+        long_trips.cancel(user, trip.key)
+        routing.check_cancel()
+
+    Planner(monkeypatch, rates=rates)
+    trip = planning(user)
+    work()
+    assert not LongTrip.objects.exists() and not LongTripStretch.objects.exists()
+
+
+def test_a_router_away_while_a_stretch_is_compared_is_waited_for(user, monkeypatch):
+    away = [routing.RouterUnavailable("gone"), routing.RouterUnavailable("gone")]
+
+    def rates(line):
+        if away:
+            raise away.pop()
+        return PICKED
+
+    Planner(monkeypatch, north_or_south, rates)
+    planning(user)
+    work()
+    assert not away and LongTrip.objects.get().state == "done"
+
+
+def test_stretches_kept_as_picked_are_not_put_back_twice(user, monkeypatch):
+    """The whole-trip length check has nothing left to do to one: it is the router's own already."""
+
+    def says(_call, points, quick):
+        return round_by(points, 0.3)
+
+    planner = Planner(monkeypatch, says, ((101_000, 100, 10_000), PICKED, PICKED))
+    trip = planning(user)
+    work()
+    assert LongTrip.objects.get().state == "done"
+    assert len(planner.calls) == 2 * (len(trip.cuts) - 1)
+
+
+@pytest.mark.usefixtures("corridors", "no_closures")
+def test_a_tiny_stretch_sends_no_trace_that_crashes_the_router(router, user):  # noqa: F811
+    """Two beds 100 m or so apart make a stretch under 0.2 mi (Valhalla 3.9.1 and a short
+    `/trace_route` by edge walk with heights)."""
+    fake = corridor_router()
+    router(fake)
+    beds = [{"point": [x, 39.0], "name": ""} for x in (-75.75, -75.7485)]
+    trip = planning(user, beds)
+    spans = [b[0] - a[0] for a, b in zip(trip.cuts, trip.cuts[1:], strict=False)]
+    assert min(spans) < 320
+    work()
+    assert LongTrip.objects.get().state == "done"
+    traces = [payload for url, payload in fake.calls if "trace" in url]
+    assert traces and "trace_route" not in fake.endpoints()
+    assert not any("elevation_interval" in payload for payload in traces)
 
 
 def round_by(points, north):

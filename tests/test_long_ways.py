@@ -551,8 +551,61 @@ def atlas() -> FakeRouter:
             "route": route,
             "trace_attributes": trace,
             "locate": lambda payload: [{"edges": [], "nodes": []} for _ in payload["locations"]],
+            "height": lambda payload: {"height": [10.0] * len(payload["shape"])},
         }
     )
+
+
+@db
+@pytest.mark.usefixtures("corridors", "no_closures")
+class TestRatingALine:
+    def test_it_is_rated_as_a_way_is_and_routes_nothing(self, router, monkeypatch) -> None:  # noqa: F811
+        monkeypatch.setattr(geocode, "towns_near", lambda *args, **kwargs: [])
+        fake = router(atlas())
+        ways = long_ways.find_ways([START, END], "default", DIALS)
+        fake.calls.clear()
+        for one in ways:
+            read = long_ways.rate_line(routing.decode_polyline6(one.line), "default", DIALS)
+            busy_m = sum(one.stress_m[tier] for tier in ("3", "4", "5"))
+            assert read.total_m == pytest.approx(one.total_m, rel=0.001)
+            assert read.busy_m == pytest.approx(busy_m, rel=0.001)
+        assert set(fake.endpoints()) <= {"height", "trace_attributes", "locate"}
+
+    def test_its_climbs_count(self, router) -> None:  # noqa: F811
+        fake = router(atlas())
+        flat = long_ways.rate_line(NORTH, "default", DIALS).total_m
+        fake.answers["height"] = lambda payload: {
+            "height": [float(i % 200) for i in range(len(payload["shape"]))]
+        }
+        assert long_ways.rate_line(NORTH, "default", DIALS).total_m > flat + 1_000
+
+    def test_a_short_line_is_never_sent_with_heights_by_edge_walk(self, router) -> None:  # noqa: F811
+        """Valhalla 3.9.1 crashes on that: a `/trace_route` under about 0.2 mi."""
+        fake = router(atlas())
+        for degrees in (0.0, 0.00001, 0.0005, 0.002, 0.005):
+            read = long_ways.rate_line([START, (START[0] + degrees, 39.0)], "default", DIALS)
+            assert (read is None) == (degrees < 0.0002)
+        traces = [payload for url, payload in fake.calls if "trace" in url]
+        assert traces and "trace_route" not in fake.endpoints()
+        assert not any("elevation_interval" in payload for payload in traces)
+
+    def test_a_line_that_cannot_be_read_has_no_rating_and_a_router_away_says_so(
+        self,
+        router,  # noqa: F811
+    ) -> None:
+        fake = router(atlas())
+        fake.answers["trace_attributes"] = routing.RouterRefused(400, 443, "no match")
+        assert long_ways.rate_line(NORTH, "default", DIALS) is None
+        fake.answers["height"] = routing.RouterUnavailable("gone")
+        with pytest.raises(routing.RouterUnavailable):
+            long_ways.rate_line(NORTH, "default", DIALS)
+
+    def test_part_of_a_line(self) -> None:
+        line = [(-77.0, 39.0), (-76.9, 39.0), (-76.8, 39.0)]
+        along = long_ways._along(line)
+        middle = long_ways.part(line, along, along[1] / 2, along[1] * 1.5)
+        assert [p[0] for p in middle] == pytest.approx([-76.95, -76.9, -76.85])
+        assert long_ways.part(line, along, 0.0, along[-1]) == line
 
 
 @db

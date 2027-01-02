@@ -8,8 +8,9 @@ The trip's own row is the queue. Its states:
 
 `finding` searches for whole ways (`long_ways.find_ways`) and `pick` waits for the rider, unless
 one way was found. `planning` plans the picked way stretch by stretch, each by the planner that
-plans any route, between cuts on the way's line. The stretches are then held to the whole trip's
-length and joined (`core.long_trip_join`).
+plans any route, between cuts on the way's line. A searched stretch that is no better than the
+picked way, or busier, gives way to the picked way's own (`_as_picked`). The stretches are then held
+to the whole trip's length and joined (`core.long_trip_join`).
 
 Each finished stretch is saved, so a deploy or a crash loses one at most. Riders' own plans go
 first: the runner stops before each router call while one runs (`Watch`).
@@ -83,6 +84,12 @@ STRETCH_BUDGET_S = 120.0
 TRIES = 3
 # Of a ride type with no ceiling of its own.
 CEILING_RATIO = 1.6
+# A searched stretch is kept where its total is no more than the picked way's own, with at most this
+# much more LTS 4, and this much more busy road (LTS 3 and over): the rider picked the way on those
+# figures. Two readings of one road may differ by `SAME_TOTAL_M`. Our defaults, unmeasured.
+MORE_LTS4_M = 50.0
+MORE_BUSY_SHARE, MORE_BUSY_M = 0.10, 0.5 * MI
+SAME_TOTAL_M = 50.0
 # A stretch sets off the way the line runs this far past its cut.
 HEADING_M = 30.0
 SWEEP_S = 60.0
@@ -413,7 +420,7 @@ def _said(trip: LongTrip, lines: bool = True) -> dict:
         "picked": trip.picked,
         "nights": trip.nights,
         # {"distance_m", "climb_m", "busy_m", "plain"}; empty until done. `plain`: the stretches
-        # not searched for calmer streets.
+        # not searched for calmer streets; not those searched and kept as picked.
         "totals": trip.totals,
         "ways": [],
         **({"test": True} if trip.plan.get("test") else {}),
@@ -780,28 +787,14 @@ def _heading(trip: LongTrip, line: list, along: list[float], n: int) -> float | 
     return bearing_lonlat(place, long_ways._at(line, along, at_m + HEADING_M))
 
 
-def _planned(trip: LongTrip, watch: Watch, n: int, end: int, quick: bool) -> dict:
-    """The planner's answer from cut `n` to cut `end`, through a router that is away for a while.
-    Raises NoRoute, TooLong or DeadlineExceeded where there is no answer to be had."""
-    line = routing.decode_polyline6(trip.ways[trip.picked]["line"])
-    dials = dataclasses.replace(
-        _dials(trip),
-        # Every cut is where the last stretch ended, never moved to a better spot near it.
-        exact=(0, 1),
-        heading=_heading(trip, line, long_ways._along(line), n),
-        # A cut on a dirt trail does not open dirt trails to this stretch alone.
-        trail_touch=False,
-    )
-    points = [trip.cuts[n][1:3], trip.cuts[end][1:3]]
+def _patiently(watch: Watch, ask: Callable):
+    """What `ask` answers, through a router that is away for a while. Raises DeadlineExceeded where
+    the router is there and out of time."""
     away_until = time.monotonic() + AWAY_S
     step_s = AWAY_FIRST_S
     while True:
-        budget = FollowUp(budget_s=STRETCH_BUDGET_S)
         try:
-            with lang.speaking(trip.plan["lang"]), routing.following_up(budget):
-                return routing.plan_onward(
-                    points, trip.plan["preset"], dials=dials, quick=quick, candidates=False
-                )
+            return ask()
         except routing.RouterTimedOut as error:
             raise routing.DeadlineExceeded(str(error)) from None
         except routing.RouterUnavailable:
@@ -811,6 +804,43 @@ def _planned(trip: LongTrip, watch: Watch, n: int, end: int, quick: bool) -> dic
             until = time.monotonic() + step_s
             watch.wait(lambda until=until: time.monotonic() >= until, 2 * step_s)
             step_s = min(2 * step_s, AWAY_STEP_S)
+
+
+def _planned(trip: LongTrip, watch: Watch, n: int, end: int, quick: bool) -> dict:
+    """The planner's answer from cut `n` to cut `end`. `quick`: the router's own way, at the
+    traffic slider the picked way was found with, so that it is that way again. Raises NoRoute,
+    TooLong or DeadlineExceeded where there is no answer to be had."""
+    line = routing.decode_polyline6(trip.ways[trip.picked]["line"])
+    dials = dataclasses.replace(
+        _dials(trip),
+        # Every cut is where the last stretch ended, never moved to a better spot near it.
+        exact=(0, 1),
+        heading=_heading(trip, line, long_ways._along(line), n),
+        # A cut on a dirt trail does not open dirt trails to this stretch alone.
+        trail_touch=False,
+    )
+    stress = dials.stress
+    if quick:
+        stress = long_ways.found_at(trip.ways[trip.picked]["key"], stress)
+    points = [trip.cuts[n][1:3], trip.cuts[end][1:3]]
+
+    def ask() -> dict:
+        budget = FollowUp(budget_s=STRETCH_BUDGET_S)
+        with lang.speaking(trip.plan["lang"]), routing.following_up(budget):
+            answered = routing.plan_onward(
+                points,
+                trip.plan["preset"],
+                dials=dataclasses.replace(dials, stress=stress),
+                quick=quick,
+                candidates=False,
+            )
+        if stress != dials.stress:
+            # The trip is at the rider's own slider, whatever found a part of it.
+            own = long_ways._sliders(trip.plan["preset"], dials)[0]
+            answered["dials"] = {**answered["dials"], "stress": own}
+        return answered
+
+    return _patiently(watch, ask)
 
 
 def _or_none(trip: LongTrip, watch: Watch, n: int, end: int) -> tuple[dict, bool] | None:
@@ -828,18 +858,86 @@ def _or_none(trip: LongTrip, watch: Watch, n: int, end: int) -> tuple[dict, bool
     return None
 
 
+def _rating(trip: LongTrip, watch: Watch, line: Sequence) -> long_ways.Rating | None:
+    """A line's rating; None where it cannot be had."""
+    try:
+        return _patiently(
+            watch, lambda: long_ways.rate_line(line, trip.plan["preset"], _dials(trip))
+        )
+    except routing.PlanCancelled:
+        raise
+    except routing.DeadlineExceeded:
+        return None
+
+
+def _held(one: long_ways.Rating, picked: long_ways.Rating) -> bool:
+    """Whether a stretch rides no more busy road than the rider picked, but for a little."""
+    return (
+        one.lts4_m <= picked.lts4_m + MORE_LTS4_M
+        and one.busy_m <= (1 + MORE_BUSY_SHARE) * picked.busy_m + MORE_BUSY_M
+    )
+
+
+def _no_worse(searched: long_ways.Rating, picked: long_ways.Rating) -> bool:
+    return searched.total_m <= picked.total_m + SAME_TOTAL_M and _held(searched, picked)
+
+
+def _as_picked(trip: LongTrip, watch: Watch, n: int, end: int, searched: dict) -> dict | None:
+    """The router's own way from cut `n` to cut `end`, where it is to stand in place of the
+    `searched` one; None where the search made the picked way no worse, or nothing can tell.
+
+    The picked way's own line is rated first, which routes nothing; only a searched stretch that
+    fails against it costs a plan. The router's answer is then the one it is held to, as the night
+    stops off the way are ridden to in both. Where that answer strays from the picked way onto
+    busier road and the searched one does not, the searched one stays."""
+    found = _rating(trip, watch, searched["geometry"]["coordinates"])
+    if found is None:
+        return None
+    line = routing.decode_polyline6(trip.ways[trip.picked]["line"])
+    along = long_ways._along(line)
+    begin_m, end_m = trip.cuts[n][0], trip.cuts[end][0]
+    way = _rating(trip, watch, long_ways.part(line, along, begin_m, end_m))
+    if way is not None and _no_worse(found, way):
+        return None
+    try:
+        answered = _planned(trip, watch, n, end, quick=True)
+    except routing.PlanCancelled:
+        raise
+    except (routing.NoRoute, routing.TooLong, routing.DeadlineExceeded):
+        return None
+    own = _rating(trip, watch, answered["geometry"]["coordinates"])
+    if own is None or _no_worse(found, own):
+        return None
+    off_way = any(
+        metres_between(place, long_ways._on(line, along, at_m)) > long_ways.SAME_PLACE_M
+        for at_m, *place, _night in (trip.cuts[n], trip.cuts[end])
+    )
+    if way is not None and not off_way and _held(found, way) and not _held(own, way):
+        return None
+    return answered
+
+
 def _plan_stretch(trip: LongTrip, watch: Watch, n: int) -> None:
     began = time.monotonic()
-    cuts = trip.cuts
-    found = _or_none(trip, watch, n, n + 1)
+    cuts, end = trip.cuts, n + 1
+    found = _or_none(trip, watch, n, end)
     if found is None and n + 2 < len(cuts) and cuts[n + 1][3] is None:
         # The cut itself may be the trouble: as one with the next stretch.
-        found = _or_none(trip, watch, n, n + 2)
+        end = n + 2
+        found = _or_none(trip, watch, n, end)
         cuts = cuts[: n + 1] + cuts[n + 2 :]
     if found is None:
         raise Failed("stretch")
-    _save(trip, n, *found, time.monotonic() - began, cuts)
-    logger.info("long trips: stretch %d of %d", n + 1, len(cuts) - 1)
+    answered, plain = found
+    kept = False
+    if not plain and (own := _as_picked(trip, watch, n, end, answered)) is not None:
+        # A search that ran out of time did not show there is nothing calmer.
+        kept = not answered["provisional"]
+        answered, plain = own, not kept
+    _save(trip, n, answered, plain, time.monotonic() - began, cuts, kept)
+    logger.info(
+        "long trips: stretch %d of %d%s", n + 1, len(cuts) - 1, ", as picked" if kept else ""
+    )
 
 
 def _plan_plain(trip: LongTrip, watch: Watch, n: int) -> None:
@@ -856,8 +954,17 @@ def _plan_plain(trip: LongTrip, watch: Watch, n: int) -> None:
     _save(trip, n, answered, True, row.took_s, trip.cuts)
 
 
-def _save(trip: LongTrip, n: int, answered: dict, plain: bool, took_s: float, cuts: list) -> None:
-    """Keep a stretch, and the cuts it leaves, together, where the trip is still there."""
+def _save(
+    trip: LongTrip,
+    n: int,
+    answered: dict,
+    plain: bool,
+    took_s: float,
+    cuts: list,
+    kept: bool = False,
+) -> None:
+    """Keep a stretch, and the cuts it leaves, together, where the trip is still there. `kept`: it
+    was searched, and the router's own way is the better one (`_as_picked`)."""
     from .api import _clean_answer
 
     answer, problem = _clean_answer(answered)
@@ -872,7 +979,8 @@ def _save(trip: LongTrip, n: int, answered: dict, plain: bool, took_s: float, cu
             n=n,
             defaults={
                 # An answer whose time ran out before it was read is not a searched one either.
-                "plain": plain or bool(answer["provisional"]),
+                "plain": not kept and (plain or bool(answer["provisional"])),
+                "kept": kept,
                 "took_s": took_s,
                 "distance_m": answer["distance_m"],
                 "answer": _packed(answer),
@@ -904,13 +1012,13 @@ def _to_settle(trip: LongTrip) -> list[int]:
             retraced |= {row.n - 1, row.n}
         before = line
         extra_m = row.distance_m - (b_m - a_m)
-        if not row.plain and extra_m > 0:
+        if not (row.plain or row.kept) and extra_m > 0:
             way_busy_m = sum(max(0.0, min(b, b_m) - max(a, a_m)) for a, b in way["busy"])
             busy_m = sum(answer["stress_m"][tier] for tier in ("3", "4", "5"))
             gains.append(((way_busy_m - busy_m) / extra_m, row.n))
-    plain = {row.n for row in rows if row.plain}
-    if retraced - plain:
-        return sorted(retraced - plain)
+    own = {row.n for row in rows if row.plain or row.kept}
+    if retraced - own:
+        return sorted(retraced - own)
     ratio = presets.PRESETS[trip.plan["preset"]].ceiling_ratio or CEILING_RATIO
     limit_m = max(ratio * min(w["distance_m"] for w in trip.ways), way["distance_m"])
     # There and back to each night stop off the way, which the rider asked for.
@@ -951,10 +1059,11 @@ def _finish(trip: LongTrip) -> None:
     """The stretches as one route."""
     from .api import _clean_answer
 
-    parts, plain = [], 0
+    parts, plain, kept = [], 0, 0
     for row, answer in _stretches(trip):
         parts.append(answer)
         plain += row.plain
+        kept += row.kept
     nights = [cut[3] is not None for cut in trip.cuts[1:-1]]
     with lang.speaking(trip.plan["lang"]):
         joined = long_trip_join.join(parts, nights)
@@ -978,8 +1087,9 @@ def _finish(trip: LongTrip) -> None:
             raise Gone
         trip.stretches.all().delete()
     logger.info(
-        "long trips: done, %d stretches, %d plain, %.0f mi",
+        "long trips: done, %d stretches, %d plain, %d as picked, %.0f mi",
         len(nights) + 1,
         plain,
+        kept,
         answer["distance_m"] / MI,
     )

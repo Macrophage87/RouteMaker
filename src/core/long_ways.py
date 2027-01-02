@@ -71,6 +71,7 @@ WHEN = ridetime.WEEKDAY_OFFPEAK
 
 # --- The recipe (see above) ---
 OTHER_STRESS = 40
+OTHER_KEY = f"dial {OTHER_STRESS}"
 WALLS_AT = (0.25, 0.75)
 # 15 miles across, and thin: under the router's 50 km of outline (`max_exclude_polygons_length`).
 WALL_HALF_M = 12_000.0
@@ -90,6 +91,8 @@ SAME_SHARE = 0.70
 SHOWN = 3
 # How long one way may take to rate; DC to Boston took 7 to 15 s.
 RATE_S = 180.0
+# No road is read on a line shorter than this, metres (our default).
+RATED_MIN_M = 10.0
 
 # --- Names (our defaults) ---
 # A trail ridden this far names a way, where the others ride under a tenth of that on it.
@@ -175,6 +178,16 @@ class Cut:
     at_m: float
     point: Place
     night: int | None = None
+
+
+@dataclass(frozen=True)
+class Rating:
+    """A stretch's road as one reading, whoever found it (`rate_line`): its total (`total_m`), and
+    its metres of LTS 4 and over, and of LTS 3 and over."""
+
+    total_m: float
+    lts4_m: float
+    busy_m: float
 
 
 class NightRefused(ValueError):
@@ -274,7 +287,7 @@ def search(
     del found, read
     others: list[tuple[str, dict]] = []
     if stress != OTHER_STRESS:
-        others.append((f"dial {OTHER_STRESS}", {"dial": OTHER_STRESS}))
+        others.append((OTHER_KEY, {"dial": OTHER_STRESS}))
     others += [(f"wall {at}", {"walls": [wall(line, at)]}) for at in WALLS_AT]
     others += [
         (f"trail {n}", {"through": [place]})
@@ -294,6 +307,12 @@ def search(
             return
         if read is not None:
             yield _found(key, found, *read, rate_s, how.get("through", ()))
+
+
+def found_at(key: str, stress: int | None) -> int | None:
+    """Where the traffic slider stood for the way called `key` (`Way.key`): `stress`, the rider's,
+    but for the way at `OTHER_STRESS`."""
+    return OTHER_STRESS if key == OTHER_KEY else stress
 
 
 def _sliders(preset_name: str, dials: routing.Dials) -> tuple[int, int]:
@@ -336,6 +355,49 @@ def _rated(trip, ends, preset_name, dials, stress, hills, costing, traces):
     except (routing.DeadlineExceeded, routing.RouterRefused):
         return None
     return None if read is None else (read, total_m(read, ctx))
+
+
+def rate_line(
+    line: Sequence[Sequence[float]], preset_name: str, dials: routing.Dials
+) -> Rating | None:
+    """A line on the map rated whole, as `find_ways` rates a way: nothing is routed, so two
+    versions of a stretch are read alike. None where it cannot be. Its heights are `/height`'s and
+    its road is `/trace_attributes`': a `/trace_route` by edge walk with heights crashes Valhalla
+    3.9.1 on a line under about 0.2 mi.
+
+    Raises RouterUnavailable, or RouterTimedOut of it, where the router does not answer."""
+    dials = dataclasses.replace(dials, when=WHEN)
+    line = [_place(point) for point in line]
+    along = _along(line)
+    if along[-1] < RATED_MIN_M:
+        return None
+    stress, hills = _sliders(preset_name, dials)
+    costing = routing.ride_costing(preset_name, stress, hills, False, dials)
+    km, seconds = along[-1] / 1000.0, along[-1] / refine.flat_speed_ms(costing)
+    summary = {"length": km, "time": seconds, "cost": seconds}
+    leg = {"shape": encode_polyline6(line), "summary": summary}
+    step_m = routing.ELEVATION_INTERVAL_M
+    marks = [i * step_m for i in range(math.ceil(along[-1] / step_m))] + [along[-1]]
+    asked = {"shape": [dict(zip(("lon", "lat"), _on(line, along, m), strict=True)) for m in marks]}
+    deadline = routing.Deadline(routing.clock() + RATE_S, routing.LONG_ROUTER_TIMEOUT_S)
+    try:
+        heights = routing._call(Variant.STANDARD.value, "height", asked, deadline).get("height")
+    except routing.PlanCancelled:
+        raise
+    except routing.DeadlineExceeded:
+        return None
+    except routing.RouterRefused:
+        heights = None
+    if heights:
+        leg["elevation"] = [h if h is not None and h > -1000 else None for h in heights]
+    trip = {"legs": [leg], "summary": summary}
+    found = _rated(trip, [line[0], line[-1]], preset_name, dials, stress, hills, costing, {})
+    if found is None:
+        return None
+    read, total = found
+    metres = routing.totals(zip(read.pieces, read.rated_classes, strict=True))[0]
+    lts4_m = metres["4"] + metres["5"]
+    return Rating(total, lts4_m, metres["3"] + lts4_m)
 
 
 def total_m(read: refine.Analysis, ctx: refine.Context) -> float:
@@ -699,6 +761,22 @@ def _along(line: Sequence[Place]) -> list[float]:
 def _at(line: Sequence[Place], along: list[float], metres: float) -> Place:
     """The first vertex at least `metres` along, else the last."""
     return line[min(bisect.bisect_left(along, metres), len(line) - 1)]
+
+
+def _on(line: Sequence[Place], along: list[float], metres: float) -> Place:
+    """The place on the line itself `metres` along."""
+    i = min(bisect.bisect_left(along, metres), len(line) - 1)
+    if i == 0 or along[i] <= metres:
+        return line[i]
+    share = (metres - along[i - 1]) / (along[i] - along[i - 1])
+    (x, y), (x2, y2) = line[i - 1], line[i]
+    return (x + (x2 - x) * share, y + (y2 - y) * share)
+
+
+def part(line: Sequence[Place], along: list[float], from_m: float, to_m: float) -> list[Place]:
+    """The line between two places on it."""
+    inside = line[bisect.bisect_right(along, from_m) : bisect.bisect_left(along, to_m)]
+    return [_on(line, along, from_m), *inside, _on(line, along, to_m)]
 
 
 def _nearest_m(

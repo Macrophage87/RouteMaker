@@ -81,6 +81,7 @@ class Migration(migrations.Migration):
                 ),
                 ("n", models.PositiveSmallIntegerField()),
                 ("plain", models.BooleanField(default=False)),
+                ("kept", models.BooleanField(default=False)),
                 ("took_s", models.FloatField(default=0.0)),
                 ("distance_m", models.FloatField()),
                 ("answer", models.BinaryField()),

@@ -97,6 +97,10 @@ def traced(line) -> dict | None:
     return routing.trace_leg("standard", {}, encode_polyline6(line), deadline())
 
 
+def length(line) -> float:
+    return sum(haversine_lonlat(a, b) for a, b in zip(line, line[1:], strict=False))
+
+
 def near(point):
     """Refuses any ask whose line passes `point`."""
     return lambda match, line: line[0][0] < point[0] < line[-1][0]
@@ -114,6 +118,12 @@ class TestWhereALineIsCut:
         assert kept == line
         for part in parts:
             assert routing._line_length_m(part) == pytest.approx(700_000 / 9, abs=2_500)
+
+    def test_no_window_is_short(self) -> None:
+        """The last one too: the line is cut in even shares, never WINDOW_M at a time. A very short
+        trace may crash the router."""
+        for km in (201, 239, 241, 319.9, 320.1, 1000.1):
+            assert min(length(one) for one in trace_windows.windows(a_line(km))) > 60_000
 
     def test_a_cut_is_in_the_middle_of_the_longest_stretch_near(self) -> None:
         # Vertices every 10 m but for one straight 400 m, half way along.

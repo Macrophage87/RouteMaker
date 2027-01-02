@@ -3369,6 +3369,8 @@ class LongTripStretch(models.Model):
     n = models.PositiveSmallIntegerField()
     # The router's own way, not searched for calmer streets.
     plain = models.BooleanField(default=False)
+    # Searched, and the router's own way put back as the better one (never `plain` too).
+    kept = models.BooleanField(default=False)
     took_s = models.FloatField(default=0.0)
     distance_m = models.FloatField()
     # The planner's answer, zlib over JSON.
