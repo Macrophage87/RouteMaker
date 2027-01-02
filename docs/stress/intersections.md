@@ -318,7 +318,9 @@ arterial's junction never reads the arterial's crossing.
   `left`; staying on a road past streets no busier is `along`; otherwise `cross`) sets
   the junction's cost in place of the model's (`rater_event`). A right turn keeps the
   model's figure. An approved rider rating still comes first, and a Mass Ride keeps its
-  own reading.
+  own reading. A left that does not turn off or onto the busiest road at its node takes no
+  rating (`Junction.meets_top`), nor does one where only driveways, parking aisles and paths
+  meet: that node carries the rating of a road met elsewhere in the junction.
 - **Below 2.5 the cost is nothing** (the owner, 2026-11-20, "Build, free below 2.5").
   From 2.5 up the cost follows the model's own scale (`RATER_COST_FT`): 800 ft at 2.5,
   1,600 at 3, 2,800 at 3.5, 4,000 at 4, two miles (10,560 ft) at 5, and 7,280 at 4.5.

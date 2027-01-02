@@ -666,9 +666,11 @@ def rater_move(junction: Junction) -> str | None:
     rating, and the model prices it by the roads it does meet. A side path beside Pacific
     Blvd, Sterling, joins its carriageway's node at Dresden St (LTS 3), and a left off the
     path onto Dresden St read Pacific Blvd's left, 4.5 (the owner, 2026-11-28: "it wouldn't
-    make sense to be, as it's turning across an LTS3 street"). A left or a crossing rated
-    RATER_GAP_LEVELS or more above every road the movement meets (`Junction.met_level`) is
-    another road's, read at an outlying node of the junction, and has no rating either."""
+    make sense to be, as it's turning across an LTS3 street"). Nor does a movement where only
+    driveways, parking aisles and paths meet: a parking lot's left read the big road's, met
+    at another node. A left or a crossing rated RATER_GAP_LEVELS or more above every road
+    the movement meets (`Junction.met_level`) is another road's, read at an outlying node of
+    the junction, and has no rating either."""
     if junction.meets_top is False:
         return "along" if junction.movement is Movement.STRAIGHT else None
     move = _rater_move(junction)
