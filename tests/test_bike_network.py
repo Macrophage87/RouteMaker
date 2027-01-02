@@ -14,6 +14,7 @@ from django.db import connection
 
 from core import stress_tiles
 from pipeline import bike_network as bn
+from pipeline import commuter_streets
 from pipeline.schema import ROUTE_LONG_BICYCLE
 from routemaker import sidewalks
 
@@ -304,11 +305,18 @@ class TestStreetStrays:
             )
             assert cursor.fetchone() == (city, country)
 
-    def test_a_built_map_in_staging_is_marked_again(self, segment_schemas) -> None:
+    def test_a_built_map_in_staging_is_marked_again(self, segment_schemas, monkeypatch) -> None:
         """`manage.py mark_stray_bits`, on a table whose check knows only 10 and 11."""
         _, staging = segment_schemas
+        streets = commuter_streets.Streets({10: frozenset({4}), 11: frozenset()}, {10: [], 11: []})
+        monkeypatch.setattr(commuter_streets, "load", lambda: streets)
         insert(staging, 1, (0, 0), (12, 0), stray_zoom=11)  # an old mark, no longer so
         insert(staging, 2, (40, 40), (42, 40), tier=1)
+        # A trail of 4.3 miles, and a street on the commuter lists.
+        trail = {"tier": 1, "facility": "path", "is_trail_class": True, "trail_run_m": 7000}
+        trail["trail_route"] = ROUTE_LONG_BICYCLE
+        insert(staging, 3, (0, 80), (80, 80), trail_name="A", **trail)
+        insert(staging, 4, (0, 120), (30, 120), tier=1)
         with connection.cursor() as cursor:
             cursor.execute(
                 f"ALTER TABLE {staging}.segment DROP CONSTRAINT segment_stray_zoom_check, "
@@ -318,7 +326,8 @@ class TestStreetStrays:
             out = StringIO()
             call_command("mark_stray_bits", stdout=out)
             assert out.getvalue().startswith("PASSED")
-            assert found(staging, "stray_zoom") == {1: 0, 2: 13}
+            assert found(staging, "stray_zoom") == {1: 0, 2: 13, 3: 8, 4: 9}
+            assert found(staging, "bike_popular")[4] == 3
 
     def test_the_command_waits_for_a_rebuild(self, segment_schemas, monkeypatch) -> None:
         _, staging = segment_schemas
@@ -392,6 +401,15 @@ class TestZoomedOut:
             marks[2] = left_out_at
         bn.mark_strays(staging)
         assert found(staging, "stray_zoom") == marks
+
+    def test_a_road_section_the_map_does_not_draw_still_counts(self, segment_schemas) -> None:
+        _, staging = segment_schemas
+        path = {"tier": 1, "facility": "path", "is_trail_class": True, "trail_run_m": 2000}
+        path["trail_route"] = ROUTE_LONG_BICYCLE
+        insert(staging, 1, (0, 0), (50, 0), trail_name="A", **path)  # 2.7 miles
+        insert(staging, 2, (50, 0), (60, 0), trail_name="A")
+        bn.mark_strays(staging)
+        assert found(staging, "stray_zoom") == {1: 8, 2: 0}
 
     def test_a_bit_left_out_at_zoom_10_but_joined_at_zoom_11(self, segment_schemas) -> None:
         _, staging = segment_schemas

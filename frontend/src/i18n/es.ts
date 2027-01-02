@@ -4753,7 +4753,7 @@ export const ES: Readonly<Record<string, string>> = {
   "Zoom in for more trails, and traffic stress on every road.": "Acerque el mapa para ver más senderos y el estrés de tráfico en todas las calles.",
   "Most sidewalks: only on a route that rides them, or as the only link between trails.": "Casi todas las aceras: solo en una ruta que pase por ellas, o si son la única conexión entre senderos.",
   "Named paved trails: at zoom 11 if {short} or longer, farther out if {long}. Unpaved ones need a longer run, or a regional bike route.": "Senderos pavimentados con nombre: en el zoom 11 si miden {short} o más, y más lejos si miden {long}. Los no pavimentados deben ser más largos o parte de una ruta ciclista regional.",
-  "Below zoom {zoom}: only named trails and the main corridors.": "Por debajo del zoom {zoom}: solo los senderos con nombre y los corredores principales.",
+  "Below zoom {zoom}: only the longer trails.": "Por debajo del zoom {zoom}: solo los senderos más largos.",
   "Other busy roads (LTS 3 and up), quiet streets and footways: from zoom {quiet}, busy roads faint until zoom {solid}.": "Otras calles con mucho tráfico (LTS 3 o más), calles tranquilas y caminos peatonales: desde el zoom {quiet}; las de mucho tráfico, tenues hasta el zoom {solid}.",
   "In dense cities, zoom {zoom}: paths, protected lanes, popular corridors, long calm streets and their links.": "En ciudades densas, zoom {zoom}: senderos, carriles protegidos, corredores populares, calles tranquilas largas y sus conexiones.",
   "In dense cities, zoom {zoom}: streets with painted lanes.": "En ciudades densas, zoom {zoom}: calles con carriles pintados.",

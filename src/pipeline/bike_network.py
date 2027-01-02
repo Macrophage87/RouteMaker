@@ -557,7 +557,7 @@ STRAY_MIN_M = 1609.344  # a mile
 # trails at even higher zooms", read as further out. The 6 and 10 are our default, unmeasured.
 # A trail's length is that of its ways of one name ("Trail", "Towpath" or "Path" at its end aside,
 # so the C&O is one), those within LONG_TRAIL_GAP_DEG of each other counted together, so a gap at a
-# road or a bridge does not cut it short. Its stretches on a street stay drawn and count (Stephen,
+# road or a bridge does not cut it short. Its stretches on a street count, drawn or not (Stephen,
 # the same day: "Some have short road sections, but should still be counted"), up to as much
 # again as its path (LONG_TRAIL_WITH_ROAD), so a downtown street with a stretch of cycle track is no
 # trail. A short bit under another name that fills such a gap stays, if no more than half of it is
@@ -568,14 +568,18 @@ LONG_TRAIL_GAP_DEG = 0.03  # about 2 miles
 LONG_TRAIL_WITH_ROAD = 2
 
 _SHORT_TRAILS = """
-WITH drawn AS MATERIALIZED (
-    SELECT s.id, s.geometry, ST_Length(s.geometry::geography) AS m,
+WITH ways AS (
+    SELECT s.*, (({where}) AND ({drawn_from}) = 12 AND {opening_view} AND s.{column} = 0)
+        IS TRUE AS shown
+    FROM {schema}.segment AS s WHERE s.map_class = 'road'
+), drawn AS MATERIALIZED (
+    -- What the map draws there, and the trails' road sections that it does not: those only count.
+    SELECT s.id, s.geometry, s.shown, ST_Length(s.geometry::geography) AS m,
         regexp_replace(s.{name}, ' (Trail|Towpath|Path)$', '') AS trail,
-        ({trail}) IS NOT NULL AS is_trail,
+        s.shown AND ({trail}) IS NOT NULL AS is_trail,
         COALESCE(s.{run}, 0) AS run
-    FROM {schema}.segment AS s
-    WHERE s.map_class = 'road' AND ({where})
-        AND ({drawn_from}) = 12 AND {opening_view} AND s.{column} = 0
+    FROM ways AS s
+    WHERE s.shown OR (s.{name} IS NOT NULL AND {facility} <> 'path')
 ), pieces AS (
     SELECT *, ST_ClusterDBSCAN(geometry, eps := %(gap)s, minpoints := 1)
             OVER (PARTITION BY trail) AS piece,
@@ -583,11 +587,11 @@ WITH drawn AS MATERIALIZED (
             OVER (PARTITION BY trail) AS bit
     FROM drawn WHERE trail IS NOT NULL
 ), lengths AS MATERIALIZED (
-    SELECT id, geometry, trail, bit, m, is_trail,
+    SELECT id, geometry, shown, trail, bit, m, is_trail,
         greatest(max(run) FILTER (WHERE is_trail) OVER w,
                  least(sum(m) OVER w,
                      %(with_road)s * COALESCE(sum(m) FILTER (WHERE is_trail) OVER w, 0)))
-            >= %(long)s IS TRUE AS long
+            >= %(long)s AS long
     FROM pieces WINDOW w AS (PARTITION BY trail, piece)
 ), between AS (
     -- A short bit that runs from one place on the long trails to another, under its own name.
@@ -596,14 +600,15 @@ WITH drawn AS MATERIALIZED (
                  ST_Expand(ST_Extent(geometry)::geometry, %(touch)s) AS box
           FROM lengths WHERE NOT long GROUP BY trail, bit
           HAVING sum(m) <= %(with_road)s * sum(m) FILTER (WHERE is_trail)) AS b
-    JOIN lengths AS l ON l.long AND l.geometry && b.box AND ST_DWithin(l.geometry, b.g, %(touch)s)
+    JOIN lengths AS l ON l.long AND l.shown AND l.geometry && b.box
+        AND ST_DWithin(l.geometry, b.g, %(touch)s)
     GROUP BY b.trail, b.bit, b.m
     HAVING ST_Length(ST_BoundingDiagonal(ST_Collect(ST_ClosestPoint(b.g, l.geometry)))::geography)
         >= b.m / 2
 )
 UPDATE {schema}.segment AS s SET {column} = %(zoom)s
 FROM drawn AS d LEFT JOIN lengths AS l USING (id)
-WHERE s.id = d.id AND (l.long OR EXISTS (
+WHERE s.id = d.id AND d.shown AND (l.long OR EXISTS (
     SELECT 1 FROM between AS b WHERE b.trail = l.trail AND b.bit = l.bit)) IS NOT TRUE
 """
 
@@ -635,8 +640,8 @@ WHERE s.id = p.id AND s.{column} = 0
 def mark_strays(schema: str) -> dict[int, int]:
     """Set `stray_zoom` (STRAY_ZOOM_COLUMN): a way the z11 tiles draw in a piece under
     STRAY_MIN_M is left out at z11 and below (11); else one the z10 map draws in such a piece
-    is left out at z7-10 (10), and one the z9 map does, at z7-9 (9). So is a piece of
-    connectors alone. The owner, 2026-10-23, circling short bits at zoom 10-11: "These bits too".
+    is left out at z7-10 (10). So is a piece of connectors alone. The owner, 2026-10-23,
+    circling short bits at zoom 10-11: "These bits too".
     First, at each zoom, the lines few commuters would ride (`commuter_streets.hide`) and, at
     zoom 9 and further out, all but the long trails (_SHORT_TRAILS: 9, 8 and 7).
     Returns the rows at each zoom, for the log."""
@@ -678,6 +683,7 @@ def mark_strays(schema: str) -> dict[int, int]:
                 cursor.execute(
                     _SHORT_TRAILS.format(
                         name=TRAIL_NAME_COLUMN,
+                        facility=f"COALESCE(s.{FACILITY_SHOWN_COLUMN}, s.{FACILITY_COLUMN})",
                         trail=stress_tiles.trail_name_rule(True, False),
                         run=TRAIL_RUN_COLUMN,
                         **drawn,
@@ -813,7 +819,7 @@ def remark_strays(schema: str) -> dict[int, int]:
                 f"ALTER TABLE {schema}.segment "
                 f"DROP CONSTRAINT IF EXISTS segment_{STRAY_ZOOM_COLUMN}_check, "
                 f"ADD CONSTRAINT segment_{STRAY_ZOOM_COLUMN}_check "
-                f"CHECK ({STRAY_ZOOM_COLUMN} IN (0, 7, 8, 9, 10, 11, 12, 13))"
+                f"CHECK ({STRAY_ZOOM_COLUMN} = 0 OR {STRAY_ZOOM_COLUMN} BETWEEN 7 AND 13)"
             )
             cursor.execute(
                 f"UPDATE {schema}.segment SET {STRAY_ZOOM_COLUMN} = 0 "
