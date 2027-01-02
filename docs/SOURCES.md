@@ -88,9 +88,10 @@ item metadata, the licence texts verbatim) are in the fixture READMEs named belo
   162068, 162110 and 224042, ODbL), simplified together to about 0.001 degrees, read from
   polygons.openstreetmap.fr on 2026-12-23, in `src/core/geodata/state-outlines.geojson`: a ride is
   told only of the closure sources of the states it enters (`core.workzones.SOURCE_STATES`). The
-  outlines of New Jersey, New York and the six New England states beside them are not OSM's: US Census
+  outlines of New Jersey, New York and the six New England states beside them, and of North Carolina,
+  South Carolina, Georgia and Florida (added 2027-01-02), are not OSM's: US Census
   Bureau TIGER/Line 2023 states, public domain, to about 0.002 degrees, read 2026-12-24, by
-  `scripts/build_state_outlines.py`.
+  `scripts/build_state_outlines.py` (`tl_2023_us_state.zip`, 9,947,818 bytes, sha256 `8ded0ef036e205e246ae4b03a66873f7e1eed50285b993702ce5aca674283a2e`).
 - Also: **the Washington Monument grounds and Constitution Gardens** (v0.12.4,
   `src/routemaker/mallgrounds.py`): the grounds' two outlines and the six walk-only places
   (the Monument's plaza, the Vietnam Veterans Memorial, the Three Soldiers, the Vietnam Women's
@@ -1179,11 +1180,11 @@ No credit: nothing from these is used.
 - Licence: U.S. public domain.
 - Records: docs/PLAYBOOK.md, "The three reference inputs".
 - Dataset: **TIGER/Line 2024 Places** (`tl_2024_36_place`, `tl_2024_25_place`, `tl_2024_42_place`,
-  `tl_2024_24_place`): New York City (GEOID 3651000), Boston (2507000), Philadelphia (4260000) and
-  Baltimore (2404000), the cities whose own
+  `tl_2024_24_place`, `tl_2024_45_place`): New York City (GEOID 3651000), Boston (2507000),
+  Philadelphia (4260000), Baltimore (2404000) and Charleston SC (4513330), the cities whose own
   default speed limit or sidewalk ban is read inside their limits (`state_law.PLACE_LAW`, `pipeline.states.way_places`), in
-  `src/core/geodata/place-outlines.geojson` (26,320 bytes, sha256
-  `e2275d30ce167860ecf19b2123570f7d99759a6deb7e89c9377e59e698b5c059`). The TIGER/Line file, not the
+  `src/core/geodata/place-outlines.geojson` (265,636 bytes, sha256
+  `cd32aa37161e9a6400f3ad55abcdb050a63b0916fad7a3fde37238ac1820c5d0`). The TIGER/Line file, not the
   cartographic one, because its limits run over the water, so a bridge is inside. Made with
   `ogr2ogr -t_srs EPSG:4326 -where "GEOID='3651000'" -simplify 0.0001 -lco COORDINATE_PRECISION=5`, one
   feature per city with its `PLACE_LAW` code. Retrieved 2026-12-24 from
@@ -1193,7 +1194,8 @@ No credit: nothing from these is used.
   `tl_2024_42_place.zip`, 4,571,180 bytes, sha256
   `d6312bfcbffadeb20ac1843cf3ca3246a4e106a8e0fa9b3ac992a07beebf8350`;
   `tl_2024_24_place.zip`, 2,713,494 bytes, sha256
-  `5622093f62dbb5b3b6433ff9680dab796bfb9d473cdd33d60fb4af7bb5fe564c`.
+  `5622093f62dbb5b3b6433ff9680dab796bfb9d473cdd33d60fb4af7bb5fe564c`; and 2027-01-02
+  `tl_2024_45_place.zip`, 5,198,656 bytes, sha256 `af62ae0436293c3ce8e97705e8240d993a3d150c24f5e1161892cfd8adb859d6`.
 - Dataset: **2024 cartographic boundary file, counties, 1:5,000,000**: the metro areas the open data
   download is split by (`core.open_data_export`), joined from whole counties by
   `scripts/build_metro_areas.py` in `src/core/geodata/metro-areas.geojson` (588,547 bytes, sha256
@@ -1203,13 +1205,14 @@ No credit: nothing from these is used.
 - Dataset: **2023 cartographic boundary files, places and counties, 1:500,000**, with the 2020
   population base of the city estimates (`sub-est2023.csv`, 6,714,548 bytes, sha256
   `493161c5f342e587b10fcbfbfca6768f8b828c80ff9ac2283ef16225ccd653e9`, from
-  <https://www2.census.gov/programs-surveys/popest/datasets/2020-2023/cities/totals/>): the 43
-  major cities besides the District from Virginia to Maine and in Florida, those of 100,000
+  <https://www2.census.gov/programs-surveys/popest/datasets/2020-2023/cities/totals/>): the 44
+  major cities besides the District from Maine to Florida, those of 100,000
   people or more and 3,500 or more a square mile (`core.city_limits`), whose signals take the
   cities' shorter waits (`routemaker.junction_delay`; the owner, 2026-11-08). Written by
   `scripts/build_city_boundaries.py`, simplified to 0.0001 degrees with the topology kept and
-  snapped to 1e-5 degrees, in `src/core/geodata/city-boundaries.geojson` (120,488 bytes, sha256
-  `e80039644aac1d1810fda83306c43a8785129164eae32d4dd4eb892091e7aeea`). Retrieved 2026-12-24:
+  snapped to 1e-5 degrees, in `src/core/geodata/city-boundaries.geojson` (132,135 bytes, sha256
+  `07b1a9471c2a0a2235cc6294bc9a51b5ec785c45ed571b61fe9ff10983c8fe64`; Atlanta is the only city
+  Georgia and the Carolinas add). Retrieved 2026-12-24:
   `cb_2023_us_place_500k.zip`, 22,856,787 bytes, sha256
   `27562072c8e7890cafa6b3ac7a44e5e394b34da210501b48500052bc56b8a18d`, and
   `cb_2023_us_county_500k.zip`, 11,630,077 bytes,
@@ -3489,9 +3492,10 @@ Where no limit is posted, junction cost reads the state's own law
 (`routemaker.stress.statutory_default_mph`). The rating reads DC's figures directly; in
 the states' towns it reads figures by road class
 (`MD_URBAN_DEFAULT_MPH`, `VA_WV_URBAN_DEFAULT_MPH`, `FL_URBAN_DEFAULT_MPH`,
-`PA_URBAN_DEFAULT_MPH`) drawn from these laws:
+`PA_URBAN_DEFAULT_MPH`, `NC_URBAN_DEFAULT_MPH`) drawn from these laws:
 
-Each law's page was read 2026-12-16; the northeastern states' and cities' 2026-12-24.
+Each law's page was read 2026-12-16; the northeastern states' and cities' 2026-12-24; the
+southeastern states' and Charleston's, and Florida's again (2026 statutes, unchanged), 2027-01-02.
 
 - DC: 20 mph on all streets, 15 in alleys (DDOT, "Speeding laws, fines and safety tips",
   <https://ddot.dc.gov/page/speeding-laws-fines-and-safety-tips>).
@@ -3532,6 +3536,28 @@ Each law's page was read 2026-12-16; the northeastern states' and cities' 2026-1
   outside the compact part, not held).
 - Maine: 29-A M.R.S. 2074 (<https://legislature.maine.gov/statutes/29-A/title29-Asec2074.html>): 25 in a
   business or residential district or built-up portion, 45 elsewhere.
+- North Carolina: G.S. 20-141(b)
+  (<https://www.ncleg.gov/EnactedLegislation/Statutes/HTML/BySection/Chapter_20/GS_20-141.html>): 35 inside a city or
+  town's limits, 55 outside, with no lower figure for a street of homes. RouteMaker reads an unposted
+  residential street at 25: our default, not law (`NC_URBAN_DEFAULT_MPH`). Sidewalks: the state bars
+  motor vehicles only (G.S. 20-160(b)).
+- South Carolina: Code 56-5-1520 (<https://www.scstatehouse.gov/code/t56c005.php>): 30 in an urban
+  district, 55 elsewhere, 40 on an unpaved road. A rider may take a stop sign as a yield (56-5-3530,
+  2026 Act No. 173, from 2026-05-18). Sidewalks: no state ban on a bicycle (56-5-3835, 56-1-10(28)).
+- Georgia: O.C.G.A. 40-6-181: 30 in an urban or residential district, 35 on an unpaved county road, 55
+  elsewhere. No vehicle, a bicycle included, may be driven on a sidewalk (40-6-144; 40-1-1), but a town
+  may let riders of 12 or younger. Read in an unofficial copy of the code of November 2022
+  (<https://unicourt.github.io/cic-code-ga/>); the official one opens in a browser only, so a person
+  should confirm both sections there.
+- Charleston SC: City Code 19-125, in the police department's pamphlet
+  (<https://charleston-sc.gov/DocumentCenter/View/3291>): no riding on sidewalks, but for children of 12
+  or younger on wheels of 24 inches or less, a shared path 8 ft or wider, and a sidewalk beside a road
+  of 35 mph or more with no bike lane (that last one is not held: an untagged one closes).
+- Southeastern city laws not held, for a person to open (they are on code sites we do not read by
+  script, or pages that refused us): Atlanta's 25 mph default; sidewalk rules in Columbia, Charlotte,
+  Raleigh, Durham, Asheville, Greensboro, Wilmington, Eden (13-29) and Murphy (90.046) NC; Tampa
+  (25-185), Orlando (10.15), Miami, Miami Beach, Fort Lauderdale, Jacksonville, Gainesville and Key
+  West. St. Petersburg allows riding on any sidewalk.
 - New York, Connecticut and Vermont set no town figure. RouteMaker reads an unposted town street
   there by its size, 25, 30 or 35, and 30 for junctions: our default, not law
   (`NO_TOWN_LAW_URBAN_MPH`).

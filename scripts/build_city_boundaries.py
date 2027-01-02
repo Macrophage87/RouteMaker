@@ -30,8 +30,8 @@ OUTPUT = Path(__file__).resolve().parents[1] / "src/core/geodata/city-boundaries
 MIN_PEOPLE = 100_000
 MIN_PER_SQ_MI = 3_500
 SQ_M_PER_SQ_MI = 2_589_988.110336
-# The states the map covers or is planned to: Virginia to Maine, and Florida.
-STATES = frozenset("CT DE FL MA MD ME NH NJ NY PA RI VA VT WV".split())
+# The states the map covers or is planned to: Maine to Florida, along the coast.
+STATES = frozenset("CT DE FL GA MA MD ME NC NH NJ NY PA RI SC VA VT WV".split())
 # The Census estimates' code for an incorporated place, whole.
 WHOLE_PLACE = "162"
 # The District is OpenStreetMap's boundary (`core.mass_tiles.inside_dc`), not this file's.

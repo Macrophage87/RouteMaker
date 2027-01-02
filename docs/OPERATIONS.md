@@ -10860,10 +10860,12 @@ Travilah quarry pit off Shady Grove Rd over nine ways tagged only `highway=track
   one it is walked. The log counts them ("business-district sidewalks"). Turn it on for another
   state with `no_riding_business_sidewalks` on its `routemaker.state_law` entry.
 - **Every sidewalk, where the law bars riding on them all: Baltimore, New York City,
-  Philadelphia and, by our reading, New Hampshire** (`no_riding_sidewalks` on the state's or city's entry; `rm:no_bicycle=
+  Philadelphia, Georgia, Charleston SC and, by our reading, New Hampshire** (`no_riding_sidewalks` on the state's or city's entry; `rm:no_bicycle=
   banned_sidewalk`). The same sidewalks stay open and the same ones are walked. The log counts them
   ("sidewalks closed everywhere by law"). Not held: town bans we know of but have no boundary or
-  code text for (State College, Princeton, Haddonfield, Ithaca and others).
+  code text for (State College, Princeton, Haddonfield, Ithaca and others; the southeastern ones are in
+  docs/SOURCES.md, "Default speed limits"). Charleston's law leaves open a sidewalk beside a road of
+  35 mph or more with no bike lane; no field holds that, so an untagged one closes too.
 - Now, without a rebuild: `routemaker.climb_exclusions.EXCLUDED` lists a climb by id with its
   reason and source, and the builder, the hill seek (`core.hillseek.parse`) and the map
   (`frontend/src/lib/climbExclusions.ts`, the same ids) all drop it, so the committed file need not

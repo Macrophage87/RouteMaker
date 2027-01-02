@@ -49,7 +49,7 @@ def test_the_district_s_own_rules_apply_in_the_district_only(place) -> None:
 
 def test_every_state_that_lets_riders_yield_at_a_stop_sign_has_its_outline() -> None:
     yields = {code for code, law in state_law.STATE_LAW.items() if law.stop_as_yield}
-    assert yields == {"DC", "DE"}
+    assert yields == {"DC", "DE", "SC"}
     assert len(routing._stop_as_yield_states()) == len(yields - {"DC"})
 
 
@@ -58,6 +58,19 @@ def test_a_stop_sign_is_a_yield_in_delaware_too() -> None:
     for lon, lat in ((-75.5466, 39.7459), (-75.5244, 39.1582), (-75.0760, 38.7209)):
         assert routing.stop_as_yield(lon, lat), (lon, lat)
     for lon, lat in ((-75.8333, 39.6068), (-75.0849, 38.3365), (-75.1652, 39.9526)):
+        assert not routing.stop_as_yield(lon, lat), (lon, lat)
+
+
+def test_a_stop_sign_is_a_yield_in_south_carolina_but_not_beside_it() -> None:
+    # Charleston, Columbia and Greenville; then Charlotte, Savannah, Augusta and Wilmington NC.
+    for lon, lat in ((-79.9353, 32.7810), (-81.0348, 34.0007), (-82.3985, 34.8507)):
+        assert routing.stop_as_yield(lon, lat), (lon, lat)
+    for lon, lat in (
+        (-80.8431, 35.2271),
+        (-81.0912, 32.0767),
+        (-81.9660, 33.4735),
+        (-77.9447, 34.2257),
+    ):
         assert not routing.stop_as_yield(lon, lat), (lon, lat)
 
 

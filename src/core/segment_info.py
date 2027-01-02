@@ -141,7 +141,8 @@ BUSINESS_SIDEWALK_SOURCE = (
 BANNED_SIDEWALK_SOURCE = (
     "Baltimore City Code, Art. 31, 18-8; Philadelphia Code 12-808, as the city's"
     " bicycle map states it; New York City, 34 RCNY 4-07(c)(3); New Hampshire, our reading of"
-    " RSA 265:26-a and 265:143"
+    " RSA 265:26-a and 265:143; Georgia, O.C.G.A. 40-6-144; Charleston, South Carolina, City Code"
+    " 19-125"
 )
 NEXT_UPDATE = "Available after the next data update"
 

@@ -1,5 +1,5 @@
-"""The northeastern states' speed laws and the cities that set their own default (map growth,
-2026-12-24): figures as read on each legislature's site (docs/SOURCES.md)."""
+"""The northeastern and southeastern states' speed laws and the cities with a law of their own (map
+growth, 2026-12-24 and 2027-01-02): figures as read on each legislature's site (docs/SOURCES.md)."""
 
 from __future__ import annotations
 
@@ -23,6 +23,10 @@ FIGURES = {
     "VT": (30, 50, 50, 25, 30, 35),
     "NH": (30, 55, 55, 30, 30, 35),
     "ME": (25, 45, 45, 25, 25, 35),
+    "NC": (35, 55, 55, 25, 35, 35),
+    "SC": (30, 55, 55, 30, 30, 35),
+    "GA": (30, 55, 55, 30, 30, 35),
+    "FL": (30, 55, 55, 30, 30, 35),
 }
 
 
@@ -67,6 +71,14 @@ def test_the_state_codes_are_every_state_and_the_district() -> None:
     assert set(state_law.STATE_LAW) <= state_law.US_STATE_CODES
 
 
+def test_unpaved_roads_and_sidewalks_in_the_southeast() -> None:
+    gravel = {"highway": "unclassified", "surface": "gravel"}
+    for state, mph in (("NC", 55), ("SC", 40), ("GA", 35), ("FL", 55)):
+        assert statutory_default_mph(gravel, state, urban=False, divided=False) == mph, state
+    barred = {"NC": False, "SC": False, "SC-CHS": True, "GA": True, "FL": False}
+    assert {code: state_law.law(code).no_riding_sidewalks for code in barred} == barred
+
+
 # --- Cities ---------------------------------------------------------------------------------
 
 
@@ -96,6 +108,9 @@ def test_ways_are_placed_in_their_city_among_its_own_states_ways() -> None:
         _way(9, -75.2587, 39.9612),  # Upper Darby
         _way(10, -76.6122, 39.2904),  # Baltimore
         _way(11, -76.6019, 39.4015),  # Towson
+        _way(12, -79.9353, 32.7810),  # King Street, Charleston
+        _way(13, -79.9748, 32.8546),  # North Charleston
+        _way(14, -79.8626, 32.7941),  # Mount Pleasant
     ]
     state_of = {
         1: "NY",
@@ -109,6 +124,9 @@ def test_ways_are_placed_in_their_city_among_its_own_states_ways() -> None:
         9: "PA",
         10: "MD",
         11: "MD",
+        12: "SC",
+        13: "SC",
+        14: "SC",
     }
     assert states.way_places(ways, state_of) == {
         1: "NY-NYC",
@@ -116,6 +134,7 @@ def test_ways_are_placed_in_their_city_among_its_own_states_ways() -> None:
         5: "MA-BOS",
         8: "PA-PHL",
         10: "MD-BAL",
+        12: "SC-CHS",
     }
 
 
@@ -151,8 +170,8 @@ def test_a_citys_default_raises_no_driveway_alley_or_track(city) -> None:
 
 
 @pytest.mark.parametrize("highway", ["residential", "tertiary", "primary", "trunk", "service"])
-@pytest.mark.parametrize("city", ["PA-PHL", "MD-BAL"])
-def test_philadelphia_and_baltimore_read_their_states_speeds(city, highway) -> None:
+@pytest.mark.parametrize("city", ["PA-PHL", "MD-BAL", "SC-CHS"])
+def test_a_city_with_only_a_sidewalk_ban_reads_its_states_speeds(city, highway) -> None:
     tags = {"highway": highway}
     assert classify(tags, urban=True, jurisdiction=city) == classify(
         tags, urban=True, jurisdiction=city[:2]
