@@ -25,7 +25,7 @@ export function buildMapCells(srcDir, layers = CELL_LAYERS) {
   const files = new Map();
   const docs = new Map();
   const manifest = { zoom: CELL_ZOOM, layers: {} };
-  for (const layer of layers) {
+  for (const [i, layer] of layers.entries()) {
     if (!docs.has(layer.file)) docs.set(layer.file, JSON.parse(readFileSync(join(srcDir, layer.file), "utf8")));
     const { count, cells } = splitLayer(layer, docs.get(layer.file));
     const names = {};
@@ -34,6 +34,8 @@ export function buildMapCells(srcDir, layers = CELL_LAYERS) {
       files.set(names[key], text);
     }
     manifest.layers[layer.name] = { count, cells: names };
+    // A file's rows go once its last layer is cut: held together, the files pass the memory the build has.
+    if (!layers.slice(i + 1).some((later) => later.file === layer.file)) docs.delete(layer.file);
   }
   const text = JSON.stringify(manifest);
   const manifestFile = hashed("cells", text);

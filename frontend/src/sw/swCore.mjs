@@ -37,7 +37,7 @@ export const APP_CACHE_PREFIX = "routemaker-app-";
 export const STATIC_CACHE = "routemaker-app-static";
 /**
  * The map cells looked at, along a kept route or with a downloaded area (lib/cellStore.ts), across builds. One copy of
- * each square and no other limit, so none is dropped for another: today's whole map is 262, 34 MB.
+ * each square and no other limit, so none is dropped for another: today's whole map is 1,355, 189 MB unpacked.
  */
 export const CELL_CACHE = "routemaker-app-cells";
 /** The kept routes' bucket (lib/offlineRouteStore.ts OFFLINE_BUCKET; a test holds the two equal). */
@@ -55,7 +55,7 @@ export const SKIP_WAITING = "SKIP_WAITING";
 
 /**
  * Assets left out of the precache, so an install does not download them: the federal land (about 87 KB compressed;
- * lib/federalLand.ts), which only Mass Ride uses (review fe-perf-6), the Campsites layer's file (about 19 KB
+ * lib/federalLand.ts), which only Mass Ride uses (review fe-perf-6), the Campsites layer's file (about 55 KB
  * compressed; lib/campsites.ts), loaded when the layer is turned on or a ride or Roam starts, the Wilderness
  * areas (about 340 KB compressed; app/wildernessNear.ts), loaded when the map first reaches one, the ghost
  * bikes (app/GhostBikesOverlay.ts), loaded when it is first close in, the ferries (app/FerriesOverlay.ts),

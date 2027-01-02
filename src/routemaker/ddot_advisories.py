@@ -119,10 +119,10 @@ STALE_DAYS = 45
 WARN_DAYS = 30
 
 
-def stale(updated: str, today: date) -> bool:
-    """Whether a hand-read file last changed on `updated` (ISO) is past `STALE_DAYS`."""
+def stale(updated: str, today: date, days: int = STALE_DAYS) -> bool:
+    """Whether a hand-read file last changed on `updated` (ISO) is past `days`."""
     try:
-        return (today - date.fromisoformat(updated)).days > STALE_DAYS
+        return (today - date.fromisoformat(updated)).days > days
     except ValueError:
         return True
 

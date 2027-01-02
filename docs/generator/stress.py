@@ -752,6 +752,7 @@ AVOID = f"""  <section>
 <tr><th scope="row">Sidewalk with no bike tag in a Pennsylvania business district</th><td>{next_map("0.50.0", "Closed from the next map update", "Closed")}</td><td>State law; walked where a trail needs it (below)</td></tr>
 <tr><th scope="row">Sidewalk with no bike tag in Baltimore City or Philadelphia</th><td>{next_map("0.50.0", "Closed from the next map update", "Closed")}</td><td>City law; walked where a trail needs it (below)</td></tr>
 <tr><th scope="row">Short footway, crosswalk or link joining bike ways</th><td>LTS 3</td><td>Up to 33 ft to 500 ft [10 to 150 m] by kind (below)</td></tr>
+<tr><th scope="row">Footway signed walk your bike</th><td>Walked</td><td>Under 500 ft [150 m]{next_map("0.57.0", "; from the next map update, under 980 ft [300 m]", ", or 980 ft [300 m]")} through a tunnel (our defaults); longer ones are closed</td></tr>
 <tr><th scope="row">Informal path of 160 ft [50 m] or less joining dead ends</th><td>Walked</td><td>Directions say to walk your bike</td></tr>
 </tbody>
 </table>

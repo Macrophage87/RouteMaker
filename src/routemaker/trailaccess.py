@@ -25,7 +25,8 @@ here (singletrack, cbd_sidewalk and zoo live in their own modules):
 - `mtb`: the mountain-bike class below, and a path on a `route=mtb` loop that the
   hiking-route, park-path or natural-surface rule would otherwise close (hunt A2;
   the natural surface since terrain hunt 2, T1, the owner's "Yes" of 2026-11-08).
-- `dismount`: a `bicycle=dismount` connector that is not short (291(5)).
+- `dismount`: a `bicycle=dismount` connector that is not short (291(5)), nor a tunnel's
+  footway of up to `TUNNEL_KEEP_M`.
 
 Never touched: cycleways, sidewalks, crossings, steps, and ways upstream's
 transform already leaves closed (`upstream_open`).
@@ -169,6 +170,10 @@ REMAP_VEHICLE_CLOSES = frozenset({"emergency", "psv"})
 HIKING_ROUTES = frozenset({"hiking", "foot", "walking"})
 KEEPING_NETWORKS = frozenset({"ncn", "icn"})
 DISMOUNT_KEEP_M = 150.0
+# A longer signed walk is kept through a tunnel, where the road beside it is often the only other
+# way: the sidewalk beside Beach Drive under the Zoo, 818 ft (249 m), is the way through once the
+# Zoo Loop Trail is shut for the night (Stephen, 2027-01-02). Our default, unmeasured.
+TUNNEL_KEEP_M = 300.0
 
 
 @dataclass(frozen=True)
@@ -411,6 +416,17 @@ def is_dismount(tags: dict[str, str]) -> bool:
     return tags.get("highway") in CANDIDATE_HIGHWAY and tags.get("bicycle") == "dismount"
 
 
+def is_tunnel_walk(tags: dict[str, str]) -> bool:
+    """A footway signed walk-your-bike in a tunnel."""
+    return (
+        is_dismount(tags)
+        and tags.get("highway") == "footway"
+        and tags.get("footway") in (None, "sidewalk")
+        and tags.get("tunnel") == "yes"  # not a passage through a building
+        and tags.get("indoor") in (None, "no")
+    )
+
+
 def dismount_chains(
     ways: Iterable[tuple[int, dict[str, str], Sequence[int], float]],
 ) -> dict[int, float]:
@@ -442,7 +458,16 @@ def dismount_chains(
     return {osm_id: totals[find(osm_id)] for osm_id, _nodes, _length in members}
 
 
-def dismount_reasons(chains: dict[int, float]) -> tuple[set[int], set[int]]:
-    """(kept and flagged walk-your-bike, closed): under DISMOUNT_KEEP_M stays."""
-    kept = {osm_id for osm_id, metres in chains.items() if metres < DISMOUNT_KEEP_M}
+def dismount_reasons(
+    chains: dict[int, float], open_air: dict[int, float] | None = None
+) -> tuple[set[int], set[int]]:
+    """(kept and flagged walk-your-bike, closed): under DISMOUNT_KEEP_M stays, and under
+    TUNNEL_KEEP_M where no more than that is outside a tunnel. `open_air` is the chains with each
+    tunnel walk (`is_tunnel_walk`) counted as no length; without it, no chain is in a tunnel."""
+    outside = chains if open_air is None else open_air
+    kept = {
+        osm_id
+        for osm_id, metres in chains.items()
+        if outside[osm_id] < DISMOUNT_KEEP_M and metres < TUNNEL_KEEP_M
+    }
     return kept, set(chains) - kept

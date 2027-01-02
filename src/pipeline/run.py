@@ -1228,6 +1228,8 @@ class RebuildContext:
     # mountain-bike mode would ride.
     no_bicycle: dict[int, str] = field(default_factory=dict)
     walk_bike: set[int] = field(default_factory=set)
+    # The longer walks kept through a tunnel (`trail_closures.TrailClosures.tunnel_walks`).
+    tunnel_walks: set[int] = field(default_factory=set)
     # Sidewalks, crosswalks and short footway links ridden as a last resort
     # (`routemaker.sidewalks`), rated `sidewalks.TIER`.
     sidewalk_rides: set[int] = field(default_factory=set)
@@ -5698,6 +5700,7 @@ def build_handlers(
         trail_closures.add_aisle_links(nobike, context.ways)
         context.aisle_links = nobike.aisle_links
         context.walk_bike = nobike.walk_bike
+        context.tunnel_walks = nobike.tunnel_walks
         context.sidewalk_rides = nobike.sidewalk_rides
         # Before the sidewalks, which read the level of the road they run beside.
         spot_fix(
@@ -5892,10 +5895,10 @@ def build_handlers(
             "facility classes: %s; %d ways car-free at set times, %d car-free for good "
             "(tier 1), %d beside a road that maps its facility separately, %d downtown sidewalks "
             "barred to bicycles, %d singletrack ways avoided; no-bicycle reasons %s, %d "
-            "walk-your-bike connectors kept, %d footways ridden as a last resort (sidewalks, "
-            "crosswalks, links), %d destination-only, %d parking aisles routed "
-            "as links where a trail ends, %d walkways at rail platforms walked, %d short links "
-            "reopened (%d of them walked)",
+            "walk-your-bike connectors kept (%d through a longer tunnel), %d footways ridden as "
+            "a last resort (sidewalks, crosswalks, links), %d destination-only, "
+            "%d parking aisles routed as links where a trail ends, %d walkways at rail platforms "
+            "walked, %d short links reopened (%d of them walked)",
             dict(sorted(Counter(context.facility_by_way.values()).items())),
             len(context.car_free_by_way),
             car_free_for_good,
@@ -5904,6 +5907,7 @@ def build_handlers(
             len(context.singletracks),
             dict(sorted(nobike.counts().items())),
             len(nobike.walk_bike),
+            len(nobike.tunnel_walks),
             len(nobike.sidewalk_rides),
             len(nobike.destination_only),
             len(nobike.aisle_links),
@@ -6173,6 +6177,12 @@ def build_handlers(
                     if way.source_tags.get(key) != value
                     and not key.startswith(extract.INTERNAL_PREFIX)
                 }
+
+                if way.osm_id in context.tunnel_walks:
+                    # A long walk through a tunnel takes a sidewalk's price, about twice a
+                    # path's, so a way to ride round it wins: at a path's, slower rides took the
+                    # tunnel under the Zoo over its 0.5 mi loop trail.
+                    changes["footway"] = "sidewalk"
 
                 stress = context.stress_by_way.get(way.osm_id)
                 derived = {

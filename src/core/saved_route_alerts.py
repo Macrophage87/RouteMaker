@@ -48,6 +48,8 @@ BOX_MARGIN = 0.002
 def alerts_for(line, now: datetime | None = None) -> list[dict]:
     """The closures in force now that `line` runs along: closed to bicycles, or every lane closed
     with bicycles not mentioned (the closure check's closures, `workzones.closures_on`)."""
+    from routemaker import workzones as rules
+
     from . import workzones
 
     now = now or timezone.now()
@@ -56,7 +58,8 @@ def alerts_for(line, now: datetime | None = None) -> list[dict]:
         return []
     found = workzones.closures_on(coordinates, at=now, now=now)
     out = []
-    once = {row["id"]: row for row in found["closures"]}  # one ridden in two stretches
+    # Once each, though ridden in two stretches; not a trail's nightly hours, which are no news.
+    once = {r["id"]: r for r in found["closures"] if r["source_key"] != rules.TRAIL_HOURS}
     for row in list(once.values())[:MOST]:
         where = row["road"] or row["title"]
         until = _until(row["end"], row.get("source_key"), bool(row.get("open_ended")))
@@ -159,6 +162,7 @@ def _in_force(now: datetime) -> list:
         if z.kind in (rules.CLOSED, rules.UNKNOWN)
         and rules.active(z, now)
         and not rules.possible(z)
+        and z.source != rules.TRAIL_HOURS
     ]
 
 
