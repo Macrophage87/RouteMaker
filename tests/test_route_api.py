@@ -1142,6 +1142,8 @@ class TestStressBreakdown:
         }
         assert radii == {10}
         assert response.json()["unrated_m"] == pytest.approx(264_000.0)
+        # The router's refusal, not the clock: asking again would get the same.
+        assert response.json()["unread_m"] == 0 and response.json()["provisional"] is False
 
     def test_a_traced_route_has_nothing_unrated(self, client, segments, router) -> None:
         router(standard_router())

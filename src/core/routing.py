@@ -2282,14 +2282,11 @@ def _adjustment_entry(adjustment_id, tier, direction, category, note, display, m
 # routed and stretched by the calm search. At 200 km a leg of about 155 km of straight line came
 # back unrated (review 2026-12-02, R1); tests/test_valhalla_config.py ties the two.
 TRACE_MAX_ROUTED_M = 500_000
-# Past this a leg whose edge walk is refused is asked again by the close (10 m) map snap only,
-# not by the plain 50 m one. Until v0.57.0 it was not asked again at all, so one corner the walk
-# refused left a whole ride unrated (DC to Charlottesville on Gravel, 2027-01-02). Measured that
-# day on the live map's off-road graph, 12 trips in a row of 145 to 200 km in straight lines,
-# each routed, walked and snapped: a snap took 0.4 s at most, the router peaked at 715 MB (499
-# without the snaps) and kept 362 MB (109). A 50 m snap of a 319 km leg wound through a city
-# passed 1 GB. GPX matching keeps its own 200 km (`core.map_match`): a rider's track is not on
-# the graph.
+# Past this a leg whose edge walk is refused is asked again by the close (10 m) map snap only: a
+# plain 50 m one of a 319 km leg wound through a city took a router past 1 GB. Until v0.57.0 it
+# was not asked again at all, so one refused corner left a whole ride unrated (DC to
+# Charlottesville on Gravel, 2027-01-02). The close snap's own cost is in pull request 2266. GPX
+# matching keeps its own 200 km (`core.map_match`): a rider's track is not on the graph.
 CLOSE_SNAP_ONLY_M = 200_000
 # How `trace_leg` matches a leg's shape (routemaker.trace_match, kept apart from Django so the
 # real-tile check can ask the tiles the same way).
