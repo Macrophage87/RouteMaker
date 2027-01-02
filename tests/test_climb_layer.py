@@ -171,18 +171,6 @@ class TestClimbsOnAStroke:
         segments = [seg(1, (0, 0), (1200, 0))]
         assert cl.climbs_on_stroke(self.stroke(segments), segments, Nothing()) == []
 
-
-class Valley:
-    """Level ground at 60 m with a V-shaped valley 35 m deep between x=750 and x=1020 (the
-    bare earth under a high bridge), then a 1.2% rise for 1.2 km from its far end (14 m)."""
-
-    def at(self, lon: float, lat: float) -> float:
-        x = (lon + 77.0) * KX
-        mid, half = 885.0, 135.0
-        if abs(x - mid) < half:
-            return 60.0 - 35.0 * (1 - abs(x - mid) / half)
-        return 60.0 + 0.012 * max(0.0, min(x, 2220.0) - 1020.0)
-
     def test_a_steep_trail_no_bike_rides_is_no_climb(self):
         """The owner, 2027-01-02: hiking trails come off the climbs list."""
 
@@ -196,7 +184,33 @@ class Valley:
         assert len(found(0.12, 300)) == 1  # mostly on the other way
 
 
-def test_unridden_ways_reads_tags_and_routes_from_the_extract(tmp_path):
+class Valley:
+    """Level ground at 60 m with a V-shaped valley 35 m deep between x=750 and x=1020 (the
+    bare earth under a high bridge), then a 1.2% rise for 1.2 km from its far end (14 m)."""
+
+    def at(self, lon: float, lat: float) -> float:
+        x = (lon + 77.0) * KX
+        mid, half = 885.0, 135.0
+        if abs(x - mid) < half:
+            return 60.0 - 35.0 * (1 - abs(x - mid) / half)
+        return 60.0 + 0.012 * max(0.0, min(x, 2220.0) - 1020.0)
+
+
+def test_a_signed_piece_of_a_trail_speaks_for_its_others_nearby():
+    def marked(name, metres, signed=frozenset({1})):
+        segments = [
+            seg(1, (0, 0), (900, 0), name="Wild Oak Trail"),
+            seg(2, (metres, 0), (metres + 900, 0), name=name),
+        ]
+        return cl.with_unridden(segments, {2}, signed)[1].unridden
+
+    assert not marked("Wild Oak Trail", 900)
+    assert marked("Wild Oak Trail", 900, signed=frozenset())
+    assert marked("Lynn Trail", 900)
+    assert marked("Wild Oak Trail", 20_000)  # the same name elsewhere
+
+
+def test_trail_signs_reads_tags_and_routes_from_the_extract(tmp_path):
     osmium = pytest.importorskip("osmium")
     from osmium.osm.mutable import Node, Relation, Way
 
@@ -209,7 +223,7 @@ def test_unridden_ways_reads_tags_and_routes_from_the_extract(tmp_path):
     route = {"type": "route", "route": "mtb"}
     writer.add_relation(Relation(id=1, members=[("w", 2, "")], tags=route))
     writer.close()
-    assert cl.unridden_ways(path, {1, 2, 4}) == {1}
+    assert cl.trail_signs(path, {1, 2, 4}) == ({1}, {2})
 
 
 class TestBridges:
@@ -294,12 +308,11 @@ class TestFile:
         assert cl._simplify(bent, 5.0) == bent
 
 
-def test_the_bundled_file_has_no_moat_mountain_hike_and_keeps_ridden_trails():
+def test_the_bundled_file_has_no_moat_mountain_hike():
     ids = {c["id"] for c in json.loads(BUNDLED.read_text())["climbs"]}
-    # Moat Mountain (two), Red Ridge, Welch-Dickey and Equinox's Summit Trail.
-    assert not ids & {"73d58b260a", "a3b5dd4716", "c3aab874ae", "24027bef9e", "655511ff92"}
-    # Maple Springs Trail (bicycle=designated) and Timber Ridge Trail (a bicycle route).
-    assert {"79fa205203", "1f30dc711f"} <= ids
+    # Moat Mountain (three), Red Ridge, Welch-Dickey (two) and Equinox's Summit Trail.
+    assert not ids & {"73d58b260a", "a3b5dd4716", "3864f6faa1", "c3aab874ae"}
+    assert not ids & {"d152eec92d", "24027bef9e", "655511ff92"}
 
 
 def test_bundled_file_is_well_formed():

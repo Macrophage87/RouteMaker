@@ -13,9 +13,15 @@ no such sign (`unridden`). The signs: built or signed for bikes (`highway=cyclew
 both scales, or a paved or gravel surface. Nor is a trail open to motorcycles or ATVs a hiking
 trail, and a road or a track never is one.
 
+Mappers tag a long trail in pieces, and often sign only some of them, so one piece's sign that
+bikes ride it (`bike_sign`) also speaks for the others of the same name within a mile or so
+(`pipeline.climb_layer.with_unridden`): the Wild Oak Trail is on a mountain-bike route for part of
+its loop only. Nearby, since names such as "Summit Trail" repeat. A trail riders use that carries no
+sign on any piece is still dropped: Slate Springs Trail's tags are those of Moat Mountain's.
+
 10% is our default, unmeasured. It is the average grade trail builders commonly quote from IMBA
 as the most a lasting trail should have. On the file of 2027-01-02 a floor of 12% would have kept
-the Moat Mountain and Attitash Trail (11.9%), and 8% would have dropped 790 more climbs.
+the Moat Mountain and Attitash Trail (11.9%), and 8% would have dropped 771 more climbs.
 
 This decides the Climbs layer and Mountain Goat's search for climbs, which read one file. No
 trail is closed by it: the routers' access is untouched.
@@ -35,6 +41,20 @@ MOTOR_KEYS = ("motorcycle", "atv", "ohv")
 TRAIL_HIGHWAYS = ("path", "footway", "bridleway")
 
 
+def bike_sign(
+    tags: Mapping[str, str], routes: trailaccess.WayRoutes = trailaccess.NO_ROUTES
+) -> bool:
+    """Whether the way's own tags or routes say bikes ride it: signed for them, on a bicycle or
+    mountain-bike route, or rated for mountain bikes up to `RIDDEN_MAX_SCALE`."""
+    scale = trailaccess.mtb_scale(dict(tags))
+    return (
+        tags.get("bicycle") == "designated"
+        or routes.bicycle_route
+        or routes.mtb
+        or (scale is not None and scale <= RIDDEN_MAX_SCALE)
+    )
+
+
 def unridden(
     tags: Mapping[str, str], routes: trailaccess.WayRoutes = trailaccess.NO_ROUTES
 ) -> bool:
@@ -42,14 +62,11 @@ def unridden(
     tags = dict(tags)
     if tags.get("highway") not in TRAIL_HIGHWAYS or trailaccess.kept_by_class(tags):
         return False
-    if tags.get("bicycle") == "designated" or routes.bicycle_route or routes.mtb:
+    if bike_sign(tags, routes):
         return False
     if any(tags.get(key) in trailaccess.OPEN_USE for key in MOTOR_KEYS):
         return False
-    if trailaccess.hard_or_loose(tags):
-        return False
-    scale = trailaccess.mtb_scale(tags)
-    return scale is None or scale > RIDDEN_MAX_SCALE
+    return not trailaccess.hard_or_loose(tags)
 
 
 def is_hike(grade_pct: float, unridden_share: float) -> bool:

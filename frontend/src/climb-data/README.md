@@ -30,19 +30,19 @@ Written on the cloud box on 2027-01-02 by `manage.py build_climbs` (add38b90), f
 | --- | --- |
 | HC | 2 |
 | 1 | 13 |
-| 2 | 1,047 |
-| 3 | 10,245 |
-| 4 | 41,315 |
-| 5 | 101,631 |
+| 2 | 1,050 |
+| 3 | 10,251 |
+| 4 | 41,320 |
+| 5 | 101,636 |
 
-Then, the same day, 1,037 hiking trails were taken out by the rule `build_climbs` now applies
-(`src/routemaker/hiking_climbs.py`), leaving **154,253 climbs** (152,568 named), counted above.
-66,455,334 bytes, sha256 `36d21594cc7c111ab23e3f4fa603618264d8693175de7a22129e982f1e36100f`. The
+Then, the same day, 1,018 hiking trails were taken out by the rule `build_climbs` now applies
+(`src/routemaker/hiking_climbs.py`), leaving **154,272 climbs** (152,587 named), counted above.
+66,465,410 bytes, sha256 `d79ad60c72d5916328b648ec012bbbf7380162b25224b0c0449c74a9c0c15a5b`. The
 build's table was not at hand, so each climb on a path was matched to the OpenStreetMap ways under
 its line, from extracts of 2027-01-01, and only whole lines were removed.
 
 The HC climbs are Whiteface Mountain's Veterans Memorial Highway and the Blue Ridge Parkway up Apple Orchard Mountain.
-The build ran before New York's state parkways were closed to bikes (#2269), so `b55e1a8c57`, a Category 5 on the Niagara Scenic Parkway, is still in the file; it is taken off by hand (`src/routemaker/climb_exclusions.py`), so the map shows 154,252.
+The build ran before New York's state parkways were closed to bikes (#2269), so `b55e1a8c57`, a Category 5 on the Niagara Scenic Parkway, is still in the file; it is taken off by hand (`src/routemaker/climb_exclusions.py`), so the map shows 154,271.
 
 ## Earlier file (2026-12-27)
 

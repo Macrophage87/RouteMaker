@@ -74,8 +74,8 @@ class Command(BaseCommand):
         # Bridges and tunnels read straight across (the tiles are bare earth).
         segments = climb_layer.with_structures(segments, gazetteer.structures)
         # Steep trails with no sign that bikes ride them carry no climb.
-        unridden = climb_layer.unridden_ways(pbf, {s.key[0] for s in segments})
-        segments = climb_layer.with_unridden(segments, unridden)
+        unridden, signed = climb_layer.trail_signs(pbf, {s.key[0] for s in segments})
+        segments = climb_layer.with_unridden(segments, unridden, signed)
         self.stdout.write(f"climbs: {len(unridden):,} trails with no sign that bikes ride them")
         ground = climb_layer.HgtElevation(elevation_dir)
         found = climb_layer.find_all(segments, ground)

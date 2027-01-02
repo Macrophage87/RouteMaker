@@ -10722,7 +10722,8 @@ https://mt-washington.com/faq/).
 
 **Hiking trails** (since 2027-01-02). A climb averaging 10% or more, mostly on trails with no sign
 that bikes ride them, is left out (`routemaker.hiking_climbs`). The signs are read from the extract
-(`climb_layer.unridden_ways`): one more pass over its relations and one over its trails. The
+(`climb_layer.trail_signs`): one more pass over its relations and one over its trails. A trail's signed piece also speaks for its
+others of the same name nearby. The
 command prints how many trails had none. No trail is closed by it.
 
 **Bridges and tunnels** (since 2026-11-08, hunt finding E3). The tiles are bare earth, so the
