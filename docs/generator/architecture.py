@@ -45,6 +45,7 @@ REFS = Refs([
     ("mpd", "alertdc", "nps_alerts"),
     "ddot_projects",
     "purpleline",
+    ("zoo_loop", "zoo_hours"),
     "fcpa_alerts",
     "tops",
     ("protrack", "dcwater", "wssc"),
@@ -533,6 +534,7 @@ LIVE = f"""<h2 id="live">Live data</h2>
 <tr><th scope="row">AlertDC {c("mpd")}</th><td>Every minute, read again only when the page changed (and at least every 15 minutes)</td><td>Closures in the District, police activity and crashes included</td></tr>
 <tr><th scope="row">DDOT project advisories {c("ddot_projects")}</th><td>By hand: each week a script lists new advisories, a reviewer reads each one, and its closures ship in the next release</td><td>Closures on DDOT's big projects</td></tr>
 <tr><th scope="row">Purple Line construction updates {c("purpleline")}</th><td>By hand: a reviewer reads each update and notice, and its closures ship in the next release</td><td>Closures for Purple Line construction</td></tr>
+<tr><th scope="row">Posted trail hours {c("zoo_loop")}</th><td>By hand: a reviewer reads each trail's page again every six months, and changes ship in the next release</td><td>Trails closed outside their hours, such as the Zoo Loop Trail</td></tr>
 <tr><th scope="row">Fairfax County Park Authority park alerts {c("fcpa_alerts")}</th><td>Every hour, by the scheduled agent in the next row</td><td>Trail and bridge closures in Fairfax County's parks</td></tr>
 <tr><th scope="row">About 110 park, trail, city and county alert pages {c("rm_closure_agent")}</th><td>Every
 hour, day and night, a scheduled agent reads every item and closes on the live site the stretches it can place, a

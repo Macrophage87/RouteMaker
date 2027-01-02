@@ -163,7 +163,7 @@ permits never move a route.</p>
 <li><strong>Feeds</strong>: Maryland's, Virginia's and Delaware's work zones, in the national Work Zone Data Exchange format,
 read every 5 minutes {c("wzdx_spec")}; Maryland's county and town closures and Montgomery County's own road closures, every
 15 minutes; DC police advisories and AlertDC; DDOT's project advisories and Purple Line construction updates, mapped
-by a reviewer.</li>
+by a reviewer; and the posted hours of trails that close at night, such as the Zoo Loop Trail.</li>
 <li><strong>Pages with no feed</strong>: an AI agent (Claude) reads park, county and state pages every hour, such as
 the Fairfax County Park Authority's park alerts, county public works pages, FDOT District One RoadWatch in Southwest
 Florida, WV511 and PennDOT District 9 detours. Only a page whose text changed is read again. Each closure it finds is

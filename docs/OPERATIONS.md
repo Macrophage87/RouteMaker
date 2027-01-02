@@ -74,6 +74,7 @@ Contents:
 - [Purple Line construction closures (v0.13.0)](#purple-line-construction-closures-v0130)
 - [Fairfax park trail closures (v0.22.0)](#fairfax-park-trail-closures-v0220)
 - [Park agency trail closures (v0.26.0)](#park-agency-trail-closures-v0260)
+- [Trail opening hours (v0.57.0)](#trail-opening-hours-v0570)
 - [Deer-management closures (v0.12.3)](#deer-management-closures-v0123)
 - [DDOT bus lanes](#ddot-bus-lanes)
 - [Traffic estimates (HPMS)](#traffic-estimates-hpms)
@@ -7823,7 +7824,7 @@ out.
    DDOT advisories page changed in that time whose link is not yet in the file's `seen`.
    It first prints a `CHECK:` line for each hand-kept date due a look: a guessed last day
    (`"end_estimated": true`) within 30 days or past (until the entry is changed or removed), this file, the Purple Line's or Fairfax's park alerts' not updated in 45
-   days, and the deer schedules' assumed season (14 days ahead) or last night (30 days ahead).
+   days, the trail opening hours' in 190, and the deer schedules' assumed season (14 days ahead) or last night (30 days ahead).
 2. Read each one (the link is the release, PDF or Word). For a closure, add an entry:
    `id`, `project`, `page` (the advisories page, which the card links), `advisory` (the
    release), `posted`, `road` (as the card says it), `reason`, `first_day`, `last_day` (whole
@@ -8357,6 +8358,48 @@ Claude credentials (Workload Identity Federation, above), and is off where the w
   missed, the next night applies a dropped change again where the road still holds the level the
   agent replaced; a road holding another level keeps it, and the draft is `replaced`. A disputed
   draft waits for the owner in Review.
+
+## Trail opening hours (v0.57.0)
+
+Some trails are shut by a gate at set hours. The owner, 2027-01-02, of the Zoo Loop Trail: "that
+trail is closed in the evening and night hours, which vary seasonally". Before this, a plan
+leaving at 8 pm rode it with no warning. The hours are read by hand from the managing agency's own
+page into `src/core/geodata/trail-hours.json` (`routemaker.trail_hours`, source `trail_hours`,
+"Posted trail hours"), and no map rebuild is needed.
+
+- **Routing.** The trail is a closure from each closing to the next opening, to people on foot too
+  where the entry says so, and routes go round it. What counts is when the rider gets there, not
+  when they leave: the start time plus 1.3 times the straight line from the start, at 10 mph
+  (`workzones.ARRIVAL_DETOUR` and `ARRIVAL_MPH`, our defaults, unmeasured). It is the same 10 mph
+  for every ride type and on foot, and it takes no account of stops or of a loop's way back. The
+  closures a ride under way asks about turn over at each closing and opening, and so do the
+  cached routes.
+- **Map.** Drawn red only while closed. In the last hour before it closes it has the violet clock
+  sign ("today 5 pm"); the rest of the day, nothing.
+- **Road card.** Tapping the trail shows an Hours line, "Open 7 am to 5 pm" or "Closed today".
+- **Saved routes** get no alert for it, since one would come and go every evening.
+
+**To add a trail, or change its hours:** use only the agency's own page.
+
+1. Give `id`, `road` (as a rider would name it), `page` (the page the closure links), `hours_page`,
+   `basis` (how the hours follow from the pages), `reason` and `on_foot`.
+2. `seasons`: each `first` and `last` day as `MM-DD`, every year, with `opens` and `closes` in the
+   region's time. Together they cover the whole year, once. `closed_days` are shut all day.
+   Where the page leaves a day unclear, it is closed.
+3. `ways` (OpenStreetMap way ids, for the road card) and `lines`
+   (`python scripts/ddot_advisories.py lines WAY ...` prints them). Cut the lines at the gates, so
+   a trail running on past a gate stays open.
+4. Set `updated` to today and ship it in the next release.
+
+**Every six months:** read each page again and set `updated`. `scripts/ddot_advisories.py watch`
+prints a `CHECK:` line once the file is 190 days old, and the route then calls the hours old; they
+still stand.
+
+The first entry, the Zoo Loop Trail, read 2027-01-02: "The loop is open one hour before the Zoo
+opens and closes one hour after the Zoo closes." The grounds are open 8 am to 4 pm September 15 to
+March 14 and 8 am to 6 pm March 15 to September 14, so the loop is open 7 am to 5 pm and 7 am to
+7 pm. The Zoo closes December 25 and the page does not say the loop opens, so it is closed that
+day. The Zoo may also close the loop without notice; that is a reviewed closure, entered by hand.
 
 ## Deer-management closures (v0.12.3)
 

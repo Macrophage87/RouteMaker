@@ -80,6 +80,11 @@ test("a mountain-bike trail off most routes keeps its rating on the card", async
   inOrder((await card({ ...ROAD, open: false, mtb_trail: true, summary })).text(), ["LTS 4", "Mountain Bike only", "Details and sources"]);
 });
 
+test("a trail's opening hours are on the card", async () => {
+  const summary = [...(ROAD.summary ?? []), { id: "hours", label: "Hours", value: "Open 7 am to 5 pm" }];
+  inOrder((await card({ ...ROAD, summary })).text(), ["LTS 4", "Hours", "Open 7 am to 5 pm", "Details and sources"]);
+});
+
 test("bike access that is not a plain yes stays on the card", async () => {
   for (const value of ["Legal, but riders are asked to use the side path", "Not known right now"]) {
     inOrder((await card({ ...ROAD, summary: withBikes(value) })).text(), ["LTS 4", WHY, value, "Details and sources"]);
