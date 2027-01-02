@@ -8,6 +8,7 @@
  "hours_page": "https://nationalzoo.si.edu/visit/hours",
  "basis": "The loop opens one hour before the Zoo and closes one hour after it, and the Zoo's grounds are open 8 am to 4 pm September 15 to March 14 and 8 am to 6 pm March 15 to September 14, every day but December 25. The page does not say whether the loop opens that day, so it is closed.",
  "reason": "Closed outside the trail's posted hours.",
+ "instead": "Or walk your bike on the tunnel sidewalk.",
  "on_foot": true,
  "seasons": [
   {"first": "09-15", "last": "03-14", "opens": "07:00", "closes": "17:00"},

@@ -8382,7 +8382,8 @@ page into `src/core/geodata/trail-hours.json` (`routemaker.trail_hours`, source 
 **To add a trail, or change its hours:** use only the agency's own page.
 
 1. Give `id`, `road` (as a rider would name it), `page` (the page the closure links), `hours_page`,
-   `basis` (how the hours follow from the pages), `reason` and `on_foot`.
+   `basis` (how the hours follow from the pages), `reason` and `on_foot`; and `instead`, if there is
+   another way after hours, in a few words for the closure's card (with its Spanish).
 2. `seasons`: each `first` and `last` day as `MM-DD`, every year, with `opens` and `closes` in the
    region's time. Together they cover the whole year, once. `closed_days` are shut all day.
    Where the page leaves a day unclear, it is closed.

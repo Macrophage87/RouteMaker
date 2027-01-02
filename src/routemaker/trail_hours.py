@@ -25,7 +25,7 @@ from datetime import date, datetime, time, timedelta
 from functools import lru_cache
 from pathlib import Path
 
-from . import ddot_advisories
+from . import ddot_advisories, lang
 from . import workzones as wz
 from .ridetime import ZONE
 
@@ -60,6 +60,8 @@ class Trail:
     closed_days: frozenset[tuple[int, int]]
     ways: frozenset[int]
     lines: tuple[tuple[tuple[float, float], ...], ...]
+    # Another way once it is shut, in a line for the closure's card.
+    instead: str = ""
 
 
 def _month_day(text: str) -> tuple[int, int]:
@@ -90,6 +92,7 @@ def parse(data: Mapping) -> tuple[list[Trail], str]:
             lines=tuple(
                 tuple((float(lon), float(lat)) for lon, lat in line) for line in row["lines"]
             ),
+            instead=str(row.get("instead") or ""),
         )
         for row in data["trails"]
     ]
@@ -163,6 +166,16 @@ def zones(now: datetime, trails: Iterable[Trail] | None = None) -> list[wz.Zone]
                 for index, line in enumerate(trail.lines)
             ]
     return out
+
+
+def instead(zone: wz.Zone) -> str:
+    """The other way once `zone`'s trail is shut, as its card says it; "" for any other closure."""
+    if zone.source != SOURCE:
+        return ""
+    trail_id = zone.zone_id.removeprefix(f"{SOURCE}-").rpartition("-")[0]
+    return next(
+        (lang.es(t.instead) for t in _loaded()[0] if t.trail_id == trail_id and t.instead), ""
+    )
 
 
 def closing_soon(zone: wz.Zone, now: datetime, every: Iterable[wz.Zone]) -> bool:

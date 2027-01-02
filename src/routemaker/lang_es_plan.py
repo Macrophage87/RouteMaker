@@ -689,6 +689,8 @@ ES_PLAN: dict[str, str] = {
     "On your route: bike lane blocked, road open.": "En su ruta: carril bici bloqueado, calle abierta.",
     "On your route: every lane closed. The agency does not say if bikes can pass.": "En su ruta: todos los carriles cerrados. La agencia no dice si pueden pasar bicicletas.",
     "On your route: closed to traffic; the source does not say whether people on foot can pass.": "En su ruta: cerrada al tráfico; la fuente no dice si se puede pasar a pie.",
+    "On your route: no way round found.": "En su ruta: no se encontró cómo rodearla.",
+    "Or walk your bike on the tunnel sidewalk.": "O camine con su bici por la acera del túnel.",
     "On your route: no way round found. Walk through or choose another way.": "En su ruta: no se encontró cómo rodearla. Cruce a pie o elija otro camino.",
     "No effect on your route": "No afecta su ruta",
     "Open until then.": "Abierta hasta entonces.",

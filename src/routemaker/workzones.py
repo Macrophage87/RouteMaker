@@ -2111,6 +2111,8 @@ def effect_text(zone: Zone, effect: str, delay_s: float | None, on_foot: bool = 
                 "On your route: closed to traffic; the source does not say whether people on"
                 " foot can pass."
             )
+        if zone.source == TRAIL_HOURS and zone.on_foot:
+            return lang.es("On your route: no way round found.")  # shut to walkers too
         return lang.es("On your route: no way round found. Walk through or choose another way.")
     return lang.es("No effect on your route")
 

@@ -224,3 +224,21 @@ def test_the_road_card_has_the_hours() -> None:
 
     assert line(WAY)[0].startswith(("Open 7 am to ", "Closed today"))
     assert line(1) == []
+
+
+def test_the_closure_card_gives_the_tunnel_sidewalk_as_the_other_way() -> None:
+    """Stephen, 2027-01-02: "Many people would still take the tunnel"."""
+    from core import workzones
+
+    night = datetime(2027, 1, 2, 20, tzinfo=ZONE)
+    zone = next(z for z in trail_hours.real_zones(night) if wz.active(z, night))
+
+    def words(effect: str) -> str:
+        return workzones.closure_row(zone, effect, None, night, False)["effect_text"]
+
+    other = "Or walk your bike on the tunnel sidewalk."
+    assert words(wz.ROUTED_ROUND) == f"Your route goes round it. {other}"
+    assert words(wz.ON_ROUTE) == f"On your route: no way round found. {other}"
+    assert words(wz.NO_EFFECT) == "No effect on your route"
+    with lang.speaking("es"):
+        assert words(wz.ROUTED_ROUND).endswith("O camine con su bici por la acera del túnel.")

@@ -1574,6 +1574,16 @@ def _effect(zone: rules.Zone, plan: rules.PlanZones, on_route: set[str]) -> str:
     return rules.NO_EFFECT
 
 
+def _with_instead(zone: rules.Zone, text: str, effect: str | None = None) -> str:
+    """A shut trail's effect words, then the other way there is (`trail_hours.instead`)."""
+    from routemaker import trail_hours
+
+    if effect not in (None, rules.ROUTED_ROUND, rules.ON_ROUTE):
+        return text
+    other = trail_hours.instead(zone)
+    return f"{text.rstrip('.')}. {other}" if other else text
+
+
 def closure_row(
     zone: rules.Zone,
     effect: str,
@@ -1607,7 +1617,9 @@ def closure_row(
         "end": None if zone.end is None else zone.end.isoformat(),
         "effect": effect,
         "delay_s": None if delay_s is None else round(delay_s),
-        "effect_text": rules.effect_text(zone, effect, delay_s, on_foot),
+        "effect_text": _with_instead(
+            zone, rules.effect_text(zone, effect, delay_s, on_foot), effect
+        ),
         "can_bypass": zone.kind in (rules.CLOSED, rules.UNKNOWN) and effect != rules.POSSIBLE,
         "bypassed": effect == rules.BYPASSED,
         "from_m": None if passage is None else round(passage.from_m * scale),
@@ -1729,7 +1741,7 @@ def area_rows(
             row["soon"] = starts
             row["effect_text"] = lang.es("Open until then.")
         elif not possible:
-            row["effect_text"] = lang.es(AREA_EFFECT_TEXT[zone.kind])
+            row["effect_text"] = _with_instead(zone, lang.es(AREA_EFFECT_TEXT[zone.kind]))
         rows.append(row)
     rows.sort(
         key=lambda r: (
