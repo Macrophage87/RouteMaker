@@ -324,7 +324,7 @@ the left half of the traffic slider), hills (<code>use_hills</code>) and rough s
 (<code>avoid_bad_surfaces</code>).</li>
 <li><strong>Calm search.</strong> Past 80 on the traffic slider, RouteMaker asks Valhalla for alternatives, scores
 each by its calm-mile cost, then excludes the busiest stretches and the worst crossings and asks again, up to 5 rounds
-(our default) <span class="cite">(<a href="#ref-39" aria-label="Source 39">39</a>)</span>. It runs on a trip in one piece up to 37 mi [60 km]; only Trailmaxxing at the top of
+(our default) <span class="cite">(<a href="#ref-40" aria-label="Source 40">40</a>)</span>. It runs on a trip in one piece up to 37 mi [60 km]; only Trailmaxxing at the top of
 the slider is searched leg by leg past 19 mi [30 km]. An ordinary plan has about 40 seconds, one over 93 mi [150 km]
 or searched leg by leg 50, and one that is both up to 90. A route already found gets up to 15 more to be rated, never past 90 in all
 (our defaults). At any setting, it also looks for a better turn just past a very high stress junction.</li>
@@ -332,19 +332,19 @@ or searched leg by leg 50, and one that is both up to 90. A route already found 
 least 5 minutes and 10% is taken instead. Any added steepness, at your Hills price, comes off the time saved. It may add up
 to a quarter mile [400 m] of LTS 3, but no LTS 4, Avoid or red junctions, and no less LTS 1 (our defaults, unmeasured).
 Only with no stops, up to 19 mi [30 km] apart, Traffic at 80 or below, Hills at 6% or 8%, All paved off,
-Waiting at lights and stops, Turns at junctions and Sharp bends not raised, and not on a plan for ice <span class="cite">(<a href="#ref-39" aria-label="Source 39">39</a>)</span>.</li>
+Waiting at lights and stops, Turns at junctions and Sharp bends not raised, and not on a plan for ice <span class="cite">(<a href="#ref-40" aria-label="Source 40">40</a>)</span>.</li>
 <li><strong>Calmer route found.</strong> Where the search ran out of time, did not run on a trip that long, or the
 trip spans over 19 mi [30 km] (not a loop), the route shows at once and a later look carries on at the lowest
 priority, for up to 90 seconds, or 4 minutes on a long trip whose points are all typed or map-picked places (our
 defaults). If it
 finds a route calmer by the search's own ranking and no busier, the route sheet says <strong>Calmer route
-found</strong> with a <strong>Use it</strong> button <span class="cite">(<a href="#ref-39" aria-label="Source 39">39</a>)</span>. Not on Direct, and not for a plan around roads
+found</strong> with a <strong>Use it</strong> button <span class="cite">(<a href="#ref-40" aria-label="Source 40">40</a>)</span>. Not on Direct, and not for a plan around roads
 you marked closed. What the look found is not kept past two minutes from the plan, or about five where every point is a
 typed or map-picked place. The router's own answers for such a trip are kept 30 minutes.</li>
 <li><strong>Corridors first.</strong> On a trip over 19 mi [30 km] the later look first tries a few calm corridors
 through the trip's middle, such as long trails, one router call at a time, and stops asking while other riders'
 plans are waiting. Plan lists up to two other corridors that work and are no busier, each named for its way through
-the middle; Go takes the one route found <span class="cite">(<a href="#ref-39" aria-label="Source 39">39</a>)</span>.</li>
+the middle; Go takes the one route found <span class="cite">(<a href="#ref-40" aria-label="Source 40">40</a>)</span>.</li>
 </ul>
 
 </div></details>
@@ -760,7 +760,7 @@ slowing for a bend too tight to ride at speed up to 5 times, and looks once for 
 still first. At 12 mph [19 km/h] a bend tighter than about 36 ft [11 m] in radius slows you, at 20 mph [32 km/h] about
 100 ft [30 m] (at a 15° lean, our default, unmeasured). A turn where you already stop or wait loses no
 extra time, and a switchback on a climb counts as one plain turn. On the 38 test trips of RouteMaker's route
-scorecard <span class="cite">(<a href="#ref-48" aria-label="Source 48">48</a>)</span>, counting 30 seconds cut turns by 4% at the Everyday setting with no more LTS 4, and by
+scorecard <span class="cite">(<a href="#ref-49" aria-label="Source 49">49</a>)</span>, counting 30 seconds cut turns by 4% at the Everyday setting with no more LTS 4, and by
 7% at 25 on the slider for 1.7 mi more LTS 4 in all (measured). The turns shown on the route are a plain count.</p></li>
 <li><strong>Stops and signals</strong>: the time a rider loses at each junction they give way at or wait
 at, counted as that much quiet riding: see <a href="#junction-time">Time lost at junctions</a>.</li>
@@ -862,7 +862,7 @@ round. From 2.5 up it follows the same scale: about 0.15 calm
 mi [800 ft] at 2.5, 0.30 at 3, 0.53 at 3.5, 0.76 at 4 and 2 calm mi at 5; 4.5 sits halfway, about 1.4 calm mi (our
 default, unmeasured). Rush hour multiplies it as it does any junction. A divided road's crossing counts once, not at
 each half. A junction rating a rider suggested and a reviewer approved still comes first, and Mass Ride keeps its
-own junction reading <span class="cite">(<a href="#ref-40" aria-label="Source 40">40</a>)</span>.</p>
+own junction reading <span class="cite">(<a href="#ref-41" aria-label="Source 41">41</a>)</span>.</p>
 <figure id="fig-junction-rated" class="has-narrow">
 <div class="fig-scroll fig-wide" tabindex="0" role="group" aria-label="Diagram, scrolls sideways on a narrow screen">
 <svg viewBox="0 0 760 230" role="img" aria-labelledby="fig-junction-rated-t fig-junction-rated-d" focusable="false" style="min-width:547px">
@@ -920,7 +920,7 @@ own junction reading <span class="cite">(<a href="#ref-40" aria-label="Source 40
 <text class="ts" x="272.0" y="230" text-anchor="start">2 mi</text>
 </svg>
 </div>
-<figcaption>A rated movement's cost by its level, before rush hour. Below 2.5 it costs nothing, but for the give-way case (our defaults, unmeasured, on the road scale <span class="cite">(<a href="#ref-40" aria-label="Source 40">40</a>)</span>).</figcaption>
+<figcaption>A rated movement's cost by its level, before rush hour. Below 2.5 it costs nothing, but for the give-way case (our defaults, unmeasured, on the road scale <span class="cite">(<a href="#ref-41" aria-label="Source 41">41</a>)</span>).</figcaption>
 </figure>
 <h3>Base costs and multipliers</h3>
 <p>At a junction no rater has rated, a crossing or left turn takes our trained model's estimate where there is one. Anything else there, and any right turn, uses the base costs in the diagram above, multiplied by the
@@ -1018,7 +1018,7 @@ keeps going, and crossing it is priced as stopping and waiting for a gap (see
 <h3 id="junction-time">Time lost at junctions</h3>
 <p>The routing engine times a junction at about a second, whatever controls it. So route times and the
 choice between routes also count the time a rider loses at each junction on the route. Signal waits were measured on
-the project owner's own rides, summarized in RouteMaker's junction notes <span class="cite">(<a href="#ref-40" aria-label="Source 40">40</a>)</span>; the 8 seconds of a full
+the project owner's own rides, summarized in RouteMaker's junction notes <span class="cite">(<a href="#ref-41" aria-label="Source 41">41</a>)</span>; the 8 seconds of a full
 stop follows the energy cost of stopping <span class="cite">(<a href="#ref-13" aria-label="Source 13">13</a>)</span> at Everyday's pace (derived):</p>
 <div class="table-wrap" tabindex="0" role="region" aria-label="Time lost at a junction">
 <table>
@@ -1043,7 +1043,7 @@ ones, such as 30 seconds against 13.5 crossing at a signal, so the measured figu
 rank junctions within it.</p>
 <p>A big road is a trunk or primary road, or one with 4 or more lanes or a speed limit of 40 mph [64 km/h] or
 more. The city limits come from the Census Bureau's 2023 boundaries, and DC's from OpenStreetMap. When routes are compared, a signal counts
-the wait at a red instead, also measured on the owner's rides <span class="cite">(<a href="#ref-40" aria-label="Source 40">40</a>)</span>: in the cities 29, 21 or 20 seconds crossing or
+the wait at a red instead, also measured on the owner's rides <span class="cite">(<a href="#ref-41" aria-label="Source 41">41</a>)</span>: in the cities 29, 21 or 20 seconds crossing or
 turning onto a big, secondary or other road and 25, 20 or 20 riding along it, by the same ride-time factors; outside them 45 seconds crossing or turning onto a big road and 30 at any other, counted
 twice, because a long light is a pain (the owner's choice). A light where you may need to press a button is ranked
 as an ordinary signal on every ride type (the owner's choice, as most of them run on a timer). On
@@ -1557,10 +1557,10 @@ roadwork there can be missing until someone reports it.</p>
 <caption>Closure sources by area</caption>
 <thead><tr><th scope="col">Area</th><th scope="col">Feeds</th><th scope="col">Pages read by the closure agent</th></tr></thead>
 <tbody>
-<tr><th scope="row">DC, Maryland and Virginia</th><td>Maryland's and Virginia's work-zone feeds <span class="cite">(<a href="#ref-25" aria-label="Source 25">25</a>)</span> (Virginia's where an access key is set up); Maryland's Road Closure Reporter <span class="cite">(<a href="#ref-30" aria-label="Source 30">30</a>)</span>; Montgomery County's copy, every 15 minutes; AlertDC, every minute; DDOT planned work <span class="cite">(<a href="#ref-29" aria-label="Source 29">29</a>)</span>, every 6 hours</td><td>about 50 agency and park pages, and the alerts of about 60 National Park Service units, every hour <span class="cite">(<a href="#ref-46" aria-label="Source 46">46</a>)</span></td></tr>
+<tr><th scope="row">DC, Maryland and Virginia</th><td>Maryland's and Virginia's work-zone feeds <span class="cite">(<a href="#ref-25" aria-label="Source 25">25</a>)</span> (Virginia's where an access key is set up); Maryland's Road Closure Reporter <span class="cite">(<a href="#ref-30" aria-label="Source 30">30</a>)</span>; Montgomery County's copy, every 15 minutes; AlertDC, every minute; DDOT planned work <span class="cite">(<a href="#ref-29" aria-label="Source 29">29</a>)</span>, every 6 hours</td><td>about 50 agency and park pages, and the alerts of about 60 National Park Service units, every hour <span class="cite">(<a href="#ref-47" aria-label="Source 47">47</a>)</span></td></tr>
 <tr><th scope="row">Delaware</th><td>Delaware's work-zone feed</td><td>the agency and park pages for the area, every hour</td></tr>
 <tr><th scope="row">Pennsylvania, New Jersey and West Virginia</th><td>none</td><td>the agency and park pages for the area, every hour</td></tr>
-<tr><th scope="row">Southwest Florida</th><td>none</td><td>FDOT District One's RoadWatch for Sarasota, Manatee, Charlotte, Lee and Collier counties <span class="cite">(<a href="#ref-45" aria-label="Source 45">45</a>)</span>, the South Florida Water Management District, Charlotte County and Sanibel, and the alerts of 2 National Park Service units, every hour <span class="cite">(<a href="#ref-46" aria-label="Source 46">46</a>)</span></td></tr>
+<tr><th scope="row">Southwest Florida</th><td>none</td><td>FDOT District One's RoadWatch for Sarasota, Manatee, Charlotte, Lee and Collier counties <span class="cite">(<a href="#ref-46" aria-label="Source 46">46</a>)</span>, the South Florida Water Management District, Charlotte County and Sanibel, and the alerts of 2 National Park Service units, every hour <span class="cite">(<a href="#ref-47" aria-label="Source 47">47</a>)</span></td></tr>
 <tr><th scope="row">Everywhere</th><td>closures a RouteMaker reviewer entered or confirmed</td><td>-</td></tr>
 </tbody>
 </table>
@@ -1604,10 +1604,16 @@ only, and the Purple Line's builders post its street closures only as updates an
 reviewer reads them, and what a closure shuts to bikes is routed around and drawn red on the map, from the start
 of its first day to the end of its last, then drops out by itself. The first is Bonifant Street in Silver
 Spring, Ramsey Avenue to Georgia Avenue.</li>
-<li><strong>Fairfax County Park Authority park alerts</strong> <span class="cite">(<a href="#ref-38" aria-label="Source 38">38</a>)</span>: the Park
+<li><strong>Posted trail hours</strong> <span class="cite">(<a href="#ref-32" aria-label="Source 32">32</a>)</span>: a trail its agency shuts at set hours is a closure outside
+them, on foot too. Routes go round it if it is shut when you would get there: your start time plus 1.3 times the
+straight line to it, at 10 mph [16 km/h] (both our defaults, unmeasured). It is red on the map only while shut, with
+the violet clock sign in its last hour. The first is the Zoo Loop Trail in Rock Creek Park, open 7 am to 5 pm from
+September 15 to March 14 and 7 am to 7 pm the rest of the year. The Zoo's page does not say it opens on December 25,
+so it is closed then.</li>
+<li><strong>Fairfax County Park Authority park alerts</strong> <span class="cite">(<a href="#ref-39" aria-label="Source 39">39</a>)</span>: the Park
 Authority posts its trail and bridge closures, such as those on the Cross County Trail, only as words on its park
 alerts page. The scheduled agent described next reads them every hour too.</li>
-<li><strong>The closure agent</strong> <span class="cite">(<a href="#ref-46" aria-label="Source 46">46</a>)</span>: many agencies post closures only as
+<li><strong>The closure agent</strong> <span class="cite">(<a href="#ref-47" aria-label="Source 47">47</a>)</span>: many agencies post closures only as
 words on a web page: NOVA Parks (the W&amp;OD Trail), the C&amp;O Canal National Historical Park (by towpath
 milepost), Anne Arundel County Recreation and Parks (the B&amp;A Trail), Montgomery Parks (Rock Creek, Sligo Creek,
 Northwest Branch, Paint Branch, Cabin John and Little Falls), more county road pages, the
@@ -1665,11 +1671,11 @@ on a route through the park. Where the hourly closure agent can place a closure 
 like any other.</li>
 <li><strong>Deer-management closures</strong> are shown as a <strong>Check before you go</strong> notice,
 never routed round. In Rock Creek Park, Bingham Drive, Sherrill Drive and three car-free stretches of
-Beach Drive were closed to bikes from 6:45 pm to 4 am, November 10, 2025 to March 31, 2026 <span class="cite">(<a href="#ref-32" aria-label="Source 32">32</a>)</span>.
+Beach Drive were closed to bikes from 6:45 pm to 4 am, November 10, 2025 to March 31, 2026 <span class="cite">(<a href="#ref-33" aria-label="Source 33">33</a>)</span>.
 The Park Service has posted no 2026-27 dates, and a deer notice says a road may close, not that it will, so no
 Rock Creek notice is given this winter; a season the Park Service posts later will be added.
 Montgomery Parks closes its sharpshooting parks from sunset to sunrise, Monday to Friday nights, January
-15 to March 31, and its firearms-hunt parks all day on each hunt date <span class="cite">(<a href="#ref-33" aria-label="Source 33">33</a>)</span>. A notice shows only
+15 to March 31, and its firearms-hunt parks all day on each hunt date <span class="cite">(<a href="#ref-34" aria-label="Source 34">34</a>)</span>. A notice shows only
 when the route runs along at least 330 ft [100 m] of the closed roads or trails and the ride time
 falls inside the window or up to an hour before it opens: as a marker on the route's map, in the PDF cue
 sheet's warnings, in the Check before you go dialog at Start and in an AI assistant's answer.</li>
@@ -1780,7 +1786,7 @@ about 160 ft [50 m] long (our default), so a side path along a campus edge, such
 Center Metro, is not cut into pieces (owner's choice). A sidewalk leading into the campus stays closed.</p>
 <h4>National parks</h4>
 <p id="nps-bikes">National parks follow the National Park Service's bike rule. It is federal law, not a choice of ours:
-36 CFR 4.30 <span class="cite">(<a href="#ref-41" aria-label="Source 41">41</a>)</span> allows bikes in a national park only on its roads and parking areas open to cars, and on routes
+36 CFR 4.30 <span class="cite">(<a href="#ref-42" aria-label="Source 42">42</a>)</span> allows bikes in a national park only on its roads and parking areas open to cars, and on routes
 the park designates for bikes. Inside a National Park Service park, such as Shenandoah, the C&amp;O Canal, Rock Creek Park, the George
 Washington Memorial Parkway, Catoctin Mountain Park, Prince William Forest Park, Everglades or Big Cypress, an
 unpaved trail, a fire road or another unpaved way, or a trail with no surface on the map, is closed and left off the map, unless the map opens a
@@ -1805,7 +1811,7 @@ some natural-surface trails for bikes (Federal Register 2026-17902, September 20
 <h4>Federal wilderness</h4>
 <p id="wilderness-bikes">Trails and tracks mostly inside a federal
 wilderness, such as Ramseys Draft in Virginia, are closed to bikes, whatever the map's tags say, because the Wilderness
-Act bars bikes there <span class="cite">(<a href="#ref-42" aria-label="Source 42">42</a>)</span>; routes a national park itself opens stay open.</p>
+Act bars bikes there <span class="cite">(<a href="#ref-43" aria-label="Source 43">43</a>)</span>; routes a national park itself opens stay open.</p>
 <h4>On the map, and points inside</h4>
 <p>The map shades these sites gray, with a hatch and a dashed edge, and, zoomed in, names each piece of
 one: a piece of about 0.1 sq mi [0.25 km²] or more from about a neighborhood's view, with "No public access" under it
@@ -1830,7 +1836,7 @@ is not typically open to the public, make sure you're authorized to go here."</p
 <p>The National Mall's rules have riders walk their bikes through the memorials and along the Tidal
 Basin walks, bar bikes from the steps, colonnades and chambers of the DC War Memorial, the Lincoln and
 Jefferson Memorials and the Washington Monument, and ask that bikes be parked in each memorial's
-racks <span class="cite">(<a href="#ref-34" aria-label="Source 34">34</a>)</span>. So a route takes you to a memorial by its paths and you walk in.
+racks <span class="cite">(<a href="#ref-35" aria-label="Source 35">35</a>)</span>. So a route takes you to a memorial by its paths and you walk in.
 The Washington Monument's plaza, the Vietnam Veterans Memorial wall, the Three Soldiers, the
 Vietnam Women's Memorial, the 56 Signers' island, a band along the Tidal Basin's shore and any walk that
 runs into one of them stay closed, while the paths that only lead to them open.</p>
@@ -1861,9 +1867,9 @@ from the Harvard Street NW entrance that no route passes over. This too is the o
 <h3>Ridden through</h3>
 <p>Paths in DC's circle parks, such as Dupont and Logan, are open: no rule clearly bars bikes, and
 riding there is common. The walks, paths and plazas on the US Capitol grounds are open as the Capitol
-Police Board's rules allow <span class="cite">(<a href="#ref-35" aria-label="Source 35">35</a>)</span>, and so are the walks on the Washington Monument grounds and
+Police Board's rules allow <span class="cite">(<a href="#ref-36" aria-label="Source 36">36</a>)</span>, and so are the walks on the Washington Monument grounds and
 in Constitution Gardens: the National Mall's rules allow bikes on sidewalks
-beside roads and on multi-use trails, and name no ban on the grounds' other walks <span class="cite">(<a href="#ref-34" aria-label="Source 34">34</a>)</span>, so
+beside roads and on multi-use trails, and name no ban on the grounds' other walks <span class="cite">(<a href="#ref-35" aria-label="Source 35">35</a>)</span>, so
 opening them is the owner's choice. These walks, and the circle parks', are shared with people on foot, so a ride
 is timed on them at no more than 8 mph [13 km/h] (our default, not measured), and a route across them is ranked by
 that time. <a href="/about/stress.html#special">Stress ratings</a> has the full list of DC
@@ -2068,8 +2074,8 @@ asks the weather services, so they never learn where you are.</p>
 app sends points along the line still to ride, at least 5 mi [8 km] apart and at most 10, each with when you will
 reach it at the route's pace if you go now (before Start, a plan's own start time up to 40 hours ahead). Roam sends
 where you are, for now and every 15 minutes up to an hour. The server rounds each point to 0.01 degree, about 0.7 mi
-[1.1 km], before it asks the National Weather Service for the alerts in force there <span class="cite">(<a href="#ref-36" aria-label="Source 36">36</a>)</span> and Open-Meteo for the
-15-minute rain, thunderstorm and wind forecast <span class="cite">(<a href="#ref-37" aria-label="Source 37">37</a>)</span>. It keeps the answers 2 minutes in memory, logs no point and
+[1.1 km], before it asks the National Weather Service for the alerts in force there <span class="cite">(<a href="#ref-37" aria-label="Source 37">37</a>)</span> and Open-Meteo for the
+15-minute rain, thunderstorm and wind forecast <span class="cite">(<a href="#ref-38" aria-label="Source 38">38</a>)</span>. It keeps the answers 2 minutes in memory, logs no point and
 writes nothing.</p>
 <h3>What is shown</h3>
 <ul>
@@ -2094,7 +2100,7 @@ first. Both amounts are our defaults, not measured.</p>
 <h3>Tides</h3>
 <p>The page also sends the line every 0.25 mi [400 m] (at most 300 points), rounded to about 36 ft [11 m]. The server
 finds the nearest NOAA tide station within about 1 mi [1.5 km] and asks NOAA's tide predictions for that station's
-highs and lows by its id only <span class="cite">(<a href="#ref-43" aria-label="Source 43">43</a>)</span>, so NOAA never learns the route; it keeps them 6 hours in memory. A
+highs and lows by its id only <span class="cite">(<a href="#ref-44" aria-label="Source 44">44</a>)</span>, so NOAA never learns the route; it keeps them 6 hours in memory. A
 high tide within 90 minutes of when you pass the station is the last issue, such as "High tide 3:40 PM, near mile 4.2
 (6.8 km)". The line is kept 2 minutes in memory; nothing is logged or written.</p>
 
@@ -2149,14 +2155,14 @@ cold alone.</p>
 <text class="ts" x="238.0" y="202" text-anchor="start">× 2</text>
 </svg>
 </div>
-<figcaption>Ice prices by level, and how a rider's report fades (our defaults, unmeasured <span class="cite">(<a href="#ref-47" aria-label="Source 47">47</a>)</span>).</figcaption>
+<figcaption>Ice prices by level, and how a rider's report fades (our defaults, unmeasured <span class="cite">(<a href="#ref-48" aria-label="Source 48">48</a>)</span>).</figcaption>
 </figure>
 <details class="more"><summary>More: Ice and snow</summary>
 <div class="more-body">
 
 <h3>Levels</h3>
 <p>A plan is for ice when the ride's weather says ice or snow is possible, likely or expected, or riders reported
-snow or ice on the route today or yesterday <span class="cite">(<a href="#ref-47" aria-label="Source 47">47</a>)</span>. In Plan, a route of about 10 mi [16 km] or more asks
+snow or ice on the route today or yesterday <span class="cite">(<a href="#ref-48" aria-label="Source 48">48</a>)</span>. In Plan, a route of about 10 mi [16 km] or more asks
 before it starts, and is not planned again for ice found later unless you ask on the card. Then steep descents (past 5%) and bridges of 33 ft [10 m]
 or more cost more, a descent more the steeper it is, up to four times as much at 11% and beyond.</p>
 <div class="table-wrap" tabindex="0" role="region" aria-label="Ice levels">
@@ -2216,7 +2222,7 @@ for a way around after that.</p>
 <p>During a snow storm the city's plows go out for (not salting or training alone), and for two days after it, a
 steep descent on a street the plows have finished costs nothing; a bridge still costs, since a plowed deck can still
 be icy. Plowed means a street on a DPW plow route at least 95% done, from the plow trucks' GPS, or on a block a DDOT
-inspector saw clear in the last day <span class="cite">(<a href="#ref-44" aria-label="Source 44">44</a>)</span>; a block an inspector saw snowy or icy still costs. A street
+inspector saw clear in the last day <span class="cite">(<a href="#ref-45" aria-label="Source 45">45</a>)</span>; a block an inspector saw snowy or icy still costs. A street
 costs nothing extra for being unplowed until a real storm has shown the plow data fills in. Busy roads keep their
 usual stress level, and riders' reports always count. The plow data is read in the background, so the first plan
 after a quiet spell is priced without it. The 95%, two days and one day are our defaults, not measured.</p>
@@ -2255,23 +2261,24 @@ after a quiet spell is priced without it. The 95%, two days and one day are our 
   <li id="ref-29">District Department of Transportation. <a href="https://maps2.dcgis.dc.gov/dcgis/rest/services/DDOT/ProTrackPlusViews/MapServer/1">ProTrack+ capital projects</a>. DC GIS map service. CC BY 4.0. DC Water. <a href="https://geo.dcwater.com/arcgis/rest/services/Viewer/ActiveWorkZonesPublic/MapServer/0">Active work zones</a>. DC Water GIS map service. WSSC Water. <a href="https://gisportal.wsscwater.com/gis/rest/services/IYN/Water_Construction1/MapServer/0">Water main construction</a>. WSSC Water GIS map service.</li>
   <li id="ref-30">Maryland DOT State Highway Administration. <a href="https://data.imap.maryland.gov/datasets/maryland-road-closures">Maryland Road Closures</a>. MD iMAP.</li>
   <li id="ref-31">Maryland Transit Administration and Purple Line Transit Partners. <a href="https://purplelinemd.com/updates">Purple Line construction updates</a>.</li>
-  <li id="ref-32">National Park Service. <a href="https://www.nps.gov/rocr/learn/management/record-of-determination-for-the-temporary-closure-of-certain-park-roads-and-park-areas-for-the-2025-2026-implementation-of-the-rock-creek-park-white-tailed-deer-management-plan.htm">Record of Determination: temporary closures for the 2025-2026 Rock Creek Park deer management</a>.</li>
-  <li id="ref-33">Montgomery Parks. <a href="https://montgomeryparks.org/deer-population-management-schedule-locations/">Deer Population Management Schedule &amp; Locations</a> (Fall 2026 to Winter 2027).</li>
-  <li id="ref-34">National Park Service. <a href="https://home.nps.gov/nama/learn/management/superintendent-s-compendium.htm">National Mall and Memorial Parks Superintendent's Compendium</a> (approved September 11, 2026).</li>
-  <li id="ref-35">Capitol Police Board. <a href="https://www.uscp.gov/sites/evo-subsites/www.uscp.gov/files/documents/Capitol%20Police%20Board%20US%20Capitol%20Grounds%20Traffic%20Regulations%20-%20For%20Public%20Release.pdf">US Capitol Grounds Traffic Regulations</a>.</li>
-  <li id="ref-36">National Weather Service. <a href="https://www.weather.gov/documentation/services-web-api">API Web Service</a>. U.S. public domain.</li>
-  <li id="ref-37">Open-Meteo. <a href="https://open-meteo.com/en/docs">Forecast API</a>. CC BY 4.0.</li>
-  <li id="ref-38">Fairfax County Park Authority. <a href="https://www.fairfaxcounty.gov/parks/park-alerts">Park Alerts</a>.</li>
-  <li id="ref-39">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.56.0/src/core/routing.py">Route planning and the calm search</a> (src/core/routing.py), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.56.0/src/core/refine.py">refine.py</a> (v0.56.0).</li>
-  <li id="ref-40">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.56.0/docs/stress/intersections.md">Junction costs</a> (docs/stress/intersections.md) (v0.56.0).</li>
-  <li id="ref-41">U.S. National Park Service. <a href="https://www.law.cornell.edu/cfr/text/36/4.30">36 CFR 4.30, Bicycles</a>. Legal Information Institute, Cornell Law School. U.S. public domain.</li>
-  <li id="ref-42">U.S. Congress. <a href="https://www.law.cornell.edu/uscode/text/16/1133">16 U.S.C. 1133, Use of wilderness areas (Wilderness Act)</a>. Legal Information Institute, Cornell Law School. U.S. public domain.</li>
-  <li id="ref-43">NOAA Center for Operational Oceanographic Products and Services. <a href="https://api.tidesandcurrents.noaa.gov/api/prod/">CO-OPS Data Retrieval API (tide predictions)</a>. U.S. public domain.</li>
-  <li id="ref-44">DC Department of Public Works. <a href="https://maps2.dcgis.dc.gov/dcgis/rest/services/DPW/SnowDashboardProduction/FeatureServer">Snow dashboard: storm events and plow route completion (SnowDashboardProduction)</a>. DC GIS map service. District Department of Transportation. <a href="https://maps2.dcgis.dc.gov/dcgis/rest/services/DDOT/SnowData/FeatureServer">Snow and ice condition assessments (SnowData)</a>. DC GIS map service.</li>
-  <li id="ref-45">Florida Department of Transportation, District One. <a href="https://www.swflroads.com/roadwatch/County/Sarasota">RoadWatch: lane and road closures by county</a>. SWFLRoads.</li>
-  <li id="ref-46">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.56.0/src/core/closure_agent.py">Closure agent and its pages</a> (src/core/closure_agent.py) (v0.56.0).</li>
-  <li id="ref-47">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.56.0/src/routemaker/ice_spots.py">Ice and snow prices</a> (src/routemaker/ice_spots.py), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.56.0/src/routemaker/plowed.py">plowed.py</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.56.0/frontend/src/lib/winterRoute.ts">winterRoute.ts</a> (v0.56.0).</li>
-  <li id="ref-48">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.56.0/docs/SCORECARD.md">Route scorecard: 38 test trips</a> (docs/SCORECARD.md) (v0.56.0).</li>
+  <li id="ref-32">Smithsonian's National Zoo and Conservation Biology Institute. <a href="https://nationalzoo.si.edu/visit/parking-directions">Parking and Directions</a>. <a href="https://nationalzoo.si.edu/visit/hours">Hours</a>.</li>
+  <li id="ref-33">National Park Service. <a href="https://www.nps.gov/rocr/learn/management/record-of-determination-for-the-temporary-closure-of-certain-park-roads-and-park-areas-for-the-2025-2026-implementation-of-the-rock-creek-park-white-tailed-deer-management-plan.htm">Record of Determination: temporary closures for the 2025-2026 Rock Creek Park deer management</a>.</li>
+  <li id="ref-34">Montgomery Parks. <a href="https://montgomeryparks.org/deer-population-management-schedule-locations/">Deer Population Management Schedule &amp; Locations</a> (Fall 2026 to Winter 2027).</li>
+  <li id="ref-35">National Park Service. <a href="https://home.nps.gov/nama/learn/management/superintendent-s-compendium.htm">National Mall and Memorial Parks Superintendent's Compendium</a> (approved September 11, 2026).</li>
+  <li id="ref-36">Capitol Police Board. <a href="https://www.uscp.gov/sites/evo-subsites/www.uscp.gov/files/documents/Capitol%20Police%20Board%20US%20Capitol%20Grounds%20Traffic%20Regulations%20-%20For%20Public%20Release.pdf">US Capitol Grounds Traffic Regulations</a>.</li>
+  <li id="ref-37">National Weather Service. <a href="https://www.weather.gov/documentation/services-web-api">API Web Service</a>. U.S. public domain.</li>
+  <li id="ref-38">Open-Meteo. <a href="https://open-meteo.com/en/docs">Forecast API</a>. CC BY 4.0.</li>
+  <li id="ref-39">Fairfax County Park Authority. <a href="https://www.fairfaxcounty.gov/parks/park-alerts">Park Alerts</a>.</li>
+  <li id="ref-40">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.56.0/src/core/routing.py">Route planning and the calm search</a> (src/core/routing.py), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.56.0/src/core/refine.py">refine.py</a> (v0.56.0).</li>
+  <li id="ref-41">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.56.0/docs/stress/intersections.md">Junction costs</a> (docs/stress/intersections.md) (v0.56.0).</li>
+  <li id="ref-42">U.S. National Park Service. <a href="https://www.law.cornell.edu/cfr/text/36/4.30">36 CFR 4.30, Bicycles</a>. Legal Information Institute, Cornell Law School. U.S. public domain.</li>
+  <li id="ref-43">U.S. Congress. <a href="https://www.law.cornell.edu/uscode/text/16/1133">16 U.S.C. 1133, Use of wilderness areas (Wilderness Act)</a>. Legal Information Institute, Cornell Law School. U.S. public domain.</li>
+  <li id="ref-44">NOAA Center for Operational Oceanographic Products and Services. <a href="https://api.tidesandcurrents.noaa.gov/api/prod/">CO-OPS Data Retrieval API (tide predictions)</a>. U.S. public domain.</li>
+  <li id="ref-45">DC Department of Public Works. <a href="https://maps2.dcgis.dc.gov/dcgis/rest/services/DPW/SnowDashboardProduction/FeatureServer">Snow dashboard: storm events and plow route completion (SnowDashboardProduction)</a>. DC GIS map service. District Department of Transportation. <a href="https://maps2.dcgis.dc.gov/dcgis/rest/services/DDOT/SnowData/FeatureServer">Snow and ice condition assessments (SnowData)</a>. DC GIS map service.</li>
+  <li id="ref-46">Florida Department of Transportation, District One. <a href="https://www.swflroads.com/roadwatch/County/Sarasota">RoadWatch: lane and road closures by county</a>. SWFLRoads.</li>
+  <li id="ref-47">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.56.0/src/core/closure_agent.py">Closure agent and its pages</a> (src/core/closure_agent.py) (v0.56.0).</li>
+  <li id="ref-48">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.56.0/src/routemaker/ice_spots.py">Ice and snow prices</a> (src/routemaker/ice_spots.py), <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.56.0/src/routemaker/plowed.py">plowed.py</a>, <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.56.0/frontend/src/lib/winterRoute.ts">winterRoute.ts</a> (v0.56.0).</li>
+  <li id="ref-49">RouteMaker source: <a href="https://github.com/Macrophage87/RouteMaker/blob/v0.56.0/docs/SCORECARD.md">Route scorecard: 38 test trips</a> (docs/SCORECARD.md) (v0.56.0).</li>
 </ol>
 <p class="next">Next: <a href="/about/trails.html">Mountain Bike, Mountain Goat and Gravel</a></p>
 </main>

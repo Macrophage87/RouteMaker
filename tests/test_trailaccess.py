@@ -160,6 +160,34 @@ def test_dismount_connectors_keep_when_short_by_chain_length():
     assert closed == {2, 3, 4}
 
 
+def test_a_longer_walk_is_kept_through_a_tunnel():
+    """Stephen, 2027-01-02: the 818 ft (249 m) sidewalk beside Beach Drive under the Zoo."""
+    walk = {"highway": "footway", "bicycle": "dismount"}
+    tunnel = {**walk, "tunnel": "yes"}
+    assert ta.is_tunnel_walk(tunnel)
+    for other in (
+        {"tunnel": "no"},
+        {"tunnel": "building_passage"},
+        {"indoor": "yes"},
+        {"highway": "path"},
+        {"bicycle": "no"},
+    ):
+        assert not ta.is_tunnel_walk({**tunnel, **other}), other
+
+    def kept(*chain: tuple[dict, float]) -> bool:
+        ways = [(i, tags, [i, i + 1], metres) for i, (tags, metres) in enumerate(chain)]
+        open_air = [(i, t, n, 0.0 if ta.is_tunnel_walk(t) else m) for i, t, n, m in ways]
+        stays, closed = ta.dismount_reasons(ta.dismount_chains(ways), ta.dismount_chains(open_air))
+        assert not (stays and closed), "a chain is kept or closed whole"
+        return bool(stays)
+
+    assert kept((tunnel, 249.0))
+    assert kept((walk, 40.0), (tunnel, 249.0))
+    assert not kept((tunnel, 300.0))
+    assert not kept((walk, 249.0))
+    assert not kept((walk, 160.0), (tunnel, 50.0)), "too long outside the tunnel"
+
+
 def test_more_exemptions_and_rules_pinned():
     assert v({"bicycle": "residents"}) == "private"
     ncn = WayRoutes(bicycle_networks=frozenset({"ncn"}))

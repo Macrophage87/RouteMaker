@@ -191,6 +191,9 @@ class TrailClosures:
     reasons: dict[int, str] = field(default_factory=dict)
     # short bicycle=dismount connectors kept, flagged for the route description
     walk_bike: set[int] = field(default_factory=set)
+    # of those, the tunnel footways kept only by the longer limit (`trailaccess.TUNNEL_KEEP_M`),
+    # which the graph prices as the sidewalks they are, so a way to ride round one wins
+    tunnel_walks: set[int] = field(default_factory=set)
     # sidewalks, crosswalks and short footway links ridden as a last resort
     # (`routemaker.sidewalks`; the owner, 2026-10-20)
     sidewalk_rides: set[int] = field(default_factory=set)
@@ -313,16 +316,18 @@ def closures(
     ways = list(ways)
     result = TrailClosures()
     in_park = park_paths(ways, park_areas)
-    chains = trailaccess.dismount_chains(
-        (
-            way.osm_id,
-            way.tags,
-            way.node_ids,
-            facility._length_m(way.coordinates) if trailaccess.is_dismount(way.tags) else 0.0,
-        )
+    walks = [
+        (way.osm_id, way.tags, way.node_ids, facility._length_m(way.coordinates))
         for way in ways
+        if trailaccess.is_dismount(way.tags)
+    ]
+    chains = trailaccess.dismount_chains(walks)
+    tunnels = {osm_id for osm_id, tags, _nodes, _m in walks if trailaccess.is_tunnel_walk(tags)}
+    open_air = trailaccess.dismount_chains(
+        (osm_id, tags, nodes, 0.0 if osm_id in tunnels else metres)
+        for osm_id, tags, nodes, metres in walks
     )
-    kept, long_dismount = trailaccess.dismount_reasons(chains)
+    kept, long_dismount = trailaccess.dismount_reasons(chains, open_air)
     spur = zoo.spur_ways()
     for way in ways:
         osm_id, tags = way.osm_id, way.tags
@@ -400,6 +405,8 @@ def closures(
             result.reasons[osm_id] = reason
         elif osm_id in kept:
             result.walk_bike.add(osm_id)
+            if osm_id in tunnels and chains[osm_id] >= trailaccess.DISMOUNT_KEEP_M:
+                result.tunnel_walks.add(osm_id)
     return result
 
 

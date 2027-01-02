@@ -146,6 +146,42 @@ def test_short_dismount_connectors_stay_flagged_and_long_ones_close():
     assert result.reasons == {51: "dismount"}
 
 
+# The sidewalk beside Beach Drive under the Zoo (OSM way 388355200), its tags and line.
+ZOO_TUNNEL_TAGS = {
+    "highway": "footway",
+    "bicycle": "dismount",
+    "foot": "yes",
+    "est_width": "1",
+    "layer": "-1",
+    "surface": "concrete",
+    "tunnel": "yes",
+}
+ZOO_TUNNEL_LINE = [
+    (-77.0483518, 38.9243621),
+    (-77.0478898, 38.9247556),
+    (-77.047564, 38.9250368),
+    (-77.0472256, 38.9252615),
+    (-77.0467043, 38.9255079),
+    (-77.0463127, 38.9256984),
+    (-77.046153, 38.9257832),
+]
+
+
+def test_the_sidewalk_under_the_zoo_is_walked_and_priced_as_a_sidewalk():
+    """Stephen, 2027-01-02: the way through when the Zoo Loop Trail is shut. The Zoo's outline
+    is beside it, not over it."""
+    count = len(ZOO_TUNNEL_LINE)
+    tunnel = Way(388355200, ZOO_TUNNEL_TAGS, list(range(count)), ZOO_TUNNEL_LINE, [*range(count)])
+    bare = {k: v for k, v in ZOO_TUNNEL_TAGS.items() if k != "tunnel"}
+    outdoors = Way(61, bare, list(range(50, 50 + count)), ZOO_TUNNEL_LINE, [*range(count)])
+    short = way(62, {"highway": "footway", "bicycle": "dismount", "tunnel": "yes"})
+    result = run([tunnel, outdoors, short])
+    assert result.walk_bike == {388355200, 62}
+    assert result.reasons == {61: "dismount"}
+    # A short one keeps the price it had.
+    assert result.tunnel_walks == {388355200}
+
+
 def test_a_dismount_dirt_trail_is_never_the_mtb_class():
     # T3-1: a bicycle tag made the way the mountain-bike class, opened on the MTB graphs.
     dismount = {"highway": "path", "surface": "dirt", "bicycle": "dismount"}
