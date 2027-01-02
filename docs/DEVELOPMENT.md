@@ -5708,6 +5708,23 @@ round 3, 2026-11-08, asked whether Easy MTB trails should be timed at Mountain B
 unchanged: only the time shown. Tests: tests/test_easy_mtb.py, `TestEasyMtbTrails` in
 tests/test_route_dials.py, tests/test_mcp_server.py, frontend/src/lib/easyMtb.test.ts.
 
+### Ferries and "Avoid ferries" (the owner, 2027-01-02)
+
+The owner: "There should be an 'avoid ferries' check if it's a possibility". The rule and its
+figures are in `src/core/ferries.py`: each boarding counts 30 minutes in every search by bike and
+in the time shown; a route that rides a ferry has the way without one asked for once, and keeps the
+ferry where it saves 10 minutes and a tenth of the land way's time; a crossing over 30 mi is left
+out unless a point is on it or there is no other way. Every router call of a plan goes through
+`routing._call`, which puts the decision on it, so a search that drops the plan's own exclusions
+cannot bring a ferry back. The answer's `ferries` says how many it rides, and `needed` or
+`left_out`; null where the trip has nothing to do with one.
+
+`avoid_ferries` (`noferry=1` in a link and a GPX dials comment) is the router's `exclude_ferries`,
+lifted where there is no way without one. Plan shows the check (`FerryCheck.tsx`) only where
+`ferries` is not null or it is on; Go and Ride have no control, and plan with what the link or ride
+carries. A phone's own planner with no signal needs no rule: its network is ways with a `highway`
+tag (`pipeline.offline_network`), so it has no ferry.
+
 ### Barriers on Cargo and Tandem routes (the owner, 2026-11-12)
 
 Backlog 2026-11-12 item 12 (area 07 items 1, 2, 11) and OWNER-DECISIONS 345. Asked "Exclude

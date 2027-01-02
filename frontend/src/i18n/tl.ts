@@ -2747,6 +2747,9 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Bumpy, and slippery when wet.": "Maalog, at madulas kapag basa.",
   "A trail permit may be required.": "Baka kailangan ng permit sa trail.",
   // Mountain Bike's ATV trails switch, Plan only (lib/dialsPanel.ts; the owner, 2026-12-24).
+  "Avoid ferries": "Iwasan ang ferry",
+  "No way without a ferry.": "Walang daan nang walang ferry.",
+  "no ferries": "walang ferry",
   "ATV trails": "Mga ATV trail",
   "Shared with ATVs and dirt bikes; a permit may be required.": "Kasabay ang mga ATV at dirt bike; baka kailangan ng permit.",
   "Starts with the next map update.": "Magsisimula sa susunod na update ng mapa.",

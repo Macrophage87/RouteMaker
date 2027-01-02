@@ -226,6 +226,7 @@ def marked_map(monkeypatch):
 
 
 def _sent(monkeypatch, variant, endpoint, payload):
+    """What the router is sent, less the boarding's wait on every search (tests/test_ferries.py)."""
     from core import router_memo, routing
 
     sent = []
@@ -237,7 +238,11 @@ def _sent(monkeypatch, variant, endpoint, payload):
     monkeypatch.setattr(routing, "_transport", transport)
     monkeypatch.setattr(router_memo, "get", lambda key: None)
     routing._call(variant, endpoint, payload, routing.Deadline(routing.clock() + 30, 30))
-    return sent[0]
+    options = sent[0]["costing_options"]
+    if "bicycle" not in options:
+        return sent[0]
+    bicycle = {k: v for k, v in options["bicycle"].items() if k != "ferry_cost"}
+    return {**sent[0], "costing_options": {**options, "bicycle": bicycle}}
 
 
 ASKED = {

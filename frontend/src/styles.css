@@ -14657,6 +14657,26 @@ button.weather-lead.weather-lead-quiet {
   margin: 0 12px 8px;
 }
 
+.ferry-check {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 12px;
+}
+
+.ferry-check .toggle {
+  min-height: 46px;
+}
+
+.ferry-check .hint {
+  margin: 0;
+}
+
+.ride-card .ferry-check {
+  padding: 0 10px;
+  border-top: 1px solid var(--border);
+}
+
 /* Under the whole row, though it comes after its own button. */
 #ride-card-ways {
   order: 1;

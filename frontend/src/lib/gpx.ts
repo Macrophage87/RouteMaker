@@ -90,6 +90,8 @@ export interface ExportDials {
   easyMtb?: boolean;
   /** "Paved only" (the Surface setting), as the link carries it (paved=1). */
   paved?: boolean;
+  /** "Avoid ferries", as the link carries it (noferry=1). */
+  avoidFerries?: boolean;
   /** The hardest trail level (the Surface setting), as the link carries it (level=N, 0 included). */
   mtbLevel?: number;
   /** Mountain Bike's preferred trail level, as the link carries it (prefer=N). */
@@ -119,6 +121,7 @@ export function dialsComment(dials: ExportDials): string {
   if (dials.trailsOff) parts.push("trailsoff=1");
   if (dials.easyMtb) parts.push("easymtb=1");
   if (dials.paved) parts.push("paved=1");
+  if (dials.avoidFerries) parts.push("noferry=1");
   if (typeof dials.mtbLevel === "number") parts.push(`level=${dials.mtbLevel}`);
   if (dials.mtbPreferred) parts.push(`prefer=${dials.mtbPreferred}`);
   if (dials.atvTrails) parts.push("atv=1");

@@ -13,8 +13,8 @@ import math
 
 import pytest
 
+from core import ferries, routing
 from core import hillseek as hs
-from core import routing
 
 START = (-77.0, 38.9)
 # 0.1 degrees east: about 8.7 km.
@@ -883,7 +883,9 @@ class TestThePlansCall:
         assert "alternates" not in road and road["locations"] == request["locations"]
         expected = presets.costing(presets.ROAD_BIKE)
         expected["bicycle"]["cycling_speed"] = 21.0
-        assert road["costing_options"] == expected
+        assert road["costing_options"] == {
+            "bicycle": {"ferry_cost": ferries.WAIT_S, **expected["bicycle"]}
+        }
         assert out.road == {"legs": [{"shape": road_shape}]} and out.road not in out.trips
         assert out.info() == {"near": 1, "asked": 1, "found": 1, "limited": None, "road": "found"}
 

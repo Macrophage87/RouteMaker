@@ -13,7 +13,7 @@ import pytest
 from django.conf import settings
 from test_nearest import client_slots
 from test_ratelimit import in_one_window
-from test_route_api import FakeRouter, db, encode_polyline6, hold_slots
+from test_route_api import FakeRouter, as_sent, db, encode_polyline6, hold_slots
 
 from core import map_match, presets, ratelimit, routing
 from routemaker.geo import Point, haversine
@@ -451,7 +451,7 @@ def test_the_endpoint_untangles_on_the_ride_types_graph(client, router) -> None:
     assert response.json()["line"] == expected
     assert fake.endpoints() == ["trace_attributes", "route"]
     payload = fake.calls[1][1]
-    assert payload["costing_options"] == presets.costing("default")
+    assert payload["costing_options"] == as_sent(presets.costing("default"))
     asked = [(p["lon"], p["lat"]) for p in payload["locations"]]
     assert asked == [pytest.approx(ON_SOUTH[1]), pytest.approx(ON_WEST[0])]
     assert "edge.use" in fake.calls[0][1]["filters"]["attributes"]

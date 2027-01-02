@@ -1251,6 +1251,8 @@ export interface RouteResponse {
   mass_hazards?: MassHazardSpan[] | null;
   /** The known hazards it rides (v0.10.0: cobblestones, rails in the road, trails shared with ATVs), in riding order; empty or absent where none. */
   road_hazards?: RoadHazardSpan[] | null;
+  /** Its ferries; null or absent where it rides none and none was left out. `needed`: there is no way without one. */
+  ferries?: { count: number; distance_m: number; needed: boolean; left_out: boolean } | null;
   /** The rated mountain-bike trails it rides (2026-11-07), for the ride's stress ribbon; empty or absent where none. */
   trail_levels?: TrailLevelSpan[] | null;
   /** The blazed trails it rides, for the route line's band; empty or absent where none, or from an older API. */
@@ -1382,6 +1384,8 @@ export interface RouteResponse {
     wait_weight?: number;
     sharp_turn_weight?: number;
     paved?: boolean;
+    /** "Avoid ferries" was on; absent from an older API. */
+    avoid_ferries?: boolean;
     trails_off?: boolean;
     easy_mtb?: boolean;
     /** Mountain Bike's "ATV trails" was on; absent from an older API. */

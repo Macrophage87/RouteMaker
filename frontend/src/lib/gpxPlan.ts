@@ -29,7 +29,7 @@ import { haversineM, knownOutside, type LonLat } from "./geo.ts";
 import { PLAN_TYPE_PREFIX, parseDialsComment, type GpxFile, type GpxPoint, type GpxRoute } from "./gpx.ts";
 import { fitMtbLevel, isMtb } from "./mtbMode.ts";
 import { DEFAULT_PRESET, resolvePreset, type PresetId } from "./presets.ts";
-import { fitSharpTurnWeight, fitTurnSeconds, fitBendWeight, fitWaitWeight, isCarrying, isWhen, fitTrailLevel, offersAtvTrails, offersBike, offersEasyMtb, offersPaved, offersStopsAndTurns, type Dials } from "./dials.ts";
+import { fitSharpTurnWeight, fitTurnSeconds, fitBendWeight, fitWaitWeight, isCarrying, isWhen, fitTrailLevel, offersAtvTrails, offersAvoidFerries, offersBike, offersEasyMtb, offersPaved, offersStopsAndTurns, type Dials } from "./dials.ts";
 import { filled, type Phrase } from "./gpxParse.ts";
 import { cumulative, dedupe, fidelity, placesAlong, refineVias, significantIndexes, viaPoints, type Fidelity } from "./trackMatch.ts";
 
@@ -324,6 +324,7 @@ function rideOf(route: GpxRoute | undefined, notes: ImportNote[]): Pick<Imported
   if (fields.easymtb === "1" && offersEasyMtb(id)) dials.easyMtb = true;
   // "Paved only" (the Surface setting), as a link's paved=1.
   if (fields.paved === "1" && offersPaved(id)) dials.paved = true;
+  if (fields.noferry === "1" && offersAvoidFerries(id)) dials.avoidFerries = true;
   // The hardest trail level (the Surface setting), as a link's level=N; held to what the ride type takes.
   const level = Number(fields.level);
   if (fields.level !== undefined && fitTrailLevel(id, { ...dials, mtbLevel: level }) !== undefined) dials.mtbLevel = level;

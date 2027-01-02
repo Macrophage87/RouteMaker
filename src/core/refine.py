@@ -3980,6 +3980,8 @@ def _router_alternates(trip, best, first_exposure, stop_at, ctx: Context, info: 
                 # Read as every other pooled call is (`routing.await_future`), so a cancel of
                 # the plan is seen while it waits, not seconds later (review of S7).
                 answer = routing.await_future(early.future, timeout=max(alt_stop - started, 0.0))
+                # Asked before the plan had settled its ferries (`core.ferries`).
+                answer = routing._no_new_ferry(answer)
             else:
                 answer = routing._call(
                     ctx.variant,

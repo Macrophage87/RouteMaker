@@ -2748,6 +2748,9 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Bumpy, and slippery when wet.": "울퉁불퉁하고 젖으면 미끄러움.",
   "A trail permit may be required.": "트레일 허가증이 필요할 수 있습니다.",
   // Mountain Bike's ATV trails switch, Plan only (lib/dialsPanel.ts; the owner, 2026-12-24).
+  "Avoid ferries": "페리 피하기",
+  "No way without a ferry.": "페리 없이는 갈 수 없습니다.",
+  "no ferries": "페리 제외",
   "ATV trails": "ATV 트레일",
   "Shared with ATVs and dirt bikes; a permit may be required.": "ATV 및 오프로드 오토바이와 공용이며, 허가증이 필요할 수 있습니다.",
   "Starts with the next map update.": "다음 지도 업데이트부터 적용됩니다.",

@@ -139,6 +139,8 @@ export function encodePlan(
     if (dials.easyMtb) params.set("easymtb", "1");
     // "Paved only" (the Surface setting, 2026-11-21), on the ride types that take it; absent is off.
     if (dials.paved) params.set("paved", "1");
+    // "Avoid ferries" (2027-01-02); absent is off.
+    if (dials.avoidFerries) params.set("noferry", "1");
     // Fewer turns and Waiting at lights and stops (2026-11-20, Plan's Ride settings); absent is off and the ride type's own.
     if (dials.fewerTurns) params.set("fewerturns", "1");
     // Turns (2027-01-01), in seconds: 0 included; absent is the ride type's own.
@@ -260,6 +262,7 @@ export function decodePlan(hash: string): Plan {
     trailsOff: params.get("trailsoff") === "1",
     easyMtb: params.get("easymtb") === "1",
     paved: params.get("paved") === "1",
+    avoidFerries: params.get("noferry") === "1",
     fewerTurns: params.get("fewerturns") === "1",
     turnSeconds: numberOrUndefined(params.get("turns")),
     bendWeight: numberOrUndefined(params.get("bends")),

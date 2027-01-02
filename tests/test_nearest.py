@@ -12,7 +12,7 @@ import logging
 
 import pytest
 from test_ratelimit import in_one_window
-from test_route_api import FakeRouter, db, hold_slots
+from test_route_api import FakeRouter, as_sent, db, hold_slots
 
 from core import nearest, presets, ratelimit, routing
 from routemaker.geo import Point, haversine
@@ -93,7 +93,7 @@ class TestNearest:
         ]
         assert payload["targets"] == [{"lon": lon, "lat": lat} for lon, lat in PLACES]
         assert payload["costing"] == "bicycle"
-        assert payload["costing_options"] == presets.costing("cargo", 85, -40, assist=True)
+        assert payload["costing_options"] == as_sent(presets.costing("cargo", 85, -40, assist=True))
 
     def test_the_graph_and_costing_are_best_orders(self, client, router) -> None:
         # The same ride asks Best order's matrix and this one on the same router and costing.
@@ -108,7 +108,7 @@ class TestNearest:
             variant, costing = nearest.stoporder.ride_graph(body["preset"], dials)
             url, payload = fake.calls[-1]
             assert url == f"{routing.settings.VALHALLA_UPSTREAMS[variant]}/sources_to_targets"
-            assert payload["costing_options"] == costing
+            assert payload["costing_options"] == as_sent(costing)
 
     def test_all_paved_and_fewer_turns_are_measured_as_the_plan_rides(self, client, router) -> None:
         # Review 2026-12-02, R2: the request carried them and they were dropped.
@@ -276,7 +276,9 @@ class TestNearestDetails:
         stress = presets.stress_start("cargo", "people")
         assert stress != presets.stress_start("cargo", None)
         preset = presets.PRESETS["cargo"]
-        assert fake.calls[0][1]["costing_options"] == presets.costing("cargo", stress, preset.hills)
+        assert fake.calls[0][1]["costing_options"] == as_sent(
+            presets.costing("cargo", stress, preset.hills)
+        )
 
     def test_the_time_budget_runs_from_when_the_request_arrived(self, client, router, monkeypatch):
         seen = []
