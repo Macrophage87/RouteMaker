@@ -4,14 +4,14 @@
  * time of that moment where no other is chosen, the closures in force then, a transit trip's timetable for that day),
  * and the light marks and the arrival clock are for leaving then.
  *
- * The time is kept as the region's wall clock, "YYYY-MM-DDTHH:MM" (what a datetime-local box holds), in Washington's
- * time whatever the device's zone, and sent so: the API reads a time without an offset as Washington's. It stays on
+ * The time is kept as the wall clock where the trip starts, "YYYY-MM-DDTHH:MM" (what a datetime-local box holds),
+ * whatever the device's zone, and sent so: the API reads a time without an offset as the start's. It stays on
  * the page, never in a link or a saved route: when someone rides is theirs.
  */
 import { clockLocale, t } from "./i18n.ts";
 import { usesBikeshare, type PresetId } from "./presets.ts";
+import { startZone, wallMs, zoneSuffix, type Zone } from "./zones.ts";
 
-const ZONE = "America/New_York";
 /** As the API's WHEN_RANGE (core.api), a day short so a time picked late at night is still inside it. */
 const RANGE_DAYS = 365;
 const WALL = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/;
@@ -24,25 +24,12 @@ export function offersStartTime(preset: PresetId): boolean {
   return !usesBikeshare(preset);
 }
 
-/** The region's wall clock at `ms`, as "YYYY-MM-DDTHH:MM". */
-export function wallClock(ms: number): string {
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat("en-US", {
-      timeZone: ZONE,
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      hourCycle: "h23",
-    })
-      .formatToParts(new Date(ms))
-      .map((p) => [p.type, p.value]),
-  );
-  return `${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}`;
+/** The wall clock where the trip starts (lib/zones.ts), or in `zone`, at `ms`, as "YYYY-MM-DDTHH:MM". */
+export function wallClock(ms: number, zone: Zone = startZone()): string {
+  return new Date(wallMs(ms, zone)).toISOString().slice(0, 16);
 }
 
-/** The moment a wall-clock time in the region is, or null for text that is not one. */
+/** The moment a wall-clock time where the trip starts is, or null for text that is not one. */
 export function startMs(wall: string | undefined | null): number | null {
   const m = wall ? WALL.exec(wall) : null;
   if (!m) return null;
@@ -78,16 +65,16 @@ export function fitStart(wall: string | undefined | null, nowMs: number): string
   return wall as string;
 }
 
-/** A start in a few words, in the region's time: "Sat, Nov 15, 8:00 AM". */
+/** A start in a few words, in the time where the trip starts: "Sat, Nov 15, 8:00 AM". */
 export function startShort(ms: number, locale?: string): string {
   return new Intl.DateTimeFormat(locale ?? clockLocale(), {
-    timeZone: ZONE,
+    timeZone: startZone(),
     weekday: "short",
     month: "short",
     day: "numeric",
     hour: "numeric",
     minute: "2-digit",
-  }).format(new Date(ms));
+  }).format(new Date(ms)) + zoneSuffix(ms, startZone());
 }
 
 /** The arrival as a screen reader hears it with a start set, "{start}" as startShort says it (Plan only; English and Spanish, as Plan's words are). */

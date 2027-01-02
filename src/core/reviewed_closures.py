@@ -50,6 +50,7 @@ from django.db import connection, transaction
 from django.utils import timezone
 
 from routemaker import workzones as rules
+from routemaker import zones as time_zones
 
 from . import accounts, audit, road_names, stress_edits
 from .models import AuditLogEntry, ReviewedClosure, StressSuggestion
@@ -139,10 +140,15 @@ def may_review(user) -> bool:
 # --- What a reviewer sends ---------------------------------------------------------------
 
 
-def _zone_info():
-    from routemaker import ridetime
+def _zone_info(line=None):
+    """The zone a closure's days are read in: its own place's, by its line; with none, the
+    service's (the agent's runs)."""
+    return time_zones.zone_at(float(line[0][0]), float(line[0][1])) if line else time_zones.EASTERN
 
-    return ridetime.ZONE
+
+def _zone_of(closure_id: int):
+    lines = ReviewedClosure.objects.filter(pk=closure_id).values_list("lines", flat=True).first()
+    return _zone_info((lines or [None])[0])
 
 
 def _day(value, field: str) -> date | None:
@@ -157,13 +163,13 @@ def _day(value, field: str) -> date | None:
 
 
 def window(
-    start_day, end_day, now: datetime | None = None, hours: str = ""
+    start_day, end_day, now: datetime | None = None, hours: str = "", zone=None
 ) -> tuple[datetime, datetime | None]:
-    """The closure's window from its dates in the region's days: from the start of the first
-    (today where none is given) to the end of the last (None: until a reviewer ends it). `hours`
-    ("06:30-19:00") are a one-day closure's own, where the agency gives them."""
+    """The closure's window from its dates in the days of its place (`zone`): from the
+    start of the first (today where none is given) to the end of the last (None: until a reviewer
+    ends it). `hours` ("06:30-19:00") are a one-day closure's own, where the agency gives them."""
     now = now or timezone.now()
-    zone = _zone_info()
+    zone = zone or _zone_info()
     first = _day(start_day, "start") or now.astimezone(zone).date()
     last = _day(end_day, "end")
     start = datetime.combine(first, time(0), zone)
@@ -180,10 +186,10 @@ def window(
     return start, end
 
 
-def over(day: str, hours: str) -> bool:
-    """Whether a one-day closure's hours (`window`) are past."""
+def over(day: str, hours: str, line=None) -> bool:
+    """Whether a one-day closure's hours (`window`) are past, where its `line` is."""
     shuts = time.fromisoformat(hours.split("-")[1])
-    return datetime.combine(date.fromisoformat(day), shuts, _zone_info()) <= timezone.now()
+    return datetime.combine(date.fromisoformat(day), shuts, _zone_info(line)) <= timezone.now()
 
 
 def clean_reason(reason) -> str:
@@ -327,26 +333,6 @@ def _make(
     url = clean_url(url)
     agent_key = clean_agent_key(agent_key)
     open_ended = bool(agent_key) and end in (None, "")
-    far = False
-    if user is WORKER and not open_ended:
-        soonest = timezone.now().astimezone(_zone_info()).date() + timedelta(AGENT_AHEAD_DAYS)
-        if (_day(start, "start") or soonest) > soonest:
-            raise stress_edits.Invalid(
-                f"An agent closure starts within {AGENT_AHEAD_DAYS} days.", "start"
-            )
-        far = _day(end, "end") > soonest
-    if open_ended:
-        # No last day from the agency: `AGENT_DAYS` from the first day (today where later).
-        local = timezone.now().astimezone(_zone_info())
-        today = local.date()
-        first = max(_day(start, "start") or today, today)
-        days = AGENT_DAYS - 1
-        if first == today and local.hour >= 24 - AGENT_LATE_HOURS:
-            days += 1
-        end = (first + timedelta(days=days)).isoformat()
-    if far:
-        end, open_ended = soonest.isoformat(), True  # "at least through" it, moved on later
-    begins, ends = window(start, end, hours=hours)
     if line is not None and way_ids:
         raise stress_edits.Invalid("Send the road pieces or a drawn line, not both.", "line")
     if line is not None:
@@ -356,6 +342,27 @@ def _make(
         ways = _ways(way_ids)
         lines = way_lines(ways)
         road = road_names.name_of(stress_edits.live_schema(), ways[0])[:200]
+    zone = _zone_info((lines or [None])[0])
+    far = False
+    if user is WORKER and not open_ended:
+        soonest = timezone.now().astimezone(zone).date() + timedelta(AGENT_AHEAD_DAYS)
+        if (_day(start, "start") or soonest) > soonest:
+            raise stress_edits.Invalid(
+                f"An agent closure starts within {AGENT_AHEAD_DAYS} days.", "start"
+            )
+        far = _day(end, "end") > soonest
+    if open_ended:
+        # No last day from the agency: `AGENT_DAYS` from the first day (today where later).
+        local = timezone.now().astimezone(zone)
+        today = local.date()
+        first = max(_day(start, "start") or today, today)
+        days = AGENT_DAYS - 1
+        if first == today and local.hour >= 24 - AGENT_LATE_HOURS:
+            days += 1
+        end = (first + timedelta(days=days)).isoformat()
+    if far:
+        end, open_ended = soonest.isoformat(), True  # "at least through" it, moved on later
+    begins, ends = window(start, end, hours=hours, zone=zone)
     now = timezone.now()
     with transaction.atomic():
         # One entry at a time: the counts below are not row locks, so two entries at once (the
@@ -517,7 +524,7 @@ def end_now(user, closure_id: int) -> ReviewedClosure:
 def extend(
     user, closure_id: int, end_day=None, start_day=None, winter: bool | None = None, hours=""
 ) -> ReviewedClosure:
-    """Move a closure's last day on to `end_day`, the region's tomorrow where none is given (an
+    """Move a closure's last day on to `end_day`, tomorrow there where none is given (an
     agent's, while its alert is still up). A closure that lasts to that day already is left as
     it is, so the agent may ask at every check; to end one sooner, `end_now`. An open-ended one
     given a last day takes that day, even a sooner one, and reads "through" it from then on.
@@ -525,7 +532,8 @@ def extend(
     and the first (`start_day`, the worker's alone, as `hours`). `winter`, where given, is
     whether the page now says it is closed only for the winter."""
     _check(user)
-    today = timezone.now().astimezone(_zone_info()).date()
+    zone = _zone_of(closure_id)
+    today = timezone.now().astimezone(zone).date()
     first = _day(start_day, "start") if user is WORKER else None
     last = _day(end_day, "end") or max(today + timedelta(days=1), first or today)
     with transaction.atomic():
@@ -539,7 +547,7 @@ def extend(
         if far:
             last = today + timedelta(AGENT_AHEAD_DAYS)
         begins, ends = window(
-            first and first.isoformat(), last.isoformat(), hours=hours if first else ""
+            first and first.isoformat(), last.isoformat(), hours=hours if first else "", zone=zone
         )
         before = (closure.start, closure.end, closure.open_ended, closure.winter)
         if winter is not None:

@@ -6,7 +6,6 @@
  */
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import "./simRide.css";
-import { clockOf } from "../lib/departure.ts";
 import { typesText } from "../lib/editHistory.ts";
 import type { LonLat } from "../lib/geo.ts";
 import { t } from "../lib/i18n.ts";
@@ -21,6 +20,7 @@ import type { WatchPosition } from "../lib/rideWatch.ts";
 import type { RouteNote } from "../lib/routeNotes.ts";
 import { setSim, type RideHooks, type SimJourney, type SimRide } from "../lib/simWindow.ts";
 import { wallClock } from "../lib/startTime.ts";
+import { clockIn, zoneAt } from "../lib/zones.ts";
 import { CORRIDOR_KEY } from "../lib/corridorStore.ts";
 import { SimClock } from "./simClock.ts";
 import { legsOf, startsAt, type Leg, type LegPlan, type Mishaps, type Spot } from "./simTrip.ts";
@@ -340,8 +340,8 @@ function copyOf(store: Storage): Storage {
 /** A trip planned mid-ride, leaving when it is on the simulated clock (lib/startTime.ts): its trains are those the rider can take. */
 function leavingThen(path: string, init: RequestInit | undefined, clock: SimClock): RequestInit | undefined {
   if (path !== "/api/route" || typeof init?.body !== "string") return init;
-  const asked = JSON.parse(init.body) as { preset: PresetId; depart_at?: string };
-  return isTransit(asked.preset) && !asked.depart_at ? { ...init, body: JSON.stringify({ ...asked, depart_at: wallClock(clock.now()) }) } : init;
+  const asked = JSON.parse(init.body) as { points?: LonLat[]; preset: PresetId; depart_at?: string };
+  return isTransit(asked.preset) && !asked.depart_at ? { ...init, body: JSON.stringify({ ...asked, depart_at: wallClock(clock.now(), asked.points?.[0] && zoneAt(asked.points[0])) }) } : init;
 }
 
 /** The page cut off from the location, from the time, from what is kept on the device, and from every request that is not a read. */
@@ -471,7 +471,7 @@ export function SimBar({ rider, over }: { rider: SimRider; over: boolean }) {
   return (
     <div className="sim-bar">
       <strong ref={label} tabIndex={-1}>
-        {t("Simulated")} {!over && <span className="sim-clock">{clockOf(new Date(rider.clock.now()).toISOString())}</span>}
+        {t("Simulated")} {!over && <span className="sim-clock">{clockIn(rider.clock.now())}</span>}
       </strong>
       {!over && (
         <>

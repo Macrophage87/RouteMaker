@@ -5,7 +5,7 @@
  * screen is told none of this: it finds each handoff from the fixes and the clock, as on a phone.
  */
 import type { TransitStep } from "../lib/api.ts";
-import { wallClockAt } from "../lib/departure.ts";
+import { boardZone, wallClockAt } from "../lib/departure.ts";
 import { haversineM, type LonLat } from "../lib/geo.ts";
 import { bearingOf, moved, onLine, straightOn } from "../lib/lineTrack.ts";
 import { ARRIVE_M, lineAlong, snap, type Cue, type RideModel } from "../lib/navigate.ts";
@@ -144,9 +144,9 @@ function across(from: LonLat, to: LonLat, line: LonLat[] = [from, to]): Made[] {
 }
 
 /** When the train or bus of this part leaves, for a rider at its stop at `now`: the plan's own, else the next after it. */
-export function leavesAt(leg: Pick<OnBoardLeg, "departs" | "waitS" | "everyMin">, departure: RideTrip["departure"], now: number, missed = false): number {
+export function leavesAt(leg: Pick<OnBoardLeg, "departs" | "waitS" | "everyMin"> & Partial<Pick<OnBoardLeg, "stops">>, departure: RideTrip["departure"], now: number, missed = false): number {
   const headway = (leg.everyMin ?? 0) * 60_000;
-  const times = departure ? [Date.parse(departure.departs_at), Date.parse(departure.next_at ?? "")] : [leg.departs ? (wallClockAt(leg.departs, now) ?? NaN) : NaN];
+  const times = departure ? [Date.parse(departure.departs_at), Date.parse(departure.next_at ?? "")] : [leg.departs ? (wallClockAt(leg.departs, now, boardZone(leg)) ?? NaN) : NaN];
   const coming = times.filter((at) => at > now);
   // Nothing timed is still to come: a frequent one, or the wait the plan had.
   if (coming.length === 0) coming.push(now + (leg.waitS || headway / 1000 || WAIT_S) * 1000);

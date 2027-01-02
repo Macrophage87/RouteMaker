@@ -246,7 +246,7 @@ def test_a_one_day_closures_hours_are_kept_and_it_ends_unposted(live, monkeypatc
     local = [moment.astimezone(ridetime.ZONE) for moment in (row.start, row.end)]
     assert [f"{m:%Y-%m-%d %H:%M}" for m in local] == [f"{today(1)} 06:30", f"{today(1)} 19:00"]
     # Past its hours and still listed: ended, and no post says it reopened.
-    monkeypatch.setattr(agent.rc, "over", lambda day, hours: True)
+    monkeypatch.setattr(agent.rc, "over", lambda day, hours, line=None: True)
     agent.run(get=page("Closed for a ceremony 6:30 to 7"), client=claude)
     row.refresh_from_db()
     assert row.ended_at is not None and posts == [True]

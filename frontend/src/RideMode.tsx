@@ -395,6 +395,7 @@ import { RideDockActions } from "./RideDockActions.tsx";
 import { RebalanceDockCard, type DockAsk } from "./RebalanceDockCard.tsx";
 import { DOCK_AWAY_M, DOCK_CHOOSE_LEDE, DOCK_FINDING, DOCK_NONE_NEEDS, DOCK_ROUTE_FAILED, dockChoices, dockChosenSaid, dockReachedSaid, dockRouting, type DockChoice, type RebalanceDocked } from "./lib/rebalanceDock.ts";
 import { showAllOnMap } from "./stressStyle.js";
+import { zoneAt, type Zone } from "./lib/zones.ts";
 import { AHEAD_NAME, AHEAD_WORD, aheadNoRoom, aheadOff, aheadOn, aheadViews, readAhead, writeAhead, RIDER_OFF_ROUTE_M, RIDERS_REACH_M, type AheadView } from "./lib/aheadGraph.ts";
 
 /** The bottom panel's padding and top edge (styles.css .ride-controls), and the graph's margin under it. */
@@ -430,14 +431,14 @@ export const RIDE_DONE_TEXT = t("Done");
  * estimated clock time of arrival to the ride." and "Stops too"). "about" and "arriving about" are for screen readers
  * only: fewer words on screen (the owner, 2026-10-20), every word for speech, and still an estimate.
  */
-function TimeToGo({ seconds, nowMs }: { seconds: number; nowMs: number }) {
+function TimeToGo({ seconds, nowMs, zone }: { seconds: number; nowMs: number; zone?: Zone }) {
   return (
     <>
       , <span className="visually-hidden">{t("about")} </span>
       {formatDuration(seconds)}
       <span aria-hidden="true"> · </span>
       <span className="visually-hidden">{t(", arriving about")} </span>
-      <span className="ride-arrive">{arrivalClock(nowMs, seconds)}</span>
+      <span className="ride-arrive">{arrivalClock(nowMs, seconds, undefined, zone)}</span>
     </>
   );
 }
@@ -5919,7 +5920,7 @@ export function RideMode({
                   {formatDistanceOneUnit(togo.stop.metres)}
                   {togo.stop.seconds !== null && (
                     <span id={`${settingsId}-next-time`}>
-                      <TimeToGo seconds={togo.stop.seconds} nowMs={clockMs} />
+                      <TimeToGo seconds={togo.stop.seconds} nowMs={clockMs} zone={zoneAt(shownStop.point)} />
                     </span>
                   )}
                 </span>

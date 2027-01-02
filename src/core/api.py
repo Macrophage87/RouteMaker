@@ -90,6 +90,7 @@ from pydantic import (
 from config.access_log import logged_path
 from routemaker import coverage as coverage_areas
 from routemaker import effort, ice_spots, lang, mtbmode, ridetime
+from routemaker import zones as time_zones
 from routemaker.geo import Point, haversine
 
 from . import (
@@ -828,8 +829,8 @@ class RouteIn(Schema):
     depart_at: datetime | None = Field(
         default=None,
         description=(
-            "When the ride or trip starts, ISO 8601 (with an offset, or local time in"
-            " Washington), within a year of now; not on Bikeshare or Rebalance Ride, which"
+            "When the ride or trip starts, ISO 8601 (with an offset, or local time at"
+            " the start), within a year of now; not on Bikeshare or Rebalance Ride, which"
             " plan from the docks as they are now. Absent: now. A transit trip uses each"
             " system's own calendar for that day, holidays and published closures included; a"
             " run that starts or is estimated to finish after civil dusk or before civil dawn"
@@ -1240,8 +1241,9 @@ WHEN_RANGE = timedelta(days=366)
 
 
 def near_now(value: datetime | None) -> datetime | None:
-    """`value` where it is within WHEN_RANGE of now (a time without an offset is local time
-    in Washington); otherwise a refusal, which the API answers 400."""
+    """`value` where it is within WHEN_RANGE of now (a time without an offset is local time at the
+    trip's start, `on_trip_clock`; this check alone reads it as Eastern); otherwise a refusal,
+    which the API answers 400."""
     if value is None:
         return None
     at = value if value.tzinfo is not None else value.replace(tzinfo=ridetime.ZONE)
@@ -1251,6 +1253,20 @@ def near_now(value: datetime | None) -> datetime | None:
     except OverflowError:
         pass
     raise ValueError("the time must be within a year of now")
+
+
+def on_trip_clock(view):
+    """A view whose body has the trip's `points` (or a loop's `start`), answered by the clock of
+    its start: what "now" is (rush hour, the weekend, night), a time sent without an offset, and
+    "today"."""
+
+    @wraps(view)
+    def answered(request, body, *args, **kwargs):
+        points = body.points if hasattr(body, "points") else [body.start]
+        with time_zones.for_trip(points):
+            return view(request, body, *args, **kwargs)
+
+    return answered
 
 
 BusyCode = Literal[
@@ -5437,6 +5453,7 @@ def _replacing_wait_s(request) -> float:
     json_body_up_to(ROUTE_MAX_BODY_BYTES),
     errors_as_json,
 )
+@on_trip_clock
 def route(request, body: RouteIn, response: HttpResponse):
     # Where the request's time goes, phase by phase (v0.7.0, "Faster routing" step 1): a
     # Server-Timing header on every answer, and one log line with no location in it.
@@ -6399,6 +6416,7 @@ class LoopShapesOut(Schema):
     json_body_only,
     errors_as_json,
 )
+@on_trip_clock
 def route_loop_shapes(request, body: LoopShapesIn):
     watch = plan_cancel.watch_for(request)
     watching = routing.watch_cancel(watch)
@@ -7240,7 +7258,7 @@ def _run_body(body: RouteIn, started: float | None) -> dict:
         started = routing.clock()
     at = body.depart_at or timezone.now()
     if at.tzinfo is None:
-        at = at.replace(tzinfo=ridetime.ZONE)
+        at = at.replace(tzinfo=time_zones.here())
     # The closures in force at the run, matched as a ride's are: at its departure where one is
     # given, else at the ride-time dial's moment.
     when = _ride_when(body, at)
@@ -7359,7 +7377,7 @@ def _transit_body(body: RouteIn, started: float | None) -> dict:
         started = routing.clock()
     when = body.depart_at or timezone.now()
     if when.tzinfo is None:
-        when = when.replace(tzinfo=ridetime.ZONE)
+        when = when.replace(tzinfo=time_zones.here())
     # The service day, not the calendar date: owl trips after midnight are the day before's.
     schedule = transit.load(settings.TRANSIT_SCHEDULE_PATH, transit.moment_of(when).service_day)
     # The bike legs, junction waits and closures at the trip's own ride time (`_ride_when`).
@@ -8252,7 +8270,7 @@ class StationTimesIn(Schema):
     at: datetime | None = Field(
         default=None,
         description=(
-            "When, ISO 8601 (local time in Washington without an offset), within a year of"
+            "When, ISO 8601 (local time at the station without an offset), within a year of"
             " now. Absent: now."
         ),
     )
@@ -8396,7 +8414,7 @@ class StationTimesOut(Schema):
 def transit_station_times(request, params: Query[StationTimesIn], response: HttpResponse):
     when = params.at or timezone.now()
     if when.tzinfo is None:
-        when = when.replace(tzinfo=ridetime.ZONE)
+        when = when.replace(tzinfo=time_zones.zone_at(params.lon, params.lat))
     try:
         schedule = transit.load(settings.TRANSIT_SCHEDULE_PATH, transit.moment_of(when).service_day)
     except transit.Unavailable:
@@ -8428,6 +8446,8 @@ def transit_station_times(request, params: Query[StationTimesIn], response: Http
             schedule, (params.lon, params.lat), params.bus, now, ferry=params.ferry
         )
     )
+    with time_zones.at(time_zones.zone_at(params.lon, params.lat)):
+        said = [live_arrivals.as_out(a, now) for a in arrivals]
     # Live arrivals are kept 15 s (the page's own cache matches, lib/stationTimes.ts), so with the
     # feed's own 30 s a prediction is at most about a minute old; the minutes are counted on the
     # page from each arrival's `at`.
@@ -8439,7 +8459,7 @@ def transit_station_times(request, params: Query[StationTimesIn], response: Http
         "source": transit.SCHEDULED,
         "lines": [_line_time(t, moment.service_day, departures=timetable) for t in found],
         "live": live,
-        "arrivals": [live_arrivals.as_out(a, now) for a in arrivals],
+        "arrivals": said,
     }
 
 
@@ -8631,15 +8651,20 @@ def transit_next_vehicle(request, params: Query[NextVehicleIn], response: HttpRe
 def _line_time(t: transit.LineTime, service_day, departures: bool = False) -> dict:
     # After midnight, a way's next train may be the new day's first: its own service day.
     service_day = t.service_day or service_day
+    zone = time_zones.zone_at(*t.stop.point)
 
     def instant(minute: float) -> str:
         at = transit.day_zero(service_day) + timedelta(minutes=round(minute))
-        return at.astimezone(ridetime.ZONE).isoformat()
+        return at.astimezone(zone).isoformat()
 
     timetable = None
     if departures and t.kind == transit.NEXT and t.departures:
         timetable = [
-            {"time": transit.clock(minute, service_day), "at": instant(minute), "toward": toward}
+            {
+                "time": transit.clock(minute, service_day, zone),
+                "at": instant(minute),
+                "toward": toward,
+            }
             for minute, toward in t.departures
         ]
     return {
@@ -8650,7 +8675,7 @@ def _line_time(t: transit.LineTime, service_day, departures: bool = False) -> di
         "kind": t.kind,
         "every_min": t.every_min,
         "toward": t.toward,
-        "time": None if t.depart is None else transit.clock(t.depart, service_day),
+        "time": None if t.depart is None else transit.clock(t.depart, service_day, zone),
         "at": None if t.depart is None else instant(t.depart),
         "today": t.today,
         "departures": timetable,
@@ -8743,7 +8768,7 @@ def _start_time(body: RouteIn | LoopShapesIn) -> tuple[str | None, datetime | No
     trip's are (`_ride_when`)."""
     at = body.depart_at
     if at is not None and at.tzinfo is None:
-        at = at.replace(tzinfo=ridetime.ZONE)
+        at = at.replace(tzinfo=time_zones.here())
     return body.when or (ridetime.when_at(at) if at is not None else None), at
 
 
@@ -9101,6 +9126,7 @@ class StopOrderOut(Schema):
     json_body_only,
     errors_as_json,
 )
+@on_trip_clock
 def stop_order(request, body: RouteIn, response: HttpResponse):
     """Stops in any order: the body is the route request's, and the answer is the order
     to put the points in. The start stays first and the destination last (in a loop
@@ -9312,6 +9338,7 @@ class NearestOut(Schema):
     json_body_only,
     errors_as_json,
 )
+@on_trip_clock
 def nearest_places(request, body: NearestIn, response: HttpResponse):
     """The nearest water, restroom or Metro station (owner, 2026-10-10): the page sends
     where the rider is and the few nearest places in straight lines, with the ride's
@@ -9611,6 +9638,7 @@ class ReachOut(Schema):
     json_body_only,
     errors_as_json,
 )
+@on_trip_clock
 def reach_rings(request, body: ReachIn, response: HttpResponse):
     """Reach (Stephen, 2026-11-04): the router's isochrones for the ride type and its dials,
     from one point or several, with the places inside each ring. Nothing is stored past
@@ -12989,7 +13017,7 @@ def closures_check(request):
         except (TypeError, ValueError):
             problem = "depart_at is an ISO 8601 time within a year of now."
         else:
-            at = at if at.tzinfo is not None else at.replace(tzinfo=ridetime.ZONE)
+            at = at if at.tzinfo is not None else at.replace(tzinfo=time_zones.zone_of(line))
     bypass = extra.get("bypass") or []
     if problem is None and (
         not isinstance(bypass, list)
@@ -13005,7 +13033,10 @@ def closures_check(request):
         return _error(400, problem)
     # The dialog's own words in the rider's language (lib/closureCheck.ts sends it).
     asked = extra.get("lang")
-    with lang.speaking(asked if isinstance(asked, str) else None):
+    with (
+        lang.speaking(asked if isinstance(asked, str) else None),
+        time_zones.for_trip((line[0], line[-1])),
+    ):
         found = work_zones.closures_on(line, at=at, when=when, bypass=bypass, now_only=now_only)
     return JsonResponse(found)
 
@@ -14908,12 +14939,13 @@ def reviewed_closure_extend(
     except stress_edits.EditRefused as refused:
         return _edit_refusal(request, refused)
     _private(response)
-    from routemaker import ridetime
 
     if closure.end is None:
         said = "Closed until a reviewer ends it."
     else:
-        last = (closure.end.astimezone(ridetime.ZONE) - timedelta(seconds=1)).date()
+        last = (
+            closure.end.astimezone(time_zones.zone_of(closure.lines[0])) - timedelta(seconds=1)
+        ).date()
         at_least = "at least " if closure.open_ended else ""
         said = f"Closed {at_least}through {last.isoformat()}."
     return Status(200, {"id": closure.pk, "message": said})

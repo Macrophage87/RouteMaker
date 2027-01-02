@@ -5186,9 +5186,22 @@ the map's reach: `COVERS_LINE` and `CITIES_OUTSIDE` (Raleigh, Charlotte, Atlanta
 the connector's instructions, and the help pages. Give the three their level in `AREAS`
 (`docs/generator/coverage.py`).
 
-**Time zone:** the Florida Panhandle west of the Apalachicola River keeps Central time. The app
-reads New York time everywhere, so clock times there are an hour ahead. The map build gives each
-road its own zone.
+**Time zone:** the Florida Panhandle west of the Apalachicola River keeps Central time, and a time
+about a place is read on that place's own clock. `routemaker.zones` holds the line between Eastern
+and Central from Lake Superior to the Gulf (49 CFR 71.5, docs/SOURCES.md "Time zones"); the page
+(`frontend/src/lib/zones.ts`) and the connector hold the same one.
+
+- A trip leaves by its start's clock and arrives by its end's; a closure, a trail's hours, a shop's
+  hours and a departure go by their own place's.
+- "CT" or "ET" follows a time only where the trip crosses the line or the phone keeps other time. The
+  server can't know the phone's, so a closure in Central time always says "CT".
+- Transit: `build_transit_schedule.py` keeps every feed on New York's clock, an hour added to a
+  Central agency's (`shift_min`), so a trip between the two adds up.
+- The service's own days stay New York's: logs, usage, suggestions, releases.
+- The line is right to about 65 m (210 ft). Phenix City, Alabama, is read as Central, the official
+  zone.
+- Mountain time isn't in it: `tests/test_zones.py` fails for a map area west of 100 degrees west.
+- To write it again, run `scripts/build_time_zone_line.py`; its notes name the files it reads.
 
 ### Road data, the Carolinas
 

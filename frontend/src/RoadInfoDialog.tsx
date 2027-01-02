@@ -936,7 +936,7 @@ export function RoadInfoDialog({ request, hazards = null, massRide, station, rai
         )}
         {request && closingNow && ready && closureWay !== null && (
           <div className="road-info-actions">
-            <ClosureEntry origin={window.location.origin} wayId={closureWay} title={ready.title} onClose={closeClosing} />
+            <ClosureEntry origin={window.location.origin} wayId={closureWay} title={ready.title} at={request.point} onClose={closeClosing} />
           </div>
         )}
         {request && suggestingJunctionNow && suggestJunction !== null && (

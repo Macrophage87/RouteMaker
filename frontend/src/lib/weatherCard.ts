@@ -8,7 +8,9 @@
 import { t } from "./i18n.ts";
 import { lightClock } from "./lightTimes.ts";
 import type { RideWeather } from "./rideWeather.ts";
+import { endZone, startZone, wallMs } from "./zones.ts";
 
+const DAY_MS = 86_400_000;
 export const CARD_PX = 1080;
 export const OPEN_METEO_CREDIT = "Forecast: Open-Meteo (CC BY 4.0)";
 export const NWS_CREDIT = "Alerts and WBGT: National Weather Service";
@@ -24,13 +26,13 @@ export interface CardLines {
 
 /** What the image says. `riding`: the sheet is for the rest of a ride under way. */
 export function weatherCardLines(sheet: RideWeather, name: string | null, riding: boolean, now = Date.now()): CardLines {
-  const sameDay = new Date(sheet.startMs).toDateString() === new Date(now).toDateString();
+  const sameDay = Math.floor(wallMs(sheet.startMs, startZone()) / DAY_MS) === Math.floor(wallMs(now, startZone()) / DAY_MS);
   const clock = lightClock(sheet.startMs);
   const leaving = riding
-    ? t("Rest of the ride, {from} to {to}", { from: clock, to: lightClock(sheet.endMs) })
+    ? t("Rest of the ride, {from} to {to}", { from: clock, to: lightClock(sheet.endMs, endZone()) })
     : sameDay
       ? t("Leaving today {time}", { time: clock })
-      : t("Leaving {day} {time}", { day: new Date(sheet.startMs).toLocaleDateString(undefined, { weekday: "short" }), time: clock });
+      : t("Leaving {day} {time}", { day: new Date(sheet.startMs).toLocaleDateString(undefined, { weekday: "short", timeZone: startZone() }), time: clock });
   const rows = sheet.issues.map((issue, i) => ({ text: issue.text, sub: issue.alert ? t("NWS {event}", { event: issue.alert.event }) : undefined, lead: i === 0 }));
   if (sheet.window) rows.splice(Math.min(1, rows.length), 0, { text: sheet.window, sub: undefined, lead: false });
   if (rows.length === 0) rows.push({ text: t("Nothing of note in the forecast for this ride"), sub: undefined, lead: false });

@@ -132,3 +132,15 @@ test("no rows for a trip of one leg, nor for a plain ride: the time above says i
     await screen.unmount();
   }
 });
+
+test("a bus in Central time leaves by its stop's clock, named on a phone that keeps Eastern", async () => {
+  const stops = [[-87.2169, 30.4213], [-87.25, 30.45]].map((point, i) => ({ name: `Stop ${i}`, point, after_s: i * 600 }));
+  const bus = { mode: "bus", system: "ECAT", lines: ["48"], to: "Stop 1", departs: "7:42 am", source: "scheduled", stops };
+  const screen = await render(<LegRows route={transit([step({ to: "Stop 0" }), step(bus)])} />);
+  assert.match(rows()[1], /7:42 AM CT scheduled/);
+  await screen.unmount();
+  const eastern = { ...bus, stops: stops.map((stop) => ({ ...stop, point: [-77.03, 38.9] })) };
+  const before = await render(<LegRows route={transit([step({ to: "Stop 0" }), step(eastern)])} />);
+  assert.match(rows()[1], /7:42 AM scheduled/);
+  await before.unmount();
+});

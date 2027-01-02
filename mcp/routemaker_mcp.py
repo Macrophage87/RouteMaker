@@ -42,6 +42,7 @@ import urllib.parse
 import urllib.request
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
+from functools import lru_cache
 from pathlib import Path
 from xml.sax.saxutils import escape
 
@@ -5344,32 +5345,171 @@ WEATHER_POINTS = 12
 WEATHER_AHEAD_S = 172800
 
 
-def _eastern_offset(moment_utc) -> timedelta:
-    """America/New_York's offset at a UTC moment (zoneinfo where it has its data, else the US
-    rule: daylight time from the second Sunday of March to the first Sunday of November)."""
+EASTERN = "America/New_York"
+CENTRAL = "America/Chicago"
+# The line between Eastern and Central time, north to south, written by
+# scripts/build_time_zone_line.py (the server and the page hold the same one).
+ZONE_LINE = (
+    "}sz[d~{u@pn@zYbkBvdAhYudAnqC?@gtA~jBJ@wlAhu@JEuiF~YNxk@SdZ\\~GQNaiFsu@BEsaPjk"
+    "BNAsxHbQIxoCf@LyzC|t@ADmY`yAC`~Bl@Vug@GirAbwAYuTuOJywEx_Ay}Cz_As{CldAvqBrZvh"
+    "@z{BnsBlwAzf@ntCt`A?uCdd@xOvqDlmAgD?pRdGlqArS?r@v`ApOlcBfWxf@zEloA`EhGBvPh@?"
+    "T`jArDb~AyLd_AmIbmAiIjiFm`@bmAuI?QzBIdoB`]lcEfr@?_@jtCbd@Gwr@R?KcvBLcd@JgzEh"
+    "cAp@TmWvd@YnJ@zDjFdQAjAj@nC?\\`AChLfu@CAic@nbDFOtoCP|s@SzzAlaDJBjb@lm@SDzeAd~"
+    "@[GfjGloCB|`FnBhgD\\hpGe@bw@BsApBOdCz@rAj@XhBXd@fA^|Bq@bFTzBz@bCdArAjFvCdAnAr"
+    "CfBp@dC^~CfADh@}@FkAm@mDhAsC|@Gv@n@hCpDxAVbB]Xi@LyANIj@@nDjAl@BjCsCjBcA^m@Ii"
+    "@g@}@wA{@WeA@uBZo@ZOz@Ar@^d@dBVTvAa@vEk@fEOpCn@rB~CZLdA?r@x@x@nBn@rCVZjBj@Zt"
+    "@DfBk@lBVb@XLbBD|Cc@`@jBHdFh@lArA`@f@KZ_ATqDb@a@X?`@p@@|@iApAE~Av@v@`BzCjBFn"
+    "BbBn@HhAeAhAqFjBQFYMu@Z_Af@?b@Pz@bBPAi@~DR`@|@v@\\@b@Gl@c@p@qB_@iDZeEBmERu@l@"
+    "a@~@Df@VtA`Bp@Ln@O~AyBFeGb@}A~BaBhB_DzB_BvAyBdCEhAn@bBlBVBl@QtAyAzEeBhACtEpA"
+    "lChBv@Ob@a@`AgDI{Bb@_@x@^Lf@u@pEPdAb@Dr@u@lB_Jj@gEx@mBhAcG|@q@rBu@pAeBx@uB^U"
+    "nBZxCbDj@KjByAfBf@dB@\\b@DlBj@^nBa@vAd@\\Ep@aAIcCf@QRVRxGL^jBx@tAm@tA`@s@^aC\\E"
+    "p@Xp@fARp@O~@wBfBaA`@A\\d@LfDLd@dAHzAuAr@Md@^F\\]~Bh@Xh@[nBiFr@}E`@q@^OjENbBi@"
+    "|@o@lAInAd@h@x@n@NvCaDfCuA~CeCtAmCfCoBtABjAx@t@pBJnDt@b@f@WXcAAi@_@_AEyAPm@\\"
+    "YrDf@fAx@pBj@v@o@z@eBf@Mj@`@t@bCh@h@|Cl@|DbDrBv@jBK|CLjAn@zDvD`BpD\\jBdBdTdB|"
+    "G`B`CxBt@fB@|Av@l@nAf@tCt@v@b@PbAK|ByAz@Ev@Z`AjBb@F`Bm@`AnB`@Vb@?fD_AZ]N_ABk"
+    "Cf@]bAT`@p@XfD[xAeBrCHfAn@b@lA@lAIhAa@f@@bA~@b@nCh@p@xA^xBq@j@H|BdHj@|@p@^pA"
+    "YrD{CjB]bBcAjBgDp@m@t@E`A^zApB\\rBWlBuAxBGh@d@l@pCrAjAlAv@fApBjFzBdICzKPjBd@z"
+    "ArFhEr@\\nAJr@Q\\}@IsEd@aCj@iAx@_@bBDnA`D`Aj@dDb@`GPq@_DHsGm@gG_AkDwBaDgAcE@u@"
+    "Za@TgAc@gBC_BYe@eAKg@Tu@lDk@ZmAJu@{DwBu@cA{AAeA^s@T@fA`Bj@MRk@Q{@iBiBMw@Jo@t"
+    "@k@pAV~@C`Ay@M_AyAm@k@wAAkAn@gBLwASgB}@sCq@w@yD}BaDYcGoD_@BcA|AkAf@qACk@k@Ym"
+    "AnCmA`@_AHgAG_BTkCG{DM}Ac@mAiAH}BxAqBf@}@l@y@Sy@aAYiBB}@pAgC^Mt@DnAt@tARb@GT"
+    "[BmAyAwBKmB`@kBvBgDd@aBG_Ae@[qA`@[AaAs@q@aBe@uC}@oBo@BeBc@gA~B[Tk@IOg@DUp@o@"
+    "`A_@b@i@Y_@a@EqB`@_@Gc@e@S{A|SMjSNb@I@gJjQ?CgV~d@D?]c@c@?Uv@EA}AOIYNy@DSYLOp"
+    "@FZME{@S]aAb@YCUoBDSp@?x@^`@[Bc@}@DQWC{@_@Nm@o@~BaAAi@}@J[o@`@[t@NFg@o@i@Lu@"
+    "GWu@Hb@q@c@]My@wAJUSn@aBO}@F]LAFh@VR`@OOq@D{@y@[e@u@p@y@RJIp@TR`A@Re@CKw@Gn@"
+    "{@Dc@s@{@JUv@GHa@IOmAE]q@n@[PFTp@ZYJmAu@@}@Yl@eAb@j@`@Ud@PFc@poAR@sJ|G@Lo|@g"
+    "@{m@Fm_@~P?PypAi@uo@Aol@oZLRweAkHHC_V{@kl@vc@^LqdAph@^~JShAhAlA`@tA@`BS`Bu@v"
+    "AkB|@wCf@gDdAsCzAaAzBCtCh@fBdAlCdD~ArCx@~C\\nCVvHEdDn[se@rQcZhy@ixAlRaTj\\cc@j"
+    "fBr|@|WxNb@Y\\?\\hANIbAsD{@Y[a@r@cA?k@k@cAQAeAbCa@c@c@aBDObAVLIa@w@IiBaAb@yA_A"
+    "v@SN{@X]p@^Nz@TFHaBv@kAnAFdASJ_At@JhA[w@wA[^k@oBPuAp@d@f@KAsCw@i@Po@ZWfBDmAe"
+    "DdAz@NiAjAe@b@e@@qBpAa@X_@J}@_ASKoAl@Al@pAVDQcAZi@NFVQGs@QKuBRs@i@OVEmAqAYc@"
+    "e@vAQtAuAIi@ZYOe@Hy@v@qC?w@e@OGSm@KLeC_Ae@GQCiCl@aA?W\\UOi@{@M@a@hIwFtYoV`B]l"
+    "@cC\\lATJVc@PwATEjAv@]`Aj@^bAgApA_CpA?j@o@Rd@Ex@fARCfBNXtAh@p@Kh@\\N{AT[Ld@M`B"
+    "z@f@LGNyAXk@[oATM\\J|@lAn@iA[aAiA{@fAq@tJwxDtBuI`Aon@WR[CmATo@ZD\\Wh@_@Ac@Z_@A"
+    "g@y@o@UFWiAq@Ui@c@IYs@Lm@_@q@B}@_@g@WCGi@]i@sAEYj@eBkAa@DW]a@Do@SJ_CbAoAQiAR"
+    "QIa@|@Ij@e@CmA|@YU_AiAS_@m@UALmAi@]_@kAZyAA_Ae@m@TOhBTpAMlAXnAiArB^|@fAlAI`@"
+    "Fj@c@z@Ffj@}aAB^v\\oWhFgAQqBfc@iXpA[`ADh@l@EdCRrAb@fAdBjAfBRt@mACaI_@{Ar@eH`Q"
+    "}JuRgUg@iC[q@gBZuClB_Co@Cg@tAeABSWiAeA_BVy@sHwMOFOSRy@Cg@]q@^ACu@\\AV_@Oc@?_A"
+    "sA_BE]R}@RuKo@wAa@YUkCj@{Ae@aAEiAeAm@B_@Y}@wA]i@FYT}AKA[mDqBo@KoBlAkBHeBiFLg"
+    "AMw@xCiM|LaUtNoa@td@aAfWmV`[m[tEcIcBsVsDuHtGb@nHrA~WYnWiYnEoPr_@bl@_EtEcBjE["
+    "zD`@pCrA`BrAd@pFr@fFFbCr@|Az@zA`Dp@dDtLnXzPz[~NeBjOoSt^}LpPfGbDr@h@Bd@yA?_@v"
+    "@Eb@|@|@f@VW|@lAn@s@\\^^YnAXf@[x@OM_@^_@g@m@Ha@jAYRaATSTCV\\XDPm@b@SAa@XOjBvAf"
+    "@jAVIA_Al@QDcBj@a@xALhAW`AZ|@a@b@XjAnBdABPOfBGl@oAdBHf@Mj@_D|@g@a@mBBoB^SZ^d"
+    "@kAjAeWnCiaAT{Zd^eUba@wTrf@cMpLiJ@i@Uk@X[HwA~BM@|A`FwD`BbIj@pE`BzAl@@j@WhAF~"
+    "@zBXbCp@hAEx@k@zAiArAm@xABl@n@?t@_@ZDPhCPZh@PtC?t@i@^eA`@@RZRxAaAlCEl@p@|@j@"
+    "e@rBGx@u@nAI^|Bx@pAq@dAAXf@x@rAVLTqB`DYhABd@RLdABz@r@PpCR^^EvAuAXx@DxAlBl@z@"
+    "fA^AfBeA`BzAJhAMfAz@`CVzA}A`A]xAnA|C`Al@PzAr@X`@vAaAxAcAbDd@v@a@fBNx@jA~Aj@G"
+    "Z|Aj@Lp@l@v@a@d@NfA[^HLTHe@b@t@H]^X?R~@l@DQvAf@lBEz@j@h@UJFHW`@R\\G@M`@Zf@EDn"
+    "@STCl@Vh@`A\\r@Sn@Rb@d@r@@d@h@FzAz@d@hA?\\bAp@^D`@vAfA~Bs@lACTMLi@r@Hn@t@~@_@^"
+    "Df@_AJ}@h@Cd@]j@FV]t@KRUtAp@j@bAbCKr@z@Vc@l@If@o@LgAlAq@^gG`@o@dBoA\\gA@}@``@"
+    "aWw@cB}@?{@Yc@c@`@UJ_@{@o@PsA\\Q|@Lx@oACYk@_@Uo@jRmGjg@qk@~t@aXlAf@j@jAp@xEvB"
+    "jCk@d@bLfFtE`DLd@`BVRj@Il@ZTB\\v@b@p@?FJYf@^REx@j@p@Iz@l@j@~Ah@[~@b@XTr@d@LFz"
+    "@ZEJe@l@HLx@bAbATdAl@`ACdAb@f@C|H~[zs@dBdMlx@~s@^BNqDzAFStGtb@p_@p\\rd@rQf@oC"
+    "sAfAsDTlBnE{@TdBs@Pm@pApBGj@{@dDbEk@z@Y}AsAjBx@`ApFfEdMrGCe@WQB_@PGj@L\\a@g@m"
+    "@@g@_@m@r@Ah@]Tn@N@^cA\\M@kBTMr@?Om@z@aCtI`KJqAjCLErASJcAIId@~BpCrAdAFt@g@r@A"
+    "bB[jA}@ZkAnAbPzHlNlFf_@rRnSrJbkBzwAV@vAq@v@FNIpBn@t@Gj@h@hCn@tGdACwF`BoCL}@d"
+    "BmBn@L`@S|@gBfFh@xBd@|BvAdClC|B\\`Ap@v@NhA|Ad@nBu@bBEvCPdA|Bv@fAt@j@BRZB~@RN`"
+    "@Wb@N~@WR^f@EdA\\zAnBn@V^rAp@t@Ix@h@p@Fr@\\PTKPHBzAVf@Qr@Rz@x@r@v@zADp@v@bACxB"
+    "^Ln@]a@|pAx^cDxTaC~{AeQbmA}Ol}@wKbzBeZ|}BqXtEY`eAmLlzAiQdaAoK~eDc`@~fFqk@viC"
+    "wZ~JoA?K^NvCIjBuAf@{@XgDs@u@YiA^q@vAeAnBy@rAJRP\\pBx@dAfCrAf@?dCeA`@HlA`An@Kv"
+    "CuB~AsBfBuAr@qBIqAbAS^[d@AL_BrAkATaB~AmARAZ\\n@nC_@rBZRr@Ez@rAh@Vj@Bx@g@fB]xA"
+    "aAt@}@n@aBBoBVoAt@kAl@]z@An@Pz@f@xA|AhCd@bAQ~@iAx@d@ROh@BhCk@xACr@a@jAKj@i@j"
+    "AkDhAiALg@bAm@h@q@hBIj@e@ZFz@{@j@VfAjDnBvB\\Tx@WRDJy@`AWB]l@VCmA[H^k@JyAs@eBF"
+    "c@j@GLRZ@p@l@b@lAp@PzA{@rAqBlA@j@]lBCxA_@|KeFXmBfAqAXWh@BhCiCFe@j@s@j@Qb@DVW"
+    "LUEw@`@_@Fq@|@k@lAIv@_@KgBb@s@Bw@f@V`BU~AoBRG`@PLI^]VkBRYjBMjAaBvBKJWb@Of@PV"
+    "y@\\GzAl@x@Ib@_@bAYnDI~ADbC`AjCIhDu@p@c@dBaEv@oFtC_B~Cm@|@a@`@F|BfDf@dBf@p@xB"
+    "^`A@t@WxAgBj@kBRQPDPd@IdBJt@]zA`@p@dBx@|@Eb@c@?eFXk@h@G^RTf@AfCb@`AjARfA}@t@"
+    "LrCpClBlDtA|AhDdAdEa@nA}@Z{@j@eF|GmVl@{DhAqCnGiFfDkF~@mChBkBr@{AlA{Aj@Wj@z@]"
+    "lCJx@v@l@~AJb@|@F|BOZFn@a@xAJr@pAAZUJy@g@}@?c@r@u@fCfAr@tA|@t@xBG~@p@`@v@d@|"
+    "EK~DLpE]lDb@fBbC`C~@FrAsBQcBP_Bf@e@v@Sx@f@d@|@@l@v@tB~C|NV~CZv@b@h@fBhArC|Dv"
+    "DhCzAfBhDhC|AhC|@zB|@~@~@GvAm@fFsApD_@zDkApCyAl@Ef@h@XtAd@f@zBr@dA_@x@?vCp@z"
+    "BAnCj@~@OvByAb@?n@xAhAQt@e@rA}BXARn@?p@x@^tA]v@XbCdDhDlAbARjB?dBr@`ASfA}@l@Q"
+    "dBd@~@xB`@xD`AdAZ@hAo@lDg@lAeAX?rAtClCjBfAxCbCb@XTlBtEf@Gb@y@x@c@PBL`ANLtB_@"
+    "h@Z`@z@?dJPVf@AxC}A`BQtChBvCh@bB`BzBu@jBE`@J|@z@b@HlCqAhAgBZKh@r@v@I`Am@h@Il"
+    "D`@`GMv@LnArA~B~Al@]hEiGp@e@r@FrBfAbHoClDc@t@Y`@BfAv@zADlAdAh@NzCDrCWbCAhA_A"
+    "vAgDzDyAn@cAlHoGh@{Ad@sCVY~@UXzAxDvAn@O`@{BpC{BtA{BfAaD\\Y`AMnBx@|@B`@iAXQfFh"
+    "@dEDxB}@xAn@l@D|CeBpCi@hCeBt@_AdAU|AFjF`Cj@Mx@{@t@FfJlFxB`AxBd@|@~@hI|BvDm@p"
+    "B?zBs@tAMxF?~@p@g@bADb@pAj@pDNtA|@VBxCs@lABbBv@zDf@bAl@fDx@lD|A`CDl@ONO?gAX]"
+    "~FVtAl@`@GvB_BxAInB@jCfAlCD~Bh@t@?hBbAfBlBv@hF`@p@t@`@~Au@xA@hAX|AQ|FiCrD{@j"
+    "BiAfCg@zBd@bD?jDdDlCTtDKVSEi@Pm@xAgAdH`@fBaDLiDt@kCf@Q`BaBz@]xAiBz@_@~Cg@|Bs"
+    "AvA]Xc@Ju@hBwBjAmC^]lAA`DsBnFgA~Dp@vDqCxB}@dAeBl@a@zDw@hFNxCuAlBKjBeBfBJ|Cp@"
+    "?Kv@AhBV~AK~CdAlACn@a@l@qAt@}Fx@}AtAo@pBKbGdAnBJj@Ih@q@d@kBr@sAzB_@|Au@`EsEj"
+    "EaCpDmC`@wAf@}@VKl@@jCdB`@BdDuC`@Lv@bAv@ElBy@fAkBfBi@hAZLbBn@t@r@TvF\\n@K~CuB"
+    "jBs@l@GlBTrAMjHmEj@KjAJxBh@~AeBpCK^Q`@{BYgBHyA~CoDx@g@|C{@dBgDnBoBtMmFb@FpBp"
+    "AxCdCrC|@jAt@|BlEpAnAhHjAh@`@pA~Bt@r@rFFvAj@nAnBnBtI`FfC~AtDfBN~Bk@x@^T`@XlB"
+    "OdA}@|Bl@`AjDAdBgAZCh@XfExEtKxElEbCxC`@nEe@hAJbBj@`CL|@XnCrCr@T\\Kl@kAJqAEuCp"
+    "@_@|ALb@xAzClDtARx@On@cANoAIy@g@sACeAh@g@ZFl@f@L|BfAjE|@tHnCjFzA`Bl@R~AWp@m@"
+    "H_BUaCFs@r@c@^JR^n@bFl@r@dAK^e@f@kFd@ShC?^JdBnC`Bt@Ch@c@\\Qp@dAvB|@z@~@D`Ae@J"
+    "YCeEFQb@Ij@d@v@zDl@|@~@n@nDt@hAhAb@N`@ExCkBn@@pAh@h@Cv@qAl@qCr@Kh@l@Hp@w@rDZ"
+    "h@VDtBaATBFt@i@`BXd@j@F|G{APbBTd@|@HrBi@b@Tr@tAb@Lf@Mr@aAh@Sh@Tl@tCXPpCLNLE|"
+    "@_@f@D`@j@d@hBMl@`@h@~@d@Hr@Oz@y@d@@Zx@[rBDz@b@JnA]VD`@j@R~Bn@NfAOf@l@a@lAs@"
+    "F_@XOl@F`@d@JlBq@XFTd@q@|ARn@d@DhBmAl@@~AxBz@f@jD|@f@jCRVZDbAWdA~ApBWlAl@Va@"
+    "EqAZQhDd@hAdA\\@\\i@CmAVI^N|@xAbB?pBnCtAN^IZe@VwACgCj@c@l@RVf@GnDh@H~@s@VVGf@o"
+    "@x@Bv@f@FhEqAd@?LNAzA`BhAXWh@sBGiA^i@As@|AoAr@CrCnA~@YRiATW`@Tf@fA~BQzAHbBe@"
+    "rARTcC\\I\\|@\\GtDqFlBwABSo@cBV]j@HTKPs@SkA_AODu@rA@l@|@RBX_@GsBZe@n@Bu@qCvA_A`"
+    "@}@PsAv@c@LqFNaAf@q@tAU~@m@z@?LQBo@\\cAk@mB@c@r@uAHq@n@@x@s@rB_@`Ge@dEqAp@c@X"
+    "`@CjAu@^C\\zAYfARnAdBfAf@zAkAT?JVKbCbAn@{@JCRdAHhCdAx@rAz@a@dBRHZ[x@HLhAy@xAd"
+    "AvA_@j@_@v@AlCaBjA@bAuAl@OdB@nCgAnBJlBItAgAzBk@bGBr@y@~@}C`Aa@hBNvAUv@ThDvEj"
+    "Az@~Ar@hEp@PLDx@i@~A~@Xy@dBmB`CMpAt@tArGbB\\bBiAdEi@hHe@`BoDvEq@zB_AtFmEzB_Gt"
+    "Fd@zBFzB_FnBE^n@fA_BrCsAaAi@PAx@bAJRh@c@P_AOWWIt@qAr@If@Rx@K|@eAfBWo@SCEb@X`"
+    "@Y`@yMs@mC`@]Xq@rEoA~DKlDi@xA_B|HsEzIeAf@uC|BmB|CqBt@{I~@iDfHsA~Bo@d@Sx@KjDo"
+    "@tCB`Af@hCKzAiAlCsB|CeEvCa@KcAeAuAe@cAcAeAGoFj@cAbAkH~Cq@fDzOBt]q@xOEfNn[|dA"
+    "vBtnDei@"
+)
+
+
+@lru_cache(maxsize=1)
+def _zone_line() -> list[list[float]]:
+    return decode_polyline(ZONE_LINE, 4)
+
+
+def zone_at(lon: float, lat: float) -> str:
+    """The time zone a place keeps: Central west of ZONE_LINE, else Eastern. The same reading as
+    the server's `routemaker.zones`, whose notes say how near the line it is right."""
+    line = _zone_line()
+    lat = min(max(lat, line[-1][1] + 1e-9), line[0][1] - 1e-9)
+    west = False
+    for (x1, y1), (x2, y2) in zip(line, line[1:], strict=False):
+        if (y1 > lat) != (y2 > lat) and lon < x1 + (lat - y1) * (x2 - x1) / (y2 - y1):
+            west = not west
+    return CENTRAL if west else EASTERN
+
+
+def _zone_offset(moment_utc, zone: str = EASTERN) -> timedelta:
+    """A zone's offset at a UTC moment (zoneinfo where it has its data, else the US rule:
+    daylight time from the second Sunday of March to the first Sunday of November)."""
     from datetime import datetime
 
     try:
         from zoneinfo import ZoneInfo
 
-        return moment_utc.astimezone(ZoneInfo("America/New_York")).utcoffset()
+        return moment_utc.astimezone(ZoneInfo(zone)).utcoffset()
     except Exception:  # noqa: BLE001 - no tz data on this computer: the rule
+        standard = 6 if zone == CENTRAL else 5
         year = moment_utc.year
-        march = datetime(year, 3, 8, 7, tzinfo=UTC)
+        # 2 am by the clock in force: standard time in March, daylight time in November.
+        march = datetime(year, 3, 8, 2 + standard, tzinfo=UTC)
         march += timedelta(days=(6 - march.weekday()) % 7)
-        november = datetime(year, 11, 1, 6, tzinfo=UTC)
+        november = datetime(year, 11, 1, 1 + standard, tzinfo=UTC)
         november += timedelta(days=(6 - november.weekday()) % 7)
-        return timedelta(hours=-4 if march <= moment_utc < november else -5)
+        return timedelta(hours=(1 if march <= moment_utc < november else 0) - standard)
+
+
+def local_clock(moment_utc, zone: str = EASTERN, named: bool = False) -> str:
+    """A UTC moment as a zone's clock reads it, 'YYYY-MM-DD HH:MM'; `named`: with " CT" or
+    " ET" after it, for a route whose ends keep different times."""
+    text = (moment_utc + _zone_offset(moment_utc, zone)).strftime("%Y-%m-%d %H:%M")
+    return f"{text} {'CT' if zone == CENTRAL else 'ET'}" if named else text
 
 
 def eastern(moment_utc) -> str:
     """A UTC moment as New York's clock reads it, 'YYYY-MM-DD HH:MM'."""
-    return (moment_utc + _eastern_offset(moment_utc)).strftime("%Y-%m-%d %H:%M")
+    return local_clock(moment_utc)
 
 
-def parse_depart(text: str | None, now=None):
-    """`depart_at` as an aware UTC datetime: ISO 8601, New York's time where it names no
-    zone; now when absent."""
+def parse_depart(text: str | None, now=None, zone: str = EASTERN):
+    """`depart_at` as an aware UTC datetime: ISO 8601, in `zone` (the route's start's) where it
+    names none; now when absent."""
     from datetime import datetime
 
     now = now or datetime.now(UTC)
@@ -5380,9 +5520,9 @@ def parse_depart(text: str | None, now=None):
     except ValueError:
         raise ToolError("depart_at is an ISO 8601 date and time, e.g. 2026-11-03T05:30") from None
     if moment.tzinfo is None:
-        # Local time plus five hours is about the UTC moment: read the offset there.
-        guess = moment.replace(tzinfo=UTC) + timedelta(hours=5)
-        moment = moment.replace(tzinfo=UTC) - _eastern_offset(guess)
+        # Local time plus the zone's standard hours is about the UTC moment: read the offset there.
+        guess = moment.replace(tzinfo=UTC) + timedelta(hours=6 if zone == CENTRAL else 5)
+        moment = moment.replace(tzinfo=UTC) - _zone_offset(guess, zone)
     return moment.astimezone(UTC)
 
 
@@ -5406,15 +5546,17 @@ def twilight(day: date, lon: float, lat: float):
     return noon + timedelta(days=transit - half), noon + timedelta(days=transit + half)
 
 
-def light_at(moment, lon: float, lat: float) -> dict:
-    """Whether it is light or dark at a place and moment, with that day's dawn and dusk."""
-    local_day = (moment + _eastern_offset(moment)).date()
+def light_at(moment, lon: float, lat: float, named: bool = False) -> dict:
+    """Whether it is light or dark at a place and moment, with that day's dawn and dusk, by the
+    place's own clock."""
+    zone = zone_at(lon, lat)
+    local_day = (moment + _zone_offset(moment, zone)).date()
     dawn, dusk = twilight(local_day, lon, lat)
     return {
-        "at": eastern(moment),
+        "at": local_clock(moment, zone, named),
         "light": "light" if dawn <= moment <= dusk else "dark",
-        "dawn": eastern(dawn)[-5:],
-        "dusk": eastern(dusk)[-5:],
+        "dawn": local_clock(dawn, zone, named)[11:],
+        "dusk": local_clock(dusk, zone, named)[11:],
     }
 
 
@@ -6111,7 +6253,8 @@ RIDE_OPTIONS = {
         "description": (
             "ISO 8601 departure time, any ride type but bikeshare and rebalance (planned from the"
             " docks now): transit timetables for that day, and the ride's traffic and closures"
-            " at that moment, unless `when` says otherwise. Absent: now."
+            " at that moment, unless `when` says otherwise. The start's local time where it"
+            " names no zone. Absent: now."
         ),
     },
     "transit_option": {
@@ -7896,7 +8039,7 @@ TOOLS = [
             " time at the draft's pace, and within 48 hours the National Weather Service"
             " alerts along the route and the first place rain, a thunderstorm or a gale is"
             " forecast as the rider gets there. For a commute, try the times the rider could"
-            " leave. Times are New York's."
+            " leave. Times are each place's own; on a route between time zones each says which."
         ),
         "inputSchema": {
             "type": "object",
@@ -7905,8 +8048,8 @@ TOOLS = [
                 "depart_at": {
                     "type": "string",
                     "description": (
-                        "ISO 8601 date and time the ride starts; New York's time where it names"
-                        " no zone. Absent: now."
+                        "ISO 8601 date and time the ride starts; the start's local time where it"
+                        " names no zone. Absent: now."
                     ),
                 },
             },
@@ -10329,17 +10472,20 @@ class Server:
         draft = self._kept_draft(args)
         plan = draft.plan
         now = datetime.now(UTC)
-        depart = parse_depart(args.get("depart_at"), now)
+        line = plan.line
+        # Each time by the clock of its own place; named where the two ends' clocks differ.
+        from_zone, to_zone = zone_at(*line[0][:2]), zone_at(*line[-1][:2])
+        named = from_zone != to_zone
+        depart = parse_depart(args.get("depart_at"), now, from_zone)
         ride_s = plan.answer.get("duration_s") or 0.0
         finish = depart + timedelta(seconds=ride_s)
-        line = plan.line
         out: dict = {
             "draft_id": str(args["draft_id"]),
-            "depart": eastern(depart),
-            "arrive": eastern(finish),
-            "start": light_at(depart, line[0][0], line[0][1]),
-            "finish": light_at(finish, line[-1][0], line[-1][1]),
-            "times": "America/New_York",
+            "depart": local_clock(depart, from_zone, named),
+            "arrive": local_clock(finish, to_zone, named),
+            "start": light_at(depart, line[0][0], line[0][1], named),
+            "finish": light_at(finish, line[-1][0], line[-1][1], named),
+            "times": f"{from_zone} to {to_zone}" if named else from_zone,
         }
         dark = [k for k in ("start", "finish") if out[k]["light"] == "dark"]
         if dark:
@@ -10370,7 +10516,11 @@ class Server:
                         return None
                     return {
                         "at_mi": round(route_mi * row["index"] / max(1, len(asked) - 1), 1),
-                        "starts": eastern(now + timedelta(seconds=row.get("starts_in_s") or 0)),
+                        "starts": local_clock(
+                            now + timedelta(seconds=row.get("starts_in_s") or 0),
+                            zone_at(*asked[min(max(row["index"], 0), len(asked) - 1)][:2]),
+                            named,
+                        ),
                         **{name: row.get(field) for name, field in said.items()},
                     }
 

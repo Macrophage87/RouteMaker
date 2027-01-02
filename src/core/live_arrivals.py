@@ -66,6 +66,8 @@ from datetime import UTC, datetime
 from functools import lru_cache, partial
 from pathlib import Path
 
+from routemaker import zones
+
 from . import gtfs_rt, live_pack, live_readers, njt_token, transit
 from .live_pack import Index
 
@@ -735,8 +737,8 @@ def minutes(at: int, now: float) -> int:
 
 
 def clock(at: int) -> str:
-    """An epoch time as the local clock: "5:42 pm"."""
-    local = datetime.fromtimestamp(at, UTC).astimezone(transit.ZONE)
+    """An epoch time as the station's clock (`zones.here`): "5:42 pm"."""
+    local = datetime.fromtimestamp(at, UTC).astimezone(zones.here())
     suffix = "am" if local.hour < 12 else "pm"
     return f"{(local.hour % 12) or 12}:{local.minute:02d} {suffix}"
 

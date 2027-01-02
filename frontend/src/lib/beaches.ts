@@ -13,6 +13,7 @@
  */
 import { formatDistance } from "./format.ts";
 import { clockLocale, t } from "./i18n.ts";
+import { clockIn, zoneAt, type Zone } from "./zones.ts";
 import type { LonLat } from "./geo.ts";
 import type { LowTide } from "./tides.ts";
 
@@ -128,12 +129,11 @@ export function beachAlongRoute(line: readonly LonLat[], data: BeachData | null)
  * (lib/tides.ts). `lows` null is no tide data for the day (the file not had, or the day outside it): the line then
  * says only to ride at low tide.
  */
-export function beachNote(along: BeachAlong, lows: readonly LowTide[] | null, locale: string | undefined = clockLocale(), timeZone = "America/New_York"): string {
+export function beachNote(along: BeachAlong, lows: readonly LowTide[] | null, locale: string | undefined = clockLocale(), zone: Zone = zoneAt(along.at)): string {
   const distance = formatDistance(along.metres);
   if (!lows) return t("Beach path, {distance}: ride at low tide.", { distance });
   if (lows.length === 0) return t("Beach path, {distance}: ride at low tide. No low tide that day.", { distance });
-  const clock = new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit", timeZone });
-  const times = new Intl.ListFormat(locale, { type: "unit", style: "short" }).format(lows.map((low) => clock.format(low.at)));
+  const times = new Intl.ListFormat(locale, { type: "unit", style: "short" }).format(lows.map((low) => clockIn(low.at.getTime(), zone, locale)));
   return t("Beach path, {distance}: ride at low tide ({times}).", { distance, times });
 }
 

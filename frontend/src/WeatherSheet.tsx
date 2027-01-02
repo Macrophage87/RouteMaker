@@ -16,6 +16,7 @@ import { Icon } from "./Icon.tsx";
 import "./weatherSheet.css";
 import { t } from "./lib/i18n.ts";
 import { lightClock } from "./lib/lightTimes.ts";
+import { endZone } from "./lib/zones.ts";
 import { metricFirst } from "./lib/units.ts";
 import { formatTempShort, issueIcon, rideWeather, type HoursReport, type Issue, type ChartBreak, type LinePoint, type TempPoint } from "./lib/rideWeather.ts";
 import { drawWeatherCard, NWS_CREDIT, OPEN_METEO_CREDIT, weatherCardLines } from "./lib/weatherCard.ts";
@@ -139,7 +140,7 @@ function TempChart({ temps, breaks, startMs, endMs }: { temps: TempPoint[]; brea
   };
   const reached = (b: ChartBreak) => (b.series === "chill" ? chills.find((p) => p.f <= b.f) : wbgts.find((p) => p.f >= b.f));
   const label = `${t("Temperature by the hour")}: ${[
-    t("Ride {from} to {to}", { from: lightClock(startMs), to: lightClock(endMs) }),
+    t("Ride {from} to {to}", { from: lightClock(startMs), to: lightClock(endMs, endZone()) }),
     `${t("Air")}: ${lowHigh(air)}`,
     chills.length > 0 ? `${t("Wind chill")}: ${lowHigh(chills)}` : "",
     wbgts.length > 0 ? `WBGT: ${lowHigh(wbgts)}` : "",
@@ -322,7 +323,7 @@ export function WeatherSheet({ open, hours, failed, points, paceMs, alerts, aler
           </button>
         </div>
         {riding ? (
-          sheet && <p className="wx-when">{t("Rest of the ride, {from} to {to}", { from: lightClock(sheet.startMs), to: lightClock(sheet.endMs) })}</p>
+          sheet && <p className="wx-when">{t("Rest of the ride, {from} to {to}", { from: lightClock(sheet.startMs), to: lightClock(sheet.endMs, endZone()) })}</p>
         ) : (
           <div className="wx-leave-row">
             <label htmlFor={leaveId}>{t("Leaving")}</label>
@@ -335,7 +336,7 @@ export function WeatherSheet({ open, hours, failed, points, paceMs, alerts, aler
                 </option>
               ))}
             </select>
-            {sheet && <span className="wx-when">{t("{from} to {to}", { from: lightClock(sheet.startMs), to: lightClock(sheet.endMs) })}</span>}
+            {sheet && <span className="wx-when">{t("{from} to {to}", { from: lightClock(sheet.startMs), to: lightClock(sheet.endMs, endZone()) })}</span>}
           </div>
         )}
         {!sheet ? (

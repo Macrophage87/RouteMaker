@@ -22,6 +22,7 @@ import { nearPath, signIcon, type Glyph, type Raster } from "./stationIcons.ts";
 import { WATER_ICON_PADDING } from "./waterRestrooms.ts";
 import { t, tEs } from "./i18n.ts";
 import { hoursText, openAt } from "./openingHours.ts";
+import { zoneAt } from "./zones.ts";
 
 export interface RepairPlace {
   /** The OSM element, "n123" or "w456". */
@@ -118,7 +119,7 @@ export function repairDetails(p: RepairPlace, at: Date): string[] {
     return out;
   }
   if (!p.hours) return [tEs("Hours not listed.")];
-  return [`${hoursText(p.hours, at)}.`];
+  return [`${hoursText(p.hours, at, zoneAt([p.lon, p.lat]))}.`];
 }
 
 export const REPAIR_STANDS = 2;

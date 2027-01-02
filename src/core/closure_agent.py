@@ -1859,7 +1859,9 @@ def _agency_has(source: Source, key: str, line: list, item: dict) -> bool:
             # Reopened on or after the day the notice was forwarded; or run out after it (a notice
             # forwarded on or past the page's last day says the closure goes on).
             over = row.ended_at or row.end - timedelta(days=1, seconds=1)
-            if over.astimezone(rc._zone_info()).date().isoformat() >= (item.get("posted") or ""):
+            if over.astimezone(rc._zone_info(row.lines[0])).date().isoformat() >= (
+                item.get("posted") or ""
+            ):
                 return True
     return False
 
@@ -1905,7 +1907,9 @@ def apply(
         # Today's before a later one of the same stretch. One that lapses by itself, or whose
         # hours are over, hides neither.
         lapsed = ours and _undated_over(item, today)
-        done = bool(item.get("hours")) and rc.over(item["last_day"], item["hours"])
+        done = bool(item.get("hours")) and rc.over(
+            item["last_day"], item["hours"], (item["lines"] or [None])[0]
+        )
         return lapsed, done, max(item["first_day"], today.isoformat())
 
     wanted = sorted(wanted, key=order)
@@ -1914,7 +1918,7 @@ def apply(
         if last and date.fromisoformat(last) < today:
             continue
         first, hours = item["first_day"], item.get("hours") or ""
-        done = bool(hours) and rc.over(last, hours)
+        done = bool(hours) and rc.over(last, hours, (item["lines"] or [None])[0])
         if first and date.fromisoformat(first) > soonest:
             continue  # entered once it is within reach
         for line in item["lines"]:
@@ -1978,7 +1982,7 @@ def apply(
     for closure in extra:  # a second row of one closure: housekeeping, not posted
         rc.end_now(rc.WORKER, closure.pk)
         counts["ended"] += 1
-    closure_feed.post(feed, rc._zone_info())
+    closure_feed.post(feed, lambda closure: rc._zone_info((closure.lines or [None])[0]))
     return counts
 
 

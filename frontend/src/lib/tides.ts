@@ -64,7 +64,7 @@ export function nearestStation(data: TideData, [lon, lat]: LonLat): TideStation 
 }
 
 /**
- * The low tides on the calendar day of `day` in `timeZone` (the beaches' own, Eastern), or null where the day is outside
+ * The low tides on the calendar day of `day` in `timeZone` (the beach's own), or null where the day is outside
  * the file's from and to: no tide data, which is not a day with no low tide.
  */
 export function lowTidesOn(data: Pick<TideData, "from" | "to">, station: TideStation, day: Date, timeZone = "America/New_York"): LowTide[] | null {

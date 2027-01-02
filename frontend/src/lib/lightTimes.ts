@@ -9,7 +9,7 @@
  * dawn and sunrise; dusk: sunset and the end of civil twilight), its events not yet past, when the next
  * of them comes during the ride or within about an hour of arriving. An event during the ride is marked
  * on the map where the rider will be; one just after it is said in the line only. Past sunrise, before
- * the afternoon, nothing is shown ("Then just leave empty"). Times in the region's time, miles first.
+ * the afternoon, nothing is shown ("Then just leave empty"). Times on the clock where each falls, miles first.
  */
 import type { LonLat } from "./geo.ts";
 import { clockLocale, rightToLeft, t } from "./i18n.ts";
@@ -17,8 +17,8 @@ import { haversineM } from "./geo.ts";
 import { formatDuration, formatMilePost } from "./format.ts";
 import type { When } from "./dials.ts";
 import { whenAt } from "./rideTime.ts";
+import { clockIn, EASTERN, endZone, wallMs, zoneAt, type Zone } from "./zones.ts";
 
-const ZONE = "America/New_York";
 const DAY_MS = 86_400_000;
 /** "About an hour": a ride this close to an event's twilight gets that twilight's two events. */
 export const LIGHT_WINDOW_MS = 60 * 60_000;
@@ -90,18 +90,11 @@ function crossingMinutes(dayMs: number, lat: number, lon: number, zenith: number
   return minutes;
 }
 
-/** The region's calendar day a moment falls on, as the UTC midnight of that date. */
-const DATE_FORMAT = new Intl.DateTimeFormat("en-US", { timeZone: ZONE, year: "numeric", month: "numeric", day: "numeric" });
-/** The clock as the arrival time shows it (lib/arrival.ts arrivalClock, lib/i18n.ts clockLocale), in the region's time. */
-const CLOCK_FORMAT = new Intl.DateTimeFormat(clockLocale(), { timeZone: ZONE, hour: "numeric", minute: "2-digit" });
-
-function localDay(ms: number): number {
-  const parts = Object.fromEntries(
-    DATE_FORMAT.formatToParts(new Date(ms))
-      .map((p) => [p.type, p.value]),
-  );
-  return Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day));
-}
+/**
+ * The calendar day a moment falls on, as the UTC midnight of that date. Eastern time's everywhere: Central's differs only
+ * in the hour before its midnight, when no light time falls.
+ */
+const localDay = (ms: number): number => Math.floor(wallMs(ms, EASTERN) / DAY_MS) * DAY_MS;
 
 export interface SolarDay {
   civil_dawn: number | null;
@@ -226,18 +219,22 @@ export function lightMarks(ride: LightRide, windowMs = LIGHT_WINDOW_MS): LightMa
 
 /** Whether two lists of marks say and show the same, to the minute and the tenth of a mile. */
 export function sameLightMarks(a: readonly LightMark[], b: readonly LightMark[]): boolean {
-  const key = (m: LightMark) => `${m.kind}|${m.where}|${CLOCK_FORMAT.format(new Date(m.at))}|${m.alongM === null ? "" : Math.round(m.alongM / 160.9344)}`;
+  const key = (m: LightMark) => `${m.kind}|${m.where}|${markClock(m)}|${m.alongM === null ? "" : Math.round(m.alongM / 160.9344)}`;
   return a.length === b.length && a.every((m, i) => key(m) === key(b[i]));
 }
 
-/** A moment as the region's clock: "6:31 PM" (the device's own form, as the arrival time). */
-export function lightClock(ms: number): string {
-  return CLOCK_FORMAT.format(new Date(ms));
-}
+/** Read as the page loads, as it always was: in Spanish too, "6:45 PM" ends a sentence with one full stop. */
+const CLOCK_LOCALE = clockLocale() ?? null;
+
+/** A moment as the clock where the trip starts, or in `zone`: "6:31 PM" (the device's own form, as the arrival time). */
+export const lightClock = (ms: number, zone?: Zone): string => clockIn(ms, zone, CLOCK_LOCALE);
+
+/** A mark's time where the rider then is: on the way, or at the end. */
+const markClock = (mark: LightMark): string => lightClock(mark.at, mark.point ? zoneAt(mark.point) : endZone());
 
 /** One event in words: "Sunset 6:31 PM near mile 12.4 (20.0 km)", "Sunrise 7:18 AM, after you arrive". */
 export function lightMarkSaid(mark: LightMark): string {
-  const head = `${LIGHT_NAME[mark.kind]} ${lightClock(mark.at)}`;
+  const head = `${LIGHT_NAME[mark.kind]} ${markClock(mark)}`;
   if (mark.where === "after") return t("{head}, after you arrive", { head });
   return t("{head} near {mile}", { head, mile: formatMilePost(mark.alongM ?? 0) });
 }
@@ -251,7 +248,7 @@ export function lightLine(marks: readonly LightMark[]): string | null {
 
 /** The map marker's short text: "Sunset 6:31 PM". */
 export function lightMarkerText(mark: LightMark): string {
-  return `${LIGHT_NAME[mark.kind]} ${lightClock(mark.at)}`;
+  return `${LIGHT_NAME[mark.kind]} ${markClock(mark)}`;
 }
 
 /** The map marker's accessible name: "Sunset 6:31 PM, where you will be near mile 12.4 (20.0 km)". */
@@ -328,14 +325,14 @@ export function rideLightCorner(
     const minutes = Math.max(1, Math.round((at - nowMs) / 60_000));
     return minutes < 60 ? minutesSaid(minutes) : `${hoursSaid(Math.floor(minutes / 60))} ${minutesSaid(minutes % 60)}`;
   };
-  const said = marks.map((m) => `${LIGHT_NAME[m.kind]} ${lightClock(m.at)}${till(m.at) ? t(", in {time}", { time: tillSaid(m.at) }) : ""}`);
+  const said = marks.map((m) => `${LIGHT_NAME[m.kind]} ${markClock(m)}${till(m.at) ? t(", in {time}", { time: tillSaid(m.at) }) : ""}`);
   return {
     // In a right-to-left language the clock and its minutes are isolated (FSI ... PDI), so "6:12 PM (11 min)" keeps
     // its order (v0.14.0 end review: it showed "PM (11 min) 6:12").
     // The time till only on the first (Stephen 2026-11-30: the panel ran over two lines); the next one's clock is
     // enough, and both are said in full.
     shown: marks.map((m, i) => {
-      const time = `${lightClock(m.at)}${i === 0 && till(m.at) ? ` (${till(m.at)})` : ""}`;
+      const time = `${markClock(m)}${i === 0 && till(m.at) ? ` (${till(m.at)})` : ""}`;
       return `${LIGHT_NAME[m.kind]} ${rightToLeft() ? `\u2068${time}\u2069` : time}`;
     }),
     said: `${said.map((text, i) => (i === 0 ? text : text.charAt(0).toLowerCase() + text.slice(1))).join("; ")}.`,

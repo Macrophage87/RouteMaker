@@ -93,18 +93,20 @@ def test_off_without_the_bots_token_and_a_failure_changes_nothing(
     monkeypatch.setattr(feed, "_post", lambda body: sent.append(body) or 204)
     change = [(closure(), True, False), (closure(), False, False)]
     settings.CLOSURE_FEED_BOT_TOKEN = ""
-    assert feed.post(change, ZONE) is False and not sent
+    assert feed.post(change, lambda closure: ZONE) is False and not sent
     settings.CLOSURE_FEED_BOT_TOKEN = TOKEN
-    assert feed.post([], ZONE) is False and not sent
-    assert feed.post(change, ZONE) is True and len(sent) == 1  # one message for the page
+    assert feed.post([], lambda closure: ZONE) is False and not sent
+    assert (
+        feed.post(change, lambda closure: ZONE) is True and len(sent) == 1
+    )  # one message for the page
 
     def down(body):
         raise urllib.error.URLError(TOKEN)
 
     monkeypatch.setattr(feed, "_post", down)
-    assert feed.post(change, ZONE) is False
+    assert feed.post(change, lambda closure: ZONE) is False
     # Odd data does not stop the agent either.
-    assert feed.post([(None, True, False)], ZONE) is False
+    assert feed.post([(None, True, False)], lambda closure: ZONE) is False
     assert "secret" not in caplog.text  # the token is never logged
 
 

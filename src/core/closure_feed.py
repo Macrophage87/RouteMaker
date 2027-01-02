@@ -232,13 +232,14 @@ def _send(entries) -> bool:
     return True
 
 
-def post(changes: list[tuple], zone) -> bool:
-    """Posts one page's run of changes, each (closure, opened, undated); False where it is off,
+def post(changes: list[tuple], zone_of) -> bool:
+    """Posts one page's run of changes, each (closure, opened, undated), its days and hours in the
+    time of its place (`zone_of(closure)`); False where it is off,
     there is nothing to post, or Discord did not take one."""
     if not changes or not enabled():
         return False
     return _send(
-        lambda: [entry(c, opened, zone, _site(), undated) for c, opened, undated in changes]
+        lambda: [entry(c, opened, zone_of(c), _site(), undated) for c, opened, undated in changes]
     )
 
 
