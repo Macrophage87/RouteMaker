@@ -48,6 +48,7 @@ from config.procrastinate import (
     CLOSURE_AGENT_CRON,
     DC_CLOSURES_CRON,
     DEGRADED_GUILD_SWEEP_CRON,
+    DRAW_MISSING_CRON,
     FAR_TILES_CRON,
     JUNCTION_FACTS_CHECK_CRON,
     MEMBERSHIP_SWEEP_CRON,
@@ -103,6 +104,7 @@ def test_each_cron_constant_has_a_task_behind_it() -> None:
         "check_junction_facts": JUNCTION_FACTS_CHECK_CRON,
         "refresh_transit_schedule": TRANSIT_REFRESH_CRON,
         "redraw_far_tiles": FAR_TILES_CRON,
+        "draw_missing_tiles": DRAW_MISSING_CRON,
     }
 
 
@@ -185,9 +187,9 @@ def rebuild_environment(monkeypatch, tmp_path, segment_schemas):
     # toy table's five segments are in a handful, so only those are listed.
     from core import tile_cache
 
-    every_tile = tile_cache.tiles_in_coverage
+    every_tile = tile_cache.tiles_at
 
-    def tiles_holding_a_segment(max_zoom):
+    def tiles_holding_a_segment(zoom):
         with connection.cursor() as cursor:
             cursor.execute(
                 "SELECT ST_X(ST_StartPoint(geometry)), ST_Y(ST_StartPoint(geometry)) "
@@ -197,11 +199,11 @@ def rebuild_environment(monkeypatch, tmp_path, segment_schemas):
         held = {
             (z, *tile_cache.tile_index(lon, lat, z))
             for lon, lat in starts
-            for z in range(10, max_zoom + 1)
+            for z in range(10, tile_cache.PREDRAW_MAX_ZOOM + 1)
         }
-        return [tile for tile in every_tile(max_zoom) if tile in held]
+        return [tile for tile in every_tile(zoom) if tile in held]
 
-    monkeypatch.setattr(tile_cache, "tiles_in_coverage", tiles_holding_a_segment)
+    monkeypatch.setattr(tile_cache, "tiles_at", tiles_holding_a_segment)
     return tmp_path, binaries
 
 
@@ -2625,6 +2627,7 @@ def test_every_alert_window_is_pinned() -> None:
         "check_junction_facts": 2 * 24 * 60 * 60,
         "refresh_transit_schedule": 8 * 24 * 60 * 60,
         "redraw_far_tiles": 4 * 60 * 60,
+        "draw_missing_tiles": 4 * 60 * 60,
     }
 
 
@@ -2664,6 +2667,7 @@ def test_each_alert_window_is_wider_than_its_schedule() -> None:
         "check_junction_facts": JUNCTION_FACTS_CHECK_CRON,
         "refresh_transit_schedule": TRANSIT_REFRESH_CRON,
         "redraw_far_tiles": FAR_TILES_CRON,
+        "draw_missing_tiles": DRAW_MISSING_CRON,
     }
     assert set(crons) == set(STALE_AFTER), "every scheduled task is watched, and the reverse"
     base = timezone.now()

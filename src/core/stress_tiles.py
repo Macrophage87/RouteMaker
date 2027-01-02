@@ -221,7 +221,7 @@ DRAW_TIMEOUT_MS = 2000
 
 # The pre-draw's own limit per tile. It runs right after the swap, not during one, but must end
 # inside a swap's 35 s of tries (pipeline.swap) should the two meet. A tile it gives up on stays
-# missing until the next pre-draw or, at z7-11, the next hour (core.far_tiles). 30 s is our
+# missing until the worker's process or the map changes (tile_cache.resume). 30 s is our
 # default, unmeasured.
 PREDRAW_TIMEOUT_MS = 30_000
 
@@ -725,28 +725,6 @@ CALM_STREET_RULE = (
 )
 
 
-_MERGED = """
-WITH bounds AS (SELECT ST_TileEnvelope(%(z)s, %(x)s, %(y)s) AS env),
-features AS (
-    SELECT {columns},
-           ST_AsMVTGeom(
-               ST_Simplify(ST_Collect(ST_Transform({geometry}, 3857)), %(unit)s),
-               bounds.env, %(extent)s, %(buffer)s, true
-           ) AS geom
-    FROM {table} AS s, bounds
-    WHERE s.geometry && ST_Transform(
-              ST_TileEnvelope(%(z)s, %(x)s, %(y)s, margin => %(margin)s), 4326)
-      {coverage}
-      AND {where}
-    GROUP BY {group_by}, bounds.env
-)
-{names}
-SELECT '{table}'::regclass::oid,
-       COALESCE(
-           (SELECT ST_AsMVT(features.*, '{layer}', %(extent)s, 'geom') FROM features), ''::bytea
-       ){names_tile}
-"""
-
 # THE CITY GRID. The owner, 2026-10-21: "lts colored roads look very crowded at the nax zoom
 # they show up in urban areas, but it's needed for rural ones", then, of thinner streets
 # everywhere or only in the city: "City only, via a server flag". At z12-13 a feature
@@ -767,36 +745,25 @@ SELECT '{table}'::regclass::oid,
 # do, against 31% around Gaithersburg, whose country roads still keep their lines.
 DENSE_CELL_M = 1000
 DENSE_ROAD_M = 8_000
-DENSE_RULE = f"CASE WHEN cells.road_m >= {DENSE_ROAD_M} THEN true END"
+DENSE_RULE = f"""CASE WHEN (cx, cy) IN (
+        SELECT cx, cy FROM ways GROUP BY cx, cy HAVING sum(road_m) >= {DENSE_ROAD_M}
+    ) THEN true END"""
 
-_MERGED_DENSE = """
+# A tile reads the table once: `ways` holds each way's line in EPSG:3857 with what it carries, and
+# the city grid, the features and the trails' names are all worked out from it. Each used to read
+# the table and transform the lines again.
+_TILE = """
 WITH bounds AS (SELECT ST_TileEnvelope(%(z)s, %(x)s, %(y)s) AS env),
-cells AS (
-    SELECT floor(ST_X(start) / {cell}) AS cx, floor(ST_Y(start) / {cell}) AS cy,
-           sum(ST_Length(ST_Transform(s.geometry, 3857))) AS road_m
-    FROM {table} AS s,
-         LATERAL (SELECT ST_Transform(ST_StartPoint(s.geometry), 3857) AS start) AS p
-    WHERE s.geometry && ST_Transform(
-              ST_Expand(ST_TileEnvelope(%(z)s, %(x)s, %(y)s, margin => %(margin)s), {cell}), 4326)
-      AND {where}
-    GROUP BY 1, 2
+ways AS MATERIALIZED (
+    SELECT {way_columns}, {way_line}
+    FROM {table} AS s{way_join}
+    WHERE {way_where}
+      AND ({where})
 ),
 features AS (
-    SELECT {columns},
-           ST_AsMVTGeom(
-               ST_Simplify(ST_Collect(ST_Transform({geometry}, 3857)), %(unit)s),
-               bounds.env, %(extent)s, %(buffer)s, true
-           ) AS geom
-    FROM {table} AS s
-    CROSS JOIN bounds
-    CROSS JOIN LATERAL (SELECT ST_Transform(ST_StartPoint(s.geometry), 3857) AS start) AS p
-    LEFT JOIN cells
-        ON cells.cx = floor(ST_X(p.start) / {cell}) AND cells.cy = floor(ST_Y(p.start) / {cell})
-    WHERE s.geometry && ST_Transform(
-              ST_TileEnvelope(%(z)s, %(x)s, %(y)s, margin => %(margin)s), 4326)
-      {coverage}
-      AND {where}
-    GROUP BY {group_by}, bounds.env
+    SELECT {columns}, ST_AsMVTGeom({line}, bounds.env, %(extent)s, %(buffer)s, true) AS geom
+    FROM {drawn}, bounds
+    WHERE ways.line IS NOT NULL{group}
 )
 {names}
 SELECT '{table}'::regclass::oid,
@@ -805,24 +772,29 @@ SELECT '{table}'::regclass::oid,
        ){names_tile}
 """
 
-_PER_SEGMENT = """
-WITH bounds AS (SELECT ST_TileEnvelope(%(z)s, %(x)s, %(y)s) AS env),
-features AS (
-    SELECT {columns},
-           ST_AsMVTGeom(ST_Transform({geometry}, 3857), bounds.env, %(extent)s, %(buffer)s, true)
-               AS geom
-    FROM {table} AS s, bounds
-    WHERE s.geometry && ST_Transform(
-              ST_TileEnvelope(%(z)s, %(x)s, %(y)s, margin => %(margin)s), 4326)
-      {coverage}
-      AND {where}
-)
-{names}
-SELECT '{table}'::regclass::oid,
-       COALESCE(
-           (SELECT ST_AsMVT(features.*, '{layer}', %(extent)s, 'geom') FROM features), ''::bytea
-       ){names_tile}
-"""
+_IN_TILE = """s.geometry && ST_Transform(
+              ST_TileEnvelope(%(z)s, %(x)s, %(y)s, margin => %(margin)s), 4326)"""
+
+_PLAIN = {
+    "way_line": "{line_3857} AS line",
+    "way_join": "",
+    "way_where": f"{_IN_TILE} {{coverage}}",
+    "drawn": "ways",
+}
+# At a level with the city grid `ways` reaches DENSE_CELL_M past the tile, for the squares' sums;
+# a way the tile does not draw has no line. OFFSET 0 keeps the planner from copying the transform
+# into each column that reads it.
+_DENSE = {
+    "way_line": f"""CASE WHEN {_IN_TILE} {{coverage}} THEN {{line_3857}} END AS line,
+           ST_Length(p.whole) AS road_m,
+           floor(ST_X(ST_StartPoint(p.whole)) / {DENSE_CELL_M}) AS cx,
+           floor(ST_Y(ST_StartPoint(p.whole)) / {DENSE_CELL_M}) AS cy""",
+    "way_join": """
+    CROSS JOIN LATERAL (SELECT ST_Transform(s.geometry, 3857) AS whole OFFSET 0) AS p""",
+    "way_where": f"""s.geometry && ST_Transform(ST_Expand(
+              ST_TileEnvelope(%(z)s, %(x)s, %(y)s, margin => %(margin)s), {DENSE_CELL_M}), 4326)""",
+    "drawn": f"(SELECT *, {DENSE_RULE} AS dense FROM ways) AS ways",
+}
 
 
 # THE TRAILS' NAMES, A LAYER OF THEIR OWN. The owner, 2026-11-04: "If anything more labeling on the
@@ -851,19 +823,13 @@ names AS (
     SELECT {columns},
            ST_AsMVTGeom(
                ST_Simplify(
-                   ST_LineMerge(
-                       ST_CollectionExtract(ST_Collect(ST_Transform({geometry}, 3857)), 2)
-                   ),
-                   %(name_unit)s
+                   ST_LineMerge(ST_CollectionExtract(ST_Collect(ways.line), 2)), %(name_unit)s
                ),
                bounds.env, %(extent)s, %(buffer)s, true
            ) AS geom
-    FROM {table} AS s, bounds
-    WHERE s.geometry && ST_Transform(
-              ST_TileEnvelope(%(z)s, %(x)s, %(y)s, margin => %(margin)s), 4326)
-      {coverage}
-      AND {where}
-      AND {name} IS NOT NULL
+    FROM ways, bounds
+    WHERE ways.line IS NOT NULL
+      AND ways.label IS NOT NULL
     GROUP BY {group_by}, bounds.env
 )"""
 _NAMES_TILE = (
@@ -938,7 +904,6 @@ def tile_sql(
     with `clip`, drawing only what lies inside the coverage box. `table`: read in place of
     the live one (`core.far_tiles`)."""
     table = table or _table()
-    template = _MERGED_DENSE if level.dense else _MERGED if level.merged else _PER_SEGMENT
     carried = {name: f"s.{column}" for name, column in PROPERTIES.items()}
     if TRAIL_BRIDGE_COLUMN in optional:
         carried["unpaved"] = BRIDGE_UNPAVED
@@ -1005,46 +970,56 @@ def tile_sql(
     carried.pop("map_class", None)
     if MAP_CLASS_COLUMN in optional and not level.merged:
         carried["alley"] = f"CASE WHEN s.{MAP_CLASS_COLUMN} = 'alley' THEN true END"
-    if level.dense:
-        carried["dense"] = DENSE_RULE
-    geometry = f"ST_ClipByBox2D(s.geometry, {_COVERAGE_BOX})" if clip else "s.geometry"
-    coverage = f"AND s.geometry && {_COVERAGE_BOX}" if clip else ""
+    way_columns = dict(carried)
     names = names_tile = ""
     if "trail_name" in carried:
         # The names' own layer (TRAIL_NAME_LAYER): the ways named, with a car-free road's
         # `car_free_only` (the map names it in those times alone), and not a mountain-bike trail's.
-        named = [f"({where})"]
-        if "mtb" in carried:
-            named.append(f"({carried['mtb']}) IS NOT TRUE")
         name = carried["trail_name"]
         if optional >= UNNAMED_COLUMNS and not level.merged:
             name = f"COALESCE({name}, {unnamed_blazed(optional)})"
-        name_columns = {"trail_name": name}
+        if "mtb" in carried:
+            name = f"CASE WHEN ({carried['mtb']}) IS NOT TRUE THEN {name} END"
+        way_columns["label"] = name
+        name_columns = {"trail_name": "ways.label"}
         if has_blaze:
-            name_columns[BLAZE_PROPERTY] = f"s.{TRAIL_BLAZE_COLUMN}"
+            way_columns["label_blaze"] = f"s.{TRAIL_BLAZE_COLUMN}"
+            name_columns[BLAZE_PROPERTY] = "ways.label_blaze"
         if "car_free_only" in carried:
-            name_columns["car_free_only"] = carried["car_free_only"]
+            name_columns["car_free_only"] = "ways.car_free_only"
         names = _NAMES.format(
             columns=", ".join(f"{expression} AS {n}" for n, expression in name_columns.items()),
             group_by=", ".join(name_columns.values()),
-            name=name,
-            table=table,
-            geometry=geometry,
-            coverage=coverage,
-            where=" AND ".join(named),
         )
         names_tile = _NAMES_TILE
-    return template.format(
+    columns = {name: f"ways.{name}" for name in carried}
+    if level.dense:
+        columns["dense"] = "ways.dense"
+    line, group = "ways.line", ""
+    if level.merged:
+        line = "ST_Simplify(ST_Collect(ways.line), %(unit)s)"
+        group = f"\n    GROUP BY {', '.join(columns.values())}, bounds.env"
+    line_3857 = "p.whole" if level.dense else "ST_Transform(s.geometry, 3857)"
+    if clip:
+        line_3857 = f"ST_Transform(ST_ClipByBox2D(s.geometry, {_COVERAGE_BOX}), 3857)"
+    coverage = f"AND s.geometry && {_COVERAGE_BOX}" if clip else ""
+    parts = {
+        part: sql.format(line_3857=line_3857, coverage=coverage)
+        for part, sql in (_DENSE if level.dense else _PLAIN).items()
+    }
+    return _TILE.format(
+        **parts,
         table=table,
-        cell=DENSE_CELL_M,
         where=where,
-        geometry=geometry,
-        coverage=coverage,
+        way_columns=", ".join(
+            f"{expression} AS {name}" for name, expression in way_columns.items()
+        ),
+        columns=", ".join(f"{expression} AS {name}" for name, expression in columns.items()),
+        line=line,
+        group=group,
         names=names,
         names_tile=names_tile,
         layer=LAYER,
-        columns=", ".join(f"{expression} AS {name}" for name, expression in carried.items()),
-        group_by=", ".join(carried.values()),
     )
 
 
@@ -1094,6 +1069,12 @@ def render(
             # draw it was for (a synthetic downtown z13 tile, 2026-10-21: 400 ms with it,
             # 45 ms without).
             cursor.execute("SELECT set_config('jit', 'off', true)")
+            # Read ahead: a tile's first draw is mostly waiting on the disk for the ways' pages,
+            # which PostgreSQL by default asks for one at a time. It reads ahead only in a bitmap
+            # scan, and Florida, far from the rest of the map, is estimated at one row and so got
+            # a plain index scan. 64 is our default: 16 to 200 measured alike (2027-01-02).
+            cursor.execute("SELECT set_config('effective_io_concurrency', '64', true)")
+            cursor.execute("SELECT set_config('enable_indexscan', 'off', true)")
             cursor.execute(tile_sql(level, optional, clip, table), params)
             oid, tile = cursor.fetchone()
     except OperationalError as error:
@@ -1255,12 +1236,14 @@ def stress_tile(request, z: int, x: int, y: int) -> HttpResponse:
         return _tile_response(body, etag=etag if current else None)
     held, refusal = ratelimit.acquire(request, ratelimit.TILES_IN_FLIGHT)
     if refusal is not None:
+        tile_cache.ask_for(z, x, y)
         refusal["Cache-Control"] = "no-store"
         return refusal
     try:
         try:
             drawn_oid, body = render(z, x, y, optional)
         except DrawTimedOut:
+            tile_cache.ask_for(z, x, y)
             response = JsonResponse(
                 {"error": "This part of the stress map is taking too long; try again shortly."},
                 status=503,

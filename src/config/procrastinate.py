@@ -150,6 +150,22 @@ FAR_TILES_CRON = "53 0-5,7-23 * * *"
 FAR_TILES_BUDGET_S = 15 * 60
 FAR_TILES_TIMEOUT_S = 20 * 60
 
+# The stress tiles from z12 that are missing (core.tile_cache.resume): a slice a minute, and next
+# to nothing once all are there. Inside the worker's 60 s stop grace (compose.yaml), so a deploy
+# seldom cuts one off. Not while one of these runs: they are as heavy, or take the whole table.
+DRAW_MISSING_CRON = "* * * * *"
+DRAW_MISSING_BUDGET_S = 45
+DRAW_MISSING_TIMEOUT_S = 2 * 60
+DRAW_MISSING_GIVES_WAY_TO = (
+    "weekly_rebuild",
+    "nightly_backup",
+    "run_rerate_agent",
+    "check_rated_facts",
+    "check_junction_facts",
+    "refresh_transit_schedule",
+    "redraw_far_tiles",
+)
+
 # The closures on riders' saved routes (v0.7.0 closures; core.saved_route_alerts): every fifteen
 # minutes, seven minutes after the closures' refresh, so it reads what that refresh stored.
 SAVED_ROUTE_CLOSURES_CRON = "7-59/15 * * * *"
@@ -707,7 +723,8 @@ def _predraw_stress_tiles(deadline: float | None = None) -> str:
     one draw slot and under its short draw timeout, and a street-level screen
     took 20-30 s that way (OWNER-DECISIONS 63). A failure here is logged and reported on
     the run row and does not fail the rebuild: the build is promoted and
-    serving, and `manage.py predraw_stress_tiles` finishes the job.
+    serving, and the worker (`draw_missing_tiles`) or `manage.py predraw_stress_tiles`
+    finishes the job.
 
     Its budget is the pre-draw's own, cut to what is left of the rebuild's
     (`deadline`, REBUILD_TIMEOUT_S from the start), so a rebuild that ran long
@@ -1440,6 +1457,29 @@ def redraw_far_tiles(timestamp: int) -> None:
         run.save(update_fields=["detail"])
         if not result.drawn and (result.timed_out or result.left):
             raise far_tiles.NotDrawn(run.detail, result.timed_out + result.left)
+
+
+@app.periodic(cron=DRAW_MISSING_CRON)
+@app.task(name="draw_missing_tiles", queue="maintenance", queueing_lock="draw_missing_tiles")
+def draw_missing_tiles(timestamp: int) -> None:
+    """Draw the next of the stress tiles the pre-draw did not reach, or an edit took away
+    (core.tile_cache.resume). Not retried: the next minute is the retry."""
+    from core import tile_cache
+    from core.runs import at_work, record, run_with_deadline
+
+    with record("draw_missing_tiles") as run:
+        if busy := at_work(DRAW_MISSING_GIVES_WAY_TO):
+            run.detail = f"Waiting for {busy}."
+        else:
+            result = run_with_deadline(
+                lambda: tile_cache.resume(DRAW_MISSING_BUDGET_S),
+                DRAW_MISSING_TIMEOUT_S,
+                "draw_missing_tiles",
+            )
+            run.detail = (
+                f"Stress tiles: {result.summary()}." if result else "No stress tile to draw."
+            )
+        run.save(update_fields=["detail"])
 
 
 @app.periodic(cron=SAVED_ROUTE_CLOSURES_CRON)
