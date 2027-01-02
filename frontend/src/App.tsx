@@ -5971,11 +5971,8 @@ export function App() {
     if (!imported) void checkThen("open", route.geometry.coordinates, false, () => {}, undefined, undefined, walksLine(route));
   }, [route]);
   // My routes: open as saved (the line unchanged), or export.
-  // The map's widest view (MapView's minZoom) shows about 200 mi on a phone: a trip longer than that zooms out further.
-  const roomForLong = () => longTripsOn.current && mapRef.current?.setMinZoom?.(4);
   const openSaved = (saved: Pick<SavedRoute, "name" | "source" | "distance_m" | "line" | "inputs" | "answer" | "gpx" | "tags" | "fixed"> & { id?: number | string; draft_until?: string | null }, said = saved.fixed ? OPENED_FIXED_SAID(saved.name) : OPENED_SAID(saved.name), check = true) => {
     const opening = (opens.current += 1);
-    if (saved.distance_m > LONGEST_M) roomForLong();
     setTripSpeed(null);
     // A choice from Load route's popup is for a file picked there, not a saved route.
     gpxChoice.current = null;
@@ -6122,9 +6119,7 @@ export function App() {
   useEffect(() => {
     if (!SHARED_ID) return;
     let live = true;
-    void readShared(origin, SHARED_ID).then(async (shared) => {
-      // A very long route needs to know whether the map may zoom out for it.
-      if (shared && typeof shared === "object" && shared.distance_m > LONGEST_M) longTripsOn.current = (await fetchMe(origin)).long_trips === true;
+    void readShared(origin, SHARED_ID).then((shared) => {
       if (!live) return;
       if (shared === "revoked") {
         sharedRevoked = true;
@@ -8725,7 +8720,6 @@ export function App() {
         const which = `${longShown.id} ${way}`;
         if (!line || longFitted.current === which) return;
         longFitted.current = which;
-        roomForLong();
         mapRef.current?.fitBounds(frameAround(line), { padding: framePadding(), duration: 0 });
       }}
       onOpen={openLongTrip}

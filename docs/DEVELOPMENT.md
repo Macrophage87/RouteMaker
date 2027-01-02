@@ -5719,6 +5719,14 @@ out unless a point is on it or there is no other way. Every router call of a pla
 cannot bring a ferry back. The answer's `ferries` says how many it rides, and `needed` or
 `left_out`; null where the trip has nothing to do with one.
 
+A seasonal ferry (2027-01-02) is left out on a day outside its season, the day of `depart_at` or
+else today, as a crossing over 30 mi is; `ferries.seasonal` names each one still ridden, `running`
+false where the route had no other way. The API reads which are seasonal, and their days, from the
+page's own amenity-data/ferries.json, where scripts/build_ferries.py puts OpenStreetMap's tags and
+the operators' own dates (its `SEASONS`, each with its page): no map rebuild. With no dates known it
+is taken to run from May to October. A very long trip has no date, so none is checked there. A route
+that follows a file, or has legs drawn by hand, keeps its ferry and only says so.
+
 `avoid_ferries` (`noferry=1` in a link and a GPX dials comment) is the router's `exclude_ferries`,
 lifted where there is no way without one. Plan shows the check (`FerryCheck.tsx`) only where
 `ferries` is not null or it is on; Go and Ride have no control, and plan with what the link or ride

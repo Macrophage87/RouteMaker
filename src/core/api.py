@@ -3068,6 +3068,17 @@ class RoadHazardSpanOut(Schema):
     text: str = Field(description="One plain sentence, US units first with the metric once.")
 
 
+class SeasonalFerryOut(Schema):
+    """A ferry that runs part of the year (`core.ferries.seasonal_on`)."""
+
+    name: str | None = Field(description="OpenStreetMap's name; null where it has none.")
+    running: bool | None = Field(
+        description="Whether the day of the ride (`depart_at`, else today) is in its season: false"
+        " only where there is no way without it. With no dates known, November to April is out."
+        " Null where no day was given (a very long trip). Check its dates either way."
+    )
+
+
 class FerriesOut(Schema):
     """What the route has to do with ferries (`core.ferries`)."""
 
@@ -3075,8 +3086,11 @@ class FerriesOut(Schema):
     distance_m: float
     needed: bool = Field(description="There is no way without a ferry.")
     left_out: bool = Field(
-        description="A ferry the router offered was left out: too long a crossing, or too little"
-        " time saved."
+        description="A ferry the router offered was left out: too long a crossing, too little"
+        " time saved, or out of its season."
+    )
+    seasonal: list[SeasonalFerryOut] = Field(
+        default_factory=list, description="The seasonal ferries it rides; [] where none."
     )
 
 

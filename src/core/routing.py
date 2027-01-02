@@ -2690,6 +2690,9 @@ class Dials:
     # The rider's "Avoid ferries" (the owner, 2027-01-02; `core.ferries`): no ferry where there
     # is any way by land. Appended.
     avoid_ferries: bool = False
+    # A seasonal ferry is left out on a day it does not run (`core.ferries`): the ride's own day
+    # (`zones_at`), else today. False on a very long trip's stretches, which have no date.
+    ferry_seasons: bool = True
 
     @property
     def turn_choice(self) -> bool | float:
@@ -10193,9 +10196,9 @@ FERRY_ASK_MIN_S = 8.0
 FERRY_READ_MIN_S = 15.0
 
 
-def _ferries_out(ridden: list[dict], said: ferries.Settled) -> dict | None:
+def _ferries_out(ridden: list[dict], said: ferries.Settled, trip: dict) -> dict | None:
     """What a route says of ferries: how many it rides and their metres (`road_hazards`' own),
-    whether every way takes one, and whether one was left out."""
+    whether every way takes one, whether one was left out, and the seasonal ones it rides."""
     found = [entry for entry in ridden if hazards.FERRY in entry["kinds"]]
     if not found and not said.left_out:
         return None
@@ -10204,6 +10207,7 @@ def _ferries_out(ridden: list[dict], said: ferries.Settled) -> dict | None:
         "distance_m": sum(entry["to_m"] - entry["from_m"] for entry in found),
         "needed": bool(found) and said.needed,
         "left_out": said.left_out,
+        "seasonal": ferries.seasonal_on(trip, (ferries.current() or ferries.Rule()).day),
     }
 
 
@@ -10266,8 +10270,6 @@ WHOLE_WAY_TIMEOUT_S = 110.0
 # Every search a whole way may need: the way itself, the same with "Avoid ferries" lifted, and
 # those `ferries.settle` asks where it takes a boat.
 WHOLE_WAY_BUDGET_S = WHOLE_WAY_TIMEOUT_S * (3 + 2 * ferries.ROUNDS)
-# Heights this far apart, metres: a long trip's answer is a third the size of a plan's 30 m.
-WHOLE_WAY_HEIGHTS_M = 100
 
 
 @dataclass(frozen=True)
@@ -10316,7 +10318,7 @@ def whole_way(
         ],
         "costing": "bicycle",
         "costing_options": costing,
-        "elevation_interval": WHOLE_WAY_HEIGHTS_M,
+        "elevation_interval": ELEVATION_INTERVAL_M,
         "date_time": {"type": 3, "value": planning_time(when=when)},
         # The maneuvers say where its ferries are (`ferries.crossings`).
         "directions_type": "maneuvers",
@@ -11623,7 +11625,11 @@ def _plan(
     # Said of each request as it is sent (`ferries.sent`), not on the plan's own costing: lifted
     # where there is no way without one, and a trace follows whatever was ridden.
     costing["bicycle"].pop("exclude_ferries", None)
-    ferry_rule = ferries.begin(dials.avoid_ferries and not following, dials.ride_replan)
+    ferry_rule = ferries.begin(
+        dials.avoid_ferries and not following,
+        dials.ride_replan,
+        timezone.localtime(dials.zones_at, ridetime.ZONE).date() if dials.ferry_seasons else None,
+    )
     if following and dials.follow_exact:
         # The manual mode: the file is followed the way it goes, a one-way ridden against its
         # traffic, a turn the map restricts and a way closed to bicycles (a road the police
@@ -14074,7 +14080,7 @@ def _plan(
             "road_hazards": hazards_ridden,
             # Its ferries (`core.ferries`), for the page's "Avoid ferries"; null where this trip
             # has nothing to do with one.
-            "ferries": _ferries_out(hazards_ridden, ferry_said),
+            "ferries": _ferries_out(hazards_ridden, ferry_said, trip),
             # The scenic designations it rides (v0.12.3): rustic roads, byways; [] where none.
             "scenic_roads": scenic_ridden,
             # The rated mountain-bike trails it rides (2026-11-07), for the ride's stress

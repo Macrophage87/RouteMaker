@@ -2762,6 +2762,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   // Mountain Bike's ATV trails switch, Plan only (lib/dialsPanel.ts; the owner, 2026-12-24).
   "Avoid ferries": "避开轮渡",
   "No way without a ferry.": "不乘轮渡无法到达。",
+  "{name} may not be running that day. Check before you go.": "{name}当天可能停运。出发前请先查询。",
+  "{name} is seasonal. Check its dates.": "{name}为季节性运营。请查看运营日期。",
   "no ferries": "不乘轮渡",
   "ATV trails": "全地形车步道",
   "Shared with ATVs and dirt bikes; a permit may be required.": "与全地形车和越野摩托车共用；可能需要许可证。",

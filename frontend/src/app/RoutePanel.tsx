@@ -15,6 +15,7 @@ import { startMs } from "../lib/startTime.ts";
 import { ON_FOOT_PRESETS, rideIdOf, type PresetId } from "../lib/presets.ts";
 import { firstWordAndRest, t } from "../lib/i18n.ts";
 import { heldBusyText } from "../lib/heldBusy.ts";
+import { seasonalFerryLines } from "../lib/seasonalFerries.ts";
 import { NOVICE_TRANSIT_CHOICES, noviceBusyFlagged, noviceFlagDetail, noviceOfferText, noviceStretchLines, noviceTripLine, noviceTripShort, type NoviceTrip } from "../lib/noviceOffer.ts";
 import { makesSense, useRidePlaces } from "../lib/ridePlaces.ts";
 import { segmentClass, segmentStyle, stressSegments, type StressSegment } from "../lib/stressBar.ts";
@@ -1234,6 +1235,7 @@ export const RouteSummary = planScoped(function RouteSummary({
     <p className="hint start-ride-long">{rideTooLong(iphone)}</p>
   );
   const heldBusy = heldBusyText(route);
+  const seasonal = seasonalFerryLines(route);
   const alerts = (
     <>
       <RouteAlerts route={route} answer={answer} choice={choice} around={around} onAround={onAround} points={points} />
@@ -1245,6 +1247,13 @@ export const RouteSummary = planScoped(function RouteSummary({
           <span>{heldBusy}</span>
         </p>
       )}
+      {/* A seasonal ferry it takes (lib/seasonalFerries.ts). */}
+      {seasonal.map(({ text }) => (
+        <p className="notice seasonal-ferry" key={text}>
+          <Icon name="warn" size={16} />
+          <span>{text}</span>
+        </p>
+      ))}
       {/* Weather along the route (Stephen 2026-10-24): the NWS alerts, each linked to its notice, and rain coming. A
           notice only: Start never waits for it. Go shows the alerts under its totals (the owner's P1), and the rain here. */}
       {weatherLead && !goMode ? weatherLead : <WeatherLines report={weather} riding={false} now={Date.now()} part={goMode ? (weatherLead ? "unchecked" : "rain") : "all"} />}
@@ -1258,7 +1267,8 @@ export const RouteSummary = planScoped(function RouteSummary({
   const alertCount =
     (avoidNoticeFor(answer, choice) ? 1 : 0) + facilityNoticeCount(route) + (route.point_notes?.length ? 1 : 0) + distinctAlerts(weather?.alerts ?? [], Date.now()).length +
     (noviceFlagDetail(route, preset) ? 1 : 0) +
-    (heldBusy ? 1 : 0);
+    (heldBusy ? 1 : 0) +
+    seasonal.filter((ferry) => ferry.off).length;
   // The sources once, in Info (P10): the trip's schedules are among them, so its panel no longer says them again.
   const credit = (
     <>

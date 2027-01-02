@@ -818,6 +818,8 @@ def _planned(trip: LongTrip, watch: Watch, n: int, end: int, quick: bool) -> dic
         heading=_heading(trip, line, long_ways._along(line), n),
         # A cut on a dirt trail does not open dirt trails to this stretch alone.
         trail_touch=False,
+        # No date was given: no ferry's season is checked, as the finished trip's card says.
+        ferry_seasons=False,
     )
     stress = dials.stress
     if quick:

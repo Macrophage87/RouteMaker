@@ -2762,6 +2762,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   // Mountain Bike's ATV trails switch, Plan only (lib/dialsPanel.ts; the owner, 2026-12-24).
   "Avoid ferries": "Evite fèri",
   "No way without a ferry.": "Pa gen wout san fèri.",
+  "{name} may not be running that day. Check before you go.": "{name} gendwa pa mache jou sa a. Verifye anvan ou ale.",
+  "{name} is seasonal. Check its dates.": "{name} se sezonye. Verifye dat li yo.",
   "no ferries": "san fèri",
   "ATV trails": "Chemen ATV",
   "Shared with ATVs and dirt bikes; a permit may be required.": "Pataje ak ATV ak moto tè; yo ka mande yon pèmi.",

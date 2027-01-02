@@ -460,6 +460,7 @@ def _ferries(parts) -> dict | None:
         "distance_m": sum(f["distance_m"] for f in found),
         "needed": any(f["needed"] for f in found),
         "left_out": any(f["left_out"] for f in found),
+        "seasonal": list({s["name"]: s for f in found for s in f.get("seasonal") or []}.values()),
     }
 
 

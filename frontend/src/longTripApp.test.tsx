@@ -60,16 +60,13 @@ test("where the server plans no long trips, the refusal is the planner's own and
   assert.equal(page.all("button", "Plan this trip").length, 0);
 });
 
-test("nor does Load route ask for any, or a long route opened widen the map", async () => {
+test("nor does Load route, or a long route opened from it, ask for any", async () => {
   const page = await openApp({ mode: "plan", answer: site({ on: false, drafts: [DRAFT] }).answer });
-  const widest: number[] = [];
-  page.map.setMinZoom = (zoom: number) => widest.push(zoom);
   await press(page, /^Load route/);
   await press(page, /^Home to Boston/);
   await page.until(() => page.all("dialog", "Load route").length === 0);
   await page.wait(300);
   assert.ok(!page.asked.some((r) => r.path.includes("long-trips")));
-  assert.deepEqual(widest, []);
 });
 
 test("Go: one line and Open Plan, which keeps the trip", async () => {

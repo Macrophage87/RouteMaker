@@ -18,6 +18,13 @@ the Hudson ferries beside the greenway, and DC to Boston sailed 283 miles. So:
    the first route did not keep, even a request that drops the plan's exclusions: both are put on
    each call as it is sent (`sent`), and its answer is checked (`kept`).
 
+4. A seasonal boat is not ridden on a day out of its season (reported 2027-01-02: Burlington to
+   South Hero took the summer's bike ferry that day): it is left out as a crossing over `LONG_M`
+   is. Which are seasonal, and their days where known, are in the page's own file of ferries
+   (scripts/build_ferries.py `season_of`); with no days known it runs from May to October
+   (`USUAL_MONTHS`). The answer names each seasonal boat still ridden (`seasonal_on`), for the page
+   to say it may not be running, or to check its dates.
+
 A plan whose first route takes no boat asks the router nothing more. "Avoid ferries" is the
 router's own hard exclusion, `exclude_ferries`, lifted only where there is no way without a boat.
 
@@ -27,11 +34,16 @@ from __future__ import annotations
 
 import bisect
 import contextvars
+import functools
+import json
 import logging
 import math
+import re
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
+from datetime import date
+from pathlib import Path
 
 from routemaker.geo import haversine_lonlat as metres_between
 from routemaker.trace_junctions import decode_polyline6 as decode
@@ -56,6 +68,18 @@ SAME_M = 150.0
 # At most this many more asks with crossings left out, for the long ones and for the unearned.
 ROUNDS = 3
 
+# The map's ferries, as the page draws them.
+FERRIES = Path(__file__).resolve().parents[2] / "frontend/src/amenity-data/ferries.json"
+# The months a seasonal boat of unknown dates is taken to run.
+USUAL_MONTHS = range(5, 11)
+SEASONAL_NAME = re.compile(r"\bseasonal\b|\(summer", re.IGNORECASE)
+# One line is another boat's where this share of it runs within this of it: by name, or else
+# nearer, past the file's own rounding (20 m).
+SAME_SHARE = 0.8
+BESIDE_M = 40.0
+# A piece of another name this small a part of a crossing is a lane at a shared dock.
+LANE_SHARE = 0.1
+
 # The router's limit on `exclude_locations` (`valhalla/*.json`).
 MAX_EXCLUDES = 200
 # The router's calls that choose a way; a trace follows the one it is given.
@@ -78,14 +102,16 @@ class Rule:
     left_out: tuple[tuple[float, float], ...] = ()
     # The start is the rider on a ride, who may be out on the boat: placed on it all the same.
     riding: bool = False
+    # The day it rides, for the boats' seasons; None: not checked (a very long trip has no date).
+    day: date | None = None
 
 
 _rule: contextvars.ContextVar[Rule | None] = contextvars.ContextVar("ferry_rule", default=None)
 
 
-def begin(avoid: bool, riding: bool = False) -> Rule:
+def begin(avoid: bool, riding: bool = False, day: date | None = None) -> Rule:
     """The rule of the plan running in this context, until the next plan's."""
-    rule = Rule(avoid=avoid, none=avoid, riding=riding)
+    rule = Rule(avoid=avoid, none=avoid, riding=riding, day=day)
     _rule.set(rule)
     return rule
 
@@ -127,6 +153,114 @@ class Stretch:
     busy: bool
     # The boat's name on a ferry ("" where it has none); None ashore.
     boat: str | None
+
+
+@dataclass(frozen=True)
+class Seasonal:
+    """A seasonal boat, as the map's file has it."""
+
+    name: str
+    line: tuple
+    # Its first and last day, (month, day); None where they are not known.
+    season: tuple[tuple[int, int], tuple[int, int]] | None
+
+    def runs(self, day: date) -> bool:
+        if self.season is None:
+            return day.month in USUAL_MONTHS
+        (first, last), now = self.season, (day.month, day.day)
+        return first <= now <= last if first <= last else now >= first or now <= last
+
+
+@functools.lru_cache(maxsize=1)
+def seasonal_boats() -> tuple[Seasonal, ...]:
+    """Every seasonal boat of the map's file; none where it cannot be read."""
+    try:
+        features = json.loads(FERRIES.read_text(encoding="utf-8"))["features"]
+    except (OSError, ValueError, KeyError):
+        logger.warning("the map's ferries could not be read", exc_info=True)
+        return ()
+
+    def day(text: str) -> tuple[int, int]:
+        month, of = text.split("-")
+        return int(month), int(of)
+
+    return tuple(
+        Seasonal(
+            name=of.get("name") or "",
+            line=tuple(map(tuple, feature["geometry"]["coordinates"])),
+            season=(day(of["season"][0]), day(of["season"][1])) if of.get("season") else None,
+        )
+        for feature in features
+        if (of := feature["properties"]).get("seasonal")
+    )
+
+
+def _plain(name: str | None) -> str:
+    """A boat's name without what is in brackets."""
+    return re.sub(r"\s*\([^)]*\)", "", name or "").strip()
+
+
+def _along(line, other, near_m: float) -> bool:
+    """Whether most of a line runs along another."""
+    places = [_part(line, share / 20) for share in range(1, 20)]
+    on = sum(_off(place, other) <= near_m for place in places)
+    return on >= SAME_SHARE * len(places)
+
+
+def _seasonal_in(crossing: Crossing) -> list[tuple[Seasonal, Crossing]]:
+    """The seasonal boats a crossing sails, each with the part of the crossing it is: the router
+    says boats one after another as one crossing, under the first one's name."""
+    found = []
+    xs, ys = zip(*(place[:2] for place in crossing.line), strict=True)
+    box = (min(xs) - 0.01, min(ys) - 0.01, max(xs) + 0.01, max(ys) + 0.01)
+    own = _plain(crossing.name)
+    for boat in seasonal_boats():
+        if not any(box[0] <= x <= box[2] and box[1] <= y <= box[3] for x, y in boat.line):
+            continue
+        same = bool(own) and own.casefold() == _plain(boat.name).casefold()
+        near_m = SAME_M if same else BESIDE_M
+        if _along(crossing.line, boat.line, near_m):
+            # Another boat's name on the same water is another boat, and an unnamed line beside a
+            # longer boat's a lane at a dock.
+            if same or not own and _along(boat.line, crossing.line, near_m):
+                found.append((boat, crossing))
+        elif _along(boat.line, crossing.line, near_m):
+            metres = sum(
+                metres_between(a, b) for a, b in zip(boat.line, boat.line[1:], strict=False)
+            )
+            if same or metres >= LANE_SHARE * crossing.metres:
+                part = Crossing(
+                    boat.line, metres, 0.0, crossing.begin, crossing.end, boat.name or None
+                )
+                found.append((boat, part))
+    if not found and SEASONAL_NAME.search(crossing.name or ""):
+        found.append((Seasonal(crossing.name or "", crossing.line, None), crossing))
+    return found
+
+
+def _out_of_season(found: list[Crossing], points: list, day: date | None) -> list[Crossing]:
+    """The boats of `found` not running on `day` that no point of the rider's is on."""
+    if day is None:
+        return []
+    return [
+        part
+        for crossing in found
+        for boat, part in _seasonal_in(crossing)
+        if not boat.runs(day) and not _asked_for(part, points)
+    ]
+
+
+def seasonal_on(trip: dict, day: date | None) -> list[dict]:
+    """The seasonal boats a trip sails, each once: `running` False out of season on `day`, True in
+    it, None where no day is known."""
+    out: dict[str, dict] = {}
+    for crossing in crossings(trip):
+        for boat, _ in _seasonal_in(crossing):
+            name = re.sub(r"\s*\(seasonal\)", "", boat.name, flags=re.IGNORECASE) or None
+            out.setdefault(
+                name or "", {"name": name, "running": None if day is None else boat.runs(day)}
+            )
+    return list(out.values())
 
 
 @dataclass
@@ -287,10 +421,15 @@ def settle(
             out.left_out = True
         return other
 
-    # A cruise is no way across.
+    # A cruise is no way across, nor is a boat that is not running that day.
     for _ in range(ROUNDS):
+        shut = _out_of_season(found, points, rule.day)
         long = _cruises(answer["trip"], found, points, read) if found else []
-        other = without(long) if long else None
+        bar = [*shut, *(one for one in long if one not in shut)]
+        other = without(bar) if bar else None
+        if other is None and shut and len(bar) > 1:
+            # One of them is the only way: the others are still left out.
+            other = next((way for one in bar if (way := without([one])) is not None), None)
         if other is None:
             break
         answer = other
@@ -306,7 +445,7 @@ def settle(
         out.needed = True
         return decided(answer, (c.line for c in found))
 
-    stay, go = _weigh(answer["trip"], land["trip"], found, points, read)
+    stay, go = _weigh(answer["trip"], land["trip"], found, points, read, rule.day)
     for _ in range(ROUNDS):
         # Some earn their place and some do not: the same trip without those.
         other = without(go, stay) if go and stay else None
@@ -314,14 +453,16 @@ def settle(
             break
         answer = other
         found = crossings(answer.get("trip") or {})
-        stay, go = _weigh(answer["trip"], land["trip"], found, points, read)
-    if stay:
+        stay, go = _weigh(answer["trip"], land["trip"], found, points, read, rule.day)
+    if stay and not (
+        _out_of_season(go, points, rule.day) and not any(_asked_for(one, points) for one in stay)
+    ):
         return decided(answer, (c.line for c in found))
     out.left_out = True
     return decided(land)
 
 
-def _weigh(trip: dict, land: dict, found: list[Crossing], points, read):
+def _weigh(trip: dict, land: dict, found: list[Crossing], points, read, day=None):
     """(the boats that stay, those that go): each group of boats between two places where the
     routes meet is weighed on its own, so one unearned boat does not cost the trip another."""
     ours, theirs = _Along(trip), _Along(land)
@@ -340,7 +481,10 @@ def _weigh(trip: dict, land: dict, found: list[Crossing], points, read):
             groups.append([a, b, [one]])
     stay: list[Crossing] = []
     go: list[Crossing] = []
-    cruises = [(one.begin, one.end) for one in _cruises(trip, found, points, read)]
+    barred = [
+        (one.begin, one.end)
+        for one in (*_cruises(trip, found, points, read), *_out_of_season(found, points, day))
+    ]
     stretches: list = []
     for a, b, boats in groups:
         if any(_asked_for(one, points) for one in boats):
@@ -353,7 +497,7 @@ def _weigh(trip: dict, land: dict, found: list[Crossing], points, read):
         land_s = theirs.seconds[d] - theirs.seconds[c]
         saved_s = land_s - (ours.seconds[b] - ours.seconds[a])
         needed_s = max(MIN_SAVED_S, MIN_SAVED_SHARE * land_s)
-        if any(a <= begin and end <= b for begin, end in cruises):
+        if any(a <= begin and end <= b for begin, end in barred):
             needed_s = math.inf
         if saved_s >= needed_s:
             if not stretches:

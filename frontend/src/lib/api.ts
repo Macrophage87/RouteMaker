@@ -1251,8 +1251,11 @@ export interface RouteResponse {
   mass_hazards?: MassHazardSpan[] | null;
   /** The known hazards it rides (v0.10.0: cobblestones, rails in the road, trails shared with ATVs), in riding order; empty or absent where none. */
   road_hazards?: RoadHazardSpan[] | null;
-  /** Its ferries; null or absent where it rides none and none was left out. `needed`: there is no way without one. */
-  ferries?: { count: number; distance_m: number; needed: boolean; left_out: boolean } | null;
+  /**
+   * Its ferries; null or absent where it rides none and none was left out. `needed`: there is no way without one.
+   * `seasonal`: those that run part of the year, `running` on the ride's day, null where it has none; absent from an older API.
+   */
+  ferries?: { count: number; distance_m: number; needed: boolean; left_out: boolean; seasonal?: { name: string | null; running: boolean | null }[] } | null;
   /** The rated mountain-bike trails it rides (2026-11-07), for the ride's stress ribbon; empty or absent where none. */
   trail_levels?: TrailLevelSpan[] | null;
   /** The blazed trails it rides, for the route line's band; empty or absent where none, or from an older API. */

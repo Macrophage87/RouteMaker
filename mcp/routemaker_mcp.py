@@ -5080,6 +5080,16 @@ def grades_and_hazards(answer: dict) -> dict:
             "needed": bool(boats.get("needed")),
             "left_out": bool(boats.get("left_out")),
         }
+        if boats.get("seasonal"):
+            out["ferries"]["seasonal"] = [
+                {
+                    "name": boat.get("name"),
+                    "say": "may not be running that day: check before you go"
+                    if boat.get("running") is False
+                    else "seasonal: check its dates",
+                }
+                for boat in boats["seasonal"]
+            ]
     return out
 
 

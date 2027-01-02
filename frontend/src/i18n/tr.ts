@@ -2762,6 +2762,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   // Mountain Bike's ATV trails switch, Plan only (lib/dialsPanel.ts; the owner, 2026-12-24).
   "Avoid ferries": "Feribotlardan kaçın",
   "No way without a ferry.": "Feribotsuz yol yok.",
+  "{name} may not be running that day. Check before you go.": "{name} o gün çalışmıyor olabilir. Gitmeden önce kontrol edin.",
+  "{name} is seasonal. Check its dates.": "{name} mevsimliktir. Tarihlerini kontrol edin.",
   "no ferries": "feribotsuz",
   "ATV trails": "ATV patikaları",
   "Shared with ATVs and dirt bikes; a permit may be required.": "ATV ve arazi motosikletleriyle ortak; izin gerekebilir.",
