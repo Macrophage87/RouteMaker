@@ -2712,6 +2712,14 @@ class TestCityGrid:
         for level in (stress_tiles.FULL, stress_tiles.TRAILS, stress_tiles.TRAILS_NEAR):
             assert "dense" not in stress_tiles.tile_sql(level)
 
+    def test_a_tile_reads_the_table_once(self, client, segment_schemas) -> None:
+        """The city grid and the trails' names come from the rows already read."""
+        live, _ = segment_schemas
+        insert_streets(live, 1)
+        _, optional, _ = stress_tiles.live_state()
+        for level in stress_tiles.LEVELS:
+            assert stress_tiles.tile_sql(level, optional).count(f"FROM {live}.segment") == 1
+
 
 @db
 class TestRoadLink:

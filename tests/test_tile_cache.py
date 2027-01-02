@@ -293,6 +293,35 @@ class TestCache:
         drop_segment_schema(segment_schemas[0])
         assert tile_cache.predraw() == (0, 0, 0, 0)
 
+    def test_the_predraw_goes_zoom_by_zoom_over_every_area(self, live, monkeypatch) -> None:
+        """Area by area, the beta's first hour over the map to Maine left whole states with no
+        tile at z12 (2027-01-02)."""
+        far_off = (-81.8, 26.3, -81.7, 26.4)
+        with override_settings(COVERAGE_AREAS={"southwest-florida": far_off}):
+            todo = tile_cache._Draw(
+                stress_tiles.live_state(),
+                time.monotonic() + 60,
+                tile_cache._zooms(stress_tiles.live_state(), 14),
+            )
+            monkeypatch.setattr(todo, "_to_draw", lambda zoom, tiles: iter(tiles))
+            listed = list(todo._missing())
+        assert [z for z, _, _ in listed] == sorted(z for z, _, _ in listed)
+        assert len({x for z, x, _ in listed if z == 12}) > 1, "both areas"
+
+    def test_a_tile_no_way_reaches_is_kept_empty_without_a_draw(self, live, monkeypatch) -> None:
+        empty = (14, TILE[1] + 5, TILE[2])
+        drawn, real = [], stress_tiles.render
+
+        def spy(*args, **kwargs):
+            drawn.append(args[:3])
+            return real(*args, **kwargs)
+
+        monkeypatch.setattr(stress_tiles, "render", spy)
+        assert tile_cache.predraw(only=[TILE, empty]).drawn == 2
+        assert drawn == [TILE]
+        assert tile_cache.get(version(), *empty) == (b"", True)
+        assert real(*empty, stress_tiles.live_state()[1])[1] == b""
+
     def test_predraw_clears_what_an_earlier_table_left(self, live) -> None:
         tile_cache.put('W/"stress-1-v1"', 10, 0, 0, b"old")
         tile_cache.predraw()
@@ -330,8 +359,10 @@ class TestCache:
             raise stress_tiles.DrawTimedOut("probe")
 
         monkeypatch.setattr(stress_tiles, "render", times_out)
+        with connection.cursor() as cursor:
+            cursor.execute("DELETE FROM stress_tile_cache")
         with pytest.raises(CommandError, match="not every tile"):
-            call_command("predraw_stress_tiles", "--tile", f"{z}/{x}/{y + 1}", stdout=out)
+            call_command("predraw_stress_tiles", "--tile", f"{z}/{x}/{y}", stdout=out)
         with pytest.raises(CommandError, match="Z/X/Y"):
             call_command("predraw_stress_tiles", "--tile", "12/1171", stdout=out)
 
@@ -358,7 +389,7 @@ class TestDrawSlots:
         assert refused["Retry-After"] == "1"
         assert "no-store" in refused["Cache-Control"]
         assert drawn == []
-        assert rows() == 0
+        assert rows(version()) == 0
         assert our_advisory_locks() == 0
 
     def test_a_client_with_its_slots_taken_is_429_and_others_are_drawn(self, client, live) -> None:
@@ -437,7 +468,7 @@ class TestDrawTimeout:
         assert response.status_code == 503
         assert response["Retry-After"] == "1"
         assert "no-store" in response["Cache-Control"]
-        assert rows() == 0
+        assert rows(version()) == 0
         assert our_advisory_locks() == 0
 
     def test_the_draw_timeout_is_inside_the_swaps_lock_timeout(self) -> None:
@@ -597,3 +628,178 @@ class TestPredrawProbes:
 def test_a_complete_predraw_mentions_no_stop_and_nothing_left(result) -> None:
     summary = tile_cache.Predrawn(*result).summary()
     assert "stopped" not in summary and "left" not in summary and "timed out" not in summary
+
+
+NEAR = [tile_of(*CENTRE, z) for z in (12, 13, 14)]
+
+
+@pytest.fixture
+def renders(monkeypatch):
+    """The stress tiles drawn, in order."""
+    seen, real = [], stress_tiles.render
+
+    def spy(*args, **kwargs):
+        seen.append(args[:3])
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(stress_tiles, "render", spy)
+    return seen
+
+
+@db
+class TestResume:
+    """What the pre-draw left, drawn in the worker a slice at a time (`tile_cache.resume`)."""
+
+    def test_it_draws_what_a_cut_short_predraw_left_then_costs_one_query(
+        self, live, django_assert_num_queries
+    ) -> None:
+        tile_cache.put(version(), *NEAR[0], b"kept")
+        assert tile_cache.resume(60) == (2, 1, 0, 0)
+        assert tile_cache.get(version(), *NEAR[0]) == (b"kept", True)
+        with django_assert_num_queries(1):
+            assert tile_cache.resume(60) is None
+
+    def test_it_draws_again_what_an_edit_took_away(self, live, renders) -> None:
+        from test_far_tiles import edit
+
+        tile_cache.resume(60)
+        renders.clear()
+        edit(live)
+        assert tile_cache.resume(60).drawn == 3
+        assert renders == NEAR
+        state = stress_tiles.live_state()
+        assert rows() == rows(stress_tiles.etag_for(*state)) == 3, "the old tag's are gone"
+
+    def test_a_slice_out_of_time_goes_on_in_the_next(self, live) -> None:
+        assert tile_cache.resume(-1) == (0, 0, 0, 3)
+        assert tile_cache.resume(60) == (3, 0, 0, 0)
+
+    def test_it_never_runs_beside_another_predraw(self, live) -> None:
+        import psycopg
+
+        other = psycopg.connect(**connection.get_connection_params() | {"cursor_factory": None})
+        try:
+            other.execute("SELECT pg_advisory_lock(%s)", [tile_cache.LOCK_KEY])
+            assert tile_cache.resume(60) is None and rows() == 0
+            # A pre-draw waits for a slice to end, as long as its own budget.
+            assert tile_cache.predraw(budget_s=0.1).left == len(PREDRAWN_ZOOMS)
+        finally:
+            other.close()
+        assert tile_cache.resume(60).drawn == 3
+        assert our_advisory_locks() == 0
+
+    def test_it_stands_aside_while_a_route_is_planned(self, live) -> None:
+        limit = ratelimit.ROUTING_IN_FLIGHT
+        planning = hold_slots([(ratelimit._LOCK_CLASS_TOTAL + limit.scope_id, 0)])
+        try:
+            assert tile_cache.resume(0.2) == (0, 0, 0, 3)
+        finally:
+            planning.close()
+        assert tile_cache.resume(60).drawn == 3
+
+    def test_a_tile_a_rider_was_refused_is_drawn_first(self, client, live, monkeypatch) -> None:
+        other = hold_slots(deployment_slots())
+        try:
+            assert client.get(url(*TILE)).status_code == 503
+            assert client.get(url(*TILE)).status_code == 503
+        finally:
+            other.close()
+
+        def times_out(*args, **kwargs):
+            raise stress_tiles.DrawTimedOut("probe")
+
+        real = stress_tiles.render
+        monkeypatch.setattr(stress_tiles, "render", times_out)
+        assert client.get(url(*NEAR[1])).status_code == 503
+        assert rows(tile_cache.WANTED) == 2
+        seen = []
+        monkeypatch.setattr(
+            stress_tiles, "render", lambda *a, **k: seen.append(a[:3]) or real(*a, **k)
+        )
+        tile_cache.resume(60)
+        assert set(seen[:2]) == {TILE, NEAR[1]} and seen[2] == NEAR[0]
+        assert rows(tile_cache.WANTED) == 0
+        assert client.get(url(*TILE)).content
+
+    def test_what_was_asked_for_keeps_its_place_when_the_time_is_up(
+        self, live, monkeypatch
+    ) -> None:
+        for tile in NEAR[:3]:
+            tile_cache.ask_for(*tile)
+        real = tile_cache._Draw._go_on
+
+        def one_tile_only(draw) -> bool:
+            draw.stopped = draw.stopped or draw.drawn >= 1
+            return real(draw)
+
+        monkeypatch.setattr(tile_cache._Draw, "_go_on", one_tile_only)
+        tile_cache.resume(60)
+        assert rows(tile_cache.WANTED) == 2
+
+    def test_the_eviction_keeps_what_was_asked_for(self) -> None:
+        tile_cache.ask_for(*TILE)
+        tile_cache.evict("new")
+        assert rows(tile_cache.WANTED) == 1
+
+    def test_only_what_it_would_draw_is_asked_of_it(self) -> None:
+        for z in (7, 11, 15, 16):
+            tile_cache.ask_for(z, 1, 1)
+        assert rows() == 0
+
+    def test_a_tile_past_its_timeout_is_not_tried_every_slice(self, live, monkeypatch) -> None:
+        tries = []
+
+        def times_out(*args, **kwargs):
+            tries.append(args[:3])
+            raise stress_tiles.DrawTimedOut("probe")
+
+        monkeypatch.setattr(stress_tiles, "render", times_out)
+        assert tile_cache.resume(60) == (0, 0, 3, 0)
+        monkeypatch.setattr(tile_cache, "_complete", None)
+        assert tile_cache.resume(60) == (0, 0, 3, 0)
+        assert tries == NEAR
+
+    def test_the_task_says_what_it_drew(self, live) -> None:
+        from config.procrastinate import draw_missing_tiles
+        from core.models import ScheduledRun
+
+        draw_missing_tiles(0)
+        assert "3 drawn" in ScheduledRun.objects.latest("started_at").detail
+        draw_missing_tiles(0)
+        last = ScheduledRun.objects.latest("started_at")
+        assert last.succeeded and last.detail == "No stress tile to draw."
+
+    def test_the_task_gives_way_to_a_heavy_one_that_is_alive(self, live) -> None:
+        from config.procrastinate import DRAW_MISSING_GIVES_WAY_TO, app, draw_missing_tiles
+        from core.models import ScheduledRun
+
+        assert set(DRAW_MISSING_GIVES_WAY_TO) <= set(app.tasks)
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "INSERT INTO procrastinate_workers (last_heartbeat) VALUES (now()) RETURNING id"
+            )
+            worker = cursor.fetchone()[0]
+            cursor.execute(
+                "INSERT INTO procrastinate_jobs (queue_name, task_name, status, worker_id) "
+                "VALUES ('maintenance', 'nightly_backup', 'doing', %s)",
+                [worker],
+            )
+            draw_missing_tiles(0)
+            waiting = ScheduledRun.objects.latest("started_at")
+            assert waiting.detail == "Waiting for nightly_backup." and rows() == 0
+            cursor.execute(
+                "UPDATE procrastinate_workers SET last_heartbeat = now() - interval '1 hour'"
+            )
+        draw_missing_tiles(0)
+        assert rows(version()) == 3
+
+    def test_a_slice_ends_inside_the_workers_stop_grace(self) -> None:
+        from pathlib import Path
+
+        import yaml
+
+        from config.procrastinate import DRAW_MISSING_BUDGET_S
+
+        compose = yaml.safe_load((Path(__file__).parents[1] / "compose.yaml").read_text())
+        grace = compose["services"]["worker"]["stop_grace_period"]
+        assert int(grace.removesuffix("s")) > DRAW_MISSING_BUDGET_S + 10

@@ -7,7 +7,7 @@
  *   (stressProtocol.ts) reads a kept tile of the same generation first, and when the network fails or
  *   hangs, one of any generation (an admin's edit mid-ride still leaves the older tile for a dead spot).
  *   It keeps the tiles the map itself loads during a ride. Outside a ride nothing is read or opened.
- * - Base map: the pmtiles protocol's archive is a `CorridorSource` over the usual `FetchSource`, with
+ * - Base map: the pmtiles protocol's archive is a `CorridorSource` over a `RangeSource` (rangeSource.ts), with
  *   its byte ranges kept in IndexedDB (database CORRIDOR_DB).
  * - Glyphs and sprites: fetched once at Start ride into the browser's HTTP cache, which keeps them a day
  *   (Caddyfile: `/basemap/fonts/*` and `/sprites/*` are `private, max-age=86400`) and answers MapLibre's
@@ -23,7 +23,7 @@
  * only reads, after its own, when the network fails; End ride never clears them. In the installed app,
  * End ride first hands what the ride kept to the last ride's kept route (`endCorridor(handOn)`).
  */
-import { FetchSource, PMTiles, ResolvedValueCache, SharedPromiseCache, type Entry, type Header, type Source } from "pmtiles";
+import { PMTiles, ResolvedValueCache, SharedPromiseCache, type Entry, type Header, type Source } from "pmtiles";
 import { BASEMAP } from "../stressStyle.js";
 import {
   ByteBudget,
@@ -45,6 +45,7 @@ import type { LonLat } from "./geo.ts";
 import { keptDatabase, resultOf } from "./keptDatabase.ts";
 import { readIntervalsLayer } from "./intervals.ts";
 import { keptHeaders, keptRanges, keptTile } from "./offlineRouteStore.ts";
+import { RangeSource } from "./rangeSource.ts";
 import { fetchTile, httpUrl } from "./stressProtocol.ts";
 
 export const CORRIDOR_BUCKET = "routemaker-corridor-v1";
@@ -89,7 +90,7 @@ function emptyStore(): RangeStore & { all(): Promise<KeptRange[]> } {
 const rangeStore = typeof indexedDB === "undefined" ? emptyStore() : indexedDbStore();
 // The routes kept for offline (lib/offlineRouteStore.ts, phase P3) answer after the ride's own store
 // when the network fails, so the installed app shows the map along a kept route with no signal.
-const source = new CorridorSource(new FetchSource(BASEMAP.path), rangeStore, budget, keptRanges, () => storedStamp() !== null);
+const source = new CorridorSource(new RangeSource(BASEMAP.path), rangeStore, budget, keptRanges, () => storedStamp() !== null);
 
 /**
  * pmtiles' own cache keeps a header or a directory that failed to load, and answers every later read with that failure:

@@ -74,6 +74,8 @@ STALE_AFTER = {
     "refresh_transit_schedule": 8 * 24 * 60 * 60,
     # The zoomed-out stress tiles, every hour but one: past four hours edits are not reaching them.
     "redraw_far_tiles": 4 * 60 * 60,
+    # The other missing stress tiles, every minute: past four hours none is being drawn ahead.
+    "draw_missing_tiles": 4 * 60 * 60,
 }
 
 # How long a run row is kept. The five-minute tasks alone write about 105,000
@@ -637,6 +639,23 @@ def jobs_in_flight(
     if exclude_id is not None:
         jobs = jobs.exclude(id=exclude_id)
     return list(jobs.annotate(last_event_at=Max("procrastinateevent__at")).order_by("id"))
+
+
+def at_work(task_names: tuple[str, ...]) -> str | None:
+    """One of these tasks that a live worker is running now, or None. A job whose worker was
+    killed stays `doing` (`wedged_jobs`) and does not count."""
+    from procrastinate.contrib.django.models import ProcrastinateJob
+
+    from core.management.commands.unwedge_job import STALLED_WORKER_TIMEOUT_S
+
+    alive = timezone.now() - timedelta(seconds=STALLED_WORKER_TIMEOUT_S)
+    return (
+        ProcrastinateJob.objects.filter(
+            task_name__in=task_names, status="doing", worker__last_heartbeat__gte=alive
+        )
+        .values_list("task_name", flat=True)
+        .first()
+    )
 
 
 # A queued rebuild nothing picked up in this long will not start by itself: a rebuild worker takes
