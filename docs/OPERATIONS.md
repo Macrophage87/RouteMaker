@@ -5131,7 +5131,9 @@ estimate, which no level reads.
 Only for a build with `georgia` or `florida` in `RM_COVERAGE_AREAS` (docs/SOURCES.md, "Georgia and
 Florida road data"). Add these to the run above, which writes each file whole. In place of the southwest
 box's FDOT files, give the whole-state ones from `data/fl-2027-01-02/`: same names, same options (`--fdot`
-for speed, lanes and bike lanes; `--volume ... --volume-source fdot --aadt-property AADT`).
+for speed, lanes and bike lanes; `--volume-source fdot` for the counts). They change today's Southwest
+Florida map only where FDOT changed a record, but `fdot-signals` adds 577 signals there, so leave it out of a build
+without `florida`.
 
 ```sh
     $(for layer in hillsborough-posted-speed miami-dade-streets palm-beach-streets orlando-streets \

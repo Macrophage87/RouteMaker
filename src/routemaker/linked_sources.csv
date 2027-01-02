@@ -16,7 +16,7 @@ GA,Coweta County,Roads,speeds,disclaimer only,https://services1.arcgis.com/AaPyN
 GA,DeKalb County,Traffic Signals,traffic signals,none stated,https://services2.arcgis.com/IxVN2oUE9EYLSnPE/arcgis/rest/services/TrafficSignals/FeatureServer/0
 GA,Forsyth County,Road Centerline,speeds,disclaimer only,https://geo.forsythco.com/gis2/rest/services/Public/Road_Centerline/FeatureServer/0
 GA,"Georgia DOT (GDOT), published by the Atlanta Regional Commission",Traffic counts 2023,counts,none stated,https://services1.arcgis.com/Ug5xGQbHsD8zuZzM/arcgis/rest/services/Bike_Ped_and_Trails_Data_Inventory_WFL1/FeatureServer/79
-GA,Georgia DOT (GDOT),Road Inventory 2025,shoulders,disclaimer only,https://www.dot.ga.gov/GDOT/Pages/RoadTrafficData.aspx
+GA,Georgia DOT (GDOT),Road Inventory 2025,shoulders,disclaimer only,https://myfiles.dot.ga.gov/OTD/RoadAndTrafficData/Road_Inventory_Geodatabase.zip
 GA,Gwinnett County,Gwinnett Transportation (streets),speeds,none stated,https://services3.arcgis.com/RfpmnkSAQleRbndX/arcgis/rest/services/GwinnettTransportation/FeatureServer/2
 MA,Central Massachusetts Regional Planning Commission,CMRPC Regional Traffic Flow Data,speeds,disclaimer only; see the layer's page,https://services3.arcgis.com/wid5AQd6BHjWWq1h/arcgis/rest/services/CMRPC_Traffic_Flow_/FeatureServer/0
 MA,City of Boston,Bicycle Level of Traffic Stress (2024),speeds,none stated,https://services.arcgis.com/sFnw0xNflSi8J0uh/arcgis/rest/services/BLTS_2024/FeatureServer/0
