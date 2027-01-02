@@ -305,7 +305,8 @@ SECURED_AREAS = {
 }
 # The same, in areas not built yet (OSM's outlines and tags read 2027-01-02): closed by the same
 # rule, but with no floor in `REBUILD_SENTINEL_SECURED_MIN_CLOSED`, so a build without the area
-# passes. After an area's first build, move its entry up and give it a floor from secured-closures.csv.
+# passes. After an area's first build, move its entry up and give it a floor from
+# secured-closures.csv.
 SECURED_AREAS_NEW = {
     # The Department of Energy's Savannah River Site: "closed to the public"
     # (https://www.fs.usda.gov/r08/savannah-river/recreation/tours), "restricted to badged
