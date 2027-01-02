@@ -445,12 +445,12 @@ PRIVATE_AREA_ACCESS = frozenset({"private", "no"})
 
 # Areas whose OSM outline names the National Park Service, but where nearly all the land is
 # someone else's, so neither its bicycle rule nor "public land" holds inside the outline. The
-# Service's own page says 36 CFR does not apply to the Upper Delaware's private land, of which it
-# owns about 31 acres (https://www.nps.gov/upde/learn/management/lawsandpolicies.htm). New
-# Jersey's Pinelands Commission runs the Pinelands reserve, and the state forests in it offer
-# hundreds of miles of sand roads to mountain bikes
-# (https://dep.nj.gov/parksandforests/state-park/wharton-state-forest/). A state forest inside
-# has its own outline, which the park rules read.
+# Service says nothing in 36 CFR applies to private land inside the Upper Delaware's boundary
+# (https://www.nps.gov/upde/learn/management/lawsandpolicies.htm), where it owns about 31 acres
+# (https://catalog.data.gov/dataset/upde-corridor-segments). New Jersey's Pinelands Commission
+# runs the Pinelands reserve, and the state says Wharton State Forest in it has hundreds of miles
+# of sand roads for mountain biking
+# (https://dep.nj.gov/parksandforests/state-park/wharton-state-forest/).
 NOT_NPS_LAND_BY_NAME = frozenset(
     {"pinelands national reserve", "upper delaware scenic and recreational river"}
 )
