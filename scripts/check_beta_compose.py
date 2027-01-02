@@ -88,6 +88,9 @@ OPTIONAL_SERVICES = {
     "valhalla-mtb",
     "valhalla-paved",
     "valhalla-paved-weekend",
+    # The very long trips' planner (core.long_trips), behind its own profile: only with LONG_TRIPS=1
+    # and the routers' shared limit, which is where the memory for it is.
+    "longtrips",
 }
 FORBIDDEN_SERVICES = {"caddy", "rebuild", "renderer", "bot"}
 
@@ -141,7 +144,8 @@ ONE_SHOT = {"migrate"}
 # Since v0.56.0 Photon's cap is 800M, not 1300M, and since v0.57.0 memcached's is 96M, not 64M:
 # 11160 MiB = 10.898 GiB resident and a startup peak
 # of 10136 MiB = 9.898 GiB; the ceiling stays. With the routers' shared limit, which leaves nothing
-# out for map pages: 9856 MiB = 9.625 GiB, and 10112 MiB = 9.875 GiB.
+# out for map pages: 9856 MiB = 9.625 GiB, and 10112 MiB = 9.875 GiB. With `longtrips` beside that
+# (1024M, LONG_TRIPS=1): 10880 MiB = 10.625 GiB, and 11136 MiB = 10.875 GiB, under the 10.91 GiB.
 HOST_AVAILABLE_GB = 11.3
 MAX_RESIDENT_GB = 11.4
 # The standard router's cap without that room.
@@ -356,6 +360,8 @@ def check_shared_limit(services: dict) -> list[str]:
             if "memory" in limits(services[n])
             and parse_bytes(limits(services[n])["memory"]) > SHARED_ROUTERS_MB * 1024**2
         ]
+    elif "longtrips" in services:
+        problems.append("longtrips: only with the routers' shared limit (router-limit.sh install)")
     return problems
 
 
@@ -431,7 +437,7 @@ def check_runtime_settings(services: dict) -> list[str]:
             )
     # rebuild is parked (not-in-beta), so it is checked only where it is rendered: with that
     # profile, or by a caller that renders it.
-    for name in ("api", "worker", "migrate", "rebuild"):
+    for name in ("api", "worker", "longtrips", "migrate", "rebuild"):
         if name in services and _env(services[name]).get("WEEKLY_REBUILD_PAUSED") != "1":
             problems.append(
                 f"{name}: WEEKLY_REBUILD_PAUSED must be 1 (a rebuild started here by mistake "
@@ -793,7 +799,7 @@ DUMMY_ENV = {
 }
 
 
-def render(offroad: bool = False, shared: bool = False) -> dict:
+def render(offroad: bool = False, shared: bool = False, long_trips: bool = False) -> dict:
     """`docker compose config` over the base and the overlay, with dummy values and
     an empty env file, so neither a local .env nor the caller's environment leaks in.
     `shared` adds the routers' shared limit, as beta-compose.sh does where it is in force."""
@@ -811,6 +817,8 @@ def render(offroad: bool = False, shared: bool = False) -> dict:
         ]
         if offroad:
             command += ["--profile", "offroad"]
+        if long_trips:
+            command += ["--profile", "longtrips"]
         command += ["config"]
         env = {
             k: v
@@ -879,13 +887,15 @@ class RenderFailed(RuntimeError):
     """beta-compose.sh refused or compose failed; the message carries no .env value."""
 
 
-def render_env_file(env_file: Path, offroad: bool = False) -> dict:
+def render_env_file(env_file: Path, offroad: bool = False, long_trips: bool = False) -> dict:
     """`beta-compose.sh config` with the server's own .env. Its output holds every secret
     in the file, so it is parsed here and never printed; on failure only the wrapper's own
     messages (which carry no values) are passed on."""
     command = ["sh", str(REPO / "scripts" / "beta" / "beta-compose.sh")]
     if offroad:
         command += ["--profile", "offroad"]
+    if long_trips:
+        command += ["--profile", "longtrips"]
     command += ["config"]
     env = {
         k: v for k, v in os.environ.items() if k in ("PATH", "HOME", "DOCKER_HOST", "DOCKER_CONFIG")
@@ -955,7 +965,9 @@ def main(argv: list[str]) -> int:
         problems += check_env_file(values)
         data_root = values.get("DATA_ROOT") or None
         try:
-            compose = render_env_file(env_file, offroad=offroad)
+            compose = render_env_file(
+                env_file, offroad=offroad, long_trips=values.get("LONG_TRIPS") == "1"
+            )
         except RenderFailed as failed:
             # The wrapper refuses some .env lines itself (RESTART_POLICY, DJANGO_DEBUG,
             # COMPOSE_FILE...); say which line first, then why the render stopped.
@@ -963,6 +975,11 @@ def main(argv: list[str]) -> int:
                 print(f"beta compose: {problem}", file=sys.stderr)
             print(f"beta compose: {failed}", file=sys.stderr)
             return 1
+        services = compose.get("services", {})
+        if "longtrips" in services and not shared_routers(services):
+            # beta-compose.sh refuses to start it here, so a release need not wait for the limit.
+            del services["longtrips"]
+            print("LONG_TRIPS=1, but longtrips does not start without the routers' shared limit")
         # What compose will actually use, whatever form the .env line took (KEY: value, a
         # byte-order mark, a later duplicate): the line parser above can be fooled, this cannot.
         if compose.get("name") != "routemaker-beta":
@@ -981,8 +998,11 @@ def main(argv: list[str]) -> int:
     problems += check(compose, data_root, semantics)
     print(table(compose))
     if env_file is None and "--render" in argv:
-        compose = render(offroad=offroad, shared=True)
-        print("\nwith the routers' shared limit (scripts/beta/router-limit.sh):\n" + table(compose))
+        compose = render(offroad=offroad, shared=True, long_trips=True)
+        print(
+            "\nwith LONG_TRIPS=1 and the routers' shared limit (scripts/beta/router-limit.sh):\n"
+            + table(compose)
+        )
         problems += [f"shared limit: {p}" for p in check(compose, data_root, semantics)]
     for problem in problems:
         print(f"beta compose: {problem}", file=sys.stderr)

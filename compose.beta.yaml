@@ -84,6 +84,9 @@
 #                                                          answers (our default, unmeasured; -m 16
 #                                                          in 24M until 2026-12-13, which measured
 #                                                          20 MiB resident full, 2026-10-27)
+#   longtrips          1024M    1.0   (new, unmeasured)    plans very long trips, one at a time; only with
+#                                                          LONG_TRIPS=1 and the routers' shared limit
+#                                                          (below), so not in the totals here
 #   migrate (one-shot)  256M    0.5   exits before api starts, not counted as resident
 #
 #   resident total: 1024 + 2048 + 800 + 2560 + 1024 + 2*640 + 3*320 + 600 + 768 + 96
@@ -127,6 +130,8 @@
 # (scripts/beta/router-limit.sh install), beta-compose.sh adds compose.beta.routers.yaml: 1, 2 and 3 GiB
 # caps inside that limit, in place of the router caps above. The eight then count as 5120 MiB:
 # 1024 + 2048 + 800 + 768 + 96 + 5120 = 9856 MiB = 9.63 GiB resident, 10112 MiB at the startup peak.
+# `longtrips` has room only then: 10880 MiB = 10.63 GiB resident, 11136 MiB = 10.88 GiB at the
+# startup peak, against 10.91 GiB. beta-compose.sh refuses to start it without the shared limit.
 #
 # Concurrency (OWNER-DECISIONS 367.2, "Allow 2 at once"): settings.routing_concurrency is
 # workers - 2 - GEOCODE_CONCURRENCY (2), floored at one, and tile_concurrency is
@@ -138,7 +143,7 @@
 #
 # Sharing the host (review S7). The CPU caps add up to 19.25 vCPUs on a 4-vCPU host
 # (api 2, postgis 1.5, photon 1, the standard router 3, three routers 2 each, Road Bike's 2,
-# three trail routers 1 each, worker 0.5, memcached 0.25), so the caps alone do not stop
+# three trail routers 1 each, worker 0.5, memcached 0.25; `longtrips` adds 1), so the caps alone do not stop
 # RouteMaker taking every core during a burst. Every RouteMaker container therefore also has
 #   cpu_shares: 512     half of Docker's default 1024. It only matters under contention:
 #                       idle, a container can still use up to its cap; when the host is busy,
@@ -286,6 +291,45 @@ services:
     deploy:
       resources:
         limits: { memory: 768M, cpus: "0.5" }
+
+  # Plans the very long trips riders ask for, one at a time (core.long_trips). Its profile keeps it
+  # out of every `up` that does not name it; auto-release.sh names it only with LONG_TRIPS=1 in .env
+  # and the routers' shared limit in force (docs/BETA-RUNBOOK.md, "Very long trips"). `migrate`'s
+  # image, settings and database are all it needs, so it starts from that service: no volume, no port.
+  longtrips:
+    extends: { file: compose.yaml, service: migrate }
+    <<: *beta-yield
+    # First to go if the host runs out of memory: a stopped trip goes on from its last stretch.
+    oom_score_adj: 1000
+    profiles: ["longtrips"]
+    command: ["./manage.py", "run_long_trips"]
+    restart: ${RESTART_POLICY:-unless-stopped}
+    environment:
+      LONG_TRIPS: ${LONG_TRIPS:-}
+      LONG_TRIP_MAX_MI: ${LONG_TRIP_MAX_MI:-}
+      # The api's count: it sizes the places for routes that the two share.
+      WEB_CONCURRENCY: ${BETA_WEB_CONCURRENCY:-6}
+      WEEKLY_REBUILD_PAUSED: "1"
+      # One router call at a time, and little freed memory kept.
+      ROUTER_PARALLEL_CALLS: "1"
+      MALLOC_ARENA_MAX: "2"
+      VALHALLA_STANDARD_URL: ${VALHALLA_STANDARD_URL:-http://valhalla-standard:8002}
+      VALHALLA_NO_TRAIL_URL: ${VALHALLA_NO_TRAIL_URL:-http://valhalla-no-trail:8002}
+      VALHALLA_EBIKE_URL: ${VALHALLA_EBIKE_URL:-http://valhalla-ebike:8002}
+      VALHALLA_WEEKEND_URL: ${VALHALLA_WEEKEND_URL:-http://valhalla-weekend:8002}
+      VALHALLA_OFFROAD_URL: ${VALHALLA_OFFROAD_URL:-http://valhalla-offroad:8002}
+      VALHALLA_MTB_URL: ${VALHALLA_MTB_URL:-http://valhalla-mtb:8002}
+      VALHALLA_PAVED_URL: ${VALHALLA_PAVED_URL:-http://valhalla-paved:8002}
+      VALHALLA_PAVED_WEEKEND_URL: ${VALHALLA_PAVED_WEEKEND_URL:-http://valhalla-paved-weekend:8002}
+      PHOTON_URL: ${PHOTON_URL:-http://photon:2322}
+    # It stops at the end of the router call it is on; cut off, it does that stretch again.
+    stop_grace_period: 30s
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    memswap_limit: 1024M
+    deploy:
+      resources:
+        limits: { memory: 1024M, cpus: "1" }
 
   migrate:
     <<: *beta-yield

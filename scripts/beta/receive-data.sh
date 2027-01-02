@@ -493,18 +493,20 @@ done
 [ "$(bc ps postgis --format '{{.Health}}' 2>/dev/null)" = healthy ] || die "postgis is not healthy yet"
 
 app_is_down() { # nothing may write while the database is replaced
-	if grep -Eqx 'api|worker' <<<"$running"; then
-		die "the api or worker is running; stop them first: scripts/beta/beta-compose.sh stop api worker"
+	if grep -Eqx 'api|worker|longtrips' <<<"$running"; then
+		die "the api, worker or longtrips is running; stop them first: scripts/beta/beta-compose.sh stop api worker longtrips"
 	fi
 }
 
 # pg_dump of public and live into DATA_ROOT/backups/pre-<label>-<utc>.dump; prints the path.
 # Not a name the worker's nightly pruning matches (routemaker-<utc>.dump), so it is kept.
 # Without the data of the tables the nightly backup leaves out (config.procrastinate
-# BACKUP_EXCLUDED_TABLES): sessions, client addresses and riders' Garmin and Wahoo tokens. A
+# BACKUP_EXCLUDED_TABLES): sessions, client addresses, riders' Garmin and Wahoo tokens and very
+# long trips (kept 7 days). A
 # restore from it signs riders out and asks them to connect those again.
 snapshot_excluded=(cached_membership app_session django_session rate_limit_window stress_tile_cache
-	bikeshare_feed_cache signed_out_send survey_answer_code survey_day_salt garmin_link wahoo_link)
+	bikeshare_feed_cache signed_out_send survey_answer_code survey_day_salt garmin_link wahoo_link
+	long_trip long_trip_stretch)
 snapshot() {
 	local file
 	file="$backups_dir/pre-$1-$(date -u +%Y%m%dT%H%M%SZ).dump"

@@ -711,6 +711,9 @@ case "$*" in
   "ps -q --status running valhalla-paved") [ -n "${STUB_PAVED_UP:-}" ] && echo paved1 ;;
   # STUB_ROUTERS_UP=1: every other router is running
   "ps -q --status running valhalla-"*) [ -n "${STUB_ROUTERS_UP:-}" ] && echo router1 ;;
+  # STUB_LONG_UP=1: the very long trips' planner is running
+  "ps -q --status running longtrips") [ -n "${STUB_LONG_UP:-}" ] && echo long1 ;;
+  "up -d longtrips") exit "${STUB_LONG_RC:-0}" ;;
   # a router's container id: old-NAME, and new-NAME once `up -d photon ...` has run for each
   # router named in STUB_RECREATED (the ones whose compose settings changed)
   "ps -q valhalla-"*) r=${*##* }
@@ -1288,6 +1291,49 @@ def test_a_build_that_fails_once_is_tried_again_and_deploys(beta: Beta) -> None:
     assert "deployed: v0.2.0" in beta.status()
     assert beta.calls().count("docker build -f") == 2
     assert "try 2 of 3" in done.stdout
+
+
+def _long_trips(beta: Beta, limit_rc: int = 0, flag: str = "1") -> None:
+    (beta.src / ".env").open("a").write(f"LONG_TRIPS={flag}\n")
+    beta.release(
+        "v0.2.0",
+        {
+            "src/core/a.py": "x = 2\n",
+            "scripts/beta/router-limit.sh": f"#!/bin/sh\nexit {limit_rc}\n",
+            "compose.beta.yaml": "services:\n  longtrips:\n    command: [x]\n",
+            **MIG,
+        },
+    )
+
+
+DEPLOYS = {"STUB_HAS_IMAGES": "1", "STUB_RUNNING": "postgis", "STUB_PENDING": "1"}
+
+
+def test_the_long_trips_planner_stops_and_starts_with_the_api_and_worker(beta: Beta) -> None:
+    _long_trips(beta)
+    done = beta.agent("run", STUB_LONG_UP="1", **DEPLOYS)
+    assert "deployed: v0.2.0" in beta.status(), done.stdout + done.stderr
+    _order(
+        beta.calls(), "stop api worker longtrips", "pg_dump", "up -d api worker", "up -d longtrips"
+    )
+
+
+@pytest.mark.parametrize(("flag", "limit_rc"), [("", 0), ("0", 0), ("1", 1)])
+def test_the_long_trips_planner_is_not_started_without_the_flag_or_the_shared_limit(
+    beta: Beta, flag: str, limit_rc: int
+) -> None:
+    _long_trips(beta, limit_rc, flag)
+    done = beta.agent("run", **DEPLOYS)
+    assert "deployed: v0.2.0" in beta.status(), done.stdout + done.stderr
+    assert "up -d longtrips" not in beta.calls()
+    assert ("WARNING: LONG_TRIPS=1" in done.stdout) == (flag == "1")
+
+
+def test_a_long_trips_planner_that_does_not_start_is_a_warning(beta: Beta) -> None:
+    _long_trips(beta)
+    done = beta.agent("run", STUB_LONG_RC="1", **DEPLOYS)
+    assert "deployed: v0.2.0" in beta.status(), done.stdout + done.stderr
+    assert "WARNING: longtrips did not start" in done.stdout
 
 
 def test_a_failure_after_the_stop_rolls_back_and_starts_the_old_release(beta: Beta) -> None:

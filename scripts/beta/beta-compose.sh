@@ -20,12 +20,14 @@
 #   * -p/--project-name (the project is COMPOSE_PROJECT_NAME in .env), -f/--file,
 #     --env-file, --project-directory and its hidden alias --workdir (the wrapper decides those);
 #   * clustered short options after the subcommand (-dt 5, -fsv, -tv): write them separately;
-#   * any --profile but `offroad` (so not `--profile '*'` and not not-in-beta);
+#   * any --profile but `offroad` and `longtrips` (so not `--profile '*'` and not not-in-beta);
 #   * COMPOSE_PROFILES, COMPOSE_FILE, COMPOSE_PROJECT_NAME, COMPOSE_PATH_SEPARATOR or
 #     COMPOSE_ENV_FILES in the environment, and COMPOSE_PROFILES or COMPOSE_FILE in .env:
 #     each would change the project, the files or the profiles behind the wrapper's back;
 #   * RESTART_POLICY (other than unset, empty or unless-stopped) or a non-empty DJANGO_DEBUG,
 #     in the environment or in .env;
+#   * starting `longtrips` (the very long trips' planner) without the routers' shared limit: there is
+#     no memory for it otherwise (compose.beta.yaml's header);
 #   * --scale (a second copy of a service doubles its memory cap), and `run -p/--publish`
 #     (it would publish a port on every interface, not 127.0.0.1);
 #   * `down` or `rm` with -v/--volumes, and `down --rmi` (nothing durable is in a volume
@@ -133,9 +135,9 @@ is_parked() {
 }
 check_profile() {
 	case "$1" in
-		offroad) ;;
+		offroad | longtrips) ;;
 		not-in-beta) die "the not-in-beta profile parks caddy and rebuild; they do not run on the beta" ;;
-		*) die "--profile '$1' is refused; the only profile the beta uses is offroad" ;;
+		*) die "--profile '$1' is refused; the beta's profiles are offroad and longtrips" ;;
 	esac
 }
 
@@ -242,6 +244,10 @@ else
 	case "$sub:$limit" in
 		*:*"not set up"*) ;; # the usual host: nothing to say
 		up:?* | create:?*) echo "beta-compose: $limit; each router gets its own smaller cap" >&2 ;;
+	esac
+	case "$sub: $names " in
+		up:*" longtrips "* | create:*" longtrips "* | start:*" longtrips "* | restart:*" longtrips "* | run:*" longtrips "*)
+			die "longtrips needs the routers' shared memory limit, and it is not in force: scripts/beta/router-limit.sh check (docs/BETA-RUNBOOK.md, \"Very long trips\")" ;;
 	esac
 	set -- --env-file "$env_file" "$@"
 fi

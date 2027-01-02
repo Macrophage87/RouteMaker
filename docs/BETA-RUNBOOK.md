@@ -1848,6 +1848,35 @@ one worker, 2 GiB with two, 3 GiB for the standard router (`compose.beta.routers
 - **CPU:** the slice's weight is 40 against 100 for the host's other services (two routers' worth of 20; our
   default, unmeasured), so all the routers together yield to each of them.
 
+### Very long trips
+
+A trip over the planner's limit (124 straight miles) is planned in the background, one at a time, by its own
+container, `longtrips` (1 GiB, 1 CPU; `core.long_trips`). **Off** unless `LONG_TRIPS=1` is in `.env`; with it off the
+container never starts. It needs the routers' shared limit (above): only then is there memory for it (10880 MiB =
+10.63 GiB resident), and `beta-compose.sh` refuses to start it otherwise.
+
+To turn it on, the owner, once:
+
+```sh
+. "$HOME/routemaker-beta-state/vars.sh"
+cd "$RM_SRC"
+scripts/beta/router-limit.sh check       # must say the limit is in force
+echo 'LONG_TRIPS=1' >> .env
+"${RM_PY:-python3}" scripts/check_beta_compose.py --env-file .env    # "beta compose: ok"
+scripts/beta/beta-compose.sh up -d api longtrips
+```
+
+First see how far the standard router manages on the live map (`manage.py long_trip_probe`), and lower
+`LONG_TRIP_MAX_MI` in `.env` (straight miles; 1240 if unset) to that.
+
+- **After that** each release stops and starts it with the api and worker. A start that fails is a warning in the
+  release's report, never a failed release. A trip it was on goes on from its last finished stretch.
+- **See it work:** `scripts/beta/beta-compose.sh logs --tail 50 longtrips`. It logs states and counts, never places.
+- **Turn it off:** remove the `LONG_TRIPS` line, then `scripts/beta/beta-compose.sh stop longtrips` and
+  `scripts/beta/beta-compose.sh up -d api`. Do this before `router-limit.sh undo` too.
+- **What is kept:** a trip for 7 days after it finished, then deleted (the worker looks every 5 minutes). It
+  is in no backup, and goes with the rider's account.
+
 ## Alerts
 
 `scripts/beta/alert.sh` (review OPS-1) posts to a Discord channel the owner reads when the beta

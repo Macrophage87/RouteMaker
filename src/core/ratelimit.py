@@ -759,6 +759,17 @@ def routing_crowded(request=None) -> bool:
     return limit.total - taken < 1
 
 
+def riders_planning(own_long: bool = False) -> bool:
+    """Whether a rider's plan, or their route options, holds a routing slot now: a very long trip
+    (core.long_trips) waits for them. Not the calmer-route look, which waits as it does.
+    `own_long`: the long-ride slot is the asker's own."""
+    with connection.cursor() as cursor:
+        held = _held_in_class(cursor, ROUTING_IN_FLIGHT.total_class)
+        held -= _held_in_class(cursor, _client_class(CALMER_LATER_IN_FLIGHT))
+        held += _held_in_class(cursor, LONG_ROUTING_IN_FLIGHT.total_class) - own_long
+    return held > 0
+
+
 def _held_by_client(cursor, limit: InFlight, client: int) -> int:
     """How many of `limit`'s client slots `client` holds now (`_take`'s client locks)."""
     classes = [_client_class(limit) + slot for slot in range(limit.per_client)]

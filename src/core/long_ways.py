@@ -220,16 +220,13 @@ def search(
         raise ValueError(f"{preset_name} is not planned this far")
     dials = dataclasses.replace(dials, when=WHEN)
     start, end = _place(points[0]), _place(points[-1])
-    stress = dials.stress
-    if stress is None:
-        stress = presets.stress_start(preset_name, dials.carrying)
+    stress, hills = _sliders(preset_name, dials)
     left_out: tuple = ()
 
     def ask(key: str, dial: int = stress, through: Sequence[Place] = (), walls: Sequence = ()):
         nonlocal left_out
         if searching is not None:
             searching(key)
-        hills = presets.PRESETS[preset_name].hills if dials.hills is None else dials.hills
         costing = routing.ride_costing(preset_name, dial, hills, False, dials)
         traces: dict = {}
         found = routing.whole_way(
@@ -274,6 +271,26 @@ def search(
             return
         if read is not None:
             yield _found(key, found, *read, rate_s, how.get("through", ()))
+
+
+def score(
+    trip: dict, points: Sequence[Sequence[float]], preset_name: str, dials: routing.Dials
+) -> float | None:
+    """A planned trip's one figure (`total_m`), read whole as a way's is, to set beside it; None
+    where it cannot be read."""
+    dials = dataclasses.replace(dials, when=WHEN)
+    stress, hills = _sliders(preset_name, dials)
+    costing = routing.ride_costing(preset_name, stress, hills, False, dials)
+    read = _rated(trip, [_place(p) for p in points], preset_name, dials, stress, hills, costing, {})
+    return None if read is None else read[1]
+
+
+def _sliders(preset_name: str, dials: routing.Dials) -> tuple[int, int]:
+    """Where the ride's two sliders stand: the rider's, else the ride type's."""
+    stress, hills = dials.stress, dials.hills
+    if stress is None:
+        stress = presets.stress_start(preset_name, dials.carrying)
+    return stress, presets.PRESETS[preset_name].hills if hills is None else hills
 
 
 def _rated(trip, ends, preset_name, dials, stress, hills, costing, traces):

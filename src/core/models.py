@@ -3301,3 +3301,74 @@ class RerateDraft(models.Model):
 
     def __str__(self) -> str:
         return f"re-rate draft {self.pk}: way {self.osm_way_id} -> {self.level} ({self.status})"
+
+
+class LongTrip(models.Model):
+    """A trip over the planner's limit (`api.MAX_SPAN_M`), planned in the background
+    (core.long_trips): its two places, the ways found, the one picked and the route joined from its
+    stretches. The account's own, and gone `KEPT` after its state last changed. Left out of every
+    backup (config.procrastinate.BACKUP_EXCLUDED_TABLES): it often starts at a home."""
+
+    # The owner's seven days for a one-off (2026-11-09), as `ConnectorDraft.KEPT`.
+    KEPT = timedelta(days=7)
+
+    class State(models.TextChoices):
+        FINDING = "finding", "Finding ways"
+        PICK = "pick", "Waiting for the rider to pick a way"
+        PLANNING = "planning", "Planning the picked way"
+        DONE = "done", "Ready"
+        FAILED = "failed", "Stopped"
+
+    # The public id: 128 random bits in hex.
+    key = models.CharField(max_length=32, unique=True)
+    user = models.ForeignKey("User", on_delete=models.CASCADE, related_name="long_trips")
+    state = models.CharField(max_length=8, choices=State.choices, default=State.FINDING)
+    # {"points", "names", "preset", "dials", "lang", "day_mi", "always_pick"}
+    plan = models.JSONField()
+    # What was started, written down first, so that work the process died in is not repeated for
+    # ever: each search by its key, then "stretch <n>" and "join".
+    asked = models.JSONField(default=list)
+    # `long_ways.Way`s, as plain values, and which was picked.
+    ways = models.JSONField(default=list)
+    picked = models.PositiveSmallIntegerField(null=True, blank=True)
+    nights = models.JSONField(default=list)
+    # [metres along the way, lon, lat, the night stop it is (its place in `nights`) or null], the
+    # two ends included.
+    cuts = models.JSONField(default=list)
+    # The standard graph the stretches were planned on.
+    build = models.CharField(max_length=64, blank=True, default="")
+    error = models.CharField(max_length=16, blank=True, default="")
+    # Waiting for shorter trips, and the runner's last sign of life.
+    paused = models.BooleanField(default=False)
+    beat_at = models.DateTimeField(null=True, blank=True)
+    # The joined route, zlib over JSON, and its figures for the lists.
+    answer = models.BinaryField(null=True, blank=True)
+    totals = models.JSONField(default=dict)
+    created_at = models.DateTimeField(default=timezone.now)
+    expires_at = models.DateTimeField(db_index=True)
+
+    class Meta:
+        db_table = "long_trip"
+
+    def __str__(self) -> str:
+        return f"long trip {self.pk} ({self.state})"
+
+
+class LongTripStretch(models.Model):
+    """A planned stretch of a `LongTrip`, kept until they are joined."""
+
+    trip = models.ForeignKey(LongTrip, on_delete=models.CASCADE, related_name="stretches")
+    n = models.PositiveSmallIntegerField()
+    # The router's own way, not searched for calmer streets.
+    plain = models.BooleanField(default=False)
+    took_s = models.FloatField(default=0.0)
+    distance_m = models.FloatField()
+    # {"answer": the planner's, "trip": the router's}, zlib over JSON.
+    answer = models.BinaryField()
+
+    class Meta:
+        db_table = "long_trip_stretch"
+        constraints = [models.UniqueConstraint(fields=["trip", "n"], name="long_trip_stretch_once")]
+
+    def __str__(self) -> str:
+        return f"long trip {self.trip_id}, stretch {self.n}"

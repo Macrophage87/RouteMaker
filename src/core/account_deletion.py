@@ -61,6 +61,7 @@ BY_DELETED = "by an account since deleted"
 TITLE = "Delete your RouteMaker account"
 DELETED = [
     "Your saved routes and their earlier versions",
+    "Your trips over 124 mi, planned or being planned",
     "Your settings kept with the account, and My Go, including Home",
     "Your 311 log",
     "Your survey count",

@@ -179,6 +179,8 @@ API_IMAGE="ghcr.io/macrophage87/routemaker-api"
 #                                     is over; never shipped.
 #   rerate_draft                      the re-rate agent's drafts (v0.34.0, core.rerate_agent): its
 #                                     `asked` holds riders' survey answers; never shipped.
+#   long_trip long_trip_stretch       very long trips being planned (core.long_trips): user_id ->
+#                                     app_user, trip_id -> long_trip. Never shipped.
 # tests/test_beta_overlay.py asserts this list, and that every table pointing at one of these is
 # excluded too or blanked (below); ship-data.sh refuses a dump that carries data for any name in it.
 EXCLUDED_TABLE_DATA=(
@@ -194,6 +196,7 @@ EXCLUDED_TABLE_DATA=(
 	core_signinidentity daily_usage survey_answer survey_tally survey_done
 	survey_answer_code survey_day_salt rerate_draft
 	network_post network_post_section network_post_figure network_post_file
+	long_trip long_trip_stretch
 )
 # Tables the beta needs from home that also name a person or carry a rider's words: shipped with
 # those columns blanked, never whole. Each is left out of the dump and written instead as

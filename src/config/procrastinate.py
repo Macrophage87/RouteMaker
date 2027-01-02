@@ -191,6 +191,10 @@ BACKUP_EXCLUDED_TABLES = (
     "garmin_link",
     # Riders' Wahoo tokens (core.models.WahooLink), for the same reason.
     "wahoo_link",
+    # Very long trips and their stretches (core.models.LongTrip): places, often a home, kept 7
+    # days, and no longer in a dump.
+    "long_trip",
+    "long_trip_stretch",
 )
 
 # How many dumps stay on the data volume. This task sends them nowhere (on the beta
@@ -1165,7 +1169,8 @@ def degraded_guild_sweep(timestamp: int) -> None:
     several ticks, which is the opposite of what a five-minute bound wants.
 
     It also applies due instance-admin removals and drops assistant-app drafts past
-    `ConnectorDraft.KEPT` (7 days), and those run whatever the gateway gate says.
+    `ConnectorDraft.KEPT` (7 days) and very long trips past theirs, and those run whatever the
+    gateway gate says.
 
     PLAN.md:212 makes the removal of a peer take effect "after a delay,
     configurable and defaulting to an hour". The only thing that applied one was
@@ -1186,6 +1191,7 @@ def degraded_guild_sweep(timestamp: int) -> None:
     import logging
 
     from core.connector import drop_stale_drafts
+    from core.long_trips import drop_expired
     from core.models import apply_due_instance_admin_removals
     from core.revocation import gateway_has_ever_reported, mark_degraded_guilds
     from core.runs import record
@@ -1206,9 +1212,11 @@ def degraded_guild_sweep(timestamp: int) -> None:
         # they hold route points, often a rider's door, so they go within minutes, not at the
         # next six-hourly membership sweep. Outside the gate too.
         drafts = drop_stale_drafts()
+        # The `longtrips` runner drops these each minute; here for when it is not running.
+        trips = drop_expired()
         run.detail = (
             f"{detail}; applied {removals} due instance-admin removals; "
-            f"dropped {drafts} assistant-app drafts"
+            f"dropped {drafts} assistant-app drafts and {trips} very long trips"
         )
         run.save(update_fields=["detail"])
 
