@@ -427,7 +427,7 @@ def loop_shapes(
         deadline = deadline_for(cap_s, graph)
         pieces: list = []
         for leg in lines:
-            traced = routing.trace_leg(graph, costing, dedodge.encode_polyline6(leg), deadline)
+            traced = routing._trace(graph, costing, dedodge.encode_polyline6(leg), deadline)
             if traced is None:
                 return None
             pieces.extend(routing.pieces_of_trace(traced))

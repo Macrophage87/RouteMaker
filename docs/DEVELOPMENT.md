@@ -7486,8 +7486,9 @@ it gave 58.0 mi, 0.24 mi and 7.2 mi, which is the router again, leg by leg, with
 - Each leg's own route is asked for (a short /route, 0.5 s warm) and traced. The legs with LTS 3, 4
   or Avoid are searched one at a time, the worst first (LTS 4 and Avoid, then LTS 3), each with its
   share of the time that is left by its weight (8 x LTS 4 and Avoid metres + LTS 3 metres), 70% of
-  it to the exclusion rounds and 30% to the trail seek. A leg whose share is under 6 s is not
-  searched and keeps the router's route. Legs with no busy road are not searched at all.
+  it to the exclusion rounds and 30% to the trail seek. A share is at least about 7.2 s
+  (`refine.LONG_LEG_MIN_S`), so the worst legs are searched until the time runs out; the legs after that
+  keep the router's route. Legs with no busy road are not searched at all.
 - The legs go back together as one trip (`refine._joined`; the plan's own legs are put back in the
   answer: `leg_ends`, `stops_m` and the description's runs are the plan's, not the internal legs').
   The whole route's junctions are read once at the end. If what is put together is not as calm as
@@ -7508,7 +7509,8 @@ it gave 58.0 mi, 0.24 mi and 7.2 mi, which is the router again, leg by leg, with
   owner's own figure for a long ride (2026-09-26), kept rather than a new one. An ordinary plan
   keeps 40 s. Inside it, the legs' time is scaled to the trip: the legs are read first (about 1 to 2
   s a leg), the last 6 s are kept for the answer's own traces and the whole route's junctions, and
-  the rest is shared by weight. A leg stops at its share; a trip with more legs gives each less.
+  the rest is shared by weight, at least about 7.2 s a leg. A leg stops at its share; a trip with more
+  legs gives each less, and past that least share leaves the calmest ones unsearched.
   Measured on an idle host (before 267-271), Union Station to Penn plans in 16.8 s at its default (1.6 times) and
   11.8 s at 60 mi, and in 19.3 and 29.2 s when the target is 50 and 47 mi, which asks for more
   routes (186 and 343 router calls); the twelve trail-seek trips take 0.7 to 11.8 s. The
@@ -8123,7 +8125,8 @@ on the scorecard before they count.
   each leg's own calls free to use the pool. Set to 2, and with the pool on
   (`ROUTER_PARALLEL_CALLS` over 1), `refine_long`'s legs, independent until the detour is
   shared out, are searched two at a time on the pool, the worst first as before. Each leg's
-  share is then its weight among the legs not yet started, times two, never past the legs' own
+  share is then its weight among the legs not yet started, times two (never under the least
+  share), never past the legs' own
   end (`LONG_RED_RESERVE_S` before the plan's reserve), so routes may differ from one at a time;
   and a leg on a pool thread makes its own calls in turn (`parallel.enabled()` is False there),
   so it is unproven that this is quicker. A leg on the pool works on its own copies of the

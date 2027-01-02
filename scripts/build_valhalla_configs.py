@@ -155,8 +155,8 @@ OVERRIDES: dict = {
         # line (`core.api.MAX_SPAN_M`) routed at up to 2.5 times that
         # (`core.routing.TRACE_MAX_ROUTED_M`). At 200 km a leg of about 155 km of straight
         # line came back unrated (review 2026-12-02, R1). The points scale with it, from
-        # 32,000 at 200 km. Past 200 km the edge walk and the close map snap are asked, not
-        # the plain snap (`CLOSE_SNAP_ONLY_M`). GPX files keep their own 200 km
+        # 32,000 at 200 km. Past 200 km (`CLOSE_SNAP_ONLY_M`) a leg is asked in
+        # windows of about 50 miles, so none needs the 500 km now. GPX files keep their own 200 km
         # (`core.follow`).
         "trace": {"max_shape": 80000, "max_distance": 500000.0},
     },
