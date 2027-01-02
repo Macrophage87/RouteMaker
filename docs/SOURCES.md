@@ -1258,7 +1258,8 @@ No credit: nothing from these is used.
   Virginia and West Virginia (`cb_2023_<10, 12, 24, 51, 54>_place_500k`; Delaware's added
   2026-12-22), county subdivisions for Pennsylvania
   (`cb_2023_42_cousub_500k`), and, retrieved 2026-12-24, for New Jersey, New York and New England
-  (`cb_2023_<09, 23, 25, 33, 34, 36, 44, 50>_cousub_500k` and `cb_2023_36_place_500k`). The outlines of the cities and towns with a 311 website of their own,
+  (`cb_2023_<09, 23, 25, 33, 34, 36, 44, 50>_cousub_500k` and `cb_2023_36_place_500k`), and, retrieved
+  2027-01-02, places for North Carolina, South Carolina and Georgia (`cb_2023_<37, 45, 13>_place_500k`). The outlines of the cities and towns with a 311 website of their own,
   for the 311 log (`core.report_log.town`), in `src/core/geodata/report311-towns.geojson`, by
   `scripts/build_report311_towns.py`. Retrieved 2026-12-21 from
   <https://www2.census.gov/geo/tiger/GENZ2023/shp/>. The websites themselves are listed in
@@ -3648,6 +3649,27 @@ Which applies to a spot: inside DC from DC's boundary (core/geodata/dc-boundary.
 from the county or city the self-hosted Photon names for the spot (OpenStreetMap's administrative
 boundaries; core/report_log.py).
 
+North Carolina to Florida (`carolinas`, `georgia`, `florida`; off until built): 3 state road departments and 113
+counties and cities, read 2027-01-02. The aim is every county of 250,000 people or more that keeps roads (US Census
+Bureau counts), every city of 100,000 or more, and some smaller towns many people ride in. North Carolina's
+counties keep no roads, so a place there outside a listed city goes to NCDOT. Florida's state entry now names all
+seven FDOT districts. Consolidated governments (Athens-Clarke, Augusta-Richmond, Macon-Bibb, Columbus,
+Jacksonville) go by the Census outline, which leaves out the small towns inside them.
+
+Still for a person to open, as they refuse or bar automated reading (their addresses are from a web search or a
+link on the place's own site):
+
+- States: GDOT's report page (linked from dot.ga.gov).
+- North Carolina: Raleigh, Durham.
+- South Carolina: the City of Charleston's request form, and Spartanburg, York and Berkeley counties.
+- Florida: Pembroke Pines, Hollywood, Davie, and Brevard, Lake, Leon and Seminole counties.
+
+Atlanta's entry is the city's own page, which links ATL311; ATL311 itself bars automated reading. The SeeClickFix
+portals of Davidson, Charleston County, Clayton County and Daytona Beach were not opened: each address is the one
+the place's own site links. Not added: Fulton County, Georgia, whose Public Works page has no way to report a road
+problem; Huntersville, Greenville and Boone, North Carolina, the City of Spartanburg, South Carolina, and Decatur,
+Georgia, whose report pages refused or showed no form. Roads there go to the county or the state.
+
 ## WMATA service announcements (facts, no credit)
 
 - Credit: none. Two service changes the Open Data DC Metro layers predate are added
@@ -3756,3 +3778,17 @@ boundaries; core/report_log.py).
   listed, their pages refusing automated reading: Massachusetts DCR's parks, New Jersey's state
   parks, the Allegheny, White Mountain and Green Mountain National Forests, Raystown Lake and New
   York City's parks. Trails there get no link. Links only.
+- **North Carolina to Florida trail land managers** (off until built): 105 entries (58 in `carolinas`, 17 in
+  `georgia`, 30 in `florida`), each linked to its manager's own page (county tourism's for Gaston County's park and
+  a trail club's for Blankets Creek, which it runs), read 2027-01-02. The outlines are OpenStreetMap's, read the same day
+  from the public Overpass server at overpass.openstreetmap.fr, except Balm Boyette, the University of West Florida
+  and Fire Mountain, which have none and go by their trails' names;
+  `src/core/geodata/land-managers-<area>.json`, written by `scripts/build_land_managers.py`. Still for a person to
+  open, as these sites refuse or bar automated reading (found by a web search): the Forest Service's biking pages for
+  North Carolina, South Carolina, Chattahoochee-Oconee and Florida; Florida State Parks' pages (Jonathan Dickinson,
+  Cross Florida Greenway, Alafia River, Oleta River, San Felasco, Wekiwa Springs, Maclay Gardens); and the Florida
+  Forest Service's (Withlacoochee, Little Big Econ). Not listed, with no manager's page found on where
+  bikes may go: Chicopee Woods, Pyne Road Park, North Cooper Lake Park, Walter B. Williams Park and The Ridge in
+  Georgia; The Hulk in Horry County, South Carolina; W. Kerr Scott Reservoir in North Carolina; Amelia Earhart Park,
+  Malabar Scrub, Starkey Wilderness Park, Point Washington State Forest and the Escambia, Perdido and Guana river
+  wildlife areas in Florida. Trails there get no link. Links only.
