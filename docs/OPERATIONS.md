@@ -5196,6 +5196,9 @@ and Central from Lake Superior to the Gulf (49 CFR 71.5, docs/SOURCES.md "Time z
   server can't know the phone's, so a closure in Central time always says "CT".
 - Transit: `build_transit_schedule.py` keeps every feed on New York's clock, an hour added to a
   Central agency's (`shift_min`), so a trip between the two adds up.
+- The map draws the line, a thin gray dash named on both sides, once the areas served reach 10 miles
+  (16 km) past it on each side, and only near them (`frontend/src/app/TimeZonesOverlay.ts`). There is
+  nothing to switch on.
 - The service's own days stay New York's: logs, usage, suggestions, releases.
 - The line is right to about 65 m (210 ft). Phenix City, Alabama, is read as Central, the official
   zone.

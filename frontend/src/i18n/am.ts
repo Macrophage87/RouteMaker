@@ -1413,6 +1413,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Also here:": "እዚህም አለ፦",
   "No way onto this ferry yet, so the route goes by land.": "ካርታችን ወደዚህ ፌሪ መግቢያ ገና የለውም፤ ስለዚህ መንገዱ በየብስ ይሄዳል።",
   "No bikes": "ብስክሌት አይፈቀድም",
+  "Eastern time": "የምስራቅ ሰዓት",
+  "Central time": "የማዕከላዊ ሰዓት",
   "Bike rule unclear": "የብስክሌት ደንብ ግልጽ አይደለም",
   "Chosen": "ተመርጧል",
   "Press the chosen station again to let the plan choose.": "ዕቅዱ እንዲመርጠው የተመረጠውን ጣቢያ እንደገና ይጫኑ።",

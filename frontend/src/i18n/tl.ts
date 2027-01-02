@@ -1413,6 +1413,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Also here:": "Narito rin:",
   "No way onto this ferry yet, so the route goes by land.": "Wala pang daan papunta sa ferry na ito sa mapa namin, kaya sa lupa dumadaan ang ruta.",
   "No bikes": "Bawal ang bike",
+  "Eastern time": "Oras sa Silangan",
+  "Central time": "Oras sa Sentral",
   "Bike rule unclear": "Hindi malinaw ang patakaran sa bike",
   "Chosen": "Napili",
   "Press the chosen station again to let the plan choose.": "Pindutin ulit ang napiling istasyon para ang plano ang pumili.",

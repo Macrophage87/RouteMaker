@@ -1413,6 +1413,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Also here:": "여기에도 있음:",
   "No way onto this ferry yet, so the route goes by land.": "지도에 이 페리로 가는 길이 아직 없어 육로로 안내합니다.",
   "No bikes": "자전거 불가",
+  "Eastern time": "동부 시간",
+  "Central time": "중부 시간",
   "Bike rule unclear": "자전거 규정 불명확",
   "Chosen": "선택됨",
   "Press the chosen station again to let the plan choose.": "선택한 역을 다시 누르면 계획에 씁니다.",

@@ -71,6 +71,9 @@ export function coverageAreas(): readonly Box[] {
   return areas.map(ringBox);
 }
 
+/** Each area's ring. */
+export const coverageOutlines = (): readonly (readonly LonLat[])[] => areas;
+
 /** Take the areas as boxes; an empty list keeps the ones held. */
 export function setCoverageAreas(next: readonly Box[]): void {
   setCoverageRings(next.map(boxRing));

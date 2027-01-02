@@ -1192,6 +1192,8 @@ export const ES: Readonly<Record<string, string>> = {
   "Also here:": "También aquí:",
   "No way onto this ferry yet, so the route goes by land.": "Nuestro mapa aún no tiene acceso a este ferry, así que la ruta va por tierra.",
   "No bikes": "Sin bicicletas",
+  "Eastern time": "Hora del Este",
+  "Central time": "Hora del Centro",
   "Bike rule unclear": "Regla de bicicletas poco clara",
   "Start: finding your location…": "Inicio: buscando su ubicación…",
   "Start: none yet; type a start": "Inicio: aún ninguno; escriba un inicio",

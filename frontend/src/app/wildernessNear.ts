@@ -1,8 +1,9 @@
-// Four layers in every mode whose code and data wait until the view first needs them; only these checks are in the first
+// The layers in every mode whose code and data wait until the view first needs them; only these checks are in the first
 // load. The Wilderness areas (app/WildernessOverlay.ts) wait until the view reaches one, so a DC or Baltimore rider never
 // downloads the 103 KB file; the ghost bikes (app/GhostBikesOverlay.ts), until the map is close enough to show them; the Planet Walk
 // (app/PlanetWalkOverlay.ts) and DC's boundary stones (app/BoundaryStonesOverlay.ts), until it is close in on them.
-// The ferry crossings (app/FerriesOverlay.ts) show from far out, so theirs only wait until the page has started.
+// The ferry crossings (app/FerriesOverlay.ts) show from far out, so theirs only wait until the page has started, as the
+// time zone lines' (app/TimeZonesOverlay.ts) does.
 import { createElement, useState } from "react";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import type { LonLat } from "../lib/geo.ts";
@@ -11,6 +12,7 @@ import type { FerriesProps } from "./FerriesOverlay.ts";
 import { later } from "./later.tsx";
 import { useMap } from "./mapOverlay.ts";
 import type { StopSignsProps } from "./stopSigns.ts";
+import type { TimeZonesProps } from "./TimeZonesOverlay.ts";
 
 const WildernessOverlay = later(() => import("./WildernessOverlay.ts").then((m) => m.WildernessOverlay));
 
@@ -77,6 +79,10 @@ export function Wilderness({ getMap }: { getMap: () => MapLibreMap | null }) {
 /** The ferry crossings (app/FerriesOverlay.ts), in every mode; apart so the first load does not wait on their code or file. */
 const FerriesOverlay = later(() => import("./FerriesOverlay.ts").then((m) => m.FerriesOverlay));
 export const Ferries = (props: FerriesProps) => createElement(FerriesOverlay, props);
+
+/** The time zone lines (app/TimeZonesOverlay.ts), in every mode, where the areas served are on both sides of one. */
+const TimeZonesOverlay = later(() => import("./TimeZonesOverlay.ts").then((m) => m.TimeZonesOverlay));
+export const TimeZones = (props: TimeZonesProps) => createElement(TimeZonesOverlay, props);
 
 const GhostBikesOverlay = later(() => import("./GhostBikesOverlay.ts").then((m) => m.GhostBikesOverlay));
 /** The zoom they show from (lib/ghostBikes.ts GHOST_BIKES_MIN_ZOOM, not imported for the reason NEAR_ZOOM is not). */

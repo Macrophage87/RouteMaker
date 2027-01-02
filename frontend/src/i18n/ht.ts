@@ -1413,6 +1413,8 @@ export const CATALOG: Readonly<Record<string, string>> = {
   "Also here:": "Isit la tou:",
   "No way onto this ferry yet, so the route goes by land.": "Kat nou an poko gen chemen pou rive sou feri sa a, kidonk wout la pase atè.",
   "No bikes": "Bisiklèt entèdi",
+  "Eastern time": "Lè Lès",
+  "Central time": "Lè Santral",
   "Bike rule unclear": "Règ bisiklèt la pa klè",
   "Chosen": "Chwazi",
   "Press the chosen station again to let the plan choose.": "Peze estasyon ou chwazi a ankò pou kite plan an chwazi.",
